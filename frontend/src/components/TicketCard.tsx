@@ -19,7 +19,13 @@ function Section({ title, items }: { title: string; items?: string[] }) {
 const traceLabel = (step: TraceStep) =>
   [step.step ?? step.action ?? "step", step.selected ?? step.tool, step.status].filter(Boolean).join(" · ");
 
-export function TicketCard({ result }: { result: IssueResult }) {
+export function TicketCard({
+  result,
+  onOpenFile,
+}: {
+  result: IssueResult;
+  onOpenFile?: (path: string) => void;
+}) {
   const [showTrace, setShowTrace] = useState(false);
   const ticket = result.ticket;
   const trace = result.trace ?? [];
@@ -34,7 +40,28 @@ export function TicketCard({ result }: { result: IssueResult }) {
       </div>
       {ticket?.summary && <p className="ticket-summary">{ticket.summary}</p>}
       {ticket?.priority_reason && <p className="ticket-note">{ticket.priority_reason}</p>}
-      <Section title="Affected files" items={ticket?.affected_files} />
+      {ticket?.affected_files && ticket.affected_files.length > 0 && (
+        <section className="ticket-section">
+          <h4>Affected files</h4>
+          <div className="affected-files-list">
+            {ticket.affected_files.map((file, i) => (
+              <button
+                key={i}
+                type="button"
+                className="affected-file-btn"
+                onClick={() => onOpenFile?.(file)}
+                title={`Open ${file} in Code Workspace`}
+              >
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                </svg>
+                <code>{file}</code>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <Section title="Acceptance criteria" items={ticket?.acceptance_criteria} />
       <Section title="Warnings" items={result.warnings} />
       {trace.length > 0 && (

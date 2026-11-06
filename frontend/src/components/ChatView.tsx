@@ -12,11 +12,24 @@ interface Props {
   repoPath: string;
   pendingText: string | null;
   error: string | null;
+  showWorkspace: boolean;
   onRepoChange: (value: string) => void;
   onSend: (content: string) => Promise<boolean>;
+  onToggleWorkspace: () => void;
+  onOpenFile: (path: string) => void;
 }
 
-export function ChatView({ session, repoPath, pendingText, error, onRepoChange, onSend }: Props) {
+export function ChatView({
+  session,
+  repoPath,
+  pendingText,
+  error,
+  showWorkspace,
+  onRepoChange,
+  onSend,
+  onToggleWorkspace,
+  onOpenFile,
+}: Props) {
   const [draft, setDraft] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -66,7 +79,7 @@ export function ChatView({ session, repoPath, pendingText, error, onRepoChange, 
         ref={textareaRef}
         value={draft}
         rows={1}
-        placeholder="Message Issue Agent…"
+        placeholder="Message opencubex…"
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
       />
@@ -101,6 +114,22 @@ export function ChatView({ session, repoPath, pendingText, error, onRepoChange, 
   if (isEmpty) {
     return (
       <main className="main main-empty">
+        <header className="chat-header chat-header-empty">
+          <div className="header-spacer" />
+          <button
+            type="button"
+            className={`toggle-workspace-btn ${showWorkspace ? "active" : ""}`}
+            onClick={onToggleWorkspace}
+            title={showWorkspace ? "Hide Code Workspace" : "Show Code Workspace"}
+            aria-label="Toggle Code Workspace"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
+              <line x1="15" y1="3" x2="15" y2="21" stroke="currentColor" strokeWidth="2" />
+            </svg>
+            <span>{showWorkspace ? "Hide Explorer" : "Code Explorer"}</span>
+          </button>
+        </header>
         <div className="hero">
           <span className="hero-mark" aria-hidden="true" />
           <h1>
@@ -122,12 +151,25 @@ export function ChatView({ session, repoPath, pendingText, error, onRepoChange, 
     <main className="main">
       <header className="chat-header">
         <h1 title={session?.title}>{session?.title ?? "New chat"}</h1>
+        <button
+          type="button"
+          className={`toggle-workspace-btn ${showWorkspace ? "active" : ""}`}
+          onClick={onToggleWorkspace}
+          title={showWorkspace ? "Hide Code Workspace" : "Show Code Workspace"}
+          aria-label="Toggle Code Workspace"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
+            <line x1="15" y1="3" x2="15" y2="21" stroke="currentColor" strokeWidth="2" />
+          </svg>
+          <span>{showWorkspace ? "Hide Explorer" : "Code Explorer"}</span>
+        </button>
       </header>
 
       <div className="messages">
         <div className="thread">
           {messages.map((message) => (
-            <MessageItem key={message.id} message={message} />
+            <MessageItem key={message.id} message={message} onOpenFile={onOpenFile} />
           ))}
           {busy && (
             <>
@@ -158,7 +200,13 @@ export function ChatView({ session, repoPath, pendingText, error, onRepoChange, 
   );
 }
 
-function MessageItem({ message }: { message: ChatMessage }) {
+function MessageItem({
+  message,
+  onOpenFile,
+}: {
+  message: ChatMessage;
+  onOpenFile: (path: string) => void;
+}) {
   if (message.role === "user") {
     return (
       <div className="msg user">
@@ -172,7 +220,7 @@ function MessageItem({ message }: { message: ChatMessage }) {
       <div className="assistant-body">
         {message.route && <span className="route-tag">{ROUTE_LABEL[message.route] ?? message.route}</span>}
         <p className="reply">{message.content}</p>
-        {message.result && <TicketCard result={message.result} />}
+        {message.result && <TicketCard result={message.result} onOpenFile={onOpenFile} />}
       </div>
     </div>
   );

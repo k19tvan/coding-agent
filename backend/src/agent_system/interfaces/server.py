@@ -55,6 +55,14 @@ from agent_system.interfaces.adapter import (
     call_agent,
 )
 from agent_system.orchestrator import ChatTurn, run_chat_turn
+from agent_system.subagents.issue_agent.tools.list_files import (
+    _BINARY_EXTENSIONS,
+    _is_ignored_dir,
+)
+from agent_system.subagents.issue_agent.tools.read_file import (
+    _ENCODINGS_TO_TRY,
+    _is_denied,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +72,9 @@ ASSET_TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".woff2": "font/woff2",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".ico": "image/x-icon",
 }
 DEFAULT_REPO_PATH = "tests/fixtures/sample_repo"
 DEFAULT_SESSION_TITLE = "New chat"
@@ -210,6 +221,137 @@ def handle_info() -> dict[str, Any]:
     return {"llm": get_llm_info()}
 
 
+_EXTENSION_LANGUAGES: dict[str, str] = {
+    ".py": "python",
+    ".js": "javascript",
+    ".jsx": "javascript",
+    ".ts": "typescript",
+    ".tsx": "typescript",
+    ".json": "json",
+    ".md": "markdown",
+    ".markdown": "markdown",
+    ".css": "css",
+    ".html": "html",
+    ".htm": "html",
+    ".yaml": "yaml",
+    ".yml": "yaml",
+    ".sh": "bash",
+    ".bash": "bash",
+    ".sql": "sql",
+    ".txt": "text",
+    ".toml": "toml",
+    ".ini": "ini",
+    ".env_example": "text",
+}
+
+
+def handle_repo_tree(raw_repo_path: Any = None) -> dict[str, Any]:
+    """Endpoint GET /api/repo/tree: Return the directory tree of the repository."""
+    resolved_str = resolve_repo_path(raw_repo_path)
+    root = Path(resolved_str)
+
+    def _build_tree(dir_path: Path, rel_dir: str = "", depth: int = 0) -> list[dict[str, Any]]:
+        if depth > 12:
+            return []
+        items: list[dict[str, Any]] = []
+        try:
+            entries = sorted(dir_path.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+            for entry in entries:
+                if entry.name.startswith(".") and entry.name not in (".gitignore", ".env.example"):
+                    continue
+                if entry.is_dir() and _is_ignored_dir(entry.name):
+                    continue
+                rel_path = f"{rel_dir}/{entry.name}" if rel_dir else entry.name
+                if entry.is_dir():
+                    children = _build_tree(entry, rel_path, depth + 1)
+                    items.append({
+                        "name": entry.name,
+                        "path": rel_path,
+                        "type": "directory",
+                        "children": children,
+                    })
+                elif entry.is_file():
+                    if entry.suffix.lower() in _BINARY_EXTENSIONS:
+                        continue
+                    try:
+                        size = entry.stat().st_size
+                    except OSError:
+                        size = 0
+                    items.append({
+                        "name": entry.name,
+                        "path": rel_path,
+                        "type": "file",
+                        "size": size,
+                    })
+        except OSError:
+            pass
+        return items
+
+    return {
+        "repo_path": str(root),
+        "root_name": root.name,
+        "tree": _build_tree(root),
+    }
+
+
+def handle_repo_file(raw_repo_path: Any, file_path_str: Any) -> dict[str, Any]:
+    """Endpoint GET /api/repo/file: Return the contents of a file inside the repository."""
+    if not file_path_str or not isinstance(file_path_str, str) or not file_path_str.strip():
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Parameter 'path' is required", "missing_path")
+
+    resolved_repo = Path(resolve_repo_path(raw_repo_path))
+    target = (resolved_repo / file_path_str.strip()).resolve()
+
+    try:
+        target.relative_to(resolved_repo)
+    except (ValueError, OSError) as exc:
+        raise ApiError(
+            HTTPStatus.FORBIDDEN,
+            f"Path traversal or symlink escape blocked: '{file_path_str}'",
+            "access_denied",
+        ) from exc
+
+    denied, reason = _is_denied(target)
+    if denied:
+        raise ApiError(HTTPStatus.FORBIDDEN, reason, "access_denied")
+
+    if not target.exists():
+        raise ApiError(HTTPStatus.NOT_FOUND, f"File not found: {file_path_str}", "file_not_found")
+    if target.is_dir():
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"Path is a directory, not a file: {file_path_str}", "is_a_directory")
+    if target.suffix.lower() in _BINARY_EXTENSIONS:
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"Cannot view binary file: {target.name}", "binary_file")
+
+    content: str | None = None
+    for enc in _ENCODINGS_TO_TRY:
+        try:
+            content = target.read_text(encoding=enc)
+            break
+        except (UnicodeDecodeError, OSError):
+            continue
+
+    if content is None:
+        raise ApiError(
+            HTTPStatus.BAD_REQUEST,
+            f"Could not decode file '{target.name}' with supported encodings",
+            "decode_error",
+        )
+
+    rel_path = str(target.relative_to(resolved_repo)).replace("\\", "/")
+    language = _EXTENSION_LANGUAGES.get(target.suffix.lower(), "text")
+    lines_count = len(content.splitlines()) if content else 0
+
+    return {
+        "repo_path": str(resolved_repo),
+        "path": rel_path,
+        "name": target.name,
+        "content": content,
+        "size": len(content.encode("utf-8")),
+        "lines": lines_count,
+        "language": language,
+    }
+
+
 def handle_list_sessions() -> dict[str, Any]:
     """Endpoint GET /api/sessions: list chat sessions, newest first."""
     with _sessions_lock:
@@ -343,7 +485,9 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "IssueAgentWeb/1.0"
 
     def do_GET(self) -> None:  # noqa: N802
-        path = urllib.parse.urlparse(self.path).path
+        parsed_url = urllib.parse.urlparse(self.path)
+        path = parsed_url.path
+        query = urllib.parse.parse_qs(parsed_url.query)
 
         if path in ("/", "/index.html"):
             index_path = FRONTEND_DIST / "index.html"
@@ -354,16 +498,25 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return
             self._send_file(index_path, "text/html; charset=utf-8")
-        elif path.startswith("/assets/") and Path(path).suffix in ASSET_TYPES:
-            asset_path = FRONTEND_DIST / "assets" / Path(path).name
+        elif path in ("/favicon.png", "/favicon.ico", "/icon.png") or (
+            path.startswith("/assets/") and Path(path).suffix in ASSET_TYPES
+        ):
+            asset_path = FRONTEND_DIST / Path(path.lstrip("/"))
             if not asset_path.is_file():
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
                 return
-            self._send_file(asset_path, ASSET_TYPES[asset_path.suffix])
+            self._send_file(asset_path, ASSET_TYPES.get(asset_path.suffix, "application/octet-stream"))
         elif path == "/api/info":
             self._run(handle_info)
         elif path == "/api/sessions":
             self._run(handle_list_sessions)
+        elif path == "/api/repo/tree":
+            repo_param = query.get("repo_path", [None])[0]
+            self._run(lambda: handle_repo_tree(repo_param))
+        elif path == "/api/repo/file":
+            repo_param = query.get("repo_path", [None])[0]
+            file_param = query.get("path", [None])[0]
+            self._run(lambda: handle_repo_file(repo_param, file_param))
         elif path.startswith(SESSION_PREFIX):
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):])
             self._run(lambda: handle_get_session(session_id))
