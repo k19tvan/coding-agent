@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
 import { ChatView } from "./components/ChatView";
+import { CodeWorkspace } from "./components/CodeWorkspace/CodeWorkspace";
 import { Sidebar } from "./components/Sidebar";
 import type { AppInfo, SessionDetail, SessionSummary } from "./types";
 
@@ -14,6 +15,10 @@ export default function App() {
   const [repoPath, setRepoPath] = useState("");
   const [pendingText, setPendingText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // VSCode-style Code Workspace state
+  const [showWorkspace, setShowWorkspace] = useState(true);
+  const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
 
   const refreshSessions = useCallback(async () => {
     const res = await api.listSessions();
@@ -58,6 +63,11 @@ export default function App() {
     }
   };
 
+  const openFileInWorkspace = (path: string) => {
+    setShowWorkspace(true);
+    setActiveFilePath(path);
+  };
+
   const send = async (content: string): Promise<boolean> => {
     setPendingText(content);
     setError(null);
@@ -87,7 +97,7 @@ export default function App() {
   };
 
   return (
-    <div className="app">
+    <div className={`app ${showWorkspace ? "has-workspace" : "no-workspace"}`}>
       <Sidebar
         sessions={sessions}
         activeId={active?.id ?? null}
@@ -103,9 +113,20 @@ export default function App() {
         repoPath={repoPath}
         pendingText={pendingText}
         error={error}
+        showWorkspace={showWorkspace}
         onRepoChange={setRepoPath}
         onSend={send}
+        onToggleWorkspace={() => setShowWorkspace((v) => !v)}
+        onOpenFile={openFileInWorkspace}
       />
+      {showWorkspace && (
+        <CodeWorkspace
+          repoPath={repoPath}
+          activeFilePath={activeFilePath}
+          onSelectFile={setActiveFilePath}
+          onCloseWorkspace={() => setShowWorkspace(false)}
+        />
+      )}
     </div>
   );
 }

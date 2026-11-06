@@ -1,4 +1,11 @@
-import type { AppInfo, SendMessageResponse, SessionDetail, SessionSummary } from "./types";
+import type {
+  AppInfo,
+  RepoFileResponse,
+  RepoTreeResponse,
+  SendMessageResponse,
+  SessionDetail,
+  SessionSummary,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -48,3 +55,16 @@ export const sendMessage = (id: string, content: string, repoPath: string) =>
     `${sessionUrl(id)}/messages`,
     jsonRequest("POST", repoPath.trim() ? { content, repo_path: repoPath.trim() } : { content }),
   );
+
+export const getRepoTree = (repoPath?: string) => {
+  const query = repoPath && repoPath.trim() ? `?repo_path=${encodeURIComponent(repoPath.trim())}` : "";
+  return request<RepoTreeResponse>(`/api/repo/tree${query}`);
+};
+
+export const getRepoFile = (path: string, repoPath?: string) => {
+  const params = new URLSearchParams({ path });
+  if (repoPath && repoPath.trim()) {
+    params.set("repo_path", repoPath.trim());
+  }
+  return request<RepoFileResponse>(`/api/repo/file?${params.toString()}`);
+};

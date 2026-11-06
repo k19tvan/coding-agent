@@ -28,7 +28,7 @@ export function Sidebar({ sessions, activeId, info, connectError, locked, onSele
     <aside className="sidebar">
       <div className="brand">
         <span className="logo" aria-hidden="true" />
-        <strong>Issue Agent</strong>
+        <strong>opencubex</strong>
       </div>
 
       <button className="new-chat" onClick={onNew} disabled={locked}>

@@ -63,3 +63,38 @@ export interface SendMessageResponse {
   assistant_message: ChatMessage;
   session: SessionSummary;
 }
+
+export interface FileNode {
+  name: string;
+  path: string;
+  type: "file" | "directory";
+  size?: number;
+  children?: FileNode[];
+}
+
+export interface RepoTreeResponse {
+  repo_path: string;
+  root_name: string;
+  tree: FileNode[];
+}
+
+export interface RepoFileResponse {
+  repo_path: string;
+  path: string;
+  name: string;
+  content: string;
+  size: number;
+  lines: number;
+  language: string;
+}
+
+export interface OpenFileTab {
+  path: string;
+  name: string;
+  language: string;
+  content?: string;
+  size?: number;
+  lines?: number;
+  loading?: boolean;
+  error?: string | null;
+}

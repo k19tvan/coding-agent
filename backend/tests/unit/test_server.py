@@ -29,6 +29,8 @@ from agent_system.interfaces.server import (
     handle_info,
     handle_issue,
     handle_list_sessions,
+    handle_repo_file,
+    handle_repo_tree,
     handle_send_message,
     resolve_repo_path,
     set_test_processor,
@@ -405,3 +407,86 @@ class TestSessions:
         handler = MockHTTPHandler("POST", "/api/evals/stream", body=b"{}")
         handler.do_POST()
         assert handler.response_status == HTTPStatus.NOT_FOUND
+
+
+class TestRepoExplorer:
+    def test_repo_tree_default(self):
+        res = handle_repo_tree(None)
+        assert "repo_path" in res
+        assert res["root_name"] == "sample_repo"
+        tree = res["tree"]
+        names = {item["name"] for item in tree}
+        assert "calculator.py" in names
+        assert "subdir" in names
+        assert "utils" in names
+
+        # Find subdir and check children
+        subdir = next(item for item in tree if item["name"] == "subdir")
+        assert subdir["type"] == "directory"
+        child_names = {c["name"] for c in subdir["children"]}
+        assert "deep_module.py" in child_names
+
+    def test_repo_tree_invalid_path(self):
+        with pytest.raises(ApiError) as exc:
+            handle_repo_tree("nonexistent/path/repo")
+        assert exc.value.status == HTTPStatus.BAD_REQUEST
+
+    def test_repo_file_valid(self):
+        res = handle_repo_file(None, "calculator.py")
+        assert res["name"] == "calculator.py"
+        assert res["path"] == "calculator.py"
+        assert res["language"] == "python"
+        assert res["lines"] > 0
+        assert "class Calculator" in res["content"] or "def " in res["content"]
+
+    def test_repo_file_nested(self):
+        res = handle_repo_file(None, "subdir/deep_module.py")
+        assert res["name"] == "deep_module.py"
+        assert res["path"] == "subdir/deep_module.py"
+        assert res["language"] == "python"
+
+    def test_repo_file_missing_path(self):
+        with pytest.raises(ApiError) as exc:
+            handle_repo_file(None, "")
+        assert exc.value.status == HTTPStatus.BAD_REQUEST
+
+    def test_repo_file_not_found(self):
+        with pytest.raises(ApiError) as exc:
+            handle_repo_file(None, "does_not_exist.py")
+        assert exc.value.status == HTTPStatus.NOT_FOUND
+
+    def test_repo_file_directory_rejected(self):
+        with pytest.raises(ApiError) as exc:
+            handle_repo_file(None, "subdir")
+        assert exc.value.status == HTTPStatus.BAD_REQUEST
+
+    def test_repo_file_traversal_blocked(self):
+        with pytest.raises(ApiError) as exc:
+            handle_repo_file(None, "../../../etc/passwd")
+        assert exc.value.status in (HTTPStatus.FORBIDDEN, HTTPStatus.BAD_REQUEST)
+
+    def test_http_repo_tree_endpoint(self):
+        handler = MockHTTPHandler("GET", "/api/repo/tree")
+        handler.do_GET()
+        assert handler.response_status == HTTPStatus.OK
+        data = handler.get_response_json()
+        assert "tree" in data
+        assert any(item["name"] == "calculator.py" for item in data["tree"])
+
+    def test_http_repo_file_endpoint(self):
+        handler = MockHTTPHandler("GET", "/api/repo/file?path=calculator.py")
+        handler.do_GET()
+        assert handler.response_status == HTTPStatus.OK
+        data = handler.get_response_json()
+        assert data["name"] == "calculator.py"
+        assert "content" in data
+
+    def test_http_repo_file_not_found(self):
+        handler = MockHTTPHandler("GET", "/api/repo/file?path=no_such_file.py")
+        handler.do_GET()
+        assert handler.response_status == HTTPStatus.NOT_FOUND
+
+    def test_http_favicon_endpoint(self):
+        handler = MockHTTPHandler("GET", "/favicon.png")
+        handler.do_GET()
+        assert handler.response_status == HTTPStatus.OK
