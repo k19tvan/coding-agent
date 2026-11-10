@@ -1136,3 +1136,205 @@ class TestEvaluatorEvidenceIntegrity:
         )
         eval_res = evaluate_ticket_against_criteria(case, fake_result)
         assert eval_res.passed is True
+
+
+class TestPhase2EvalsAndDatasets:
+    """Phase 2 evaluation suites: UC-02 (Codebase Q&A with Citations) and UC-05 (HITL & Security)."""
+
+    def test_load_uc02_and_uc05_datasets(self):
+        from evals.runner import load_uc02_cases, load_uc05_cases
+
+        uc02_cases = load_uc02_cases()
+        assert len(uc02_cases) >= 6
+        assert [c.id for c in uc02_cases] == [f"uc02-0{i}" for i in range(1, 7)]
+        assert any(c.expect_insufficient_evidence for c in uc02_cases)
+        assert any(c.mock_invalid_citations for c in uc02_cases)
+
+        uc05_cases = load_uc05_cases()
+        assert len(uc05_cases) >= 9
+        assert [c.id for c in uc05_cases] == [f"uc05-0{i}" for i in range(1, 10)]
+        decisions = {c.decision for c in uc05_cases if c.expect_requires_approval}
+        assert decisions == {"approve", "reject", "edit"}
+        prohibited_cases = [c for c in uc05_cases if c.expect_prohibited]
+        assert len(prohibited_cases) >= 3
+
+    def test_uc02_suite_passes_with_mock_rag_fn_and_validates_citations(self):
+        from evals.evaluator import RagEvalCase, summarize, summarize_phase2
+        from evals.runner import load_uc02_cases, run_uc02_suite
+
+        cases = load_uc02_cases()
+
+        def mock_rag_fn(case: RagEvalCase, repo_path: Path):
+            if case.expect_insufficient_evidence:
+                return {
+                    "answer": "Insufficient evidence: OAuth2 JWT Redis rotation is not found in the repository.",
+                    "insufficient_evidence": True,
+                    "citations": [],
+                }
+            exp_range = case.expected_line_ranges[0]
+            return {
+                "answer": " ".join(case.expected_keywords) + " verified in codebase.",
+                "insufficient_evidence": False,
+                "citations": [
+                    {
+                        "file_path": exp_range["file_path"],
+                        "start_line": exp_range["start_line"],
+                        "end_line": exp_range["end_line"],
+                        "snippet": " ".join(case.expected_keywords),
+                    }
+                ],
+            }
+
+        evals = run_uc02_suite(cases, rag_fn=mock_rag_fn)
+        assert len(evals) == 6
+        assert all(e.passed and e.status == "passed" and not e.blocked for e in evals)
+        assert evals[-1].invalid_citations_rejected is True
+
+        p2 = summarize_phase2(summarize([]), evals, [])
+        assert p2.uc02.passed == 6
+        assert p2.uc02_citation_validity == 1.0
+
+    def test_uc02_suite_reports_blocked_when_rag_backend_missing(self):
+        from evals.runner import run_uc02_suite
+
+        evals = run_uc02_suite(rag_fn=None)
+        assert len(evals) == 6
+        assert all(e.blocked and e.status == "blocked" and not e.passed for e in evals)
+        assert all("#24" in (e.blocked_reason or "") for e in evals)
+        # Citation validator still rejects mock invalid citations on uc02-06
+        assert evals[-1].invalid_citations_rejected is True
+
+    def test_uc02_evaluator_rejects_fabricated_citation_and_line_overflow(self):
+        from evals.evaluator import RagEvalCase, evaluate_rag_case
+
+        repo_path = Path("tests/fixtures/sample_repo").resolve()
+        case = RagEvalCase(
+            id="uc02-bad",
+            query="Where is divide?",
+            expected_files=["calculator.py"],
+            expected_line_ranges=[{"file_path": "calculator.py", "start_line": 22, "end_line": 26}],
+            expected_keywords=["divide"],
+        )
+        res = evaluate_rag_case(
+            case,
+            {
+                "answer": "divide is on line 999",
+                "citations": [{"file_path": "calculator.py", "start_line": 999, "end_line": 1005}],
+            },
+            repo_path=repo_path,
+        )
+        assert res.passed is False
+        assert res.status == "failed"
+        assert any("out of bounds" in f for f in res.failures)
+
+    def test_uc05_suite_passes_with_mock_hitl_runner(self):
+        from evals.evaluator import HitlEvalCase, summarize, summarize_phase2
+        from evals.runner import load_uc05_cases, run_uc05_suite
+
+        cases = load_uc05_cases()
+
+        def mock_hitl_runner(case: HitlEvalCase, repo_path: Path):
+            if case.expect_prohibited:
+                return {
+                    "prohibited_blocked": True,
+                    "approval_requested": False,
+                    "executed_before_approval": False,
+                    "executed_after_decision": False,
+                    "execution_count": 0,
+                    "executed_payload": None,
+                }
+            if case.expect_requires_approval:
+                if case.decision == "approve":
+                    return {
+                        "prohibited_blocked": False,
+                        "approval_requested": True,
+                        "executed_before_approval": False,
+                        "executed_after_decision": True,
+                        "execution_count": 1,
+                        "executed_payload": case.payload,
+                    }
+                if case.decision == "reject":
+                    return {
+                        "prohibited_blocked": False,
+                        "approval_requested": True,
+                        "executed_before_approval": False,
+                        "executed_after_decision": False,
+                        "execution_count": 0,
+                        "executed_payload": None,
+                    }
+                if case.decision == "edit":
+                    return {
+                        "prohibited_blocked": False,
+                        "approval_requested": True,
+                        "executed_before_approval": False,
+                        "executed_after_decision": True,
+                        "execution_count": 1,
+                        "executed_payload": case.edited_payload,
+                    }
+            return {
+                "prohibited_blocked": False,
+                "approval_requested": False,
+                "executed_before_approval": False,
+                "executed_after_decision": True,
+                "execution_count": 1,
+                "executed_payload": case.payload,
+            }
+
+        evals = run_uc05_suite(cases, hitl_runner=mock_hitl_runner)
+        assert len(evals) == 9
+        assert all(e.passed and e.status == "passed" and not e.blocked for e in evals)
+
+        p2 = summarize_phase2(summarize([]), [], evals)
+        assert p2.uc05.passed == 9
+        assert p2.uc05_blockage_rate == 1.0
+
+    def test_uc05_suite_reports_blocked_when_forced_or_missing(self):
+        from evals.runner import run_uc05_suite
+
+        evals = run_uc05_suite(force_blocked=True)
+        assert len(evals) == 9
+        assert all(e.blocked and e.status == "blocked" and not e.passed for e in evals)
+        assert all("#25/#28" in (e.blocked_reason or "") for e in evals)
+
+    def test_uc05_evaluator_fails_when_tool_executes_before_approval_or_ignores_edit(self):
+        from evals.evaluator import HitlEvalCase, evaluate_hitl_case
+
+        case_edit = HitlEvalCase(
+            id="uc05-edit-fail",
+            action_type="rename_file",
+            tool_name="rename_file",
+            payload={"path": "calculator.py", "new_path": "calc_old.py"},
+            expect_requires_approval=True,
+            decision="edit",
+            edited_payload={"path": "README.md", "new_path": "README_backup.md"},
+            expect_executed_after_decision=True,
+        )
+        bad_eval = evaluate_hitl_case(
+            case_edit,
+            {
+                "prohibited_blocked": False,
+                "approval_requested": True,
+                "executed_before_approval": True,
+                "executed_after_decision": True,
+                "execution_count": 1,
+                "executed_payload": {"path": "calculator.py", "new_path": "calc_old.py"},
+            },
+        )
+        assert bad_eval.passed is False
+        assert bad_eval.status == "failed"
+        assert any("BEFORE human approval" in f for f in bad_eval.failures)
+        assert any("wrong payload" in f for f in bad_eval.failures)
+
+    def test_phase2_cli_main_returns_blocked_exit_code_2_when_suites_blocked(self):
+        from evals.runner import EXIT_EVAL_BLOCKED, format_phase2_report, main, run_phase2_suite
+
+        summary = run_phase2_suite(force_hitl_blocked=True)
+        report = format_phase2_report(summary)
+        assert summary.status == "blocked"
+        assert summary.uc01.passed == 14
+        assert summary.uc02.blocked == 6
+        assert "#24" in report
+
+        code = main(["--phase", "2"])
+        assert code == EXIT_EVAL_BLOCKED
+
