@@ -6,8 +6,8 @@ of importing each one directly.
 
 from __future__ import annotations
 
-import logging
 import json
+import logging
 from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4

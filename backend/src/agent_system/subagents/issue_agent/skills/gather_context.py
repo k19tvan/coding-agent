@@ -7,11 +7,11 @@ All context must come from tool output; nothing is invented.
 
 from __future__ import annotations
 
-from langgraph.errors import GraphBubbleUp
-
 import logging
 import re
 from pathlib import Path
+
+from langgraph.errors import GraphBubbleUp
 
 from agent_system.core.contracts import (
     GatherContextInput,

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from langgraph.errors import GraphBubbleUp
-
 import time
 from typing import Any
 
+from langgraph.errors import GraphBubbleUp
+
+from agent_system.core.security.audit_logger import redact_payload
 from agent_system.core.trace import TraceRecorder, ms_since
 
 
@@ -58,8 +59,10 @@ class TracingRegistry:
 
 def _summarize_tool_input(tool_input: Any) -> dict[str, Any]:
     if hasattr(tool_input, "model_dump"):
-        return tool_input.model_dump(mode="json", exclude={"repo_path"})
-    return {"value": str(tool_input)[:200]}
+        return redact_payload(tool_input.model_dump(mode="json", exclude={"repo_path"}))
+    if isinstance(tool_input, dict):
+        return redact_payload({k: v for k, v in tool_input.items() if k != "repo_path"})
+    return {"value": redact_payload(str(tool_input))[:200]}
 
 
 def _summarize_tool_output(result: Any) -> dict[str, Any]:

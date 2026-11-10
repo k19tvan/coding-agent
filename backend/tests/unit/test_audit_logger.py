@@ -68,3 +68,14 @@ def test_symlink_log_is_refused_without_touching_target(tmp_path):
     with pytest.raises(AuditLogError, match="symlinks"):
         event(AuditLogger(path))
     assert target.read_text() == "unchanged"
+
+
+def test_authorization_headers_flags_and_key_material_are_redacted(tmp_path):
+    from agent_system.core.security.audit_logger import redact_payload
+    from agent_system.subagents.issue_agent.tracing import _summarize_tool_input
+
+    payload = {"command": "client --api-key 'fixture secret' --token fixture-token -H 'Authorization: Bearer fixture-bearer'",
+               "content": "-----BEGIN PRIVATE KEY-----\nfixture key\n-----END PRIVATE KEY-----"}
+    for sanitized in [redact_payload(payload), _summarize_tool_input(payload)]:
+        assert "fixture" not in json.dumps(sanitized)
+        assert "[REDACTED]" in json.dumps(sanitized)

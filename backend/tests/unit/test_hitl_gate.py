@@ -232,3 +232,31 @@ def test_registry_returns_typed_failure_for_blocked_read(tmp_path):
     result = registry.call("read_file", ReadFileInput(repo_path=str(tmp_path), file_path=".env"))
     assert not result.success
     execute.assert_not_called()
+
+
+def test_completed_tool_in_same_parent_node_is_not_replayed(tmp_path):
+    registry = ToolRegistry(tmp_path, run_id="multi-tool", audit_logger=AuditLogger(tmp_path / "audit_log.jsonl"))
+    write = Mock(return_value={"success": True})
+    shell = Mock(return_value={"success": True})
+    registry.register("write_file", write)
+    registry.register("shell", shell)
+
+    class State(TypedDict):
+        result: dict
+
+    def multiple_tools(state):
+        registry.call("write_file", {"path": "ordinary.txt", "content": "one write"})
+        return {"result": registry.call("shell", {"command": "echo second"})}
+
+    builder = StateGraph(State)
+    builder.add_node("multiple_tools", multiple_tools)
+    builder.add_edge(START, "multiple_tools")
+    builder.add_edge("multiple_tools", END)
+    graph = builder.compile(checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "multiple-tools"}}
+    assert graph.invoke({"result": {}}, config)["__interrupt__"]
+    write.assert_called_once()
+    shell.assert_not_called()
+    assert graph.invoke(Command(resume={"decision": "approve"}), config)["result"]["success"]
+    write.assert_called_once()
+    shell.assert_called_once()

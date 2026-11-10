@@ -24,6 +24,8 @@ from agent_system.core.redaction import REDACTED, redact_secrets
 _LOCK = threading.RLock()
 _SECRET_KEY = re.compile(r"(?i)(secret|token|password|passwd|credential|api[_-]?key|authorization|private[_-]?key)")
 _PRIVATE_KEY = re.compile(r"-----BEGIN [^-]*PRIVATE KEY-----.*?(?:-----END [^-]*PRIVATE KEY-----|$)", re.S)
+_AUTHORIZATION = re.compile(r"(?i)\b(?:bearer|basic)\s+[^\s'\"]+")
+_SECRET_ARGUMENT = re.compile(r'''(?i)--[\w-]*(?:token|secret|password|api-key|api_key)[\w-]*(?:=|\s+)(?:'[^']*'|"[^"]*"|[^\s]+)''')
 
 
 class AuditLogError(RuntimeError):
@@ -37,7 +39,10 @@ def redact_payload(value: Any) -> Any:
     if isinstance(value, (tuple, list)):
         return [redact_payload(v) for v in value]
     if isinstance(value, str):
-        return redact_secrets(_PRIVATE_KEY.sub(REDACTED, value))
+        value = _PRIVATE_KEY.sub(REDACTED, value)
+        value = _AUTHORIZATION.sub(REDACTED, value)
+        value = _SECRET_ARGUMENT.sub(REDACTED, value)
+        return redact_secrets(value)
     if value is None or isinstance(value, (bool, int, float)):
         return value
     raise TypeError("Audit payloads must be JSON serializable")

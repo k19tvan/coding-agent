@@ -36,6 +36,10 @@ RISKY_ACTIONS = [
     ("apply_patch", {"diff": "--- a/app.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-x"}),
     ("apply_patch", {"diff": "rename from app.py\nrename to other.py"}),
     ("unknown_tool", {}),
+    ("delete_file", {"path": "app.py", "command": "pwd"}),
+    ("git_push", {"command": "pwd"}),
+    ("edit_files", {"edits": [{"operation": "delete", "path": "app.py"}]}),
+    ("edit_files", {"edits": [{"op": "rename", "source": "app.py", "destination": "new.py"}]}),
 ]
 
 
@@ -113,7 +117,9 @@ def test_patch_targets_and_counts_are_derived_from_diff(tmp_path):
 
 def test_glob_cannot_hide_sensitive_file(tmp_path):
     (tmp_path / "secret.pem").write_text("test fixture")
-    assert SecurityPolicy(tmp_path).classify(Action(action_type="shell", payload={"command": "cat *.pem"})).risk == RiskLevel.PROHIBITED
+    (tmp_path / ".env").write_text("test fixture")
+    for command in ["cat *.pem", "cat *", "cat [.]env"]:
+        assert SecurityPolicy(tmp_path).classify(Action(action_type="shell", payload={"command": command})).risk == RiskLevel.PROHIBITED
 
 
 def test_root_override_and_nested_paths_are_denied(tmp_path):

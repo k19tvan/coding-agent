@@ -7,9 +7,9 @@ the same root and must not evaluate hidden commands on behalf of read-only tools
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
-import os
 from enum import StrEnum
 from pathlib import Path, PureWindowsPath
 from typing import Any, Iterable
@@ -38,6 +38,7 @@ class PolicyDecision(BaseModel):
 
 READ_ACTIONS = frozenset({"read_file", "list_files", "search_code", "read_only"})
 EDIT_ACTIONS = frozenset({"write_file", "edit_file", "edit_files", "apply_patch", "write", "edit"})
+SHELL_ACTIONS = frozenset({"shell", "run_command", "execute_command"})
 _PATH_KEYS = frozenset({
     "path", "file_path", "paths", "files", "affected_files", "source", "destination",
     "source_path", "destination_path", "old_path", "new_path", "target", "target_path",
@@ -171,10 +172,10 @@ class SecurityPolicy:
         # redirections as well as ordinary argv. No shell is executed here.
         words = re.split(r"[\s'\";|&<>()=,]+", command)
         for word in words:
-            word = word.strip("`[]{}")
+            word = word.strip("`{}")
             if not word or "://" in word:
                 continue
-            if (denied_path_reason(word) or "/" in word or "\\" in word
+            if (denied_path_reason(word) or any(c in word for c in "/\\*?[")
                     or word.startswith(("~", "."))):
                 yield word
         try:
@@ -220,8 +221,8 @@ class SecurityPolicy:
                     return PolicyDecision(risk=RiskLevel.PROHIBITED, reason="Invalid glob path.")
 
         kind = action.action_type
-        if commands or kind in {"shell", "run_command", "execute_command"}:
-            if len(commands) == 1 and commands[0].strip() and not re.search(r"[\n\r;&|<>`$\\]", commands[0]):
+        if commands or kind in SHELL_ACTIONS:
+            if kind in SHELL_ACTIONS and len(commands) == 1 and commands[0].strip() and not re.search(r"[\n\r;&|<>`$\\]", commands[0]):
                 try:
                     if tuple(shlex.split(commands[0])) in _READ_ONLY_COMMANDS:
                         return PolicyDecision(risk=RiskLevel.SAFE, reason="Exact read-only command allowlist match.")
@@ -236,6 +237,9 @@ class SecurityPolicy:
         if kind in {"dependency_change", "pip", "uv", "git_commit", "git_push", "commit", "push"}:
             return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Dependency or Git mutation requires approval.")
         if kind in EDIT_ACTIONS:
+            if any(k in {"operation", "op", "action"} and v in {"delete", "remove", "rename", "move"}
+                   for k, v in fields if isinstance(v, str)):
+                return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Structured edit deletes or renames a file.")
             diffs = [v for k, v in fields if k in {"diff", "patch"} and isinstance(v, str)]
             if any(re.search(r"(?m)^(deleted file mode |rename (from|to) |\+\+\+ /dev/null|\*\*\* (Delete File|Move to):)", d) for d in diffs):
                 return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Patch deletes or renames a file.")
