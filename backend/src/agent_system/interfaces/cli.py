@@ -1,8 +1,8 @@
 """
-Command-line interface for UC-01: issue intake and triage.
+Command-line interface for UC-01 (issue intake & triage), HITL approvals, and RAG codebase Q&A.
 
-Reads the issue from arguments or a bundled sample, validates it, calls the backend through
-`agent_system.interfaces.adapter.call_agent` and prints the result (human-readable, or JSON with `--json`).
+Reads the issue or query from arguments or a bundled sample, validates it, calls the backend through
+`agent_system.interfaces.adapter` and prints the result (human-readable, or JSON with `--json`).
 
 Exit codes:
     0: success (status == "completed")
@@ -16,13 +16,30 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import builtins
 import json
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
-from agent_system.interfaces.adapter import BackendExecutionError, BackendMissingError, call_agent
 from agent_system.core.contracts import IssueRequest, IssueResult, IssueTicket
+from agent_system.interfaces.adapter import (
+    BackendExecutionError,
+    BackendMissingError,
+    ConflictError,
+    InvalidInputError,
+    NotFoundError,
+    call_agent,
+    call_llm_info,
+    call_rag_query,
+    call_resume_run,
+    extract_citations_from_text,
+    get_approval_requests,
+    normalize_approval_request,
+    normalize_issue_result,
+    validate_citations_against_repo,
+)
 
 # Backend root directory (contains examples/, evals/, tests/)
 BACKEND_ROOT = Path(__file__).resolve().parents[3]
@@ -37,22 +54,28 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 
 EXIT_SUCCESS = 0
 EXIT_INPUT_ERROR = 1
+EXIT_USAGE_ERROR = 1
 EXIT_NEEDS_USER = 2
 EXIT_FAILED = 3
 EXIT_BACKEND_MISSING = 4
 EXIT_INTERRUPT = 130
+
+_ORIGINAL_INPUT = builtins.input
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser."""
     parser = argparse.ArgumentParser(
         prog="issue-agent-cli",
-        description="Demo CLI for the AI Issue Agent — UC-01: issue intake and triage",
+        description="Demo CLI for the AI Issue Agent — UC-01 triage, HITL approvals, and RAG Q&A",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   # Triage a bug
   python -m agent_system.interfaces.cli -t "Division by zero in calculator" -d "divide() crashes when b=0" -r tests/fixtures/sample_repo
+
+  # Ask a grounded codebase question (RAG Q&A)
+  python -m agent_system.interfaces.cli --query "How does divide handle zero?" -r tests/fixtures/sample_repo
 
   # Print the raw JSON result (suitable for scripts/CI)
   python -m agent_system.interfaces.cli -t "New feature" -d "Add a power function to the calculator" --json
@@ -82,6 +105,8 @@ Examples:
     parser.add_argument(
         "-r",
         "--repo-path",
+        "--repo",
+        dest="repo_path",
         type=str,
         default=".",
         help="Path to the target repository (default: '.')",
@@ -94,6 +119,31 @@ Examples:
         help="Additional clarification from the user (optional)",
     )
     parser.add_argument(
+        "-q",
+        "--query",
+        type=str,
+        default=None,
+        help="Codebase question for grounded RAG Q&A",
+    )
+    parser.add_argument(
+        "--top-k",
+        type=int,
+        default=5,
+        help="Maximum number of retrieved chunks for --query (default: 5)",
+    )
+    parser.add_argument(
+        "--decision",
+        type=str,
+        default=None,
+        help="HITL approval decision when a run pauses for approval (approve, reject, edit)",
+    )
+    parser.add_argument(
+        "--edit-payload",
+        type=str,
+        default=None,
+        help="Replacement JSON object payload when --decision edit is used",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         dest="json_mode",
@@ -101,14 +151,17 @@ Examples:
     )
     parser.add_argument(
         "--trace",
+        "--verbose",
+        "-v",
         action="store_true",
+        dest="trace",
         help="Show the detailed trace of every step the agent ran",
     )
     parser.add_argument(
         "-i",
         "--interactive",
         action="store_true",
-        help="Enable interactive mode: ask for clarification when the agent returns needs_user",
+        help="Enable interactive mode: ask for clarification or HITL approval decisions",
     )
     parser.add_argument(
         "--sample",
@@ -119,6 +172,11 @@ Examples:
     checkpoint = parser.add_mutually_exclusive_group()
     checkpoint.add_argument("--thread-id", help="Save this issue under a thread ID for recovery")
     checkpoint.add_argument("--resume", metavar="THREAD_ID", help="Continue an issue from its last checkpoint")
+    parser.add_argument(
+        "--info",
+        action="store_true",
+        help="Show configured LLM provider and model information",
+    )
 
     return parser
 
@@ -141,6 +199,53 @@ def load_sample_issue(sample_id: str, sample_file: Path | None = None) -> dict |
     except Exception as e:
         sys.stderr.write(f"Error while reading the sample issue file: {e}\n")
     return None
+
+
+def _format_citation_line(c: Mapping[str, Any]) -> str:
+    file_path = c.get("file_path") or c.get("path") or "unknown"
+    start_line = c.get("start_line") or c.get("startLine") or 1
+    end_line = c.get("end_line") or c.get("endLine") or start_line
+    return f"{file_path}:L{start_line}-L{end_line}"
+
+
+def render_rag_human_result(rag_out: Mapping[str, Any], show_trace: bool = False) -> None:
+    """Print grounded RAG Q&A output with citations."""
+    sep = "=" * 72
+    subsep = "-" * 72
+    print("\n" + sep)
+    print("🔎 CODEBASE Q&A RESULT (RAG)")
+    print(sep)
+    print(f"Question   : {rag_out.get('query', '')}")
+    print(f"Grounded   : {'Yes' if rag_out.get('grounded') else 'No'}")
+    print(subsep)
+    print("Answer:")
+    print(rag_out.get("answer") or "(No answer returned)")
+    print(subsep)
+    print("Citations:")
+    citations = rag_out.get("citations") or []
+    if citations:
+        for c in citations:
+            if isinstance(c, Mapping):
+                print(f"  - {_format_citation_line(c)}")
+    else:
+        print("  (none)")
+
+    if show_trace:
+        print(subsep)
+        print("🔍 EXECUTION STEP TRACE LOG:")
+        trace = rag_out.get("trace") or []
+        if trace:
+            for idx, step in enumerate(trace, 1):
+                if isinstance(step, Mapping):
+                    step_name = step.get("step") or step.get("action") or f"Step {idx}"
+                    detail = json.dumps(
+                        {k: v for k, v in step.items() if k not in ("step", "action")},
+                        ensure_ascii=False,
+                    )
+                    print(f"  [{idx:02d}] {step_name}: {detail}")
+        else:
+            print("  (No trace log was recorded by the backend)")
+    print(sep + "\n")
 
 
 def render_human_result(result: IssueResult, show_trace: bool = False) -> None:
@@ -213,6 +318,16 @@ def render_human_result(result: IssueResult, show_trace: bool = False) -> None:
         print(subsep)
         print("ℹ️ No ticket information (ticket=None).")
 
+    citations = getattr(result, "citations", None) or getattr(result, "__dict__", {}).get("citations")
+    if not citations and result.message:
+        citations = extract_citations_from_text(result.message)
+    if citations and isinstance(citations, Sequence):
+        print(subsep)
+        print("📚 Citations:")
+        for c in citations:
+            if isinstance(c, Mapping):
+                print(f"  - {_format_citation_line(c)}")
+
     if result.warnings:
         print(subsep)
         print("⚠️ WARNINGS:")
@@ -236,12 +351,183 @@ def render_human_result(result: IssueResult, show_trace: bool = False) -> None:
     print(sep + "\n")
 
 
+def _dict_to_issue_result(data: Mapping[str, Any], fallback_run_id: str = "") -> IssueResult:
+    """Convert a normalized result dict back into an IssueResult model instance."""
+    status = str(data.get("status") or "completed")
+    if status not in ("completed", "needs_user", "failed"):
+        status = "completed"
+    raw_ticket = data.get("ticket")
+    ticket: IssueTicket | None = None
+    if isinstance(raw_ticket, IssueTicket):
+        ticket = raw_ticket
+    elif isinstance(raw_ticket, Mapping):
+        try:
+            ticket = IssueTicket.model_validate(raw_ticket)
+        except Exception:
+            ticket = None
+
+    extra_kwargs: dict[str, Any] = {}
+    if "approval_requests" in data:
+        extra_kwargs["approval_requests"] = data["approval_requests"]
+    if "citations" in data:
+        extra_kwargs["citations"] = data["citations"]
+
+    res = IssueResult(
+        status=status,  # type: ignore[arg-type]
+        ticket=ticket,
+        message=str(data.get("message") or ""),
+        warnings=list(data.get("warnings") or []),
+        run_id=str(data.get("run_id") or fallback_run_id),
+        trace=list(data.get("trace") or []),
+        **extra_kwargs,
+    )
+    for k, v in extra_kwargs.items():
+        try:
+            object.__setattr__(res, k, v)
+        except Exception:
+            pass
+    return res
+
+
+def _can_prompt_interactively(interactive_flag: bool) -> bool:
+    if interactive_flag:
+        return True
+    if builtins.input is not _ORIGINAL_INPUT:
+        return True
+    try:
+        return bool(sys.stdin and sys.stdin.isatty())
+    except Exception:
+        return False
+
+
+def _handle_pending_approvals(
+    result: IssueResult,
+    approvals: list[dict[str, Any]],
+    *,
+    parsed: argparse.Namespace,
+    resumer: Callable[..., Any] | None = None,
+) -> tuple[IssueResult | None, int | None]:
+    """
+    Display pending HITL approval request(s), collect a decision (via CLI flags or interactive prompt),
+    and call `call_resume_run`.
+    """
+    req = approvals[0]
+    req_id = str(req.get("request_id") or req.get("approval_id") or "")
+    run_id = str(req.get("run_id") or result.run_id or req_id or "run-hitl")
+
+    if not parsed.json_mode:
+        sep = "=" * 72
+        print("\n" + sep)
+        print("🛑 [APPROVAL REQUIRED] Human-in-the-Loop Action Review")
+        print(sep)
+        print(f"  Approval ID : {req.get('approval_id')}")
+        print(f"  Tool        : {req.get('tool_name')} ({req.get('action_type')})")
+        print(f"  Risk Level  : {req.get('risk_level')}")
+        print(f"  Reason      : {req.get('reason')}")
+        preview = req.get("command_preview") or req.get("diff_preview")
+        if preview:
+            print(f"  Preview     : {preview}")
+        print(f"  Input       : {json.dumps(req.get('editable_input') or {}, ensure_ascii=False)}")
+        print(sep)
+
+    decision_dict: dict[str, Any]
+
+    if parsed.decision is not None:
+        act = parsed.decision.strip().lower()
+        if act not in ("approve", "reject", "edit"):
+            sys.stderr.write(
+                f"Input error: invalid --decision '{parsed.decision}'. Must be approve, reject, or edit.\n"
+            )
+            return None, EXIT_INPUT_ERROR
+        decision_dict = {"decision": act, "request_id": req_id}
+        if act == "edit":
+            if not parsed.edit_payload:
+                sys.stderr.write("Input error: --edit-payload is required when --decision is 'edit'.\n")
+                return None, EXIT_INPUT_ERROR
+            try:
+                payload_obj = json.loads(parsed.edit_payload)
+            except json.JSONDecodeError as exc:
+                sys.stderr.write(f"Input error: invalid JSON in --edit-payload: {exc}\n")
+                return None, EXIT_INPUT_ERROR
+            if not isinstance(payload_obj, dict) or not payload_obj:
+                sys.stderr.write("Input error: --edit-payload must be a non-empty JSON object.\n")
+                return None, EXIT_INPUT_ERROR
+            decision_dict["payload"] = payload_obj
+    elif _can_prompt_interactively(parsed.interactive):
+        try:
+            raw_choice = input("Decision — [A]pprove / [R]eject / [E]dit (default: R): ").strip().lower()
+        except KeyboardInterrupt:
+            sys.stderr.write("\nInteractive mode stopped by the user.\n")
+            return None, EXIT_INTERRUPT
+        except EOFError:
+            raw_choice = "r"
+
+        if raw_choice in ("a", "approve"):
+            decision_dict = {"decision": "approve", "request_id": req_id}
+        elif raw_choice in ("e", "edit"):
+            try:
+                raw_json = input("Enter replacement JSON payload: ").strip()
+            except KeyboardInterrupt:
+                sys.stderr.write("\nInteractive mode stopped by the user.\n")
+                return None, EXIT_INTERRUPT
+            except EOFError:
+                sys.stderr.write("\nInput error: missing replacement JSON payload for edit decision.\n")
+                return None, EXIT_INPUT_ERROR
+
+            try:
+                parsed_payload = json.loads(raw_json)
+            except json.JSONDecodeError as exc:
+                sys.stderr.write(f"Input error: replacement payload is not valid JSON: {exc}\n")
+                return None, EXIT_INPUT_ERROR
+            if not isinstance(parsed_payload, dict) or not parsed_payload:
+                sys.stderr.write("Input error: replacement payload must be a non-empty JSON object.\n")
+                return None, EXIT_INPUT_ERROR
+            decision_dict = {
+                "decision": "edit",
+                "request_id": req_id,
+                "payload": parsed_payload,
+            }
+        elif raw_choice in ("", "r", "reject"):
+            decision_dict = {"decision": "reject", "request_id": req_id}
+        else:
+            sys.stderr.write(f"Input error: unrecognised decision '{raw_choice}'.\n")
+            return None, EXIT_INPUT_ERROR
+    else:
+        return result, None
+
+    try:
+        resumed_dict, trace = call_resume_run(
+            run_id,
+            decision_dict,
+            resumer=resumer,
+            original_payload=req.get("payload"),
+            thread_id=parsed.resume or parsed.thread_id,
+        )
+    except BackendMissingError as e:
+        sys.stderr.write(f"\n❌ BACKEND ERROR: {e}\n\n")
+        return None, EXIT_BACKEND_MISSING
+    except InvalidInputError as e:
+        sys.stderr.write(f"\n❌ INPUT ERROR: {e}\n\n")
+        return None, EXIT_INPUT_ERROR
+    except (BackendExecutionError, NotFoundError, ConflictError) as e:
+        sys.stderr.write(f"\n❌ EXECUTION ERROR: {e}\n\n")
+        return None, EXIT_FAILED
+
+    if trace and not resumed_dict.get("trace"):
+        resumed_dict["trace"] = trace
+    resumed_result = _dict_to_issue_result(resumed_dict, fallback_run_id=run_id)
+    return resumed_result, None
+
+
 def run_cli(
     args: list[str] | None = None,
     processor: Callable[[IssueRequest], IssueResult] | None = None,
+    *,
+    resumer: Callable[..., Any] | None = None,
+    rag_fn: Callable[..., Any] | None = None,
 ) -> int:
     """
-    Main entry point of the CLI. Accepts an optional argument list and an optional processor.
+    Main entry point of the CLI. Accepts an optional argument list and optional test doubles.
 
     Returns:
         int: The exit code.
@@ -249,9 +535,64 @@ def run_cli(
     parser = build_parser()
     parsed = parser.parse_args(args)
 
+    if parsed.info:
+        info = call_llm_info()
+        if parsed.json_mode:
+            sys.stdout.write(json.dumps({"llm": info}, ensure_ascii=False, indent=2) + "\n")
+        else:
+            print(f"LLM Provider: {info['provider']} | Model: {info['model']} | Offline: {info['is_offline']}")
+        return EXIT_SUCCESS
+
+    repo_path = parsed.repo_path
+
+    # Handle Phase-2 RAG Codebase Q&A (--query / -q)
+    if parsed.query is not None:
+        if not parsed.query.strip():
+            sys.stderr.write("Input error: the query (--query or -q) must not be empty.\n")
+            return EXIT_INPUT_ERROR
+
+        repo_dir = Path(repo_path)
+        if not repo_dir.exists() or not repo_dir.is_dir():
+            sys.stderr.write(
+                f"Input error: the target repository path does not exist or is not a directory: '{repo_path}'.\n"
+            )
+            return EXIT_INPUT_ERROR
+
+        try:
+            rag_out = call_rag_query(
+                parsed.query,
+                repo_path=str(repo_path),
+                top_k=parsed.top_k,
+                rag_fn=rag_fn,
+            )
+        except BackendMissingError as e:
+            if parsed.json_mode:
+                err_obj = {
+                    "status": "failed",
+                    "error": "backend_missing",
+                    "message": str(e),
+                    "exit_code": EXIT_BACKEND_MISSING,
+                }
+                sys.stderr.write(json.dumps(err_obj, ensure_ascii=False, indent=2) + "\n")
+            else:
+                sys.stderr.write(f"\n❌ BACKEND ERROR: {e}\n\n")
+            return EXIT_BACKEND_MISSING
+        except InvalidInputError as e:
+            sys.stderr.write(f"Input error: {e}\n")
+            return EXIT_INPUT_ERROR
+        except Exception as e:
+            sys.stderr.write(f"\n❌ PIPELINE EXECUTION ERROR: {e}\n\n")
+            return EXIT_FAILED
+
+        if parsed.json_mode:
+            sys.stdout.write(json.dumps(rag_out, ensure_ascii=False, indent=2) + "\n")
+            sys.stdout.flush()
+        else:
+            render_rag_human_result(rag_out, show_trace=parsed.trace)
+        return EXIT_SUCCESS
+
     title = parsed.title
     description = parsed.description
-    repo_path = parsed.repo_path
     clarified_text = parsed.clarified_text
 
     if parsed.sample:
@@ -273,7 +614,7 @@ def run_cli(
 
     request = None
     if parsed.resume is not None:
-        if title or description or clarified_text or parsed.interactive or parsed.sample or repo_path != ".":
+        if title or description or clarified_text or parsed.sample or repo_path != ".":
             sys.stderr.write("Input error: --resume uses the issue already stored in the checkpoint.\n")
             return EXIT_INPUT_ERROR
     else:
@@ -332,7 +673,22 @@ def run_cli(
     if exit_code is not None or result is None:
         return exit_code if exit_code is not None else EXIT_FAILED
 
-    if (
+    raw_approvals = get_approval_requests(result)
+    if raw_approvals:
+        normalized_approvals = [
+            normalize_approval_request(r, run_id=result.run_id)
+            for r in raw_approvals
+        ]
+        resumed_res, approval_exit = _handle_pending_approvals(
+            result,
+            normalized_approvals,
+            parsed=parsed,
+            resumer=resumer,
+        )
+        if approval_exit is not None or resumed_res is None:
+            return approval_exit if approval_exit is not None else EXIT_FAILED
+        result = resumed_res
+    elif (
         parsed.interactive
         and request is not None
         and result.status == "needs_user"
@@ -358,6 +714,16 @@ def run_cli(
             if followup_exit_code is not None or followup_result is None:
                 return followup_exit_code if followup_exit_code is not None else EXIT_FAILED
             result = followup_result
+
+    # Validate any citations attached to result against repo_path
+    norm_res_dict = normalize_issue_result(result)
+    cits = norm_res_dict.get("citations")
+    if isinstance(cits, Sequence) and not isinstance(cits, (str, bytes)):
+        valid_cits, _ = validate_citations_against_repo(cits, str(repo_path))
+        try:
+            object.__setattr__(result, "citations", valid_cits)
+        except Exception:
+            pass
 
     if parsed.json_mode:
         # Only pure JSON goes to stdout so the output stays machine-parseable

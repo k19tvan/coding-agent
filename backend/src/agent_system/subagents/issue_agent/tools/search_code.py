@@ -15,6 +15,8 @@ from pathlib import Path
 
 from agent_system.core.contracts import SearchCodeInput, SearchCodeOutput, SearchMatch
 
+from agent_system.core.security.policy import SecurityPolicy, denied_path_reason
+
 logger = logging.getLogger(__name__)
 
 _IGNORED_DIRS: frozenset[str] = frozenset({
@@ -82,7 +84,12 @@ def _read_lines_safe(file_path: Path) -> list[str] | None:
 
 def search_code(tool_input: SearchCodeInput) -> SearchCodeOutput:
     """Search the repo for a literal string or regex and return matches with context lines."""
-    repo_root = Path(tool_input.repo_path)
+    if reason := denied_path_reason(tool_input.repo_path):
+        return SearchCodeOutput(success=False, error=reason)
+    repo_root = Path(tool_input.repo_path).resolve()
+    policy = SecurityPolicy(repo_root)
+    if reason := policy.check_path(repo_root):
+        return SearchCodeOutput(success=False, error=reason)
 
     if not repo_root.exists():
         return SearchCodeOutput(
@@ -128,12 +135,16 @@ def search_code(tool_input: SearchCodeInput) -> SearchCodeOutput:
 
     for dirpath, dirnames, filenames in os.walk(resolved_root, followlinks=False):
         # Mutate dirnames in place so os.walk does not descend into ignored directories
-        dirnames[:] = [d for d in dirnames if not _is_ignored_dir(d)]
+        dirnames[:] = [d for d in dirnames if not _is_ignored_dir(d)
+                       and policy.check_path(Path(dirpath) / d) is None]
 
         for filename in sorted(filenames):
             file_path = Path(dirpath) / filename
 
             if _resolve_and_check(repo_root, file_path) is None:
+                continue
+
+            if policy.check_path(file_path) is not None:
                 continue
 
             suffix = file_path.suffix.lower()

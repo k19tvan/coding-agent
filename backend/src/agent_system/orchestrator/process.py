@@ -17,11 +17,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
-from langgraph.types import Command
+from langgraph.types import Command, Interrupt
 
 from agent_system.core.config import config
 from agent_system.core.contracts import IssueRequest, IssueResult
 from agent_system.core.llm.client import FakeLLM, LLMClient, LLMError, create_llm_client
+from agent_system.core.security.hitl_gate import ApprovalDecision
 from agent_system.core.trace import TraceRecorder
 from agent_system.orchestrator.checkpointer import open_checkpointer, thread_config
 from agent_system.orchestrator.compaction import ChatMessage, CompactionPolicy
@@ -35,6 +36,7 @@ __all__ = [
     "FakeLLM",
     "get_llm_client",
     "process_issue",
+    "resume_approval",
     "run_chat_turn",
     "set_llm_client",
 ]
@@ -42,6 +44,10 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 _llm_override: LLMClient | None = None
+
+
+class PendingApprovalNotFound(LookupError):
+    """The specified run has no pending tool decision."""
 
 
 def set_llm_client(client: LLMClient | None) -> None:
@@ -112,6 +118,24 @@ def process_issue(
     return IssueResult(status="failed", ticket=None, message=message, run_id=trace.run_id, trace=trace.steps)
 
 
+def resume_approval(
+    thread_id: str,
+    decision: dict[str, Any],
+    *,
+    run_id: str | None = None,
+    checkpoint_path: str | Path | None = None,
+    llm: LLMClient | None = None,
+    registry: Any | None = None,
+) -> IssueResult:
+    """Apply a tool approval decision to the existing checkpoint."""
+    validated = ApprovalDecision.model_validate(decision)
+    state = _execute_turn(
+        None, thread_id, checkpoint_path, llm, registry, TraceRecorder(thread_id),
+        chat=None, approval=validated, expected_run_id=run_id,
+    )
+    return state["result"]
+
+
 @dataclass(frozen=True)
 class ChatTurn:
     """One chat turn: the new message, previous history, the repo in use and the issue awaiting clarification."""
@@ -172,7 +196,7 @@ def run_chat_turn(
 
     result = final_state.get("result")
     pending = None
-    if result is not None and result.status == "needs_user":
+    if result is not None and result.status == "needs_user" and not result.approval_requests:
         pending = final_state.get("request")
     return ChatOutcome(
         route=final_state["route"],
@@ -192,8 +216,10 @@ def _execute_turn(
     registry: Any,
     trace: TraceRecorder,
     *,
-    chat: bool,
+    chat: bool | None,
     compaction: CompactionPolicy | None = None,
+    approval: ApprovalDecision | None = None,
+    expected_run_id: str | None = None,
 ) -> OrchestratorState:
     if state_in is None and thread_id is None:
         raise ValueError("Resuming requires a thread_id")
@@ -205,18 +231,31 @@ def _execute_turn(
         if saved.next == ("__start__",):
             entry = saver.get_tuple(checkpoint_config)
             saved_input = entry.checkpoint["channel_values"]["__start__"]
-        if saved_input and saved_input["chat"] != chat:
+        if chat is not None and saved_input and saved_input["chat"] != chat:
             raise ValueError("thread_id already belongs to a different workflow type")
 
         payload: dict[str, Any] | Command | None
         if state_in is None or saved.interrupts:
+            approvals = _tool_approvals(saved.interrupts)
+            if approval is not None and (
+                not approvals or (expected_run_id is not None and saved_input.get("run_id") != expected_run_id)
+            ):
+                raise PendingApprovalNotFound("No pending tool approval exists for this run")
             if not saved_input:
                 raise ValueError("No checkpoint found for thread_id")
             trace.run_id = saved_input["run_id"]
             trace.steps[:] = saved_input.get("trace_steps", [])
-            if state_in is None and (saved.interrupts or not saved.next):
-                return saved.values
-            payload = Command(resume=state_in["user_text"]) if saved.interrupts else None
+            if approval is not None:
+                if len(approvals) != 1:
+                    raise ValueError("Resume one pending approval at a time")
+                pending = approvals[0]
+                if approval.request_id is not None and approval.request_id != pending.value["request_id"]:
+                    raise ValueError("Approval request ID does not match the pending action")
+                payload = Command(resume={pending.id: approval.model_dump(mode="json", exclude_none=True)})
+            elif approvals or (state_in is None and (saved.interrupts or not saved.next)):
+                return _with_tool_approvals(saved.values, approvals)
+            else:
+                payload = Command(resume=state_in["user_text"]) if saved.interrupts else None
         else:
             if saved.next:
                 raise ValueError("Thread has unfinished work. Resume it without passing new input")
@@ -234,7 +273,28 @@ def _execute_turn(
                 payload["repo_path"] = str(Path(payload["repo_path"]).resolve())
 
         context = OrchestratorContext(llm or get_llm_client(), trace, registry, compaction or CompactionPolicy())
-        return graph.invoke(payload, checkpoint_config, context=context, durability="sync")
+        result = graph.invoke(payload, checkpoint_config, context=context, durability="sync")
+        return _with_tool_approvals(result, _tool_approvals(result.get("__interrupt__", ())))
+
+
+def _tool_approvals(interrupts: Sequence[Interrupt]) -> list[Interrupt]:
+    return [
+        item for item in interrupts
+        if isinstance(item.value, dict) and {"request_id", "tool_name", "payload"} <= item.value.keys()
+    ]
+
+
+def _with_tool_approvals(state: OrchestratorState, approvals: Sequence[Interrupt]) -> OrchestratorState:
+    if not approvals:
+        return state
+    result = IssueResult(
+        status="needs_user",
+        run_id=state["run_id"],
+        message="A tool action requires your approval before this run can continue.",
+        trace=state.get("trace_steps", []),
+        approval_requests=[item.value for item in approvals],
+    )
+    return {**state, "result": result, "reply": result.message}
 
 
 def _failed_outcome(

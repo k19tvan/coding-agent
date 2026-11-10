@@ -1,22 +1,27 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../../api";
-import type { FileNode, OpenFileTab } from "../../types";
+import type { FileNode, LineRange, OpenFileTab } from "../../types";
 import { CodeViewer } from "./CodeViewer";
 import { FileExplorer } from "./FileExplorer";
 
-interface Props {
+export interface CodeWorkspaceProps {
   repoPath: string;
   activeFilePath: string | null;
+  highlightRange?: LineRange | null;
   onSelectFile: (path: string | null) => void;
   onCloseWorkspace?: () => void;
 }
 
+const normalizeRepoFilePath = (rawPath: string): string =>
+  rawPath.trim().replace(/\\/g, "/").replace(/^(?:\.\/+|\/+)/, "");
+
 export function CodeWorkspace({
   repoPath,
   activeFilePath,
+  highlightRange = null,
   onSelectFile,
   onCloseWorkspace,
-}: Props) {
+}: CodeWorkspaceProps) {
   const [tree, setTree] = useState<FileNode[]>([]);
   const [rootName, setRootName] = useState("");
   const [treeLoading, setTreeLoading] = useState(false);
@@ -25,6 +30,22 @@ export function CodeWorkspace({
   const [tabs, setTabs] = useState<OpenFileTab[]>([]);
   const [activeTabPath, setActiveTabPath] = useState<string | null>(null);
   const [showExplorerSidebar, setShowExplorerSidebar] = useState(true);
+
+  const tabsRef = useRef<OpenFileTab[]>(tabs);
+  tabsRef.current = tabs;
+
+  const prevRepoPathRef = useRef<string>(repoPath.trim());
+
+  // Reset open tabs and selection when repoPath changes
+  useEffect(() => {
+    const normalizedRepo = repoPath.trim();
+    if (prevRepoPathRef.current !== normalizedRepo) {
+      prevRepoPathRef.current = normalizedRepo;
+      setTabs([]);
+      setActiveTabPath(null);
+      onSelectFile(null);
+    }
+  }, [repoPath, onSelectFile]);
 
   // Load tree
   const loadTree = useCallback(async () => {
@@ -47,13 +68,16 @@ export function CodeWorkspace({
 
   // Open file helper
   const openFile = useCallback(
-    async (path: string) => {
+    async (rawPath: string) => {
+      const path = normalizeRepoFilePath(rawPath);
+      if (!path) return;
+
       onSelectFile(path);
       setActiveTabPath(path);
 
-      // Check if already open
-      const existing = tabs.find((t) => t.path === path);
-      if (existing && existing.content !== undefined) {
+      // Check if already loaded
+      const existing = tabsRef.current.find((t) => t.path === path);
+      if (existing && existing.content !== undefined && !existing.error) {
         return;
       }
 
@@ -104,15 +128,16 @@ export function CodeWorkspace({
         );
       }
     },
-    [repoPath, tabs, onSelectFile]
+    [repoPath, onSelectFile]
   );
 
-  // React to prop change activeFilePath
+  // React to activeFilePath or highlightRange?.nonce updates
   useEffect(() => {
-    if (activeFilePath && activeFilePath !== activeTabPath) {
-      void openFile(activeFilePath);
+    const target = activeFilePath ? normalizeRepoFilePath(activeFilePath) : null;
+    if (target) {
+      void openFile(target);
     }
-  }, [activeFilePath, activeTabPath, openFile]);
+  }, [activeFilePath, highlightRange?.nonce, openFile]);
 
   const handleCloseTab = (path: string) => {
     const tabIndex = tabs.findIndex((t) => t.path === path);
@@ -131,6 +156,13 @@ export function CodeWorkspace({
       }
     }
   };
+
+  const activeHighlightRange =
+    highlightRange &&
+    activeTabPath &&
+    normalizeRepoFilePath(highlightRange.path) === normalizeRepoFilePath(activeTabPath)
+      ? highlightRange
+      : null;
 
   return (
     <div className="code-workspace" aria-label="Code Workspace">
@@ -187,6 +219,7 @@ export function CodeWorkspace({
           tabs={tabs}
           activeTabPath={activeTabPath}
           repoName={rootName}
+          highlightRange={activeHighlightRange}
           onSelectTab={(path) => {
             setActiveTabPath(path);
             onSelectFile(path);
@@ -197,4 +230,3 @@ export function CodeWorkspace({
     </div>
   );
 }
-

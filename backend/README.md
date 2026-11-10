@@ -23,7 +23,7 @@ LLM_PROVIDER=fake uv run pytest
 LLM_PROVIDER=fake uv run python -m evals.runner --output-dir evals/reports
 ```
 
-`LLM_PROVIDER=fake` uses an offline test double. For a real model, copy `.env.example` to `.env`, set
+`LLM_PROVIDER=fake` uses an offline test double. For a real model, copy `.env_example` to `.env`, set
 `LLM_API_KEY`, and run with `uv run --env-file .env ...`. The code does not read `.env` by itself.
 
 The server also serves the web UI at `/` when `../frontend/dist` exists
@@ -115,6 +115,10 @@ the steps inside issue triage. Resuming a finished thread returns the saved resu
 before its checkpoint can run again. Any future node that writes to an external system should make
 its writes safe to retry.
 
+Tool approvals use the same SQLite checkpoint. To approve a pending tool action from the CLI, use
+`uv run issue-agent --resume example-issue --decision approve`. Python callers can use
+`resume_approval(thread_id, decision)` from `agent_system.orchestrator`.
+
 For Python chat callers, pass the same `thread_id` to each `run_chat_turn` and supply the full,
 append-only chat history with each new turn. If a turn is interrupted for clarification, the next
 message on that thread supplies the answer. Call `run_chat_turn(thread_id=...)` with no new message
@@ -145,3 +149,156 @@ file as reference data for issue triage.
 - CLI returns exit code `4` with a hint.
 - The API returns `503 Service Unavailable`; the server stays up.
 - Neither one fakes a successful result.
+
+## Security and human approval
+
+Every `ToolRegistry.call()` passes through `core/security/policy.py` and the LangGraph
+workflow in `core/security/hitl_gate.py`. The host binds the workspace and run ID with
+`registry.for_workspace(repo_path, run_id=run_id)` before giving the registry to an agent.
+The issue agent binds its registry from the user request and trace. Standalone calls to
+the original three repository tools still accept a host-supplied `repo_path`.
+
+| Classification | Behavior |
+|---|---|
+| `safe` | Read/list/search within the workspace; edits to at most 5 ordinary files per action; exact allowlisted shell commands |
+| `requires_approval` | Other shell commands; pip/uv dependency actions; deletion/rename; edits to more than 5 files; CI/dependency configuration; Git commit/push; unknown tools |
+| `prohibited` | Paths outside the pinned workspace, escaping symlinks/hard links, `.env`/`.env.*`/`.env_*` (except `.env_example`), private keys/certificates including `.pem`, `.ssh`, `.git/config`, or the reserved audit journal |
+
+The shell allowlist consists of `pwd`, `git status`, `git status --short`,
+`git status --porcelain`, `git diff --stat`, and `git diff --name-only`. Matching is by
+complete parsed command, never by prefix. Composition, redirection, substitution and
+extra options require review; explicit forbidden paths are denied before review.
+Patch targets are extracted from diff headers rather than trusting a supplied file count;
+glob edit targets are expanded before counting files. Registered input schemas are
+validated before policy checks, including defaults and aliases. User edits go through
+the same validation. A target that becomes risky before execution returns to approval.
+List/search filter both sensitive paths and symlink aliases before reading any contents.
+`.env_example` is an ordinary template; actual environment files and keys stay ignored.
+
+### Checkpointed tool workflow
+
+`IssueAgent.run(request, trace)` now keeps a checkpoint under `trace.run_id`. If a tool
+interrupts, it returns `IssueResult(status="needs_user", approval_requests=[...])` before
+calling the LLM. The host displays those requests and sends the human response to
+`agent.resume(run_id, decision)`. Check `approval_requests` to distinguish tool approval
+from the existing ticket-clarification flow. A completed or already-started run cannot
+be restarted under the same ID, and a run with no pending interrupt cannot be resumed.
+
+```python
+from agent_system.core.trace import TraceRecorder
+from agent_system.subagents.issue_agent import create_issue_agent
+
+# llm, registry, skill and request come from the host; keep this agent for resume.
+agent = create_issue_agent(llm, registry=registry, skill=skill)
+result = agent.run(request, TraceRecorder("host-generated-run-id"))
+if result.approval_requests:
+    approval = result.approval_requests[0]
+    # Invoke only after the user has actually approved this request.
+    result = agent.resume(result.run_id, {
+        "decision": "approve", "request_id": approval["request_id"],
+    })
+```
+
+Trace snapshots are JSON data saved at node boundaries. Inject the same checkpointer
+when reconstructing an `IssueAgent` to resume its saved run. These are backend Python
+APIs; HTTP/UI approval controls are a separate integration from the existing read-only
+triage endpoints.
+
+The existing triage tools are read-only. To integrate another tool, register its callable
+and its trusted `action_type` (`shell`, `write_file`, `edit_files`, `apply_patch`,
+`delete_file`, `rename_file`, `dependency_change`, `git_commit`, or `git_push`). Unknown
+types require approval. Only host code may declare a custom tool `read_only`; this is
+not an input parameter that the model can set.
+
+```python
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+from agent_system.subagents.issue_agent.tools.registry import ToolRegistry
+
+# workspace_root, run_id and rename_file are supplied by the host application.
+registry = ToolRegistry(workspace_root, run_id=run_id)
+registry.register("rename_file", rename_file)
+graph = registry.build_tool_graph("rename_file", checkpointer=InMemorySaver())
+config = {"configurable": {"thread_id": run_id}}
+action = registry.action("rename_file", {"source": "old.py", "destination": "new.py"})
+paused = graph.invoke({"action": action.model_dump(mode="json"), "run_id": run_id}, config)
+request = paused["__interrupt__"][0].value  # JSON-serializable ApprovalRequest
+
+# Send only a genuine human decision to this resume boundary.
+done = graph.invoke(Command(resume={
+    "decision": "approve", "request_id": request["request_id"],
+}), config)
+```
+
+Use the same graph/checkpointer and `thread_id` when resuming. The decision protocol is:
+
+- `{"decision": "approve"}` executes the reviewed action.
+- `{"decision": "reject"}` skips the action and returns `safe_alternative="continue_read_only"`.
+  All subsequent mutations/unknown commands in the same `run_id` are suppressed, including
+  equivalent commands wrapped in another shell. Safe reads remain available. The journal
+  preserves this restriction across registry recreation. A fresh user task uses a new run ID;
+  an agent must never create one to evade a rejection.
+- `{"decision": "edit", "payload": {"input": {...}, "kwargs": {}}}` replaces the complete
+  tool payload. For shell tools edit `input.command`; for patch tools edit `input.diff`.
+  The registered tool identity and action type cannot be changed. Edited paths and paths
+  on resume are checked again; approval cannot override the hard denylist.
+
+Include `request_id` to correlate the reply; a mismatched ID or malformed decision fails
+closed. `prepare`, `approval`, and `execute` are separate graph nodes. A completed tool
+call in a parent node is also retained by subgraph checkpointing when a later call pauses.
+Graph control-flow exceptions propagate through the registry, trace and context skill.
+A risky standalone call without a resumable parent raises `ApprovalRequired`; use the
+checkpointed workflow above to handle it. The approval boundary belongs to trusted host
+code, not to generated model text.
+
+`InMemorySaver` is suitable for demos and tests in one process. For restart recovery,
+provide a persistent LangGraph checkpointer. Arbitrary shell/Python execution still
+requires an executor sandbox: this policy inspects declared commands and paths, not all
+possible effects of dynamically generated programs. Executors must respect the pinned
+root and use idempotency for recovery from crashes after external side effects.
+See the [LangGraph interrupt contract](https://docs.langchain.com/oss/python/langgraph/interrupts)
+for checkpoint/replay behavior.
+
+### Audit and verification
+
+`audit_log.jsonl` is created in the backend process's working directory by default.
+`AuditLogger(path)` lets the host select a private location. Every event includes
+`timestamp` (UTC), `run_id`, `action_type`, `payload`, `user_decision`,
+`user_modifications`, and `executed_status`; `event_id`, `previous_hash`, and `hash`
+provide replay deduplication and integrity checks. Events record pending requests,
+decisions, execution start, completion/failure, hard denies and suppressed retries.
+
+The logger uses append mode, process/thread locking, flush/fsync, and secret redaction;
+it never updates earlier records. If logging or integrity verification fails, the action
+does not start. The local hash chain detects inconsistent edits, not an administrator
+replacing an entire journal; production retention requires protected external storage.
+The runtime journal is ignored by Git and hidden from repository tools.
+
+Run the offline demo for each decision (only temporary files are renamed):
+
+```bash
+uv run --frozen python examples/demo_security.py --decision approve
+uv run --frozen python examples/demo_security.py --decision reject
+uv run --frozen python examples/demo_security.py --decision edit
+LLM_PROVIDER=fake uv run --frozen pytest tests/unit/test_security_policy.py tests/unit/test_hitl_gate.py tests/unit/test_audit_logger.py
+```
+
+The risky evaluation matrix in `test_security_policy.py` is also run through actual
+LangGraph interrupts in `test_hitl_gate.py`. Regression tests cover forbidden access,
+symlinks, edited payloads, invalid replies, rejection persistence, state preservation,
+tool errors, journal tampering and concurrent appends.
+
+### Task acceptance mapping
+
+| Task requirement | Implementation and verification |
+|---|---|
+| All risky evaluation actions interrupt before running | `policy.py` plus the shared `RISKY_ACTIONS` matrix, executed through real checkpointed graphs in `test_hitl_gate.py` |
+| Prohibited file access errors without prompting | Shared path checks used by all repository tools; tests cover reads/writes, shell paths, schema defaults, edits, globs, symlinks and hard links |
+| Reject without bypass/retry | Persistent read-only latch in the audit journal; repeated, wrapped and alternative mutation attempts are suppressed |
+| Approve without resetting workflow | Separate approval/execution nodes; tests cover `IssueAgent.run/resume`, parent node state, completed tools, instance recreation and sequential approvals |
+| Apply the user's edited command/diff | Validated replacement payload is checked again and passed to the original registered executor; edits cannot change tool identity or override deny rules |
+| Record all approval events and decisions | Append-only `audit_log.jsonl` with all seven required fields, replay deduplication, redaction, locking and hash-chain verification |
+
+The module-level immutability guarantee is append-only logging with integrity detection.
+OS-level WORM retention and sandboxing arbitrary executable programs are deployment
+boundaries, not properties that a local Python classifier or JSONL file can guarantee.

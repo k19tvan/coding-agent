@@ -5,12 +5,20 @@ import subprocess
 import sys
 from pathlib import Path
 from textwrap import dedent
+from unittest.mock import Mock
 
+import pytest
+
+from agent_system.core.contracts import GatherContextOutput, IssueRequest
+from agent_system.core.security.audit_logger import AuditLogger
+from agent_system.interfaces.adapter import InvalidInputError, call_resume_run
 from agent_system.interfaces.cli import run_cli
+from agent_system.orchestrator import graph as orchestrator_graph
 from agent_system.orchestrator.checkpointer import open_checkpointer, thread_config
 from agent_system.orchestrator.graph import build_orchestrator
 from agent_system.orchestrator.offline import OfflineAssistantLLM
-from agent_system.orchestrator.process import ChatTurn, run_chat_turn
+from agent_system.orchestrator.process import ChatTurn, process_issue, run_chat_turn
+from agent_system.subagents.issue_agent.tools.registry import ToolRegistry
 
 
 def test_chat_checkpoints_every_node_and_isolates_threads(tmp_path):
@@ -118,3 +126,43 @@ def test_cli_resumes_saved_issue(tmp_path, monkeypatch, capsys):
 
     assert run_cli(["--resume", "cli-issue", "--json"]) == 0
     assert capsys.readouterr().out == first
+
+
+def test_tool_approval_resumes_from_orchestrator_sqlite_checkpoint(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_CHECKPOINT_DB", str(tmp_path / "checkpoints.db"))
+    registry = ToolRegistry(audit_logger=AuditLogger(tmp_path / "audit.jsonl"))
+    execute = Mock(return_value={"success": True})
+    registry.register("shell", execute)
+
+    def gather_with_approval(skill_input, traced_registry):
+        traced_registry.call("shell", {"command": "echo demo"})
+        return GatherContextOutput(summary="Repository checked")
+
+    create_agent = orchestrator_graph.create_issue_agent
+
+    def create_test_agent(llm, _registry, **kwargs):
+        return create_agent(llm, registry, skill=gather_with_approval, **kwargs)
+
+    monkeypatch.setattr(orchestrator_graph, "create_issue_agent", create_test_agent)
+    paused = process_issue(
+        IssueRequest(title="Add export", description="Implement a JSON export command", repo_path=str(tmp_path)),
+        thread_id="approval-thread", llm=OfflineAssistantLLM(),
+    )
+    assert paused.status == "needs_user"
+    assert len(paused.approval_requests) == 1
+    execute.assert_not_called()
+    assert process_issue(thread_id="approval-thread") == paused
+
+    with pytest.raises(InvalidInputError, match="does not match"):
+        call_resume_run(
+            paused.run_id, {"decision": "approve", "request_id": "wrong"}, thread_id="approval-thread",
+        )
+    execute.assert_not_called()
+    result, _ = call_resume_run(
+        paused.run_id,
+        {"decision": "approve", "request_id": paused.approval_requests[0]["request_id"]},
+        thread_id="approval-thread",
+    )
+    assert result["status"] == "completed"
+    assert process_issue(thread_id="approval-thread").status == "completed"
+    execute.assert_called_once_with({"command": "echo demo"})

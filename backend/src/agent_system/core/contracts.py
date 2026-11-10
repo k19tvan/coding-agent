@@ -78,6 +78,9 @@ class IssueResult(BaseModel):
     trace: list[dict[str, Any]] = Field(
         default_factory=list, description="Log of execution steps"
     )
+    approval_requests: list[dict[str, Any]] = Field(
+        default_factory=list, description="Pending tool approvals; resume the same IssueAgent run"
+    )
 
 
 class ToolInput(BaseModel):

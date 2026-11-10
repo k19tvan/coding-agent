@@ -150,7 +150,7 @@ def _run_issue(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) 
     if state.get("repo_conventions"):
         supplemental_context["Repository conventions"] = state["repo_conventions"]
     reference = json.dumps(supplemental_context, ensure_ascii=False) if supplemental_context else ""
-    result = create_issue_agent(context.llm, context.registry).run(
+    result = create_issue_agent(context.llm, context.registry, inherit_checkpointer=True).run(
         request, trace, supplemental_context=reference,
     )
     return {"request": request, "result": result, "reply": _issue_reply(result), "trace_steps": list(trace.steps)}
@@ -184,7 +184,9 @@ def _triage_without_repo(
     user is asked for the repository path.
     """
     request = IssueRequest(title=_title_from(state["user_text"]), description=state["user_text"])
-    result = create_issue_agent(context.llm, context.registry, skill=_no_repo_context).run(request, trace)
+    result = create_issue_agent(
+        context.llm, context.registry, skill=_no_repo_context, inherit_checkpointer=True
+    ).run(request, trace)
     triaged = result.ticket.route if result.ticket else None
     trace.add("missing_repo_path", triaged=triaged)
     if triaged != "reject":
