@@ -19,6 +19,8 @@ Rules:
 
 from __future__ import annotations
 
+from langgraph.errors import GraphBubbleUp
+
 import logging
 import operator
 import time
@@ -53,6 +55,7 @@ from agent_system.subagents.issue_agent.ticket_rules import (
     wrapped_ticket_hint,
 )
 from agent_system.subagents.issue_agent.tracing import TracingRegistry
+from agent_system.subagents.issue_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +168,10 @@ class IssueAgent:
 
     def _gather_context(self, state: TriageState) -> dict[str, Any]:
         request, trace = state["request"], state["trace"]
-        traced_registry = TracingRegistry(self.registry, trace)
+        registry = self.registry
+        if isinstance(registry, ToolRegistry):
+            registry = registry.for_workspace(request.repo_path, run_id=trace.run_id)
+        traced_registry = TracingRegistry(registry, trace)
         skill_input = GatherContextInput(
             title=request.title,
             description=request.description,
@@ -180,6 +186,8 @@ class IssueAgent:
         context_error: str | None = None
         try:
             context = self.skill(skill_input, traced_registry)
+        except GraphBubbleUp:
+            raise
         except Exception as exc:
             context_error = f"{type(exc).__name__}: {exc}"
             logger.exception("gather_context failed (run=%s)", trace.run_id)

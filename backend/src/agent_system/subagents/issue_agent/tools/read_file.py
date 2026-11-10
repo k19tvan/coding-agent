@@ -12,55 +12,18 @@ import logging
 from pathlib import Path
 
 from agent_system.core.contracts import ReadFileInput, ReadFileOutput
+from agent_system.core.security.policy import SecurityPolicy, denied_path_reason
 
 logger = logging.getLogger(__name__)
-
-_DENIED_FILENAMES: frozenset[str] = frozenset({
-    ".env",
-    ".env.local",
-    ".env.production",
-    ".env.staging",
-    ".env.development",
-    ".gitconfig",
-    ".gitcredentials",
-})
-
-_DENIED_EXTENSIONS: frozenset[str] = frozenset({
-    ".pem",
-    ".key",
-    ".p12",
-    ".pfx",
-    ".cer",
-    ".crt",
-})
-
-# Matched as substrings of the resolved path
-_DENIED_PATH_PATTERNS: list[str] = [
-    ".ssh",
-    ".git/config",
-    ".git/COMMIT_EDITMSG",
-]
 
 _ENCODINGS_TO_TRY: list[str] = ["utf-8", "utf-8-sig", "latin-1", "cp1252"]
 
 
 def _is_denied(resolved_path: Path) -> tuple[bool, str]:
     """Return (True, reason) if the file is on the denylist, otherwise (False, "")."""
-    name = resolved_path.name
-    suffix = resolved_path.suffix.lower()
-    path_str = str(resolved_path).replace("\\", "/")
+    reason = denied_path_reason(resolved_path)
+    return bool(reason), reason or ""
 
-    if name in _DENIED_FILENAMES:
-        return True, f"File '{name}' is on the security denylist."
-
-    if suffix in _DENIED_EXTENSIONS:
-        return True, f"Extension '{suffix}' is on the security denylist."
-
-    for pattern in _DENIED_PATH_PATTERNS:
-        if pattern in path_str:
-            return True, f"Path contains a forbidden pattern: '{pattern}'."
-
-    return False, ""
 
 
 def _resolve_and_check(repo_root: Path, target: Path) -> Path | None:
@@ -83,6 +46,10 @@ def read_file(tool_input: ReadFileInput) -> ReadFileOutput:
             success=False,
             error=f"repo_path does not exist: {tool_input.repo_path}",
         )
+
+    policy = SecurityPolicy(repo_root)
+    if reason := policy.check_path(tool_input.file_path):
+        return ReadFileOutput(success=False, error=reason)
 
     file_path = repo_root / tool_input.file_path
 

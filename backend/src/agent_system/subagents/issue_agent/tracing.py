@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from langgraph.errors import GraphBubbleUp
+
 import time
 from typing import Any
 
@@ -28,6 +30,8 @@ class TracingRegistry:
         started = time.perf_counter()
         try:
             result = self._inner.call(name, tool_input, **kwargs)
+        except GraphBubbleUp:
+            raise
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             self._trace.add("tool_error", tool=name, error=error, duration_ms=ms_since(started))

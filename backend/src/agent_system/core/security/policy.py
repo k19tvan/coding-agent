@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import shlex
+import os
 from enum import StrEnum
 from pathlib import Path, PureWindowsPath
 from typing import Any, Iterable
@@ -41,6 +42,7 @@ _PATH_KEYS = frozenset({
     "path", "file_path", "paths", "files", "affected_files", "source", "destination",
     "source_path", "destination_path", "old_path", "new_path", "target", "target_path",
     "subdirectory", "directory", "cwd", "repo_path", "workspace_root",
+    "file_paths", "filename", "src", "dst",
 })
 _READ_ONLY_COMMANDS = frozenset({
     ("pwd",), ("git", "status"), ("git", "status", "--short"),
@@ -130,7 +132,24 @@ class SecurityPolicy:
             return "Path traversal outside the workspace is prohibited."
         try:
             target = Path(normalized).expanduser()
-            resolved = (self.workspace_root / target).resolve()
+            candidate = self.workspace_root / target
+            # Inspect symlink destinations before resolve() collapses the chain;
+            # alias -> .env -> ordinary.txt must still be a hard deny.
+            pending = [candidate]
+            visited: set[Path] = set()
+            while pending:
+                current = pending.pop()
+                for component in (current, *current.parents):
+                    if component in visited or not component.is_symlink():
+                        continue
+                    visited.add(component)
+                    destination = component.parent / os.readlink(component)
+                    if reason := denied_path_reason(destination):
+                        return reason
+                    if len(visited) > 40:
+                        return "Symlink resolution limit exceeded."
+                    pending.append(destination)
+            resolved = candidate.resolve()
             resolved.relative_to(self.workspace_root)
         except (ValueError, OSError, RuntimeError):
             return "Path traversal or symlink escape outside the workspace is prohibited."
@@ -165,7 +184,9 @@ class SecurityPolicy:
         for token in tokens:
             if token.startswith("-"):
                 token = token.partition("=")[2]
-            if token and not any(c in token for c in "$`;"):
+            if token and not any(c in token for c in "$`;\n"):
+                if denied_path_reason(token) or "/" in token or "\\" in token or token.startswith("~"):
+                    yield token
                 candidate = self.workspace_root / token
                 if candidate.is_symlink():
                     yield token
@@ -173,8 +194,16 @@ class SecurityPolicy:
     def classify(self, action: Action) -> PolicyDecision:
         action = Action.model_validate(action)
         fields = list(_fields(action.payload))
+        for key, value in fields:
+            if key in {"repo_path", "workspace_root"} and isinstance(value, str):
+                try:
+                    if Path(value).expanduser().resolve() != self.workspace_root:
+                        return PolicyDecision(risk=RiskLevel.PROHIBITED, reason="Tool input cannot override the trusted workspace root.")
+                except (OSError, ValueError, RuntimeError):
+                    return PolicyDecision(risk=RiskLevel.PROHIBITED, reason="Invalid workspace root.")
         paths = self.paths(action)
-        commands = [str(v) for k, v in fields if k in {"command", "cmd"}]
+        commands = [shlex.join(v) if isinstance(v, list) and all(isinstance(s, str) for s in v) else str(v)
+                    for k, v in fields if k in {"command", "cmd", "argv"}]
         for command in commands:
             paths.update(self._command_paths(command))
         for path in sorted(paths):
@@ -229,5 +258,5 @@ class SecurityPolicy:
     def is_read_only(self, action: Action) -> bool:
         return self.classify(action).risk == RiskLevel.SAFE and (
             action.action_type in READ_ACTIONS
-            or any(k in {"command", "cmd"} for k, _ in _fields(action.payload))
+            or any(k in {"command", "cmd", "argv"} for k, _ in _fields(action.payload))
         )

@@ -7,9 +7,17 @@ of importing each one directly.
 from __future__ import annotations
 
 import logging
+import json
+from pathlib import Path
 from typing import Any, Callable
+from uuid import uuid4
+
+from pydantic import BaseModel
 
 from agent_system.core.contracts import ToolInput, ToolOutput
+from agent_system.core.security.audit_logger import AuditLogger
+from agent_system.core.security.hitl_gate import ApprovalRequired, HITLGate
+from agent_system.core.security.policy import Action, SecurityPolicy
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +35,21 @@ class ToolRegistry:
         result = registry.call("list_files", ListFilesInput(...))
     """
 
-    def __init__(self) -> None:
+    def __init__(self, workspace_root: str | Path | None = None, *,
+                 run_id: str | None = None, audit_logger: AuditLogger | None = None) -> None:
         self._tools: dict[str, dict[str, Any]] = {}
+        self.workspace_root = Path(workspace_root).resolve() if workspace_root is not None else None
+        self.run_id = run_id or str(uuid4())
+        self.audit_logger = audit_logger if audit_logger is not None else AuditLogger()
+
+    def for_workspace(self, workspace_root: str | Path, *, run_id: str) -> ToolRegistry:
+        """Bind the host-selected root/run once, before accepting model tool input."""
+        root = Path(workspace_root).resolve()
+        if self.workspace_root is not None and root != self.workspace_root:
+            raise ValueError("A bound registry cannot be moved to another workspace")
+        registry = ToolRegistry(root, run_id=run_id, audit_logger=self.audit_logger)
+        registry._tools = {name: dict(entry) for name, entry in self._tools.items()}
+        return registry
 
     def register(
         self,
@@ -37,6 +58,8 @@ class ToolRegistry:
         description: str = "",
         input_schema: type[ToolInput] | None = None,
         output_schema: type[ToolOutput] | None = None,
+        *,
+        action_type: str | None = None,
     ) -> None:
         """Register a tool under a unique name; re-registering a name overwrites it."""
         if name in self._tools:
@@ -46,34 +69,78 @@ class ToolRegistry:
             "description": description,
             "input_schema": input_schema,
             "output_schema": output_schema,
+            "action_type": action_type or name,
         }
         logger.debug("Registered tool: %s", name)
 
     def call(self, name: str, tool_input: Any, **kwargs: Any) -> Any:
-        """
-        Call a registered tool by name; extra kwargs are passed to the tool function.
+        """Intercept every call. Unknown actions require approval, never auto-run.
 
-        Raises:
-            KeyError: If the tool is not registered.
-            Exception: Any error raised by the tool function is logged and re-raised.
+        Standalone repository calls retain the original host-supplied repo_path
+        API. Agent workflows must use for_workspace() to pin this trust boundary.
+        Risky standalone calls raise ApprovalRequired without executing anything;
+        use build_tool_graph(checkpointer=...) for an interactive workflow.
         """
+        action = self.action(name, tool_input, **kwargs)
+        root = self.workspace_root
+        if root is None:
+            data = action.payload["input"]
+            root = Path(data.get("repo_path", Path.cwd())) if isinstance(data, dict) else Path.cwd()
+        graph = self._tool_graph(name, SecurityPolicy(root), input_type=type(tool_input))
+        state = graph.invoke({"action": action.model_dump(mode="json"), "run_id": self.run_id})
+        if state.get("__interrupt__"):
+            raise ApprovalRequired(state["__interrupt__"][0].value)
+        result = state["result"]
+        if state.get("approved_action") is None:
+            output_schema = self._tools[name]["output_schema"] or ToolOutput
+            return output_schema.model_validate(result)
+        return result
+
+    def action(self, name: str, tool_input: Any, **kwargs: Any) -> Action:
+        """Construct the JSON action envelope used by build_tool_graph()."""
         if name not in self._tools:
             available = list(self._tools.keys())
             raise KeyError(
                 f"Tool '{name}' does not exist. Available tools: {available}"
             )
 
-        tool_entry = self._tools[name]
-        fn = tool_entry["fn"]
+        value = tool_input.model_dump(mode="json") if isinstance(tool_input, BaseModel) else tool_input
+        # Snapshot JSON input; caller-owned dictionaries cannot change after review.
+        payload = json.loads(json.dumps({"input": value, "kwargs": kwargs}, allow_nan=False))
+        return Action(action_type=self._tools[name]["action_type"], tool_name=name, payload=payload)
 
-        logger.debug("Calling tool '%s' with input: %s", name, tool_input)
-        try:
-            result = fn(tool_input, **kwargs)
-            logger.debug("Tool '%s' returned: %s", name, result)
-            return result
-        except Exception as exc:
-            logger.error("Tool '%s' failed: %s", name, exc, exc_info=True)
-            raise
+    def build_tool_graph(self, name: str, *, checkpointer=None):
+        """Checkpointable graph accepting {action: registry.action(...), run_id}.
+
+        The host must bind a root. Tool identity/risk metadata comes from the
+        registration, so incoming action_type/tool_name cannot downgrade risk.
+        """
+        if self.workspace_root is None:
+            raise ValueError("Bind a workspace_root before building a tool graph")
+        return self._tool_graph(name, SecurityPolicy(self.workspace_root), checkpointer=checkpointer)
+
+    def _tool_graph(self, name: str, policy: SecurityPolicy, *, checkpointer=None,
+                    input_type: type | None = None):
+        entry = self._tools[name]
+
+        def prepare(action: Action) -> Action:
+            return Action(action_type=entry["action_type"], tool_name=name, payload=action.payload)
+
+        def execute(action: Action) -> Any:
+            if set(action.payload) != {"input", "kwargs"} or not isinstance(action.payload["kwargs"], dict):
+                raise ValueError("Tool payload must contain input and kwargs")
+            value = action.payload["input"]
+            schema = entry["input_schema"]
+            if schema is None and input_type is not None and issubclass(input_type, BaseModel):
+                schema = input_type
+            if schema is not None:
+                value = schema.model_validate(value)
+            logger.debug("Executing policy-checked tool '%s'", name)
+            return entry["fn"](value, **action.payload["kwargs"])
+
+        return HITLGate(policy, self.audit_logger).build_graph(
+            execute, checkpointer=checkpointer, prepare_action=prepare,
+        )
 
     def list_tools(self) -> list[dict[str, Any]]:
         """Return all registered tools as dicts with keys: name, description, input_schema, output_schema."""

@@ -95,6 +95,13 @@ def test_symlink_targets_and_lexical_names_are_both_checked(tmp_path):
     assert policy.classify(Action(action_type="shell", payload={"command": "cat alias.txt"})).risk == RiskLevel.PROHIBITED
 
 
+def test_intermediate_sensitive_symlink_cannot_hide_behind_public_target(tmp_path):
+    (tmp_path / "ordinary.txt").write_text("public")
+    (tmp_path / ".env").symlink_to(tmp_path / "ordinary.txt")
+    (tmp_path / "alias.txt").symlink_to(tmp_path / ".env")
+    assert SecurityPolicy(tmp_path).check_path("alias.txt")
+
+
 def test_patch_targets_and_counts_are_derived_from_diff(tmp_path):
     policy = SecurityPolicy(tmp_path)
     patch = "\n".join(f"--- a/f{i}.py\n+++ b/f{i}.py\n@@ -1 +1 @@\n-old\n+new" for i in range(6))
@@ -113,3 +120,51 @@ def test_root_override_and_nested_paths_are_denied(tmp_path):
     policy = SecurityPolicy(tmp_path)
     for payload in [{"repo_path": str(tmp_path.parent)}, {"edits": [{"path": ".env"}]}, {"files": {".env": "content"}}]:
         assert policy.classify(Action(action_type="write_file", payload=payload)).risk == RiskLevel.PROHIBITED
+
+
+@pytest.mark.parametrize("payload", [
+    {"command": "cat .en'v'"}, {"argv": ["cat", ".env"]},
+    {"command": ["cat", "../outside"]}, {"kwargs": {"file_path": ".env"}},
+])
+def test_reconstructed_shell_words_and_nested_arguments_are_checked(tmp_path, payload):
+    assert SecurityPolicy(tmp_path).classify(Action(action_type="shell", payload=payload)).risk == RiskLevel.PROHIBITED
+
+
+def test_read_list_search_and_registry_share_denylist(tmp_path):
+    from agent_system.core.contracts import ListFilesInput, ReadFileInput, SearchCodeInput
+    from agent_system.core.security.audit_logger import AuditLogger
+    from agent_system.subagents.issue_agent.tools.list_files import list_files
+    from agent_system.subagents.issue_agent.tools.read_file import read_file
+    from agent_system.subagents.issue_agent.tools.search_code import search_code
+    from agent_system.subagents.issue_agent.tools.registry import _build_default_registry
+
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "public.py").write_text("PUBLIC_FIXTURE_ONLY")
+    protected = [".env", ".env.custom", "private.pem", ".ssh/id_rsa", ".git/config", "audit_log.jsonl"]
+    for relative in protected:
+        path = root / relative
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("SECURITY_FIXTURE_ONLY")
+    (root / "innocent.txt").symlink_to(root / ".env")
+    protected.append("innocent.txt")
+    registry = _build_default_registry().for_workspace(root, run_id="tool-security")
+    registry.audit_logger = AuditLogger(tmp_path / "audit_log.jsonl")
+    for name in protected:
+        args = ReadFileInput(repo_path=str(root), file_path=name)
+        assert not read_file(args).success
+        assert not registry.call("read_file", args).success
+    for call in [lambda name, args: {"list_files": list_files, "search_code": search_code}[name](args), registry.call]:
+        listing = call("list_files", ListFilesInput(repo_path=str(root)))
+        assert listing.success
+        assert listing.files == ["public.py"]
+        search = call("search_code", SearchCodeInput(repo_path=str(root), query="SECURITY_FIXTURE_ONLY"))
+        assert search.success and search.total_matches == 0
+        assert call("search_code", SearchCodeInput(repo_path=str(root), query="PUBLIC_FIXTURE_ONLY")).total_matches == 1
+    assert not list_files(ListFilesInput(repo_path=str(root), subdirectory=".ssh")).success
+
+
+def test_repository_input_cannot_change_bound_root_using_relative_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path.parent)
+    policy = SecurityPolicy(tmp_path)
+    assert policy.classify(Action(action_type="read_file", payload={"repo_path": "some-other-repo", "file_path": "file.txt"})).risk == RiskLevel.PROHIBITED
