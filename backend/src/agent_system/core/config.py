@@ -6,32 +6,6 @@ import os
 from pathlib import Path
 
 
-def _load_env_file() -> None:
-    """Load key-value pairs from .env if present, without overwriting existing environment variables."""
-    search_paths = (
-        Path.cwd() / ".env",
-        Path(__file__).parent.parent.parent.parent / ".env",
-    )
-    for env_path in search_paths:
-        if env_path.is_file():
-            try:
-                for line in env_path.read_text(encoding="utf-8").splitlines():
-                    clean = line.strip()
-                    if not clean or clean.startswith("#") or "=" not in clean:
-                        continue
-                    key, _, val = clean.partition("=")
-                    k = key.strip()
-                    v = val.strip().strip("'\"")
-                    if k and k not in os.environ:
-                        os.environ[k] = v
-            except OSError:
-                pass
-            break
-
-
-_load_env_file()
-
-
 class Config:
     """Settings read from environment variables."""
 

@@ -116,7 +116,6 @@ class OpenAICompatibleClient:
         base_url: str = DEFAULT_OPENAI_BASE_URL,
         timeout: float = 60.0,
         temperature: float = 0.0,
-        max_tokens: int | None = None,
     ) -> None:
         base_url = (base_url or DEFAULT_OPENAI_BASE_URL).rstrip("/")
         if not api_key and base_url == DEFAULT_OPENAI_BASE_URL:
@@ -130,31 +129,16 @@ class OpenAICompatibleClient:
         self._timeout = timeout
         self._temperature = temperature
 
-        env_max_tokens = os.getenv("LLM_MAX_TOKENS")
-        if max_tokens is not None:
-            self._max_tokens = max_tokens
-        elif env_max_tokens and env_max_tokens.isdigit():
-            self._max_tokens = int(env_max_tokens)
-        elif "openrouter.ai" in self._base_url:
-            self._max_tokens = 4096
-        else:
-            self._max_tokens = None
-
     def complete(
         self,
         messages: Sequence[LLMMessage],
         response_schema: dict[str, Any] | None = None,
-        max_tokens: int | None = None,
     ) -> LLMResponse:
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "temperature": self._temperature,
         }
-        tokens = max_tokens if max_tokens is not None else self._max_tokens
-        if tokens is not None:
-            payload["max_tokens"] = tokens
-
         if response_schema is not None:
             # json_object is more widely supported than strict json_schema; the schema is already in the prompt.
             payload["response_format"] = {"type": "json_object"}
