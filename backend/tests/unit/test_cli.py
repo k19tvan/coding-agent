@@ -1,14 +1,17 @@
 """Unit tests for the demo CLI.
 
 Covers argument parsing, input validation (exit code 1), a single processor call per request,
-human-readable and JSON output, the trace flag, exit codes (0, 1, 2, 3, 4, 130) and sample loading.
+human-readable and JSON output, the trace flag, exit codes (0, 1, 2, 3, 4, 130), sample loading,
+Phase-2 RAG codebase Q&A (--query), and HITL approval decisions (interactive [A]pprove / [R]eject / [E]dit).
 """
 
 import json
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from agent_system.core.contracts import IssueRequest, IssueResult, IssueTicket
 from agent_system.interfaces.adapter import BackendExecutionError, BackendMissingError, call_agent
 from agent_system.interfaces.cli import (
     EXIT_BACKEND_MISSING,
@@ -19,7 +22,6 @@ from agent_system.interfaces.cli import (
     EXIT_SUCCESS,
     run_cli,
 )
-from agent_system.core.contracts import IssueRequest, IssueResult, IssueTicket
 
 
 def make_sample_ticket(**kwargs) -> IssueTicket:
@@ -253,7 +255,7 @@ class TestAppBackendHandling:
 
     def test_resolve_processor_raises_backend_missing_when_unimportable(self, monkeypatch):
         from agent_system.interfaces.adapter import resolve_processor
-        import sys
+
         # Keep the test independent of the real orchestrator being importable
         monkeypatch.setitem(sys.modules, "agent_system.orchestrator", None)
         with pytest.raises(BackendMissingError):
@@ -345,3 +347,136 @@ class TestAppInteractiveMode:
         )
 
         assert code == EXIT_INTERRUPT
+
+
+class TestCLIRagQuery:
+    def test_query_human_output_formats_citations(self, capsys):
+        def fake_rag(query: str, repo_path: str | None = None, top_k: int = 5):
+            return {
+                "answer": "divide() checks for b == 0 in calculator.py:L22-L26.",
+                "citations": [{"file_path": "calculator.py", "start_line": 22, "end_line": 26}],
+                "trace": [{"step": "retrieve", "chunks": 2}],
+            }
+
+        code = run_cli(
+            ["--query", "How does divide handle zero?", "-r", "tests/fixtures/sample_repo"],
+            rag_fn=fake_rag,
+        )
+        assert code == EXIT_SUCCESS
+        out = capsys.readouterr().out
+        assert "divide() checks for b == 0" in out
+        assert "Citations:" in out
+        assert "calculator.py:L22-L26" in out
+
+    def test_query_json_output_and_missing_backend_returns_4(self, monkeypatch, capsys):
+        def fake_rag(query: str, repo_path: str | None = None, top_k: int = 5):
+            return {
+                "answer": "Grounded answer",
+                "citations": [{"file_path": "calculator.py", "start_line": 7, "end_line": 9}],
+            }
+
+        code = run_cli(
+            ["-q", "What does add do?", "-r", "tests/fixtures/sample_repo", "--json"],
+            rag_fn=fake_rag,
+        )
+        assert code == EXIT_SUCCESS
+        data = json.loads(capsys.readouterr().out)
+        assert data["grounded"] is True
+        assert data["citations"][0]["file_path"] == "calculator.py"
+        assert data["citations"][0]["start_line"] == 7
+        assert data["citations"][0]["end_line"] == 9
+
+        # Missing backend -> EXIT_BACKEND_MISSING (4)
+        monkeypatch.setitem(sys.modules, "agent_system.subagents.rag_agent", None)
+        code_missing = run_cli(
+            ["--query", "Where is Calculator?", "-r", "tests/fixtures/sample_repo"]
+        )
+        assert code_missing == EXIT_BACKEND_MISSING
+
+
+class TestCLIHitlApprovals:
+    def _paused_processor(self, req: IssueRequest) -> IssueResult:
+        return make_sample_result(
+            status="needs_user",
+            run_id="run-cli-hitl-1",
+            message="Action 'write_file' requires approval.",
+            approval_requests=[
+                {
+                    "approval_id": "req-cli-1",
+                    "request_id": "req-cli-1",
+                    "run_id": "run-cli-hitl-1",
+                    "tool_name": "write_file",
+                    "action_type": "tool_execution",
+                    "risk_level": "high",
+                    "reason": "Confirm writing calculator.py",
+                    "payload": {
+                        "input": {"file_path": "calculator.py", "content": "# original\n"},
+                        "kwargs": {"repo_path": req.repo_path},
+                    },
+                }
+            ],
+        )
+
+    def test_interactive_approve_and_reject(self, monkeypatch, capsys):
+        recorded: list[tuple[str, dict]] = []
+
+        def fake_resumer(run_id: str, decision: dict):
+            recorded.append((run_id, decision))
+            return make_sample_result(status="completed", run_id=run_id, message="Approved and executed")
+
+        # 1. Interactive [A]pprove
+        monkeypatch.setattr("builtins.input", lambda _: "A")
+        code_a = run_cli(
+            ["-t", "Fix bug", "-d", "Fix divide", "-r", "tests/fixtures/sample_repo", "-i"],
+            processor=self._paused_processor,
+            resumer=fake_resumer,
+        )
+        assert code_a == EXIT_SUCCESS
+        assert recorded[-1][0] == "run-cli-hitl-1"
+        assert recorded[-1][1] == {"decision": "approve", "request_id": "req-cli-1"}
+        out_a = capsys.readouterr().out
+        assert "[APPROVAL REQUIRED]" in out_a
+
+        # 2. Interactive [R]eject
+        monkeypatch.setattr("builtins.input", lambda _: "r")
+        code_r = run_cli(
+            ["-t", "Fix bug", "-d", "Fix divide", "-r", "tests/fixtures/sample_repo", "-i"],
+            processor=self._paused_processor,
+            resumer=fake_resumer,
+        )
+        assert code_r == EXIT_SUCCESS
+        assert recorded[-1][1] == {"decision": "reject", "request_id": "req-cli-1"}
+
+    def test_interactive_edit_valid_and_invalid_json(self, monkeypatch, capsys):
+        recorded: list[tuple[str, dict]] = []
+
+        def fake_resumer(run_id: str, decision: dict):
+            recorded.append((run_id, decision))
+            return make_sample_result(status="completed", run_id=run_id, message="Edited and executed")
+
+        # 1. Valid JSON edit payload
+        answers = iter(["e", '{"file_path": "calculator.py", "content": "# updated\\n"}'])
+        monkeypatch.setattr("builtins.input", lambda _: next(answers))
+
+        code_edit = run_cli(
+            ["-t", "Fix bug", "-d", "Fix divide", "-r", "tests/fixtures/sample_repo", "-i"],
+            processor=self._paused_processor,
+            resumer=fake_resumer,
+        )
+        assert code_edit == EXIT_SUCCESS
+        assert recorded[-1][1]["decision"] == "edit"
+        assert recorded[-1][1]["payload"] == {
+            "input": {"file_path": "calculator.py", "content": "# updated\n"},
+            "kwargs": {"repo_path": "tests/fixtures/sample_repo"},
+        }
+
+        # 2. Invalid JSON edit payload -> EXIT_INPUT_ERROR (1)
+        bad_answers = iter(["e", "{not-valid-json}"])
+        monkeypatch.setattr("builtins.input", lambda _: next(bad_answers))
+        code_bad = run_cli(
+            ["-t", "Fix bug", "-d", "Fix divide", "-r", "tests/fixtures/sample_repo", "-i"],
+            processor=self._paused_processor,
+            resumer=fake_resumer,
+        )
+        assert code_bad == EXIT_INPUT_ERROR
+        assert "not valid JSON" in capsys.readouterr().err
