@@ -1,8 +1,10 @@
 """Unit tests for the web server and REST API.
 
 Covers repo path resolution, GET /api/info, POST /api/issues (validation, success, backend errors),
-in-memory sessions (create, list, get, delete, send message, titles, busy 409, 404) and the request
-handler (unknown route 404, invalid JSON 400, oversized body 413).
+in-memory sessions (create, list, get, delete, send message, titles, busy 409, 404), the request
+handler (unknown route 404, invalid JSON 400, oversized body 413), citation parsing & validation,
+HITL approval endpoints (/api/approvals, /api/approvals/<id>/respond, /api/sessions/<id>/resume),
+and RAG Q&A endpoint (/api/rag/query).
 
 No real TCP socket is opened, so the tests do not depend on the network environment.
 """
@@ -12,35 +14,57 @@ from __future__ import annotations
 import io
 import json
 from http import HTTPStatus
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
 from agent_system.core.contracts import IssueRequest, IssueResult, IssueTicket
 from agent_system.interfaces import server
-from agent_system.interfaces.adapter import BackendExecutionError, BackendMissingError
+from agent_system.interfaces.adapter import (
+    BackendExecutionError,
+    BackendMissingError,
+    ConflictError,
+    InvalidInputError,
+    NotFoundError,
+    extract_citations_from_text,
+    validate_citations_against_repo,
+)
 from agent_system.interfaces.server import (
     ApiError,
     Handler,
+    SessionStore,
     get_llm_info,
     handle_create_session,
     handle_delete_session,
     handle_get_session,
     handle_info,
     handle_issue,
+    handle_list_approvals,
     handle_list_sessions,
+    handle_rag_query,
     handle_repo_file,
     handle_repo_tree,
+    handle_respond_approval,
+    handle_resume_session,
     handle_send_message,
     resolve_repo_path,
     set_test_processor,
+    set_test_rag_fn,
+    set_test_resumer,
 )
 from agent_system.orchestrator import ChatOutcome
+
+SAMPLE_REPO = str(Path(__file__).resolve().parent.parent / "fixtures" / "sample_repo")
 
 
 @pytest.fixture(autouse=True)
 def _clean_sessions(monkeypatch):
     monkeypatch.setattr(server, "_sessions", {})
+    monkeypatch.setattr(server, "_approvals", {})
+    set_test_processor(None)
+    set_test_resumer(None)
+    set_test_rag_fn(None)
 
 
 def make_test_ticket(**kwargs) -> IssueTicket:
@@ -490,3 +514,294 @@ class TestRepoExplorer:
         handler = MockHTTPHandler("GET", "/favicon.png")
         handler.do_GET()
         assert handler.response_status == HTTPStatus.OK
+
+
+class TestCitationsValidation:
+    def test_extract_citations_from_text_deduplicates_and_normalizes(self):
+        text = (
+            "See ./calculator.py:L22-L26 and utils\\helpers.py:L1-L5 "
+            "plus single line calculator.py:L10 and duplicate calculator.py:L22-L26."
+        )
+        extracted = extract_citations_from_text(text)
+        assert len(extracted) == 3
+        assert extracted[0]["file_path"] == "calculator.py"
+        assert extracted[0]["start_line"] == 22
+        assert extracted[0]["end_line"] == 26
+        assert extracted[1]["file_path"] == "utils/helpers.py"
+        assert extracted[1]["start_line"] == 1
+        assert extracted[1]["end_line"] == 5
+        assert extracted[2]["file_path"] == "calculator.py"
+        assert extracted[2]["start_line"] == 10
+        assert extracted[2]["end_line"] == 10
+
+    def test_validate_citations_against_repo_filters_invalid(self):
+        raw_citations = [
+            {"file_path": "calculator.py", "start_line": 22, "end_line": 26},
+            {"file_path": "calculator.py", "start_line": 999, "end_line": 1005},
+            {"file_path": "nonexistent_ghost.py", "start_line": 1, "end_line": 5},
+            {"file_path": "../outside.py", "start_line": 1, "end_line": 2},
+            {"file_path": "calculator.py", "start_line": 10, "end_line": 5},
+        ]
+        valid, invalid = validate_citations_against_repo(raw_citations, SAMPLE_REPO)
+
+        assert len(valid) == 1
+        assert valid[0]["file_path"] == "calculator.py"
+        assert valid[0]["start_line"] == 22
+        assert valid[0]["end_line"] == 26
+        assert "def divide" in valid[0]["snippet"]
+
+        reasons = {item["file_path"]: item["reason"] for item in invalid}
+        assert reasons["calculator.py"] in ("line_range_out_of_bounds", "invalid_line_range")
+        assert reasons["nonexistent_ghost.py"] == "file_not_found"
+        assert reasons["../outside.py"] == "path_outside_repo"
+        assert any(i["reason"] == "line_range_out_of_bounds" and "total_lines" in i for i in invalid)
+
+
+class TestHitlApprovalsApi:
+    def _make_paused_outcome(self, run_id: str = "run-hitl-1", approval_id: str = "req-hitl-1"):
+        res = make_test_result(
+            status="needs_user",
+            run_id=run_id,
+            message="Action 'write_file' requires approval.",
+            approval_requests=[
+                {
+                    "approval_id": approval_id,
+                    "request_id": approval_id,
+                    "run_id": run_id,
+                    "tool_name": "write_file",
+                    "action_type": "tool_execution",
+                    "risk_level": "high",
+                    "reason": "Writing to calculator.py requires human confirmation.",
+                    "payload": {
+                        "input": {"file_path": "calculator.py", "content": "# fixed\n"},
+                        "kwargs": {"repo_path": SAMPLE_REPO},
+                    },
+                    "allowed_decisions": ["approve", "reject", "edit"],
+                }
+            ],
+        )
+        pending_req = IssueRequest(title="Fix divide", description="Fix zero division", repo_path=SAMPLE_REPO)
+        return ChatOutcome(
+            route="issue_agent",
+            reply="Approval required before writing calculator.py:L22-L26",
+            run_id=run_id,
+            result=res,
+            pending=pending_req,
+        )
+
+    def test_send_message_registers_approval_without_setting_uc01_pending(self, monkeypatch):
+        monkeypatch.setattr(server, "run_chat_turn", lambda turn: self._make_paused_outcome())
+
+        session = handle_create_session({"repo_path": "tests/fixtures/sample_repo"})
+        out = handle_send_message(session["id"], {"content": "Please fix divide by zero"})
+
+        # UC-01 clarification pending must NOT be set when paused on HITL tool approval
+        assert server._sessions[session["id"]].pending is None
+        assert len(out["approval_requests"]) == 1
+        app = out["approval_requests"][0]
+        assert app["approval_id"] == "req-hitl-1"
+        assert app["editable_input"] == {"file_path": "calculator.py", "content": "# fixed\n"}
+        assert out["session"]["has_pending"] is True
+        assert len(out["session"]["pending_approvals"]) == 1
+
+        # GET /api/approvals lists the pending approval
+        handler = MockHTTPHandler("GET", f"/api/approvals?session_id={session['id']}")
+        handler.do_GET()
+        assert handler.response_status == HTTPStatus.OK
+        listed = handler.get_response_json()["approvals"]
+        assert len(listed) == 1
+        assert listed[0]["approval_id"] == "req-hitl-1"
+
+    def test_respond_approval_approve_reject_and_edit_envelope(self, monkeypatch):
+        monkeypatch.setattr(server, "run_chat_turn", lambda turn: self._make_paused_outcome())
+        session = handle_create_session({"repo_path": "tests/fixtures/sample_repo"})
+        handle_send_message(session["id"], {"content": "Fix bug"})
+
+        captured_decisions: list[tuple[str, dict]] = []
+
+        def fake_resumer(run_id: str, decision: dict):
+            captured_decisions.append((run_id, decision))
+            return (
+                make_test_result(
+                    status="completed",
+                    run_id=run_id,
+                    message="Applied change to calculator.py:L22-L26",
+                ),
+                [{"step": "hitl_resumed", "decision": decision["decision"]}],
+            )
+
+        res = handle_respond_approval(
+            "req-hitl-1",
+            {
+                "decision": "edit",
+                "payload": {"file_path": "calculator.py", "content": "# edited content\n"},
+                "session_id": session["id"],
+                "run_id": "run-hitl-1",
+            },
+            resumer=fake_resumer,
+        )
+
+        assert res["approval"]["status"] == "edited"
+        assert res["result"]["status"] == "completed"
+        assert len(captured_decisions) == 1
+        called_run_id, called_decision = captured_decisions[0]
+        assert called_run_id == "run-hitl-1"
+        assert called_decision["decision"] == "edit"
+        # Verify #25 ToolRegistry envelope wrapping {"input": ..., "kwargs": ...}
+        assert called_decision["payload"] == {
+            "input": {"file_path": "calculator.py", "content": "# edited content\n"},
+            "kwargs": {"repo_path": SAMPLE_REPO},
+        }
+        assert res["session"]["has_pending"] is False
+        assert res["session"]["pending_approvals"] == []
+
+    def test_respond_approval_error_cases_409_400_404(self, monkeypatch):
+        monkeypatch.setattr(server, "run_chat_turn", lambda turn: self._make_paused_outcome())
+        session = handle_create_session({"repo_path": "tests/fixtures/sample_repo"})
+        handle_send_message(session["id"], {"content": "Fix bug"})
+
+        set_test_resumer(lambda run_id, dec: (make_test_result(status="completed", run_id=run_id), []))
+
+        # 1. Unknown approval ID -> 404
+        h_404 = MockHTTPHandler(
+            "POST",
+            "/api/approvals/unknown-id/respond",
+            body=json.dumps({"decision": "approve"}).encode("utf-8"),
+        )
+        h_404.do_POST()
+        assert h_404.response_status == HTTPStatus.NOT_FOUND
+
+        # 2. Wrong session_id -> 409 Conflict
+        h_wrong_sess = MockHTTPHandler(
+            "POST",
+            "/api/approvals/req-hitl-1/respond",
+            body=json.dumps({"decision": "approve", "session_id": "wrong-session"}).encode("utf-8"),
+        )
+        h_wrong_sess.do_POST()
+        assert h_wrong_sess.response_status == HTTPStatus.CONFLICT
+
+        # 3. Wrong run_id -> 409 Conflict
+        h_wrong_run = MockHTTPHandler(
+            "POST",
+            "/api/approvals/req-hitl-1/respond",
+            body=json.dumps({"decision": "approve", "run_id": "wrong-run"}).encode("utf-8"),
+        )
+        h_wrong_run.do_POST()
+        assert h_wrong_run.response_status == HTTPStatus.CONFLICT
+
+        # 4. Edit without payload -> 400 Bad Request
+        h_edit_no_payload = MockHTTPHandler(
+            "POST",
+            "/api/approvals/req-hitl-1/respond",
+            body=json.dumps({"decision": "edit"}).encode("utf-8"),
+        )
+        h_edit_no_payload.do_POST()
+        assert h_edit_no_payload.response_status == HTTPStatus.BAD_REQUEST
+
+        # 5. Approve with unexpected payload -> 400 Bad Request
+        h_approve_payload = MockHTTPHandler(
+            "POST",
+            "/api/approvals/req-hitl-1/respond",
+            body=json.dumps({"decision": "approve", "payload": {"x": 1}}).encode("utf-8"),
+        )
+        h_approve_payload.do_POST()
+        assert h_approve_payload.response_status == HTTPStatus.BAD_REQUEST
+
+        # 6. Valid approve succeeds (200), then duplicate submission returns 409 Conflict
+        h_ok = MockHTTPHandler(
+            "POST",
+            "/api/approvals/req-hitl-1/respond",
+            body=json.dumps({"decision": "approve"}).encode("utf-8"),
+        )
+        h_ok.do_POST()
+        assert h_ok.response_status == HTTPStatus.OK
+        assert h_ok.get_response_json()["approval"]["status"] == "approved"
+
+        h_dup = MockHTTPHandler(
+            "POST",
+            "/api/approvals/req-hitl-1/respond",
+            body=json.dumps({"decision": "reject"}).encode("utf-8"),
+        )
+        h_dup.do_POST()
+        assert h_dup.response_status == HTTPStatus.CONFLICT
+
+    def test_resume_session_endpoint_and_conflict_when_no_pending(self, monkeypatch):
+        session = handle_create_session({"repo_path": "tests/fixtures/sample_repo"})
+
+        # No pending approval on session -> 409 Conflict
+        h_no_pending = MockHTTPHandler(
+            "POST",
+            f"/api/sessions/{session['id']}/resume",
+            body=json.dumps({"decision": "approve"}).encode("utf-8"),
+        )
+        h_no_pending.do_POST()
+        assert h_no_pending.response_status == HTTPStatus.CONFLICT
+
+        # Trigger an approval request on the session
+        monkeypatch.setattr(server, "run_chat_turn", lambda turn: self._make_paused_outcome())
+        handle_send_message(session["id"], {"content": "Fix bug"})
+        set_test_resumer(lambda run_id, dec: (make_test_result(status="completed", run_id=run_id), []))
+
+        # Resume via /api/sessions/<id>/resume
+        h_resume = MockHTTPHandler(
+            "POST",
+            f"/api/sessions/{session['id']}/resume",
+            body=json.dumps({"decision": "reject"}).encode("utf-8"),
+        )
+        h_resume.do_POST()
+        assert h_resume.response_status == HTTPStatus.OK
+        assert h_resume.get_response_json()["approval"]["status"] == "rejected"
+
+        # Second resume when already resolved -> 409 Conflict
+        h_again = MockHTTPHandler(
+            "POST",
+            f"/api/sessions/{session['id']}/resume",
+            body=json.dumps({"decision": "approve"}).encode("utf-8"),
+        )
+        h_again.do_POST()
+        assert h_again.response_status == HTTPStatus.CONFLICT
+
+
+class TestRagQueryEndpoint:
+    def test_rag_query_with_injected_rag_fn_validates_citations(self):
+        def fake_rag(query: str, repo_path: str | None = None, top_k: int = 5):
+            return {
+                "answer": "divide() checks for b == 0 in calculator.py:L22-L26.",
+                "citations": [
+                    {"file_path": "calculator.py", "start_line": 22, "end_line": 26},
+                    {"file_path": "nonexistent.py", "start_line": 1, "end_line": 10},
+                ],
+                "trace": [{"step": "retrieve", "top_k": top_k}],
+            }
+
+        res = handle_rag_query(
+            {
+                "query": "How does divide handle zero?",
+                "repo_path": "tests/fixtures/sample_repo",
+                "top_k": 3,
+            },
+            rag_fn=fake_rag,
+        )
+
+        assert res["query"] == "How does divide handle zero?"
+        assert len(res["citations"]) == 1
+        assert res["citations"][0]["file_path"] == "calculator.py"
+        assert res["citations"][0]["start_line"] == 22
+        assert res["citations"][0]["end_line"] == 26
+        assert "ZeroDivisionError" in res["citations"][0]["snippet"]
+        assert len(res["invalid_citations"]) == 1
+        assert res["invalid_citations"][0]["file_path"] == "nonexistent.py"
+        assert res["trace"] == [{"step": "retrieve", "top_k": 3}]
+
+    def test_http_rag_query_without_backend_returns_503(self, monkeypatch):
+        import sys as _sys
+
+        monkeypatch.setitem(_sys.modules, "agent_system.subagents.rag_agent", None)
+        body = json.dumps({
+            "query": "Where is Calculator?",
+            "repo_path": "tests/fixtures/sample_repo",
+        }).encode("utf-8")
+        handler = MockHTTPHandler("POST", "/api/rag/query", body=body)
+        handler.do_POST()
+        assert handler.response_status == HTTPStatus.SERVICE_UNAVAILABLE
+        assert handler.get_response_json()["code"] == "backend_missing"
