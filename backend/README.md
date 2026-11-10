@@ -128,17 +128,47 @@ the original three repository tools still accept a host-supplied `repo_path`.
 |---|---|
 | `safe` | Read/list/search within the workspace; edits to at most 5 ordinary files per action; exact allowlisted shell commands |
 | `requires_approval` | Other shell commands; pip/uv dependency actions; deletion/rename; edits to more than 5 files; CI/dependency configuration; Git commit/push; unknown tools |
-| `prohibited` | Paths outside the pinned workspace, escaping symlinks, `.env`/`.env.*`, private keys/certificates including `.pem`, `.ssh`, `.git/config`, or the reserved audit journal |
+| `prohibited` | Paths outside the pinned workspace, escaping symlinks/hard links, `.env`/`.env.*`/`.env_*` (except `.env_example`), private keys/certificates including `.pem`, `.ssh`, `.git/config`, or the reserved audit journal |
 
 The shell allowlist consists of `pwd`, `git status`, `git status --short`,
 `git status --porcelain`, `git diff --stat`, and `git diff --name-only`. Matching is by
 complete parsed command, never by prefix. Composition, redirection, substitution and
 extra options require review; explicit forbidden paths are denied before review.
-Patch targets are extracted from diff headers rather than trusting a supplied file count.
+Patch targets are extracted from diff headers rather than trusting a supplied file count;
+glob edit targets are expanded before counting files. Registered input schemas are
+validated before policy checks, including defaults and aliases. User edits go through
+the same validation. A target that becomes risky before execution returns to approval.
 List/search filter both sensitive paths and symlink aliases before reading any contents.
 `.env_example` is an ordinary template; actual environment files and keys stay ignored.
 
 ### Checkpointed tool workflow
+
+`IssueAgent.run(request, trace)` now keeps a checkpoint under `trace.run_id`. If a tool
+interrupts, it returns `IssueResult(status="needs_user", approval_requests=[...])` before
+calling the LLM. The host displays those requests and sends the human response to
+`agent.resume(run_id, decision)`. Check `approval_requests` to distinguish tool approval
+from the existing ticket-clarification flow. A completed or already-started run cannot
+be restarted under the same ID, and a run with no pending interrupt cannot be resumed.
+
+```python
+from agent_system.core.trace import TraceRecorder
+from agent_system.subagents.issue_agent import create_issue_agent
+
+# llm, registry, skill and request come from the host; keep this agent for resume.
+agent = create_issue_agent(llm, registry=registry, skill=skill)
+result = agent.run(request, TraceRecorder("host-generated-run-id"))
+if result.approval_requests:
+    approval = result.approval_requests[0]
+    # Invoke only after the user has actually approved this request.
+    result = agent.resume(result.run_id, {
+        "decision": "approve", "request_id": approval["request_id"],
+    })
+```
+
+Trace snapshots are JSON data saved at node boundaries. Inject the same checkpointer
+when reconstructing an `IssueAgent` to resume its saved run. These are backend Python
+APIs; HTTP/UI approval controls are a separate integration from the existing read-only
+triage endpoints.
 
 The existing triage tools are read-only. To integrate another tool, register its callable
 and its trusted `action_type` (`shell`, `write_file`, `edit_files`, `apply_patch`,
@@ -223,3 +253,18 @@ The risky evaluation matrix in `test_security_policy.py` is also run through act
 LangGraph interrupts in `test_hitl_gate.py`. Regression tests cover forbidden access,
 symlinks, edited payloads, invalid replies, rejection persistence, state preservation,
 tool errors, journal tampering and concurrent appends.
+
+### Task acceptance mapping
+
+| Task requirement | Implementation and verification |
+|---|---|
+| All risky evaluation actions interrupt before running | `policy.py` plus the shared `RISKY_ACTIONS` matrix, executed through real checkpointed graphs in `test_hitl_gate.py` |
+| Prohibited file access errors without prompting | Shared path checks used by all repository tools; tests cover reads/writes, shell paths, schema defaults, edits, globs, symlinks and hard links |
+| Reject without bypass/retry | Persistent read-only latch in the audit journal; repeated, wrapped and alternative mutation attempts are suppressed |
+| Approve without resetting workflow | Separate approval/execution nodes; tests cover `IssueAgent.run/resume`, parent node state, completed tools, instance recreation and sequential approvals |
+| Apply the user's edited command/diff | Validated replacement payload is checked again and passed to the original registered executor; edits cannot change tool identity or override deny rules |
+| Record all approval events and decisions | Append-only `audit_log.jsonl` with all seven required fields, replay deduplication, redaction, locking and hash-chain verification |
+
+The module-level immutability guarantee is append-only logging with integrity detection.
+OS-level WORM retention and sandboxing arbitrary executable programs are deployment
+boundaries, not properties that a local Python classifier or JSONL file can guarantee.

@@ -122,19 +122,25 @@ class ToolRegistry:
     def _tool_graph(self, name: str, policy: SecurityPolicy, *, checkpointer=None,
                     input_type: type | None = None):
         entry = self._tools[name]
+        schema = entry["input_schema"]
+        if schema is None and input_type is not None and issubclass(input_type, BaseModel):
+            schema = input_type
 
         def prepare(action: Action) -> Action:
-            return Action(action_type=entry["action_type"], tool_name=name, payload=action.payload)
-
-        def execute(action: Action) -> Any:
             if set(action.payload) != {"input", "kwargs"} or not isinstance(action.payload["kwargs"], dict):
                 raise ValueError("Tool payload must contain input and kwargs")
             value = action.payload["input"]
-            schema = entry["input_schema"]
-            if schema is None and input_type is not None and issubclass(input_type, BaseModel):
-                schema = input_type
             if schema is not None:
-                value = schema.model_validate(value)
+                value = schema.model_validate(value, by_name=True).model_dump(mode="json")
+            return Action(action_type=entry["action_type"], tool_name=name,
+                          payload={"input": value, "kwargs": action.payload["kwargs"]})
+
+        def execute(action: Action) -> Any:
+            value = action.payload["input"]
+            if schema is not None:
+                value = schema.model_validate(value, by_name=True)
+                if value.model_dump(mode="json") != action.payload["input"]:
+                    raise ValueError("Tool input changed during validation; execution is blocked")
             logger.debug("Executing policy-checked tool '%s'", name)
             return entry["fn"](value, **action.payload["kwargs"])
 

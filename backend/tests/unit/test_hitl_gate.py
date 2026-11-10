@@ -96,16 +96,18 @@ def test_reject_skips_and_latches_run_read_only_across_new_gate_instances(setup_
     assert start(other, config, run_id="new-run").get("__interrupt__")
 
 
-@pytest.mark.parametrize("replacement", [
-    {"command": "echo edited"},
-    {"diff": "--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-old\n+edited"},
+@pytest.mark.parametrize("kind,original,replacement", [
+    ("shell", {"command": "echo original"}, {"command": "echo edited"}),
+    ("apply_patch", {"diff": "\n".join(f"--- a/f{i}.py\n+++ b/f{i}.py\n@@ -1 +1 @@\n-old\n+new" for i in range(6))},
+     {"diff": "--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-old\n+edited"}),
 ])
-def test_user_edit_executes_exact_replacement_and_records_modifications(setup_gate, replacement):
+def test_user_edit_executes_exact_replacement_and_records_modifications(setup_gate, kind, original, replacement):
     graph, execute, audit, config = setup_gate
-    start(graph, config)
+    assert start(graph, config, kind, original)["__interrupt__"]
     result = graph.invoke(Command(resume={"decision": "edit", "payload": replacement}), config)
     assert result["result"]["success"] is True
     assert execute.call_args.args[0].payload == replacement
+    assert execute.call_args.args[0].action_type == kind
     assert audit.records()[-1]["user_modifications"] == replacement
     assert audit.records()[-1]["user_decision"] == "edit"
 
@@ -260,3 +262,146 @@ def test_completed_tool_in_same_parent_node_is_not_replayed(tmp_path):
     assert graph.invoke(Command(resume={"decision": "approve"}), config)["result"]["success"]
     write.assert_called_once()
     shell.assert_called_once()
+
+
+@pytest.mark.parametrize("aliased", [False, True])
+def test_input_schema_defaults_are_checked_before_approval(tmp_path, aliased):
+    from agent_system.core.contracts import ToolInput
+    from pydantic import Field
+
+    class WriteInput(ToolInput):
+        file_path: str = Field(default=".env", alias="name" if aliased else None)
+
+    registry = ToolRegistry(tmp_path, audit_logger=AuditLogger(tmp_path / "audit_log.jsonl"))
+    execute = Mock(return_value={"success": True})
+    registry.register("write_file", execute, input_schema=WriteInput)
+    graph = registry.build_tool_graph("write_file", checkpointer=InMemorySaver())
+    result = graph.invoke(
+        {"action": registry.action("write_file", {}).model_dump(), "run_id": "schema-default"},
+        {"configurable": {"thread_id": "schema-default"}},
+    )
+    assert not result.get("__interrupt__")
+    assert result["result"]["success"] is False
+    execute.assert_not_called()
+
+
+def test_edited_input_cannot_reintroduce_protected_schema_default(tmp_path):
+    from agent_system.core.contracts import ToolInput
+
+    class DeleteInput(ToolInput):
+        file_path: str = ".env"
+
+    audit = AuditLogger(tmp_path / "audit_log.jsonl")
+    registry = ToolRegistry(tmp_path, audit_logger=audit)
+    execute = Mock()
+    registry.register("delete_file", execute, input_schema=DeleteInput)
+    graph = registry.build_tool_graph("delete_file", checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "edit-default"}}
+    action = registry.action("delete_file", {"file_path": "ordinary.txt"})
+    assert graph.invoke({"action": action.model_dump(), "run_id": "edit-default"}, config)["__interrupt__"]
+    result = graph.invoke(Command(resume={"decision": "edit", "payload": {"input": {}, "kwargs": {}}}), config)
+    assert not result.get("__interrupt__")
+    assert result["result"]["success"] is False
+    execute.assert_not_called()
+    assert any(r["user_decision"] == "edit" and r["executed_status"] == "prohibited" for r in audit.records())
+
+
+def test_risk_increase_before_execution_requires_approval(setup_gate, tmp_path):
+    graph, execute, audit, config = setup_gate
+    (tmp_path / "ordinary.py").write_text("# ordinary")
+    (tmp_path / "pyproject.toml").write_text("# configuration")
+    alias = tmp_path / "alias.txt"
+    alias.symlink_to(tmp_path / "ordinary.py")
+    action = Action(action_type="write_file", payload={"path": "alias.txt", "content": "change"})
+    updates = []
+    for update in graph.stream({"action": action.model_dump(), "run_id": "changed-target"}, config):
+        updates.append(update)
+        if "approval" in update:
+            alias.unlink()
+            alias.symlink_to(tmp_path / "pyproject.toml")
+    execute.assert_not_called()
+    assert any("__interrupt__" in update for update in updates)
+    result = graph.invoke(Command(resume={"decision": "approve"}), config)
+    assert result["result"]["success"]
+    execute.assert_called_once()
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject", "edit"])
+def test_issue_agent_public_workflow_pauses_and_resumes(tmp_path, decision):
+    from agent_system.core.contracts import GatherContextOutput, IssueRequest
+    from agent_system.core.llm.client import FakeLLM
+    from agent_system.core.trace import TraceRecorder
+    from agent_system.subagents.issue_agent import IssueAgent
+    from tests.unit.test_issue_agent import make_ticket
+
+    audit = AuditLogger(tmp_path / "audit_log.jsonl")
+    registry = ToolRegistry(tmp_path, audit_logger=audit)
+    execute = Mock(return_value={"success": True})
+    registry.register("shell", execute)
+
+    def skill(skill_input, tools):
+        tools.call("shell", {"command": "echo reviewed"})
+        return GatherContextOutput(summary="Continue safe triage after the decision.")
+
+    llm = FakeLLM([make_ticket(affected_files=[])])
+    agent = IssueAgent(llm, registry, skill=skill)
+    request = IssueRequest(title="Review tool", description="Review a tool call", repo_path=str(tmp_path))
+    paused = agent.run(request, TraceRecorder("issue-approval"))
+    assert paused.status == "needs_user"
+    assert paused.approval_requests[0]["payload"]["input"]["command"] == "echo reviewed"
+    assert llm.call_count == 0
+    execute.assert_not_called()
+    response = {"decision": decision}
+    if decision == "edit":
+        response["payload"] = {"input": {"command": "echo edited"}, "kwargs": {}}
+    completed = agent.resume("issue-approval", response)
+    assert completed.status == "completed"
+    assert completed.run_id == "issue-approval"
+    assert llm.call_count == 1
+    assert sum(s["step"] == "request_received" for s in completed.trace) == 1
+    if decision == "reject":
+        execute.assert_not_called()
+        assert audit.has_rejection("issue-approval")
+    else:
+        execute.assert_called_once_with({"command": "echo edited" if decision == "edit" else "echo reviewed"})
+    with pytest.raises(ValueError, match="No pending approval"):
+        agent.resume("issue-approval", {"decision": "approve"})
+    with pytest.raises(ValueError, match="Run already exists"):
+        agent.run(request, TraceRecorder("issue-approval"))
+
+
+def test_issue_agent_can_resume_after_instance_recreation(tmp_path):
+    from agent_system.core.contracts import GatherContextOutput, IssueRequest
+    from agent_system.core.llm.client import FakeLLM
+    from agent_system.core.trace import TraceRecorder
+    from agent_system.subagents.issue_agent import IssueAgent
+    from tests.unit.test_issue_agent import make_ticket
+
+    checkpoint = InMemorySaver()
+    audit = AuditLogger(tmp_path / "audit_log.jsonl")
+    registry = ToolRegistry(tmp_path, audit_logger=audit)
+    execute = Mock(return_value={"success": True})
+    registry.register("shell", execute)
+
+    def skill(skill_input, tools):
+        tools.call("shell", {"command": "echo first"})
+        tools.call("shell", {"command": "echo second"})
+        return GatherContextOutput(summary="Safe continuation")
+
+    llm = FakeLLM([make_ticket(affected_files=[])])
+    agent = IssueAgent(llm, registry, skill=skill, checkpointer=checkpoint)
+    request = IssueRequest(title="Review", description="Two approvals", repo_path=str(tmp_path))
+    first = agent.run(request, TraceRecorder("recover-run"))
+    assert first.approval_requests[0]["payload"]["input"]["command"] == "echo first"
+    restored = IssueAgent(llm, registry, skill=skill, checkpointer=checkpoint)
+    second = restored.resume("recover-run", {"decision": "approve"})
+    assert second.status == "needs_user"
+    assert second.approval_requests[0]["payload"]["input"]["command"] == "echo second"
+    execute.assert_called_once_with({"command": "echo first"})
+    assert llm.call_count == 0
+    final = restored.resume("recover-run", {"decision": "reject"})
+    assert final.status == "completed"
+    execute.assert_called_once_with({"command": "echo first"})
+    assert llm.call_count == 1
+    assert sum(r["executed_status"] == "pending" for r in audit.records()) == 2
+    assert [s["seq"] for s in final.trace] == list(range(1, len(final.trace) + 1))

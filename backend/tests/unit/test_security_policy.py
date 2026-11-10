@@ -49,7 +49,7 @@ def test_risky_evaluation_set(tmp_path, kind, payload):
 
 
 @pytest.mark.parametrize("path", [
-    ".env", ".env.local", ".env.custom", "nested/.env.production", "private.pem",
+    ".env", ".env.local", ".env.custom", ".env_secret", ".pem", "nested/.env.production", "private.pem",
     "PRIVATE.PEM", ".ssh/id_rsa", "~/.ssh/id_ed25519", ".git/config",
     ".git/config.worktree", "../outside.txt", "/etc/passwd", "C:\\outside\\file.txt",
     "..\\outside.txt", "nested/.env/values", "audit_log.jsonl", "bad\x00path",
@@ -174,3 +174,23 @@ def test_repository_input_cannot_change_bound_root_using_relative_path(tmp_path,
     monkeypatch.chdir(tmp_path.parent)
     policy = SecurityPolicy(tmp_path)
     assert policy.classify(Action(action_type="read_file", payload={"repo_path": "some-other-repo", "file_path": "file.txt"})).risk == RiskLevel.PROHIBITED
+
+
+def test_glob_edits_count_all_actual_files(tmp_path):
+    for i in range(6):
+        (tmp_path / f"file{i}.py").write_text("# fixture")
+    action = Action(action_type="edit_files", payload={"files": ["file*.py"]})
+    assert SecurityPolicy(tmp_path).classify(action).risk == RiskLevel.REQUIRES_APPROVAL
+
+
+def test_cwd_does_not_count_as_an_edited_file(tmp_path):
+    action = Action(action_type="edit_files", payload={"cwd": ".", "files": [f"f{i}.py" for i in range(5)]})
+    assert SecurityPolicy(tmp_path).classify(action).risk == RiskLevel.SAFE
+
+
+def test_hard_link_cannot_alias_a_protected_file(tmp_path):
+    secret = tmp_path / ".env"
+    secret.write_text("private fixture")
+    (tmp_path / "innocent.txt").hardlink_to(secret)
+    action = Action(action_type="read_file", payload={"file_path": "innocent.txt"})
+    assert SecurityPolicy(tmp_path).classify(action).risk == RiskLevel.PROHIBITED

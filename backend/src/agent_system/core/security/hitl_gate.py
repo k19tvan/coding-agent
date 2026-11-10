@@ -63,12 +63,15 @@ class SecurityState(TypedDict, total=False):
     error: str
     result: Any
     classification: dict[str, Any]
+    needs_approval: bool
 
 
 class HITLGate:
-    def __init__(self, policy: SecurityPolicy, audit_logger: AuditLogger | None = None) -> None:
+    def __init__(self, policy: SecurityPolicy, audit_logger: AuditLogger | None = None,
+                 normalize_action: Callable[[Action], Action] | None = None) -> None:
         self.policy = policy
         self.audit = audit_logger if audit_logger is not None else AuditLogger()
+        self.normalize_action = normalize_action or (lambda action: action)
 
     def _record(self, state: SecurityState, event: str, decision: str, status: str,
                 modifications: dict[str, Any] | None = None) -> None:
@@ -85,7 +88,7 @@ class HITLGate:
         status = "prohibited" if decision == "prohibited" else "skipped"
         self._record(state, "decision", decision, status, modifications)
         return {"approved_action": None, "user_decision": decision,
-                "user_modifications": modifications, "error": reason}
+                "user_modifications": modifications, "error": reason, "needs_approval": False}
 
     def __call__(self, state: SecurityState) -> dict[str, Any]:
         """LangGraph approval node: hard deny -> read-only latch -> interrupt."""
@@ -97,7 +100,7 @@ class HITLGate:
             return self._stop(state, "suppressed", "An action was rejected in this run; continue with read-only analysis. Do not retry or bypass it.")
         if classification.risk == RiskLevel.SAFE:
             return {"approved_action": action.model_dump(mode="json"),
-                    "user_decision": "not_required", "user_modifications": None}
+                    "user_decision": "not_required", "user_modifications": None, "needs_approval": False}
 
         request = ApprovalRequest(
             request_id=state["request_id"], run_id=state["run_id"],
@@ -120,6 +123,11 @@ class HITLGate:
         if modifications is not None:
             action = Action(action_type=action.action_type, tool_name=action.tool_name,
                             payload=modifications)
+            try:
+                action = self.normalize_action(action)
+            except (ValueError, TypeError):
+                self._record(state, "response", "edit", "invalid", modifications)
+                return self._stop(state, "invalid", "Edited tool input is invalid; action skipped.", modifications)
         # Re-resolve paths on resume (symlinks may have changed while paused).
         checked = self.policy.classify(action)
         if checked.risk == RiskLevel.PROHIBITED:
@@ -127,7 +135,7 @@ class HITLGate:
             return self._stop(state, "prohibited", checked.reason, modifications)
         self._record(state, "decision", decision.decision, "authorized", modifications)
         return {"approved_action": action.model_dump(mode="json"),
-                "user_decision": decision.decision, "user_modifications": modifications}
+                "user_decision": decision.decision, "user_modifications": modifications, "needs_approval": False}
 
     def build_graph(
         self, executor: Callable[[Action], Any], *,
@@ -139,15 +147,17 @@ class HITLGate:
         Supply a checkpointer for top-level use. A graph invoked from another
         LangGraph node inherits the parent's checkpointer.
         """
+        approval = HITLGate(self.policy, self.audit, prepare_action or self.normalize_action)
+
         def prepare(state: SecurityState) -> dict[str, Any]:
             if not state.get("run_id"):
                 raise ValueError("A stable run_id is required")
             action = Action.model_validate(state["action"])
-            if prepare_action is not None:
-                action = prepare_action(action)
+            action = approval.normalize_action(action)
             return {"action": action.model_dump(mode="json"), "request_id": str(uuid4()),
                     "classification": self.policy.classify(action).model_dump(mode="json"),
-                    "approved_action": None, "user_modifications": None, "error": "", "result": None}
+                    "approved_action": None, "user_modifications": None, "error": "", "result": None,
+                    "needs_approval": False}
 
         def execute(state: SecurityState) -> dict[str, Any]:
             action = Action.model_validate(state["approved_action"])
@@ -158,6 +168,12 @@ class HITLGate:
             if self.audit.has_rejection(state["run_id"]) and not self.policy.is_read_only(action):
                 self._record(state, "execution", "suppressed", "skipped", state["user_modifications"])
                 return {"result": {"success": False, "error": "Run is read-only after rejection."}}
+            if checked.risk == RiskLevel.REQUIRES_APPROVAL and state["user_decision"] == "not_required":
+                # The filesystem may change between classification and execution.
+                # A newly risky target must return to the approval node.
+                self._record(state, "reclassified", "pending", "pending_review")
+                return {"approved_action": None, "classification": checked.model_dump(mode="json"),
+                        "needs_approval": True}
             # Fail closed before side effects if logging is unavailable.
             self._record(state, "execution_started", state["user_decision"], "started", state["user_modifications"])
             try:
@@ -177,12 +193,12 @@ class HITLGate:
 
         graph = StateGraph(SecurityState)
         graph.add_node("prepare", prepare)
-        graph.add_node("approval", self)
+        graph.add_node("approval", approval)
         graph.add_node("execute", execute)
         graph.add_node("fallback", fallback)
         graph.add_edge(START, "prepare")
         graph.add_edge("prepare", "approval")
         graph.add_conditional_edges("approval", lambda s: "execute" if s.get("approved_action") is not None else "fallback")
-        graph.add_edge("execute", END)
+        graph.add_conditional_edges("execute", lambda s: "approval" if s.get("needs_approval") else END)
         graph.add_edge("fallback", END)
         return graph.compile(checkpointer=checkpointer)

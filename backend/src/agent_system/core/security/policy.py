@@ -57,11 +57,11 @@ def denied_path_reason(path: str | Path) -> str | None:
     """Check lexical components too: a sensitive symlink name is still denied."""
     parts = str(path).replace("\\", "/").casefold().split("/")
     for part in parts:
-        if part == ".env" or part.startswith(".env."):
+        if part == ".env" or part.startswith(".env.") or (part.startswith(".env_") and part != ".env_example"):
             return "Path is on the security denylist (.env)."
         if part in {".ssh", ".gitconfig", ".gitcredentials"}:
             return "Path is on the security denylist (credentials)."
-        if Path(part).suffix in _SENSITIVE_EXTENSIONS:
+        if part in _SENSITIVE_EXTENSIONS or Path(part).suffix in _SENSITIVE_EXTENSIONS:
             return "Extension is on the security denylist (private key/certificate)."
         if part == "audit_log.jsonl":
             return "The audit log is reserved for the security logger."
@@ -152,6 +152,8 @@ class SecurityPolicy:
                     pending.append(destination)
             resolved = candidate.resolve()
             resolved.relative_to(self.workspace_root)
+            if resolved.is_file() and resolved.stat().st_nlink > 1:
+                return "Hard-linked files are prohibited because they can alias protected files."
         except (ValueError, OSError, RuntimeError):
             return "Path traversal or symlink escape outside the workspace is prohibited."
         return denied_path_reason(resolved)
@@ -243,8 +245,11 @@ class SecurityPolicy:
             diffs = [v for k, v in fields if k in {"diff", "patch"} and isinstance(v, str)]
             if any(re.search(r"(?m)^(deleted file mode |rename (from|to) |\+\+\+ /dev/null|\*\*\* (Delete File|Move to):)", d) for d in diffs):
                 return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Patch deletes or renames a file.")
-            targets = {str((self.workspace_root / p).resolve()) for p in paths
-                       if p and p != str(self.workspace_root)}
+            targets: set[str] = set()
+            for path in paths:
+                matches = (self.workspace_root.glob(path) if any(c in path for c in "*?[")
+                           else [self.workspace_root / path])
+                targets.update(str(p.resolve()) for p in matches if p.resolve() != self.workspace_root)
             if not targets:
                 return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Mutation targets are not explicit.")
             if len(targets) > 5:
