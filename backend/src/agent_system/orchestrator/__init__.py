@@ -6,6 +6,7 @@ from agent_system.orchestrator.process import (
     FakeLLM,
     get_llm_client,
     process_issue,
+    resume_approval,
     run_chat_turn,
     set_llm_client,
 )
@@ -16,6 +17,7 @@ __all__ = [
     "FakeLLM",
     "get_llm_client",
     "process_issue",
+    "resume_approval",
     "run_chat_turn",
     "set_llm_client",
 ]

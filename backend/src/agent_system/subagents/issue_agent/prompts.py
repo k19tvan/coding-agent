@@ -110,6 +110,7 @@ def build_initial_messages(
     request: IssueRequest,
     context: GatherContextOutput | None,
     context_error: str | None = None,
+    supplemental_context: str = "",
 ) -> list[LLMMessage]:
     """Build the conversation for the first generation attempt."""
     issue_data = {
@@ -127,6 +128,9 @@ def build_initial_messages(
         )
     else:
         context_text = _render_context(context)
+
+    if supplemental_context:
+        context_text += "\n\nSession reference data:\n" + supplemental_context[:MAX_CONTEXT_CHARS]
 
     user_prompt = "\n".join(
         [

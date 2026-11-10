@@ -1,22 +1,139 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { ChatMessage, SessionDetail } from "../types";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import type { ApprovalRequest, ApprovalStatus, ChatMessage, Citation, SessionDetail } from "../types";
 import { TicketCard } from "./TicketCard";
+
+export type ChatMode = "triage" | "rag";
 
 const ROUTE_LABEL: Record<string, string> = {
   conversation_agent: "Chat",
   issue_agent: "Issue analysis",
+  rag_qa: "Codebase Q&A",
 };
 
-interface Props {
+const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
+  pending: "Waiting for approval",
+  approved: "Approved",
+  rejected: "Rejected",
+  edited: "Edited & Approved",
+};
+
+const INLINE_CITATION_REGEX = /([A-Za-z0-9_./\\-]+\.[A-Za-z0-9_]+):L(\d+)(?:-L?(\d+))?/g;
+
+export interface ChatViewProps {
   session: SessionDetail | null;
   repoPath: string;
   pendingText: string | null;
   error: string | null;
   showWorkspace: boolean;
+  mode?: ChatMode;
+  pendingApprovals?: ApprovalRequest[];
+  recentApprovals?: ApprovalRequest[];
+  onModeChange?: (mode: ChatMode) => void;
   onRepoChange: (value: string) => void;
-  onSend: (content: string) => Promise<boolean>;
+  onSend: (content: string, mode?: ChatMode) => Promise<boolean>;
   onToggleWorkspace: () => void;
-  onOpenFile: (path: string) => void;
+  onOpenFile: (path: string, startLine?: number, endLine?: number) => void;
+  onOpenApprovalModal?: (approval: ApprovalRequest) => void;
+}
+
+const normalizePath = (p: string): string =>
+  p.trim().replace(/\\/g, "/").replace(/^(?:\.\/+|\/+)/, "");
+
+const formatCitationLabel = (filePath: string, startLine: number, endLine?: number): string => {
+  const clean = normalizePath(filePath);
+  if (endLine && endLine !== startLine) {
+    return `${clean}:L${startLine}-L${endLine}`;
+  }
+  return `${clean}:L${startLine}`;
+};
+
+function parseInlineCitations(text: string): Citation[] {
+  const found: Citation[] = [];
+  const regex = new RegExp(INLINE_CITATION_REGEX.source, "g");
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const filePath = normalizePath(match[1]);
+    const startLine = Number.parseInt(match[2], 10);
+    const endLine = match[3] ? Number.parseInt(match[3], 10) : startLine;
+    found.push({
+      file_path: filePath,
+      start_line: startLine,
+      end_line: endLine,
+      raw: match[0],
+    });
+  }
+  return found;
+}
+
+function renderContentWithInlineCitations(
+  text: string,
+  onOpenFile?: (path: string, startLine?: number, endLine?: number) => void,
+): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const regex = new RegExp(INLINE_CITATION_REGEX.source, "g");
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyCounter = 0;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const rawMatch = match[0];
+    const filePath = normalizePath(match[1]);
+    const startLine = Number.parseInt(match[2], 10);
+    const endLine = match[3] ? Number.parseInt(match[3], 10) : startLine;
+    const label = formatCitationLabel(filePath, startLine, endLine);
+
+    nodes.push(
+      <button
+        key={`inline-cit-${keyCounter++}-${match.index}`}
+        type="button"
+        className="citation-inline-btn"
+        onClick={() => onOpenFile?.(filePath, startLine, endLine)}
+        title={`Open ${label} in Code Workspace`}
+      >
+        <code>{rawMatch}</code>
+      </button>,
+    );
+    lastIndex = match.index + rawMatch.length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return nodes.length > 0 ? nodes : [text];
+}
+
+function deduplicateCitations(citations: Citation[]): Citation[] {
+  const seen = new Set<string>();
+  const result: Citation[] = [];
+  for (const c of citations) {
+    if (!c.file_path || !c.start_line) continue;
+    const cleanPath = normalizePath(c.file_path);
+    const start = c.start_line;
+    const end = c.end_line && c.end_line >= start ? c.end_line : start;
+    const key = `${cleanPath}:${start}:${end}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push({
+        ...c,
+        file_path: cleanPath,
+        start_line: start,
+        end_line: end,
+      });
+    }
+  }
+  return result;
 }
 
 export function ChatView({
@@ -25,21 +142,34 @@ export function ChatView({
   pendingText,
   error,
   showWorkspace,
+  mode: controlledMode,
+  pendingApprovals = [],
+  recentApprovals = [],
+  onModeChange,
   onRepoChange,
   onSend,
   onToggleWorkspace,
   onOpenFile,
-}: Props) {
+  onOpenApprovalModal,
+}: ChatViewProps) {
+  const [internalMode, setInternalMode] = useState<ChatMode>("triage");
+  const mode = controlledMode ?? internalMode;
+
+  const handleModeSelect = (nextMode: ChatMode) => {
+    setInternalMode(nextMode);
+    onModeChange?.(nextMode);
+  };
+
   const [draft, setDraft] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = pendingText !== null;
   const messages = session?.messages ?? [];
-  const isEmpty = messages.length === 0 && !busy;
+  const isEmpty = messages.length === 0 && !busy && pendingApprovals.length === 0;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, busy, error]);
+  }, [messages.length, busy, error, pendingApprovals.length]);
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -56,7 +186,7 @@ export function ChatView({
     const content = draft.trim();
     if (!content || busy) return;
     setDraft("");
-    const sent = await onSend(content);
+    const sent = await onSend(content, mode);
     if (!sent) setDraft((current) => current || content);
   };
 
@@ -79,29 +209,55 @@ export function ChatView({
         ref={textareaRef}
         value={draft}
         rows={1}
-        placeholder="Message opencubex…"
+        placeholder={
+          mode === "rag"
+            ? "Ask a grounded question about the codebase (e.g. Where are tool schemas validated?)…"
+            : "Describe an issue to triage, or type /ask <question> for Codebase Q&A…"
+        }
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
       />
       <div className="composer-bar">
-        <label className="repo-input" title="Repository the issue agent analyzes">
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-            <path
-              d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
+        <div className="composer-controls-left">
+          <div className="mode-selector-pill" role="group" aria-label="Interaction mode">
+            <button
+              type="button"
+              className={`mode-pill-btn ${mode === "triage" ? "active" : ""}`}
+              aria-pressed={mode === "triage"}
+              onClick={() => handleModeSelect("triage")}
+            >
+              Issue Triage
+            </button>
+            <button
+              type="button"
+              className={`mode-pill-btn ${mode === "rag" ? "active" : ""}`}
+              aria-pressed={mode === "rag"}
+              onClick={() => handleModeSelect("rag")}
+            >
+              Codebase Q&amp;A
+            </button>
+          </div>
+
+          <label className="repo-input" title="Repository the agent analyzes">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <path
+                d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <input
+              value={repoPath}
+              placeholder="Repository path"
+              aria-label="Repository path"
+              onChange={(e) => onRepoChange(e.target.value)}
+              spellCheck={false}
             />
-          </svg>
-          <input
-            value={repoPath}
-            placeholder="Repository path"
-            aria-label="Repository path"
-            onChange={(e) => onRepoChange(e.target.value)}
-            spellCheck={false}
-          />
-        </label>
+          </label>
+        </div>
+
         <button type="submit" className="send" disabled={busy || !draft.trim()} aria-label="Send">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -136,7 +292,9 @@ export function ChatView({
             What are we <span className="grad-text">working on</span>?
           </h1>
           {composer}
-          <p className="hint">Enter to send · Shift + Enter for a new line</p>
+          <p className="hint">
+            Enter to send · Shift + Enter for a new line · Switch between Issue Triage and Codebase Q&amp;A
+          </p>
           {error && (
             <div className="error-banner" role="alert">
               {error}
@@ -150,7 +308,14 @@ export function ChatView({
   return (
     <main className="main">
       <header className="chat-header">
-        <h1 title={session?.title}>{session?.title ?? "New chat"}</h1>
+        <div className="chat-header-title-group">
+          <h1 title={session?.title}>{session?.title ?? "New chat"}</h1>
+          {pendingApprovals.length > 0 && (
+            <span className="approval-status-pill status-pending">
+              Waiting for approval ({pendingApprovals.length})
+            </span>
+          )}
+        </div>
         <button
           type="button"
           className={`toggle-workspace-btn ${showWorkspace ? "active" : ""}`}
@@ -169,8 +334,65 @@ export function ChatView({
       <div className="messages">
         <div className="thread">
           {messages.map((message) => (
-            <MessageItem key={message.id} message={message} onOpenFile={onOpenFile} />
+            <MessageBubble
+              key={message.id}
+              message={message}
+              onOpenFile={onOpenFile}
+              onOpenApprovalModal={onOpenApprovalModal}
+            />
           ))}
+
+          {pendingApprovals.map((approval) => (
+            <div key={approval.approval_id} className="hitl-banner-card pending" role="region" aria-label="Approval required">
+              <div className="hitl-banner-info">
+                <div className="hitl-banner-badges">
+                  <span className="approval-status-pill status-pending">
+                    {APPROVAL_STATUS_LABEL[approval.status] ?? "Waiting for approval"}
+                  </span>
+                  <span className="risk-badge high-risk">
+                    {(approval.risk_level || "HIGH").toUpperCase()} RISK
+                  </span>
+                  <code className="hitl-tool-code">{approval.tool_name}</code>
+                </div>
+                <p className="hitl-banner-reason">{approval.reason}</p>
+                {approval.command_preview && (
+                  <pre className="hitl-banner-cmd">
+                    <code>{approval.command_preview}</code>
+                  </pre>
+                )}
+              </div>
+              <div className="hitl-banner-actions">
+                <button
+                  type="button"
+                  className="hitl-review-btn"
+                  onClick={() => onOpenApprovalModal?.(approval)}
+                >
+                  Review &amp; Respond
+                </button>
+              </div>
+            </div>
+          ))}
+
+          {pendingApprovals.length === 0 &&
+            recentApprovals
+              .filter((a) => a.status !== "pending")
+              .slice(-1)
+              .map((approval) => (
+                <div key={`${approval.approval_id}-${approval.status}`} className={`hitl-banner-card resolved status-${approval.status}`}>
+                  <div className="hitl-banner-info">
+                    <div className="hitl-banner-badges">
+                      <span className={`approval-status-pill status-${approval.status}`}>
+                        {APPROVAL_STATUS_LABEL[approval.status] ?? approval.status}
+                      </span>
+                      <code className="hitl-tool-code">{approval.tool_name}</code>
+                    </div>
+                    <span className="hitl-resolved-note">
+                      Decision recorded for approval <code>{approval.approval_id}</code>.
+                    </span>
+                  </div>
+                </div>
+              ))}
+
           {busy && (
             <>
               <div className="msg user">
@@ -200,13 +422,34 @@ export function ChatView({
   );
 }
 
-function MessageItem({
+export function MessageBubble({
   message,
   onOpenFile,
+  onOpenApprovalModal,
 }: {
   message: ChatMessage;
-  onOpenFile: (path: string) => void;
+  onOpenFile?: (path: string, startLine?: number, endLine?: number) => void;
+  onOpenApprovalModal?: (approval: ApprovalRequest) => void;
 }) {
+  const inlineCitations = useMemo(() => parseInlineCitations(message.content || ""), [message.content]);
+
+  const allCitations = useMemo(() => {
+    const structured = [
+      ...(message.citations ?? []),
+      ...(message.outcome?.citations ?? []),
+      ...(message.result?.citations ?? []),
+    ];
+    return deduplicateCitations([...structured, ...inlineCitations]);
+  }, [message.citations, message.outcome?.citations, message.result?.citations, inlineCitations]);
+
+  const messageApprovals = useMemo(() => {
+    return [
+      ...(message.approval_requests ?? []),
+      ...(message.result?.approval_requests ?? []),
+      ...(message.outcome?.approval_requests ?? []),
+    ];
+  }, [message.approval_requests, message.result?.approval_requests, message.outcome?.approval_requests]);
+
   if (message.role === "user") {
     return (
       <div className="msg user">
@@ -214,14 +457,74 @@ function MessageItem({
       </div>
     );
   }
+
   return (
     <div className="msg assistant">
       <div className="avatar" aria-hidden="true" />
       <div className="assistant-body">
-        {message.route && <span className="route-tag">{ROUTE_LABEL[message.route] ?? message.route}</span>}
-        <p className="reply">{message.content}</p>
+        <div className="assistant-meta-row">
+          {message.route && (
+            <span className="route-tag">{ROUTE_LABEL[message.route] ?? message.route}</span>
+          )}
+          {message.grounded && (
+            <span className="grounded-badge ok">Grounded in repo</span>
+          )}
+          {message.insufficient_evidence && (
+            <span className="grounded-badge warn">Insufficient evidence</span>
+          )}
+        </div>
+
+        <p className="reply">{renderContentWithInlineCitations(message.content, onOpenFile)}</p>
+
+        {allCitations.length > 0 && (
+          <div className="message-citations-row" aria-label="Source citations">
+            <span className="citations-row-label">Sources:</span>
+            {allCitations.map((c, idx) => {
+              const label = formatCitationLabel(c.file_path, c.start_line, c.end_line);
+              return (
+                <button
+                  key={`${c.file_path}-${c.start_line}-${c.end_line}-${idx}`}
+                  type="button"
+                  className="citation-chip"
+                  onClick={() => onOpenFile?.(c.file_path, c.start_line, c.end_line)}
+                  title={c.symbol ? `${label} (${c.symbol})` : `Open ${label} in Code Workspace`}
+                >
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                  </svg>
+                  <code>{label}</code>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {messageApprovals.length > 0 && (
+          <div className="message-approvals-list">
+            {messageApprovals.map((app) => (
+              <div key={app.approval_id} className="message-approval-pill-row">
+                <span className={`approval-status-pill status-${app.status}`}>
+                  {APPROVAL_STATUS_LABEL[app.status] ?? app.status}
+                </span>
+                <code className="hitl-tool-code">{app.tool_name}</code>
+                {app.status === "pending" && onOpenApprovalModal && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => onOpenApprovalModal(app)}
+                  >
+                    Open approval modal
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
         {message.result && <TicketCard result={message.result} onOpenFile={onOpenFile} />}
       </div>
     </div>
   );
 }
+export { MessageBubble as MessageItem };

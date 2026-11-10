@@ -1,0 +1,154 @@
+"""Append-only JSONL journal with locking, redaction and a verifiable hash chain.
+
+There is deliberately no update/delete API. Filesystem permissions and external
+retention are still required to protect against an administrator rewriting the
+entire file (a local hash chain is not WORM storage).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import stat
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator
+from uuid import uuid4
+
+from agent_system.core.redaction import REDACTED, redact_secrets
+
+_LOCK = threading.RLock()
+_SECRET_KEY = re.compile(r"(?i)(secret|token|password|passwd|credential|api[_-]?key|authorization|private[_-]?key)")
+_PRIVATE_KEY = re.compile(r"-----BEGIN [^-]*PRIVATE KEY-----.*?(?:-----END [^-]*PRIVATE KEY-----|$)", re.S)
+_AUTHORIZATION = re.compile(r"(?i)\b(?:bearer|basic)\s+[^\s'\"]+")
+_SECRET_ARGUMENT = re.compile(r'''(?i)--[\w-]*(?:token|secret|password|api-key|api_key)[\w-]*(?:=|\s+)(?:'[^']*'|"[^"]*"|[^\s]+)''')
+
+
+class AuditLogError(RuntimeError):
+    """Audit could not be persisted/verified; callers must not execute the action."""
+
+
+def redact_payload(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(k): REDACTED if _SECRET_KEY.search(str(k)) else redact_payload(v)
+                for k, v in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [redact_payload(v) for v in value]
+    if isinstance(value, str):
+        value = _PRIVATE_KEY.sub(REDACTED, value)
+        value = _AUTHORIZATION.sub(REDACTED, value)
+        value = _SECRET_ARGUMENT.sub(REDACTED, value)
+        return redact_secrets(value)
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    raise TypeError("Audit payloads must be JSON serializable")
+
+
+def _json(record: dict[str, Any]) -> str:
+    return json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _digest(record: dict[str, Any]) -> str:
+    return hashlib.sha256(_json(record).encode("utf-8")).hexdigest()
+
+
+class AuditLogger:
+    def __init__(self, path: str | Path = "audit_log.jsonl") -> None:
+        self.path = Path(path).absolute()
+
+    @contextmanager
+    def _locked_file(self) -> Iterator[Any]:
+        with _LOCK:
+            # Never follow a user-created symlink when writing the trusted log.
+            if any(p.is_symlink() for p in (self.path, *self.path.parents)):
+                raise AuditLogError("Audit log path must not contain symlinks")
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(self.path, os.O_RDWR | os.O_APPEND | os.O_CREAT
+                             | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                with os.fdopen(fd, "a+", encoding="utf-8", newline="\n") as stream:
+                    info = os.fstat(stream.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                        raise AuditLogError("Audit log must be a regular file with one link")
+                    if os.name == "posix":
+                        import fcntl
+                        fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+                    else:
+                        import msvcrt
+                        stream.seek(0)
+                        msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+                    try:
+                        yield stream
+                    finally:
+                        if os.name == "posix":
+                            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+                        else:
+                            stream.seek(0)
+                            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError as exc:
+                raise AuditLogError("Cannot persist the audit log; execution is blocked") from exc
+
+    @staticmethod
+    def _read(stream: Any) -> list[dict[str, Any]]:
+        stream.seek(0)
+        records = []
+        previous = "0" * 64
+        ids: set[str] = set()
+        try:
+            for line in stream:
+                if not line.endswith("\n"):
+                    raise ValueError("Incomplete audit record")
+                record = json.loads(line)
+                checksum = record.pop("hash")
+                if record["previous_hash"] != previous or _digest(record) != checksum:
+                    raise ValueError("Audit hash mismatch")
+                if record["event_id"] in ids:
+                    raise ValueError("Duplicate audit event")
+                ids.add(record["event_id"])
+                record["hash"] = checksum
+                records.append(record)
+                previous = checksum
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise AuditLogError("Audit log integrity check failed; execution is blocked") from exc
+        return records
+
+    def records(self) -> list[dict[str, Any]]:
+        with self._locked_file() as stream:
+            return self._read(stream)
+
+    def has_rejection(self, run_id: str) -> bool:
+        return any(r["run_id"] == run_id and r["user_decision"] in {"reject", "invalid"}
+                   for r in self.records())
+
+    def append(
+        self, *, run_id: str, action_type: str, payload: dict[str, Any],
+        user_decision: str, executed_status: str,
+        user_modifications: dict[str, Any] | None = None,
+        event_id: str | None = None,
+    ) -> dict[str, Any]:
+        if not run_id:
+            raise ValueError("run_id is required for audit records")
+        record = {
+            "run_id": run_id, "action_type": action_type,
+            "payload": redact_payload(payload), "user_decision": user_decision,
+            "user_modifications": redact_payload(user_modifications),
+            "executed_status": executed_status, "event_id": event_id or str(uuid4()),
+        }
+        with self._locked_file() as stream:
+            records = self._read(stream)
+            for existing in records:
+                if existing["event_id"] == record["event_id"]:
+                    if any(existing[k] != v for k, v in record.items()):
+                        raise AuditLogError("An existing audit event cannot be modified")
+                    return existing  # an interrupt replay, not a second event
+            record["timestamp"] = datetime.now(timezone.utc).isoformat()
+            record["previous_hash"] = records[-1]["hash"] if records else "0" * 64
+            record["hash"] = _digest(record)
+            stream.write(_json(record) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        return record
