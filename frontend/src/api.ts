@@ -1,5 +1,9 @@
 import type {
   AppInfo,
+  ApprovalRequest,
+  ApprovalRespondResponse,
+  DecisionType,
+  RagQueryResponse,
   RepoFileResponse,
   RepoTreeResponse,
   SendMessageResponse,
@@ -68,3 +72,53 @@ export const getRepoFile = (path: string, repoPath?: string) => {
   }
   return request<RepoFileResponse>(`/api/repo/file?${params.toString()}`);
 };
+
+export const listApprovals = (
+  sessionId?: string,
+  status: "pending" | "all" = "pending",
+): Promise<{ approvals: ApprovalRequest[] }> => {
+  const params = new URLSearchParams();
+  if (sessionId && sessionId.trim()) {
+    params.set("session_id", sessionId.trim());
+  }
+  if (status) {
+    params.set("status", status);
+  }
+  const query = params.toString();
+  return request<{ approvals: ApprovalRequest[] }>(`/api/approvals${query ? `?${query}` : ""}`);
+};
+
+export const respondApproval = (
+  approvalId: string,
+  body: {
+    decision: DecisionType;
+    payload?: Record<string, unknown>;
+    session_id?: string;
+    run_id?: string;
+  },
+): Promise<ApprovalRespondResponse> =>
+  request<ApprovalRespondResponse>(
+    `/api/approvals/${encodeURIComponent(approvalId)}/respond`,
+    jsonRequest("POST", body),
+  );
+
+export const resumeSession = (
+  sessionId: string,
+  body: {
+    decision: DecisionType;
+    approval_id?: string;
+    payload?: Record<string, unknown>;
+  },
+): Promise<ApprovalRespondResponse> =>
+  request<ApprovalRespondResponse>(
+    `${sessionUrl(sessionId)}/resume`,
+    jsonRequest("POST", body),
+  );
+
+export const queryRag = (body: {
+  query: string;
+  repo_path?: string | null;
+  session_id?: string;
+  top_k?: number;
+}): Promise<RagQueryResponse> =>
+  request<RagQueryResponse>("/api/rag/query", jsonRequest("POST", body));
