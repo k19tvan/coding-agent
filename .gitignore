@@ -30,6 +30,9 @@ Thumbs.db
 .env.*
 !.env.example
 
+# Local agent checkpoints and repository memory
+.agent_memory/
+
 # Generated evaluation reports (curated evidence belongs in docs/)
 /backend/evals/reports/
 

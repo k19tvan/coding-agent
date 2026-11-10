@@ -7,7 +7,7 @@ without global mocking. It never falls back to a fake backend or keyword-based c
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Protocol
 
 from agent_system.core.contracts import IssueRequest, IssueResult
 
@@ -27,7 +27,11 @@ class BackendExecutionError(RuntimeError):
     pass
 
 
-def resolve_processor() -> Callable[[IssueRequest], IssueResult]:
+class IssueProcessor(Protocol):
+    def __call__(self, request: IssueRequest | None, *, thread_id: str | None = None) -> IssueResult: ...
+
+
+def resolve_processor() -> IssueProcessor:
     """
     Load `process_issue` from `agent_system.orchestrator`.
 
@@ -66,14 +70,16 @@ def resolve_processor() -> Callable[[IssueRequest], IssueResult]:
 
 
 def call_agent(
-    request: IssueRequest,
+    request: IssueRequest | None,
     processor: Callable[[IssueRequest], IssueResult] | None = None,
+    *,
+    thread_id: str | None = None,
 ) -> IssueResult:
     """
     Send an IssueRequest to the agent through the adapter.
 
     Args:
-        request: A valid issue request.
+        request: A valid issue request, or None to resume a saved thread.
         processor: Optional callable taking an IssueRequest and returning an IssueResult.
                    If None, the real backend is loaded via resolve_processor().
 
@@ -81,13 +87,14 @@ def call_agent(
         BackendMissingError: The real backend does not exist (when processor is None).
         BackendExecutionError: The backend raised an error or returned the wrong type.
     """
-    if processor is not None:
-        target_fn = processor
-    else:
-        target_fn = resolve_processor()
-
     try:
-        result = target_fn(request)
+        if processor is not None:
+            if request is None:
+                raise BackendExecutionError("A custom processor cannot resume a checkpoint")
+            result = processor(request)
+        else:
+            target_fn = resolve_processor()
+            result = target_fn(request, thread_id=thread_id) if thread_id is not None else target_fn(request)
         if not isinstance(result, IssueResult):
             raise BackendExecutionError(
                 f"Backend returned a result of the wrong type: {type(result)}. "

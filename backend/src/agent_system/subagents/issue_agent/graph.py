@@ -25,6 +25,7 @@ import time
 from typing import Annotated, Any, Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
 from agent_system.core.config import config
@@ -71,9 +72,10 @@ STEPS_PER_ATTEMPT = 3
 EXTRA_STEPS = 10
 
 
-class TriageState(TypedDict, total=False):
+class TriageCheckpointState(TypedDict, total=False):
     request: IssueRequest
-    trace: TraceRecorder
+    trace_steps: list[dict[str, Any]]
+    supplemental_context: str
     warnings: Annotated[list[str], operator.add]  # nodes only append warnings, never overwrite
     messages: list[LLMMessage]
     attempt: int  # number of LLM calls made so far
@@ -82,6 +84,21 @@ class TriageState(TypedDict, total=False):
     validation: ValidationResult | None
     ticket: IssueTicket | None  # None when the latest validation failed
     result: IssueResult  # only set once the graph has finished
+
+
+class TriageState(TriageCheckpointState, total=False):
+    trace: TraceRecorder
+
+
+def _record_trace(node):
+    """Inject the live recorder and checkpoint its completed entries with the node's writes."""
+    def run(state: TriageCheckpointState, runtime: Runtime[TraceRecorder]) -> dict[str, Any]:
+        trace = runtime.context
+        trace.steps[:] = state.get("trace_steps", [])
+        updates = node({**state, "trace": trace})
+        return {**updates, "trace_steps": list(trace.steps)}
+
+    return run
 
 
 class IssueAgent:
@@ -117,23 +134,31 @@ class IssueAgent:
         self.max_attempts = max_retries + 1
         self.graph = self._build_graph()
 
-    def run(self, request: IssueRequest, trace: TraceRecorder) -> IssueResult:
+    def run(self, request: IssueRequest, trace: TraceRecorder, *, supplemental_context: str = "") -> IssueResult:
         final_state = self.graph.invoke(
-            {"request": request, "trace": trace, "warnings": [], "attempt": 0},
+            {
+                "request": request,
+                "trace_steps": list(trace.steps),
+                "supplemental_context": supplemental_context,
+                "warnings": [],
+                "attempt": 0,
+            },
             {"recursion_limit": STEPS_PER_ATTEMPT * self.max_attempts + EXTRA_STEPS},
+            context=trace,
         )
+        trace.steps[:] = final_state["trace_steps"]
         return final_state["result"]
 
     def _build_graph(self):
-        graph = StateGraph(TriageState)
-        graph.add_node("receive_request", self._receive_request)
-        graph.add_node("gather_context", self._gather_context)
-        graph.add_node("generate", self._generate)
-        graph.add_node("validate", self._validate_ticket)
-        graph.add_node("retry", self._retry)
-        graph.add_node("give_up", self._give_up)
-        graph.add_node("filter_files", self._filter_files)
-        graph.add_node("route", self._route)
+        graph = StateGraph(TriageCheckpointState, context_schema=TraceRecorder)
+        graph.add_node("receive_request", _record_trace(self._receive_request))
+        graph.add_node("gather_context", _record_trace(self._gather_context))
+        graph.add_node("generate", _record_trace(self._generate))
+        graph.add_node("validate", _record_trace(self._validate_ticket))
+        graph.add_node("retry", _record_trace(self._retry))
+        graph.add_node("give_up", _record_trace(self._give_up))
+        graph.add_node("filter_files", _record_trace(self._filter_files))
+        graph.add_node("route", _record_trace(self._route))
 
         graph.add_edge(START, "receive_request")
         graph.add_edge("receive_request", "gather_context")
@@ -207,7 +232,7 @@ class IssueAgent:
             warnings.extend(f"Tool error while gathering context: {e}" for e in traced_registry.errors)
 
         return {
-            "messages": build_initial_messages(request, context, context_error),
+            "messages": build_initial_messages(request, context, context_error, state["supplemental_context"]),
             "warnings": warnings,
         }
 
