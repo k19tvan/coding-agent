@@ -169,6 +169,9 @@ Examples:
         default=None,
         help="ID of a sample issue from examples/sample_issues.json (for example: SAMPLE-01)",
     )
+    checkpoint = parser.add_mutually_exclusive_group()
+    checkpoint.add_argument("--thread-id", help="Save this issue under a thread ID for recovery")
+    checkpoint.add_argument("--resume", metavar="THREAD_ID", help="Continue an issue from its last checkpoint")
     parser.add_argument(
         "--info",
         action="store_true",
@@ -498,6 +501,7 @@ def _handle_pending_approvals(
             decision_dict,
             resumer=resumer,
             original_payload=req.get("payload"),
+            thread_id=parsed.resume or parsed.thread_id,
         )
     except BackendMissingError as e:
         sys.stderr.write(f"\n❌ BACKEND ERROR: {e}\n\n")
@@ -608,33 +612,34 @@ def run_cli(
         if parsed.repo_path == "." and sample.get("repo_path"):
             repo_path = sample.get("repo_path")
 
-    if not title or not title.strip():
-        sys.stderr.write("Input error: the issue title (--title or -t) must not be empty.\n")
-        return EXIT_INPUT_ERROR
-
-    if not description or not description.strip():
-        sys.stderr.write(
-            "Input error: the issue description (--description or -d) must not be empty.\n"
+    request = None
+    if parsed.resume is not None:
+        if title or description or clarified_text or parsed.sample or repo_path != ".":
+            sys.stderr.write("Input error: --resume uses the issue already stored in the checkpoint.\n")
+            return EXIT_INPUT_ERROR
+    else:
+        if not title or not title.strip():
+            sys.stderr.write("Input error: the issue title (--title or -t) must not be empty.\n")
+            return EXIT_INPUT_ERROR
+        if not description or not description.strip():
+            sys.stderr.write("Input error: the issue description (--description or -d) must not be empty.\n")
+            return EXIT_INPUT_ERROR
+        repo_dir = Path(repo_path)
+        if not repo_dir.exists() or not repo_dir.is_dir():
+            sys.stderr.write(
+                f"Input error: the target repository path does not exist or is not a directory: '{repo_path}'.\n"
+            )
+            return EXIT_INPUT_ERROR
+        request = IssueRequest(
+            title=title.strip(),
+            description=description.strip(),
+            repo_path=str(repo_path),
+            clarified_text=clarified_text.strip() if clarified_text else None,
         )
-        return EXIT_INPUT_ERROR
 
-    repo_dir = Path(repo_path)
-    if not repo_dir.exists() or not repo_dir.is_dir():
-        sys.stderr.write(
-            f"Input error: the target repository path does not exist or is not a directory: '{repo_path}'.\n"
-        )
-        return EXIT_INPUT_ERROR
-
-    request = IssueRequest(
-        title=title.strip(),
-        description=description.strip(),
-        repo_path=str(repo_path),
-        clarified_text=clarified_text.strip() if clarified_text else None,
-    )
-
-    def _dispatch_request(req: IssueRequest) -> tuple[IssueResult | None, int | None]:
+    def _dispatch_request(req: IssueRequest | None) -> tuple[IssueResult | None, int | None]:
         try:
-            res = call_agent(req, processor=processor)
+            res = call_agent(req, processor=processor, thread_id=parsed.resume or parsed.thread_id)
             return res, None
         except BackendMissingError as e:
             if parsed.json_mode:
@@ -685,6 +690,7 @@ def run_cli(
         result = resumed_res
     elif (
         parsed.interactive
+        and request is not None
         and result.status == "needs_user"
         and not parsed.json_mode
     ):

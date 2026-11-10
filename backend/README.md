@@ -32,19 +32,17 @@ The server also serves the web UI at `/` when `../frontend/dist` exists
 ## Architecture
 
 ```text
-process_issue(request)
-  └─ orchestrator graph ── route_to_subagent ──► issue_agent (LangGraph graph) ──► IssueResult
+process_issue(request) / run_chat_turn(turn)
+  └─ prepare_context ──► decide_route ──► conversation_agent ──► reply
+                                     └─► issue_agent (triage graph) ──► IssueResult
+                                          ▲                       │
+                                          └── clarify_issue ◄─────┘ (chat needs input)
 ```
 
-- **Orchestrator** (`orchestrator/`): creates `run_id` and the trace, builds the registered subagents, and
-  runs the orchestrator graph. `process_issue` never raises; failures come back as `status="failed"`.
-- **Subagent** (`subagents/`): anything that implements `Subagent.run(request, trace) -> IssueResult`.
-  The orchestrator only knows this contract.
-- **issue_agent**: gathers context from the repo, asks the LLM for a ticket, validates it (retrying on
-  schema errors), filters `affected_files`, and picks a route. Retry lives only in this graph.
-
-To add a subagent: implement `run`, add it to the `subagents` mapping in `orchestrator/process.py`, and
-extend `route_to_subagent` in `orchestrator/graph.py`.
+- The orchestrator prepares context, runs the selected subagent, and saves graph progress to SQLite.
+  `process_issue` returns an `IssueResult` with `status="failed"` when execution raises an error.
+- The issue agent gathers repository context, asks the LLM for a ticket, validates it, and picks a route.
+  Its triage graph owns schema retries and inherits the orchestrator's checkpointer.
 
 ## Layout
 
@@ -52,8 +50,11 @@ extend `route_to_subagent` in `orchestrator/graph.py`.
 backend/
 ├── src/agent_system/
 │   ├── orchestrator/
-│   │   ├── process.py          process_issue — public entry point, LLM selection
-│   │   └── graph.py            orchestrator graph and subagent routing
+│   │   ├── process.py          public entry points and resume dispatch
+│   │   ├── graph.py            context preparation, routing, and clarification
+│   │   ├── checkpointer.py     SQLite saver and thread IDs
+│   │   ├── compaction.py       token budget and five-section summary
+│   │   └── memory.py           JSON repository conventions
 │   ├── subagents/
 │   │   ├── base.py             Subagent contract
 │   │   └── issue_agent/
@@ -98,6 +99,39 @@ uv run issue-agent --sample SAMPLE-01 --json
 uv run issue-agent -t "Calculation bug" -d "Something breaks" \
   -r tests/fixtures/sample_repo --interactive
 ```
+
+### Checkpoints and context
+
+Use a stable thread ID to recover an issue after the process exits. Run these commands from the backend directory.
+
+```sh
+uv run issue-agent --sample SAMPLE-01 --thread-id example-issue
+uv run issue-agent --resume example-issue
+```
+
+The default database is `backend/.agent_memory/checkpoints.db` relative to the repository root. Set
+`AGENT_CHECKPOINT_DB` to select a different file. A checkpoint records completed graph steps, including
+the steps inside issue triage. Resuming a finished thread returns the saved result. A step interrupted
+before its checkpoint can run again. Any future node that writes to an external system should make
+its writes safe to retry.
+
+Tool approvals use the same SQLite checkpoint. To approve a pending tool action from the CLI, use
+`uv run issue-agent --resume example-issue --decision approve`. Python callers can use
+`resume_approval(thread_id, decision)` from `agent_system.orchestrator`.
+
+For Python chat callers, pass the same `thread_id` to each `run_chat_turn` and supply the full,
+append-only chat history with each new turn. If a turn is interrupted for clarification, the next
+message on that thread supplies the answer. Call `run_chat_turn(thread_id=...)` with no new message
+to recover an unfinished turn or read its saved result. Browser session listings are process-local.
+
+The compactor uses an approximate token count and triggers above 60% of the configured
+`AGENT_CONTEXT_WINDOW` (default 16,000 tokens). It keeps the active user message and replaces older
+prompt history with **Goal**, **Constraints**, **Completed steps**, **Current state**, and
+**Open risks & next steps**. Historical SQLite checkpoints still contain their original state.
+
+`RepoMemory(repo_path).save({"test_command": "pytest -q", "naming": "snake_case"})` saves known
+conventions to the target repository's `.agent_memory/repo_conventions.json`. Future runs load the
+file as reference data for issue triage.
 
 ### Exit codes
 

@@ -79,6 +79,7 @@ EXTRA_STEPS = 10
 
 class TriageData(TypedDict, total=False):
     request: IssueRequest
+    supplemental_context: str
     warnings: Annotated[list[str], operator.add]  # nodes only append warnings, never overwrite
     messages: list[LLMMessage]
     attempt: int  # number of LLM calls made so far
@@ -114,6 +115,7 @@ class IssueAgent:
         route_decider: Route rules (validation module). None = keep the route the ticket proposes.
         max_retries: Maximum regenerations after the first attempt (2 => at most 3 generations).
         checkpointer: State storage; defaults to InMemorySaver for run/resume in one process.
+        inherit_checkpointer: Use the calling graph's checkpointer when running as a subgraph.
     """
 
     def __init__(
@@ -125,6 +127,8 @@ class IssueAgent:
         route_decider: RouteDecider | None = None,
         max_retries: int = config.MAX_RETRY_ATTEMPTS,
         checkpointer: BaseCheckpointSaver | None = None,
+        *,
+        inherit_checkpointer: bool = False,
     ) -> None:
         if max_retries < 0:
             raise ValueError("max_retries must be >= 0")
@@ -135,16 +139,20 @@ class IssueAgent:
         self.route_decider = route_decider
         self.max_retries = max_retries
         self.max_attempts = max_retries + 1
-        self.checkpointer = checkpointer if checkpointer is not None else InMemorySaver()
+        self.checkpointer = checkpointer
+        if self.checkpointer is None and not inherit_checkpointer:
+            self.checkpointer = InMemorySaver()
         self.graph = self._build_graph()
 
-    def run(self, request: IssueRequest, trace: TraceRecorder) -> IssueResult:
+    def run(self, request: IssueRequest, trace: TraceRecorder, *, supplemental_context: str = "") -> IssueResult:
         settings = self._run_config(trace.run_id)
-        if self.graph.get_state(settings).values:
+        if self.checkpointer is None:
+            settings.pop("configurable")
+        elif self.graph.get_state(settings).values:
             raise ValueError("Run already exists; resume its pending approval or use a new run_id")
         final_state = self.graph.invoke(
             {"request": request, "trace": {"run_id": trace.run_id, "steps": deepcopy(trace.steps)},
-             "warnings": [], "attempt": 0},
+             "supplemental_context": supplemental_context, "warnings": [], "attempt": 0},
             settings,
         )
         trace.steps[:] = final_state["trace"]["steps"]
@@ -277,7 +285,7 @@ class IssueAgent:
             warnings.extend(f"Tool error while gathering context: {e}" for e in traced_registry.errors)
 
         return {
-            "messages": build_initial_messages(request, context, context_error),
+            "messages": build_initial_messages(request, context, context_error, state.get("supplemental_context", "")),
             "warnings": warnings,
         }
 

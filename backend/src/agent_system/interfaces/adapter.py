@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, is_dataclass
 from http import HTTPStatus
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Protocol
 
 from agent_system.core.contracts import IssueRequest, IssueResult
 
@@ -508,7 +508,11 @@ def call_llm_info() -> dict[str, Any]:
     }
 
 
-def resolve_processor() -> Callable[[IssueRequest], IssueResult]:
+class IssueProcessor(Protocol):
+    def __call__(self, request: IssueRequest | None, *, thread_id: str | None = None) -> IssueResult: ...
+
+
+def resolve_processor() -> IssueProcessor:
     """
     Load `process_issue` from `agent_system.orchestrator`.
 
@@ -547,14 +551,16 @@ def resolve_processor() -> Callable[[IssueRequest], IssueResult]:
 
 
 def call_agent(
-    request: IssueRequest,
+    request: IssueRequest | None,
     processor: Callable[[IssueRequest], IssueResult] | None = None,
+    *,
+    thread_id: str | None = None,
 ) -> IssueResult:
     """
     Send an IssueRequest to the agent through the adapter.
 
     Args:
-        request: A valid issue request.
+        request: A valid issue request, or None to resume a saved thread.
         processor: Optional callable taking an IssueRequest and returning an IssueResult.
                    If None, the real backend is loaded via resolve_processor().
 
@@ -563,13 +569,14 @@ def call_agent(
         BackendExecutionError: The backend raised an error or returned the wrong type.
     """
     _ensure_issue_agent_hook()
-    if processor is not None:
-        target_fn = processor
-    else:
-        target_fn = resolve_processor()
-
     try:
-        result = target_fn(request)
+        if processor is not None:
+            if request is None:
+                raise BackendExecutionError("A custom processor cannot resume a checkpoint")
+            result = processor(request)
+        else:
+            target_fn = resolve_processor()
+            result = target_fn(request, thread_id=thread_id) if thread_id is not None else target_fn(request)
         if not isinstance(result, IssueResult):
             raise BackendExecutionError(
                 f"Backend returned a result of the wrong type: {type(result)}. "
@@ -654,6 +661,7 @@ def call_resume_run(
     *,
     resumer: Callable[..., Any] | None = None,
     original_payload: Mapping[str, Any] | None = None,
+    thread_id: str | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """
     Resume a paused HITL run with a structured decision ('approve', 'reject', or 'edit').
@@ -725,19 +733,19 @@ def call_resume_run(
         return norm_res, norm_trace
 
     try:
-        from agent_system.subagents.issue_agent.graph import IssueAgent
-
-        has_resume = hasattr(IssueAgent, "resume")
-    except ImportError:
-        has_resume = False
-
-    if not has_resume:
-        raise BackendMissingError("HITL checkpoint resume backend (#25/#23) is not available.")
-
-    raise NotFoundError(
-        f"No paused checkpointed run found for run_id '{clean_run_id}'. "
-        "Cross-restart persistence requires #23."
-    )
+        from agent_system.orchestrator.process import PendingApprovalNotFound, resume_approval
+    except ImportError as exc:
+        raise BackendMissingError("HITL checkpoint resume backend (#25/#23) is not available.") from exc
+    try:
+        result = resume_approval(thread_id or clean_run_id, normalized_decision, run_id=clean_run_id)
+    except PendingApprovalNotFound as exc:
+        raise NotFoundError(f"No paused checkpointed run found for run_id '{clean_run_id}'.") from exc
+    except ValueError as exc:
+        raise InvalidInputError(str(exc)) from exc
+    except Exception as exc:
+        raise BackendExecutionError(f"Error while resuming tool approval: {exc}") from exc
+    normalized = normalize_issue_result(result)
+    return normalized, normalize_trace(normalized.get("trace"))
 
 
 def _resolve_rag_callable() -> Callable[..., Any]:

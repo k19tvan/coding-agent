@@ -34,6 +34,7 @@ def create_issue_agent(
     skill: SkillFn | None = None,
     *,
     checkpointer: BaseCheckpointSaver | None = None,
+    inherit_checkpointer: bool = False,
 ) -> IssueAgent:
     """
     Create an IssueAgent with the default configuration.
@@ -51,6 +52,7 @@ def create_issue_agent(
         route_decider=_load_hook(*ROUTE_DECIDER_HOOK),
         max_retries=config.MAX_RETRY_ATTEMPTS,
         checkpointer=checkpointer,
+        inherit_checkpointer=inherit_checkpointer,
     )
 
 

@@ -38,6 +38,9 @@ Thumbs.db
 # Runtime security journal (may contain private task information)
 audit_log.jsonl
 
+# Local agent checkpoints and repository memory
+.agent_memory/
+
 # Generated evaluation reports (curated evidence belongs in docs/)
 /backend/evals/reports/
 
