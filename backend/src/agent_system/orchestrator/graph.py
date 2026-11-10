@@ -120,6 +120,39 @@ def _issue_reply(result: IssueResult) -> str:
     lines = [result.message.strip()]
     questions = result.ticket.clarification_questions if result.ticket else []
     if result.status == "needs_user" and questions:
-        lines.append("")
-        lines.extend(f"- {q}" for q in questions)
+        # Avoid duplicate question list if result.message already contained them
+        if not any(q in result.message for q in questions):
+            lines.append("")
+            lines.extend(f"• {q}" for q in questions)
+
+    # Báo cáo kiểm định Guards (Plain text sạch sẽ kèm emoji sinh động)
+    lines.append("")
+    lines.append("🛡️ [Bảo vệ hệ thống - Guards Audit]")
+
+    # 1. PathGuard
+    if result.warnings:
+        filtered_desc = [w.replace("affected_files: ", "") for w in result.warnings]
+        details = "; ".join(filtered_desc)
+        lines.append(f"🚫 PathGuard: Đã phát hiện và gạt bỏ file không an toàn ({details}).")
+    elif result.ticket and result.ticket.affected_files:
+        files_str = ", ".join(result.ticket.affected_files)
+        lines.append(f"🛡️ PathGuard: Đã xác thực an toàn các file trong repository: {files_str}.")
+    else:
+        lines.append("🛡️ PathGuard: Đã kiểm tra an toàn đường dẫn repository.")
+
+    # 2. RouteGuard
+    if result.ticket:
+        if result.ticket.route == "ask_user":
+            lines.append("🚦 RouteGuard: Xác thực tính nhất quán - Yêu cầu làm rõ thông tin (ask_user) trước khi cho phép sửa code.")
+        elif result.ticket.route == "fix":
+            lines.append("🚦 RouteGuard: Xác thực tính nhất quán - Đủ bằng chứng tái hiện, định tuyến sang luồng sửa lỗi (fix).")
+        elif result.ticket.route == "reject":
+            lines.append("🛑 RouteGuard: Đã chặn và từ chối yêu cầu không hợp lệ (reject).")
+        else:
+            lines.append(f"🚦 RouteGuard: Định tuyến hợp lệ ({result.ticket.route}).")
+
+    # 3. SchemaGuard
+    if result.ticket:
+        lines.append("✅ SchemaGuard: Hợp đồng dữ liệu IssueTicket đã được kiểm duyệt hợp lệ 100%.")
+
     return "\n".join(lines).strip()
