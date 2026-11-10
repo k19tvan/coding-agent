@@ -49,8 +49,8 @@ class TestToolRegistryRegister:
         fn1 = make_mock_tool(return_value="v1")
         fn2 = make_mock_tool(return_value="v2")
 
-        registry.register("tool", fn1)
-        registry.register("tool", fn2)
+        registry.register("tool", fn1, action_type="read_only")
+        registry.register("tool", fn2, action_type="read_only")
 
         result = registry.call("tool", None)
         assert result == "v2"
@@ -62,7 +62,7 @@ class TestToolRegistryRegister:
 class TestToolRegistryCall:
     def test_call_tool_passes_input(self, registry: ToolRegistry) -> None:
         fn = make_mock_tool(return_value="result")
-        registry.register("echo", fn)
+        registry.register("echo", fn, action_type="read_only")
 
         tool_input = {"key": "value"}
         registry.call("echo", tool_input)
@@ -72,7 +72,7 @@ class TestToolRegistryCall:
     def test_call_returns_tool_result(self, registry: ToolRegistry) -> None:
         expected = {"status": "ok"}
         fn = make_mock_tool(return_value=expected)
-        registry.register("my_tool", fn)
+        registry.register("my_tool", fn, action_type="read_only")
 
         result = registry.call("my_tool", None)
         assert result == expected
@@ -85,7 +85,7 @@ class TestToolRegistryCall:
         def failing_tool(inp):
             raise ValueError("Tool failed!")
 
-        registry.register("bad_tool", failing_tool)
+        registry.register("bad_tool", failing_tool, action_type="read_only")
 
         with pytest.raises(ValueError, match="Tool failed!"):
             registry.call("bad_tool", None)
@@ -98,7 +98,7 @@ class TestToolRegistryCall:
             received_kwargs.update(kwargs)
             return "ok"
 
-        registry.register("kwarg_tool", capturing_tool)
+        registry.register("kwarg_tool", capturing_tool, action_type="read_only")
         registry.call("kwarg_tool", None, extra="value")
 
         assert received_kwargs == {"extra": "value"}

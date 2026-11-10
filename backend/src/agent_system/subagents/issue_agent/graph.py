@@ -22,9 +22,14 @@ from __future__ import annotations
 import logging
 import operator
 import time
+from copy import deepcopy
 from typing import Annotated, Any, Callable, TypedDict
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command
 from pydantic import ValidationError
 
 from agent_system.core.config import config
@@ -53,6 +58,7 @@ from agent_system.subagents.issue_agent.ticket_rules import (
     wrapped_ticket_hint,
 )
 from agent_system.subagents.issue_agent.tracing import TracingRegistry
+from agent_system.subagents.issue_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +77,8 @@ STEPS_PER_ATTEMPT = 3
 EXTRA_STEPS = 10
 
 
-class TriageState(TypedDict, total=False):
+class TriageData(TypedDict, total=False):
     request: IssueRequest
-    trace: TraceRecorder
     warnings: Annotated[list[str], operator.add]  # nodes only append warnings, never overwrite
     messages: list[LLMMessage]
     attempt: int  # number of LLM calls made so far
@@ -82,6 +87,19 @@ class TriageState(TypedDict, total=False):
     validation: ValidationResult | None
     ticket: IssueTicket | None  # None when the latest validation failed
     result: IssueResult  # only set once the graph has finished
+
+
+class TraceSnapshot(TypedDict):
+    run_id: str
+    steps: list[dict[str, Any]]
+
+
+class TriageState(TriageData, total=False):
+    trace: TraceRecorder  # used inside node implementations
+
+
+class CheckpointState(TriageData, total=False):
+    trace: TraceSnapshot  # JSON at checkpoint boundaries; no pickle object
 
 
 class IssueAgent:
@@ -95,6 +113,7 @@ class IssueAgent:
         validator: Ticket validator (validation module). None = only check the contract schema.
         route_decider: Route rules (validation module). None = keep the route the ticket proposes.
         max_retries: Maximum regenerations after the first attempt (2 => at most 3 generations).
+        checkpointer: State storage; defaults to InMemorySaver for run/resume in one process.
     """
 
     def __init__(
@@ -105,6 +124,7 @@ class IssueAgent:
         validator: TicketValidator | None = None,
         route_decider: RouteDecider | None = None,
         max_retries: int = config.MAX_RETRY_ATTEMPTS,
+        checkpointer: BaseCheckpointSaver | None = None,
     ) -> None:
         if max_retries < 0:
             raise ValueError("max_retries must be >= 0")
@@ -115,25 +135,70 @@ class IssueAgent:
         self.route_decider = route_decider
         self.max_retries = max_retries
         self.max_attempts = max_retries + 1
+        self.checkpointer = checkpointer if checkpointer is not None else InMemorySaver()
         self.graph = self._build_graph()
 
     def run(self, request: IssueRequest, trace: TraceRecorder) -> IssueResult:
+        settings = self._run_config(trace.run_id)
+        if self.graph.get_state(settings).values:
+            raise ValueError("Run already exists; resume its pending approval or use a new run_id")
         final_state = self.graph.invoke(
-            {"request": request, "trace": trace, "warnings": [], "attempt": 0},
-            {"recursion_limit": STEPS_PER_ATTEMPT * self.max_attempts + EXTRA_STEPS},
+            {"request": request, "trace": {"run_id": trace.run_id, "steps": deepcopy(trace.steps)},
+             "warnings": [], "attempt": 0},
+            settings,
         )
-        return final_state["result"]
+        trace.steps[:] = final_state["trace"]["steps"]
+        return self._public_result(final_state)
+
+    def resume(self, run_id: str, decision: dict[str, Any]) -> IssueResult:
+        """Resume a human decision on the existing checkpoint, without new input."""
+        settings = self._run_config(run_id)
+        snapshot = self.graph.get_state(settings)
+        pending = [item for task in snapshot.tasks for item in task.interrupts]
+        if not pending:
+            raise ValueError("No pending approval exists for this run_id")
+        if len(pending) != 1:
+            raise ValueError("Resume one pending approval at a time")
+        final_state = self.graph.invoke(Command(resume={pending[0].id: decision}), settings)
+        return self._public_result(final_state)
+
+    def _run_config(self, run_id: str) -> dict[str, Any]:
+        if not run_id:
+            raise ValueError("A stable run_id is required")
+        return {"configurable": {"thread_id": run_id},
+                "recursion_limit": STEPS_PER_ATTEMPT * self.max_attempts + EXTRA_STEPS}
+
+    @staticmethod
+    def _public_result(state: dict[str, Any]) -> IssueResult:
+        if state.get("__interrupt__"):
+            return IssueResult(
+                status="needs_user", run_id=state["trace"]["run_id"],
+                message="A tool action requires your approval before this run can continue.",
+                warnings=state["warnings"], trace=state["trace"]["steps"],
+                approval_requests=[item.value for item in state["__interrupt__"]],
+            )
+        return state["result"]
+
+    @staticmethod
+    def _checkpoint_node(node: Callable[[TriageState], dict[str, Any]]):
+        """Persist trace mutations explicitly using JSON, without pickle objects."""
+        def invoke(state: CheckpointState) -> dict[str, Any]:
+            trace = TraceRecorder(state["trace"]["run_id"])
+            trace.steps = deepcopy(state["trace"]["steps"])
+            result = node({**state, "trace": trace})
+            return {**result, "trace": {"run_id": trace.run_id, "steps": trace.steps}}
+        return invoke
 
     def _build_graph(self):
-        graph = StateGraph(TriageState)
-        graph.add_node("receive_request", self._receive_request)
-        graph.add_node("gather_context", self._gather_context)
-        graph.add_node("generate", self._generate)
-        graph.add_node("validate", self._validate_ticket)
-        graph.add_node("retry", self._retry)
-        graph.add_node("give_up", self._give_up)
-        graph.add_node("filter_files", self._filter_files)
-        graph.add_node("route", self._route)
+        graph = StateGraph(CheckpointState)
+        graph.add_node("receive_request", self._checkpoint_node(self._receive_request))
+        graph.add_node("gather_context", self._checkpoint_node(self._gather_context))
+        graph.add_node("generate", self._checkpoint_node(self._generate))
+        graph.add_node("validate", self._checkpoint_node(self._validate_ticket))
+        graph.add_node("retry", self._checkpoint_node(self._retry))
+        graph.add_node("give_up", self._checkpoint_node(self._give_up))
+        graph.add_node("filter_files", self._checkpoint_node(self._filter_files))
+        graph.add_node("route", self._checkpoint_node(self._route))
 
         graph.add_edge(START, "receive_request")
         graph.add_edge("receive_request", "gather_context")
@@ -150,7 +215,7 @@ class IssueAgent:
         graph.add_edge("filter_files", "route")
         graph.add_edge("route", END)
         graph.add_edge("give_up", END)
-        return graph.compile()
+        return graph.compile(checkpointer=self.checkpointer)
 
     def _receive_request(self, state: TriageState) -> dict[str, Any]:
         request = state["request"]
@@ -165,7 +230,10 @@ class IssueAgent:
 
     def _gather_context(self, state: TriageState) -> dict[str, Any]:
         request, trace = state["request"], state["trace"]
-        traced_registry = TracingRegistry(self.registry, trace)
+        registry = self.registry
+        if isinstance(registry, ToolRegistry):
+            registry = registry.for_workspace(request.repo_path, run_id=trace.run_id)
+        traced_registry = TracingRegistry(registry, trace)
         skill_input = GatherContextInput(
             title=request.title,
             description=request.description,
@@ -180,6 +248,8 @@ class IssueAgent:
         context_error: str | None = None
         try:
             context = self.skill(skill_input, traced_registry)
+        except GraphBubbleUp:
+            raise
         except Exception as exc:
             context_error = f"{type(exc).__name__}: {exc}"
             logger.exception("gather_context failed (run=%s)", trace.run_id)

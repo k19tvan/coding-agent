@@ -11,6 +11,8 @@ import importlib
 import logging
 from typing import Any
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
+
 from agent_system.core.config import config
 from agent_system.core.llm.client import LLMClient
 from agent_system.subagents.issue_agent.graph import IssueAgent, SkillFn
@@ -30,6 +32,8 @@ def create_issue_agent(
     llm: LLMClient,
     registry: Any | None = None,
     skill: SkillFn | None = None,
+    *,
+    checkpointer: BaseCheckpointSaver | None = None,
 ) -> IssueAgent:
     """
     Create an IssueAgent with the default configuration.
@@ -46,6 +50,7 @@ def create_issue_agent(
         validator=_load_hook(*VALIDATOR_HOOK),
         route_decider=_load_hook(*ROUTE_DECIDER_HOOK),
         max_retries=config.MAX_RETRY_ATTEMPTS,
+        checkpointer=checkpointer,
     )
 
 
