@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Route = Literal["answer", "fix", "implement", "ask_user", "reject"]
 IssueType = Literal["bug", "feature", "refactor", "docs", "question", "invalid"]
@@ -62,6 +62,36 @@ class IssueTicket(BaseModel):
     summary: str = Field(default="", description="Short summary of the issue")
 
 
+class Citation(BaseModel):
+    """Source code citation referencing a file path and line number range."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    file_path: str = Field(..., description="Relative file path within the repository")
+    start_line: int = Field(..., ge=1, description="Start line (1-indexed)")
+    end_line: int = Field(..., ge=1, description="End line (1-indexed, inclusive)")
+    snippet: str | None = Field(default=None, description="Optional code snippet or content excerpt")
+    symbol: str | None = Field(default=None, description="Optional symbol name (function, class, method)")
+    raw: str | None = Field(default=None, description="Raw citation string as extracted from text")
+
+    @model_validator(mode="after")
+    def validate_line_bounds(self) -> Citation:
+        if self.start_line > self.end_line:
+            raise ValueError(f"start_line ({self.start_line}) cannot exceed end_line ({self.end_line})")
+        return self
+
+    def format_citation(self) -> str:
+        """Format citation as 'file_path:Lstart-Lend' or 'file_path:Lstart'."""
+        if self.start_line == self.end_line:
+            return f"{self.file_path}:L{self.start_line}"
+        return f"{self.file_path}:L{self.start_line}-L{self.end_line}"
+
+    @property
+    def line_count(self) -> int:
+        """Total number of lines in this cited range."""
+        return self.end_line - self.start_line + 1
+
+
 class IssueResult(BaseModel):
     """Result returned by the agent to the app."""
 
@@ -80,6 +110,9 @@ class IssueResult(BaseModel):
     )
     approval_requests: list[dict[str, Any]] = Field(
         default_factory=list, description="Pending tool approvals; resume the same IssueAgent run"
+    )
+    citations: list[Citation] = Field(
+        default_factory=list, description="Verified or candidate citations"
     )
 
 
@@ -258,3 +291,168 @@ class ValidationResult(BaseModel):
         default_factory=list,
         description="Files that do not exist or are outside the repo",
     )
+
+
+# ==============================================================================
+# Phase 2 Data Contracts (HITL Approvals, RAG Codebase Q&A, Context Compaction)
+# ==============================================================================
+
+DecisionType = Literal["approve", "reject", "edit"]
+ApprovalStatus = Literal["pending", "approved", "rejected", "edited"]
+RiskLevel = Literal["safe", "requires_approval", "prohibited", "low", "medium", "high"]
+
+
+class ApprovalRequest(BaseModel):
+    """Human-in-the-loop approval request for intercepted risky tool executions."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    approval_id: str = Field(..., description="Unique approval identifier")
+    request_id: str = Field(..., description="Correlated request identifier")
+    run_id: str | None = Field(default=None, description="Agent run ID used for tracing/checkpointing")
+    session_id: str | None = Field(default=None, description="Session ID if running within interactive chat")
+    action_type: str = Field(default="tool_execution", description="Action type classification")
+    tool_name: str = Field(..., description="Name of the intercepted tool (e.g. run_command, delete_file)")
+    risk_level: str = Field(default="medium", description="Risk level (low, medium, high / requires_approval)")
+    reason: str = Field(..., description="Human-readable justification for the intercepted action")
+    payload: dict[str, Any] = Field(default_factory=dict, description="Full execution payload for the tool")
+    editable_input: dict[str, Any] | None = Field(
+        default=None, description="Subset of payload permitted to be edited by user"
+    )
+    command_preview: str | None = Field(default=None, description="Optional shell command preview")
+    diff_preview: str | None = Field(default=None, description="Optional diff preview for file changes")
+    allowed_decisions: list[DecisionType] = Field(
+        default_factory=lambda: ["approve", "reject", "edit"],
+        description="Allowed decision options presented to user",
+    )
+    status: ApprovalStatus = Field(default="pending", description="Current status of the approval request")
+
+    @property
+    def is_pending(self) -> bool:
+        return self.status == "pending"
+
+    @property
+    def can_edit(self) -> bool:
+        return "edit" in self.allowed_decisions
+
+    def to_ui_dict(self) -> dict[str, Any]:
+        """Format request payload for Web UI and REST API consumption."""
+        return {
+            "approval_id": self.approval_id,
+            "request_id": self.request_id,
+            "run_id": self.run_id,
+            "session_id": self.session_id,
+            "action_type": self.action_type,
+            "tool_name": self.tool_name,
+            "risk_level": self.risk_level,
+            "reason": self.reason,
+            "payload": self.payload,
+            "editable_input": self.editable_input if self.editable_input is not None else self.payload,
+            "command_preview": self.command_preview,
+            "diff_preview": self.diff_preview,
+            "allowed_decisions": list(self.allowed_decisions),
+            "can_edit": self.can_edit,
+            "status": self.status,
+        }
+
+
+class ApprovalResponse(BaseModel):
+    """Human decision submitted in response to an ApprovalRequest."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    approval_id: str = Field(..., description="Target approval identifier being decided")
+    decision: DecisionType = Field(..., description="Decision made: approve, reject, or edit")
+    payload: dict[str, Any] | None = Field(
+        default=None, description="Replacement execution payload when decision is edit"
+    )
+    reason: str | None = Field(default=None, description="Optional user explanation for the decision")
+    request_id: str | None = Field(default=None, description="Optional correlated request ID")
+
+    @model_validator(mode="after")
+    def validate_edit_payload(self) -> ApprovalResponse:
+        if self.decision == "edit":
+            if not self.payload or not isinstance(self.payload, dict):
+                raise ValueError("Field 'payload' must be a non-empty dictionary when decision is 'edit'")
+        elif self.decision in ("approve", "reject"):
+            if self.payload is not None:
+                raise ValueError(f"Field 'payload' must be None when decision is '{self.decision}'")
+        return self
+
+
+class RAGQueryRequest(BaseModel):
+    """Query payload for the codebase Q&A subagent (UC-02)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    query: str = Field(..., min_length=1, description="Natural language question about the repository")
+    repo_path: str | None = Field(default=None, description="Target repository path; defaults to workspace")
+    top_k: int = Field(default=5, ge=1, le=50, description="Maximum number of context chunks to retrieve")
+    session_id: str | None = Field(default=None, description="Optional chat session ID")
+
+
+class RAGQueryResult(BaseModel):
+    """Result of a codebase Q&A query including grounded citations and evidence status."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    query: str = Field(..., description="Original user query")
+    repo_path: str | None = Field(default=None, description="Target repository path")
+    answer: str = Field(..., description="Synthesized natural language answer")
+    citations: list[Citation] = Field(
+        default_factory=list, description="Verified citations referencing valid source lines"
+    )
+    invalid_citations: list[Citation] = Field(
+        default_factory=list, description="Invalid citations flagged during validation"
+    )
+    grounded: bool = Field(default=True, description="True if all claims and citations are verified")
+    insufficient_evidence: bool = Field(
+        default=False, description="True if the repository lacks sufficient context to answer"
+    )
+    trace: list[dict[str, Any]] = Field(default_factory=list, description="Execution trace steps")
+
+
+MANDATORY_COMPACTION_SECTIONS: tuple[str, ...] = (
+    "Goal",
+    "Constraints",
+    "Completed steps",
+    "Current state",
+    "Open risks & next steps",
+)
+
+
+class CompactionSummary(BaseModel):
+    """Structured five-section conversation summary for context compaction (UC-04)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    goal: str = Field(..., alias="Goal", description="Core user goal and high-level intent")
+    constraints: str = Field(..., alias="Constraints", description="Active technical constraints and requirements")
+    completed_steps: str = Field(
+        ..., alias="Completed steps", description="Summary of work completed so far"
+    )
+    current_state: str = Field(..., alias="Current state", description="Current execution state or active blocker")
+    open_risks_and_next_steps: str = Field(
+        ..., alias="Open risks & next steps", description="Pending risks and immediate next actions"
+    )
+
+    def to_sections_dict(self) -> dict[str, str]:
+        """Return the dictionary formatted with canonical title-case section keys."""
+        return {
+            "Goal": self.goal,
+            "Constraints": self.constraints,
+            "Completed steps": self.completed_steps,
+            "Current state": self.current_state,
+            "Open risks & next steps": self.open_risks_and_next_steps,
+        }
+
+    def to_markdown(self) -> str:
+        """Format the compaction summary as clean Markdown."""
+        lines = [
+            f"### Goal\n{self.goal}\n",
+            f"### Constraints\n{self.constraints}\n",
+            f"### Completed steps\n{self.completed_steps}\n",
+            f"### Current state\n{self.current_state}\n",
+            f"### Open risks & next steps\n{self.open_risks_and_next_steps}",
+        ]
+        return "\n".join(lines)
