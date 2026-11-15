@@ -166,8 +166,31 @@ def run_chat_turn(
     pending = None
     if result is not None and result.status == "needs_user":
         pending = final_state.get("request")
+
+    # If the user invoked /qa directly or the issue was routed to "answer", run QAAgent (UC-02)
+    user_trimmed = turn.user_text.strip()
+    is_explicit_qa = user_trimmed.startswith("/qa ")
+    is_answer_route = (result is not None and result.ticket is not None and result.ticket.route == "answer")
+
+    if turn.repo_path and (is_explicit_qa or is_answer_route):
+        try:
+            from agent_system.subagents.rag_agent import QAAgent
+            qa_query = user_trimmed[4:].strip() if is_explicit_qa else user_trimmed
+            qa_req = IssueRequest(
+                title=qa_query.splitlines()[0][:80] if qa_query else "Codebase QA",
+                description=qa_query,
+                repo_path=turn.repo_path,
+            )
+            qa_agent = QAAgent(llm=llm or get_llm_client())
+            qa_res = qa_agent.run(qa_req, trace)
+            if qa_res.status == "completed":
+                result = qa_res
+                final_state["reply"] = qa_res.message
+        except Exception as exc:
+            logger.warning("Codebase QA subagent invocation failed: %s", exc)
+
     return ChatOutcome(
-        route=final_state["route"],
+        route="issue" if is_explicit_qa else final_state["route"],
         reply=final_state["reply"],
         run_id=run_id,
         result=result,

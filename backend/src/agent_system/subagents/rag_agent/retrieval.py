@@ -1,0 +1,144 @@
+"""
+Hybrid retriever combining semantic vector similarity and exact symbol matching (UC-02).
+
+Performs score fusion across AST symbol matches and TF-IDF vector similarity
+to ensure high recall and precision on codebase inquiries.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Sequence
+
+from agent_system.subagents.rag_agent.chunking import CodeChunk
+from agent_system.subagents.rag_agent.indexer import IncrementalIndexer
+
+_IDENTIFIER_PATTERN = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
+
+
+@dataclass
+class ScoredChunk:
+    """A retrieved chunk with its composite score breakdown."""
+
+    chunk: CodeChunk
+    score: float
+    symbol_score: float
+    semantic_score: float
+
+    @property
+    def citation(self) -> str:
+        return self.chunk.citation
+
+
+class HybridRetriever:
+    """
+    Hybrid retriever that blends exact symbol matching with vector semantic search.
+    """
+
+    def __init__(
+        self,
+        indexer: IncrementalIndexer,
+        symbol_weight: float = 0.55,
+        vector_weight: float = 0.45,
+    ) -> None:
+        self.indexer = indexer
+        self.symbol_weight = symbol_weight
+        self.vector_weight = vector_weight
+
+    def _extract_query_symbols(self, query: str) -> set[str]:
+        """Extract candidate symbol identifiers from the query string."""
+        raw_tokens = set(_IDENTIFIER_PATTERN.findall(query))
+        # Filter out trivial English stopwords that match identifier pattern
+        stopwords = {
+            "the", "a", "an", "is", "are", "in", "on", "at", "to", "for",
+            "and", "or", "how", "what", "where", "why", "which", "does",
+            "do", "when", "can", "if", "not", "please", "code", "function",
+            "class", "method", "module", "file", "handle", "return", "raises"
+        }
+        return {t for t in raw_tokens if t.lower() not in stopwords and len(t) > 1}
+
+    def _compute_symbol_score(self, chunk: CodeChunk, query_symbols: set[str], query: str) -> float:
+        """
+        Score a chunk based on exact and partial matches with query symbols.
+        """
+        if not query_symbols:
+            return 0.0
+
+        symbol = chunk.symbol_name
+        symbol_lower = symbol.lower()
+        q_lower = query.lower()
+
+        # 1. Exact match of full symbol name in query
+        if symbol in query_symbols or symbol_lower in q_lower:
+            return 1.0
+
+        # 2. Method matching: e.g. "Calculator.divide" matches "divide" or "Calculator"
+        if "." in symbol:
+            parts = symbol.split(".")
+            for part in parts:
+                if part in query_symbols:
+                    return 0.85
+
+        # 3. Partial symbol match or presence of target function signature
+        for sym in query_symbols:
+            sym_lower = sym.lower()
+            if sym_lower in symbol_lower:
+                return 0.75
+            # Match def <symbol> or class <symbol> in chunk content
+            if f"def {sym}" in chunk.content or f"class {sym}" in chunk.content:
+                return 0.70
+
+        # 4. Symbol token overlap
+        chunk_tokens = set(_IDENTIFIER_PATTERN.findall(symbol_lower))
+        query_tokens_lower = {s.lower() for s in query_symbols}
+        overlap = chunk_tokens.intersection(query_tokens_lower)
+        if overlap:
+            return 0.5 * (len(overlap) / max(len(chunk_tokens), 1))
+
+        return 0.0
+
+    def retrieve(self, query: str, top_k: int = 5) -> list[ScoredChunk]:
+        """
+        Perform hybrid retrieval combining exact symbol matches and vector semantic search.
+        """
+        all_chunks = self.indexer.all_chunks()
+        if not all_chunks:
+            return []
+
+        query_symbols = self._extract_query_symbols(query)
+
+        # 1. Vector semantic search
+        vector_results = self.indexer.vector_index.search(query, top_k=max(top_k * 4, 20))
+        vector_score_map: dict[str, float] = {chunk.chunk_id: score for chunk, score in vector_results}
+
+        # 2. Evaluate all candidate chunks (those in vector top results OR matching symbols)
+        candidate_ids: set[str] = set(vector_score_map.keys())
+        for chunk in all_chunks:
+            sym_score = self._compute_symbol_score(chunk, query_symbols, query)
+            if sym_score > 0.4:
+                candidate_ids.add(chunk.chunk_id)
+
+        scored: list[ScoredChunk] = []
+        for cid in candidate_ids:
+            chunk = self.indexer.get_chunk(cid)
+            if not chunk:
+                continue
+
+            sym_score = self._compute_symbol_score(chunk, query_symbols, query)
+            sem_score = vector_score_map.get(cid, 0.0)
+
+            # Combined hybrid fusion score
+            final_score = (self.symbol_weight * sym_score) + (self.vector_weight * sem_score)
+            if final_score > 0.10:
+                scored.append(
+                    ScoredChunk(
+                        chunk=chunk,
+                        score=final_score,
+                        symbol_score=sym_score,
+                        semantic_score=sem_score,
+                    )
+                )
+
+        scored.sort(key=lambda sc: sc.score, reverse=True)
+        return scored[:top_k]
