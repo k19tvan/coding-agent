@@ -1,7 +1,7 @@
 """
 LLM test double for LLM_PROVIDER=fake (chat + issue).
 
-Router and conversation prompts are told apart by the marker in the system prompt; every other prompt
+Router, conversation and compaction prompts are told apart by their system marker; every other prompt
 goes to the issue agent's OfflineTriageLLM. It is deterministic and does not reflect real LLM quality.
 """
 
@@ -12,6 +12,7 @@ import re
 from typing import Any, Sequence
 
 from agent_system.core.llm.client import LLMMessage, LLMResponse
+from agent_system.orchestrator.compaction import COMPACTION_MARKER, SECTIONS
 from agent_system.orchestrator.router import ISSUE, CONVERSATION, ROUTE_WIRE, ROUTER_MARKER
 from agent_system.subagents.conversation_agent import CONVERSATION_MARKER
 from agent_system.subagents.issue_agent.offline_llm import OfflineTriageLLM
@@ -41,7 +42,18 @@ class OfflineAssistantLLM:
             return LLMResponse(text=json.dumps({"route": ROUTE_WIRE[_offline_route(messages[-1].content)]}))
         if CONVERSATION_MARKER in system:
             return LLMResponse(text=_offline_reply(messages[-1].content))
+        if COMPACTION_MARKER in system:
+            return LLMResponse(text=_offline_summary(messages[-1].content))
         return self._triage.complete(messages, response_schema)
+
+
+def _offline_summary(payload: str) -> str:
+    data = json.loads(payload)
+    summary = dict.fromkeys(SECTIONS, "None recorded") | data["previous_summary"]
+    history = data["history"]
+    summary["Goal"] = data["previous_summary"].get("Goal", history[0]["content"][:120] or "None recorded")
+    summary["Current state"] = history[-1]["content"][:120] or "None recorded"
+    return json.dumps(summary, ensure_ascii=False)
 
 
 def _offline_route(user_block: str) -> str:

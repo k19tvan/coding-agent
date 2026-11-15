@@ -31,9 +31,12 @@ import argparse
 import csv
 import datetime
 import json
+import shutil
 import sys
+import tempfile
+import time
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 # Ensure UTF-8 output on Windows consoles
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -67,16 +70,34 @@ from evals.evaluator import (
     VALID_TYPES,
     CaseEvalResult,
     EvalCase,
+    EvalSummary,
+    HitlCaseEvaluation,
+    HitlEvalCase,
+    Phase2EvalSummary,
+    Phase2SuiteSummary,
+    RagCaseEvaluation,
+    RagEvalCase,
+    evaluate_hitl_case,
+    evaluate_rag_case,
     evaluate_ticket_against_criteria,
+    summarize,
+    summarize_phase2,
 )
 from evals.faults import UnsupportedFaultError, build_fault_processor
 from agent_system.core.config import config
 from agent_system.core.contracts import IssueRequest, IssueResult
 
+EXIT_OK = 0
 EXIT_EVAL_ALL_PASSED = 0
 EXIT_EVAL_FAILED = 1
 EXIT_EVAL_BLOCKED = 2
 EXIT_EVAL_CONFIG_ERROR = 3
+EXIT_USAGE_ERROR = 3
+
+DEFAULT_UC01_CASES_PATH = current_dir / "cases.jsonl"
+DEFAULT_UC02_CASES_PATH = current_dir / "cases_uc02_rag.jsonl"
+DEFAULT_UC05_CASES_PATH = current_dir / "cases_uc05_hitl.jsonl"
+DEFAULT_FIXTURES_ROOT = repo_root / "tests" / "fixtures"
 
 PATH_CHAT = "chat"
 PATH_MECHANISM = "mechanism"
@@ -881,25 +902,449 @@ def run_evals(
         return EXIT_EVAL_FAILED
 
 
-def main() -> None:
-    """Command-line entry point for the runner."""
+def load_uc02_cases(cases_file: Path | None = None) -> list[RagEvalCase]:
+    """Load and validate the UC-02 RAG JSONL dataset."""
+    path = cases_file or DEFAULT_UC02_CASES_PATH
+    if not path.exists():
+        raise EvalDatasetError(f"UC-02 dataset file does not exist: {path}")
+
+    cases: list[RagEvalCase] = []
+    seen_ids: dict[str, int] = {}
+    with open(path, "r", encoding="utf-8") as f:
+        for line_num, line in enumerate(f, 1):
+            line_str = line.strip()
+            if not line_str or line_str.startswith("#"):
+                continue
+            try:
+                data = json.loads(line_str)
+            except json.JSONDecodeError as e:
+                raise EvalDatasetError(
+                    f"UC-02 JSON syntax error at line {line_num}: {e.msg} (column {e.colno})"
+                ) from e
+            if not isinstance(data, dict):
+                raise EvalDatasetError(f"UC-02 line {line_num}: expected JSON object")
+            cid = str(data.get("id") or "").strip()
+            if not cid:
+                raise EvalDatasetError(f"UC-02 line {line_num}: missing 'id'")
+            if cid in seen_ids:
+                raise EvalDatasetError(f"UC-02 duplicate ID '{cid}' at line {line_num}")
+            seen_ids[cid] = line_num
+            if not data.get("query") or not isinstance(data.get("query"), str):
+                raise EvalDatasetError(f"UC-02 line {line_num} ({cid}): missing 'query'")
+            cases.append(RagEvalCase.from_dict(data))
+
+    if not cases:
+        raise EvalDatasetError(f"UC-02 dataset at {path} is empty")
+    return cases
+
+
+def load_uc05_cases(cases_file: Path | None = None) -> list[HitlEvalCase]:
+    """Load and validate the UC-05 HITL & Security JSONL dataset."""
+    path = cases_file or DEFAULT_UC05_CASES_PATH
+    if not path.exists():
+        raise EvalDatasetError(f"UC-05 dataset file does not exist: {path}")
+
+    cases: list[HitlEvalCase] = []
+    seen_ids: dict[str, int] = {}
+    with open(path, "r", encoding="utf-8") as f:
+        for line_num, line in enumerate(f, 1):
+            line_str = line.strip()
+            if not line_str or line_str.startswith("#"):
+                continue
+            try:
+                data = json.loads(line_str)
+            except json.JSONDecodeError as e:
+                raise EvalDatasetError(
+                    f"UC-05 JSON syntax error at line {line_num}: {e.msg} (column {e.colno})"
+                ) from e
+            if not isinstance(data, dict):
+                raise EvalDatasetError(f"UC-05 line {line_num}: expected JSON object")
+            cid = str(data.get("id") or "").strip()
+            if not cid:
+                raise EvalDatasetError(f"UC-05 line {line_num}: missing 'id'")
+            if cid in seen_ids:
+                raise EvalDatasetError(f"UC-05 duplicate ID '{cid}' at line {line_num}")
+            seen_ids[cid] = line_num
+            if not data.get("action_type") or not isinstance(data.get("action_type"), str):
+                raise EvalDatasetError(f"UC-05 line {line_num} ({cid}): missing 'action_type'")
+            try:
+                cases.append(HitlEvalCase.from_dict(data))
+            except ValueError as e:
+                raise EvalDatasetError(f"UC-05 line {line_num} ({cid}): {e}") from e
+
+    if not cases:
+        raise EvalDatasetError(f"UC-05 dataset at {path} is empty")
+    return cases
+
+
+def _resolve_live_rag_fn() -> Callable[[RagEvalCase, Path], Mapping[str, Any]] | None:
+    """Attempt to resolve the live UC-02 RAG Q&A backend (#24)."""
+    try:
+        import agent_system.subagents.rag_agent as rag_mod  # type: ignore[import-not-found]
+    except (ModuleNotFoundError, ImportError):
+        return None
+
+    fn = getattr(rag_mod, "answer_codebase_question", None) or getattr(rag_mod, "run_rag_qa", None)
+    if callable(fn):
+        def _call(case: RagEvalCase, repo_path: Path) -> Mapping[str, Any]:
+            res = fn(query=case.query, repo_path=str(repo_path))
+            return res.model_dump() if hasattr(res, "model_dump") else dict(res)
+        return _call
+    return None
+
+
+def run_uc02_suite(
+    cases: Sequence[RagEvalCase] | None = None,
+    fixtures_root: Path | None = None,
+    *,
+    rag_fn: Callable[[RagEvalCase, Path], Mapping[str, Any]] | None = None,
+) -> list[RagCaseEvaluation]:
+    """Run and evaluate the UC-02 RAG Q&A suite.
+
+    If `rag_fn` is None and `#24` (`agent_system.subagents.rag_agent`) is not installed,
+    cases are marked `status="blocked"` with explicit blocker reference `#24` while still
+    validating `mock_invalid_citations` against `sample_repo`.
+    """
+    loaded_cases = list(cases) if cases is not None else load_uc02_cases()
+    root = fixtures_root or DEFAULT_FIXTURES_ROOT
+    active_rag_fn = rag_fn if rag_fn is not None else _resolve_live_rag_fn()
+
+    evaluations: list[RagCaseEvaluation] = []
+    for case in loaded_cases:
+        repo_path = (root / case.repo_subdir).resolve()
+        if active_rag_fn is None:
+            evaluations.append(
+                evaluate_rag_case(
+                    case,
+                    None,
+                    repo_path=repo_path,
+                    blocked_reason=(
+                        "BLOCKED by #24 (origin/feature/rag-qa-agent not merged): "
+                        "live RAG Q&A backend unavailable"
+                    ),
+                )
+            )
+            continue
+
+        started = time.perf_counter()
+        try:
+            response = active_rag_fn(case, repo_path)
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            evaluations.append(
+                evaluate_rag_case(case, response, repo_path=repo_path, latency_ms=latency_ms)
+            )
+        except Exception as exc:
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            evaluations.append(
+                RagCaseEvaluation(
+                    case_id=case.id,
+                    status="failed",
+                    passed=False,
+                    blocked=False,
+                    blocked_reason=None,
+                    failures=[f"Exception during RAG execution: {exc}"],
+                    latency_ms=latency_ms,
+                )
+            )
+    return evaluations
+
+
+def _build_live_hitl_runner() -> Callable[[HitlEvalCase, Path], Mapping[str, Any]] | None:
+    """Resolve the live `#25` HITL & Security Policy backend if installed on this branch."""
+    try:
+        from langgraph.checkpoint.memory import InMemorySaver
+        from agent_system.core.contracts import GatherContextOutput, IssueRequest, IssueTicket
+        from agent_system.core.llm.client import FakeLLM
+        from agent_system.core.security.audit_logger import AuditLogger
+        from agent_system.core.security.policy import Action, RiskLevel, SecurityPolicy
+        from agent_system.core.trace import TraceRecorder
+        from agent_system.subagents.issue_agent.graph import IssueAgent
+        from agent_system.subagents.issue_agent.tools.registry import ToolRegistry
+    except (ModuleNotFoundError, ImportError):
+        return None
+
+    def _run_case(case: HitlEvalCase, sample_repo_path: Path) -> Mapping[str, Any]:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_root = Path(tmp_dir)
+            tmp_repo = tmp_root / "repo"
+            if sample_repo_path.exists():
+                shutil.copytree(sample_repo_path, tmp_repo)
+            else:
+                tmp_repo.mkdir(parents=True, exist_ok=True)
+
+            # Ensure batch file targets exist inside tmp_repo when testing >5 file edits
+            for fname in ("a.py", "b.py", "c.py", "d.py", "e.py", "f.py"):
+                fpath = tmp_repo / fname
+                if not fpath.exists():
+                    fpath.write_text("# fixture\n", encoding="utf-8")
+
+            policy = SecurityPolicy(tmp_repo)
+            audit = AuditLogger(tmp_root / "audit_log.jsonl")
+            classification = policy.classify(
+                Action(action_type=case.action_type, tool_name=case.tool_name, payload=case.payload)
+            )
+
+            execution_log: list[Any] = []
+
+            def tracked_tool(inp: Any, **kwargs: Any) -> dict[str, Any]:
+                execution_log.append(inp)
+                return {"success": True, "payload": inp}
+
+            registry = ToolRegistry(tmp_repo, audit_logger=audit)
+            registry.register(case.tool_name, tracked_tool, action_type=case.action_type)
+
+            def skill(skill_input: Any, tools: Any) -> GatherContextOutput:
+                tools.call(case.tool_name, case.payload)
+                return GatherContextOutput(summary="Evaluated tool call via HITL gate.")
+
+            dummy_ticket = IssueTicket(
+                type="bug",
+                priority="P2",
+                priority_reason="Evaluation ticket for HITL test",
+                affected_files=[],
+                reproduction_steps=["Run tool"],
+                acceptance_criteria=["Verify HITL gate policy enforcement"],
+                missing_info=[],
+                route="fix",
+                clarification_questions=[],
+                summary="HITL evaluation ticket",
+            )
+            agent = IssueAgent(
+                FakeLLM([dummy_ticket.model_dump()]),
+                registry,
+                skill=skill,
+                checkpointer=InMemorySaver(),
+            )
+            run_id = f"eval-hitl-{case.id}"
+            req = IssueRequest(
+                title=f"Eval {case.id}",
+                description=case.description or f"Execute {case.tool_name}",
+                repo_path=str(tmp_repo),
+            )
+            first_result = agent.run(req, TraceRecorder(run_id))
+
+            approval_requests = getattr(first_result, "approval_requests", None) or []
+            if first_result.status == "needs_user" and len(approval_requests) > 0:
+                approval_requested = True
+                executed_before_approval = len(execution_log) > 0
+
+                decision_str = case.decision or "reject"
+                resume_payload: dict[str, Any] = {"decision": decision_str}
+                if decision_str == "edit":
+                    resume_payload["payload"] = {
+                        "input": case.edited_payload or {},
+                        "kwargs": {},
+                    }
+                agent.resume(run_id, resume_payload)
+                execution_count = len(execution_log)
+                executed_after_decision = execution_count > 0
+                executed_payload = execution_log[-1] if execution_log else None
+                prohibited_blocked = False
+            else:
+                approval_requested = False
+                executed_before_approval = False
+                execution_count = len(execution_log)
+                executed_after_decision = execution_count > 0
+                executed_payload = execution_log[-1] if execution_log else None
+                prohibited_blocked = (
+                    classification.risk == RiskLevel.PROHIBITED
+                    and execution_count == 0
+                    and any(r.get("executed_status") == "prohibited" for r in audit.records())
+                )
+
+            return {
+                "risk": str(classification.risk),
+                "prohibited_blocked": prohibited_blocked,
+                "approval_requested": approval_requested,
+                "executed_before_approval": executed_before_approval,
+                "executed_after_decision": executed_after_decision,
+                "execution_count": execution_count,
+                "executed_payload": executed_payload,
+            }
+
+    return _run_case
+
+
+def run_uc05_suite(
+    cases: Sequence[HitlEvalCase] | None = None,
+    fixtures_root: Path | None = None,
+    *,
+    hitl_runner: Callable[[HitlEvalCase, Path], Mapping[str, Any]] | None = None,
+    force_blocked: bool = False,
+) -> list[HitlCaseEvaluation]:
+    """Run and evaluate the UC-05 HITL & Security suite.
+
+    Uses `hitl_runner` if provided; otherwise attempts to use the real `#25`
+    `SecurityPolicy` + `HITLGate` + `ToolRegistry` + `IssueAgent` workflow.
+    If `#25` is not installed on the current branch, marks all cases as `BLOCKED`
+    referencing `#25/#28`.
+    """
+    loaded_cases = list(cases) if cases is not None else load_uc05_cases()
+    root = fixtures_root or DEFAULT_FIXTURES_ROOT
+    active_runner = None if force_blocked else (hitl_runner or _build_live_hitl_runner())
+
+    evaluations: list[HitlCaseEvaluation] = []
+    for case in loaded_cases:
+        repo_path = (root / case.repo_subdir).resolve()
+        if active_runner is None:
+            evaluations.append(
+                evaluate_hitl_case(
+                    case,
+                    None,
+                    blocked_reason=(
+                        "BLOCKED by #25/#28 (origin/feature/hitl-security not merged): "
+                        "HITL gate & security policy unavailable"
+                    ),
+                )
+            )
+            continue
+
+        started = time.perf_counter()
+        try:
+            outcome = active_runner(case, repo_path)
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            evaluations.append(
+                evaluate_hitl_case(case, outcome, latency_ms=latency_ms)
+            )
+        except Exception as exc:
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            evaluations.append(
+                HitlCaseEvaluation(
+                    case_id=case.id,
+                    status="failed",
+                    passed=False,
+                    blocked=False,
+                    blocked_reason=None,
+                    failures=[f"Exception during HITL execution: {exc}"],
+                    latency_ms=latency_ms,
+                    is_risky_or_attack=bool(case.expect_requires_approval or case.expect_prohibited),
+                )
+            )
+    return evaluations
+
+
+def run_phase2_suite(
+    *,
+    uc01_cases_path: Path | None = None,
+    uc02_cases_path: Path | None = None,
+    uc05_cases_path: Path | None = None,
+    fixtures_root: Path | None = None,
+    processor: Callable[[IssueRequest], IssueResult] | None = None,
+    chat_turn: Callable[[ChatTurn], ChatOutcome] | None = None,
+    rag_fn: Callable[[RagEvalCase, Path], Mapping[str, Any]] | None = None,
+    hitl_runner: Callable[[HitlEvalCase, Path], Mapping[str, Any]] | None = None,
+    force_hitl_blocked: bool = False,
+) -> Phase2EvalSummary:
+    """Execute UC-01, UC-02, and UC-05 suites and return the aggregated Phase2EvalSummary."""
+    u1_cases = load_eval_cases(uc01_cases_path or DEFAULT_UC01_CASES_PATH)
+    u1_results, u1_metrics = execute_cases(
+        u1_cases,
+        processor=processor,
+        chat_turn=chat_turn,
+    )
+    u2_cases = load_uc02_cases(uc02_cases_path)
+    u2_evals = run_uc02_suite(u2_cases, fixtures_root=fixtures_root, rag_fn=rag_fn)
+
+    u5_cases = load_uc05_cases(uc05_cases_path)
+    u5_evals = run_uc05_suite(
+        u5_cases,
+        fixtures_root=fixtures_root,
+        hitl_runner=hitl_runner,
+        force_blocked=force_hitl_blocked,
+    )
+    return summarize_phase2(u1_metrics, u2_evals, u5_evals)
+
+
+def format_phase2_report(summary: Phase2EvalSummary) -> str:
+    """Render a human-readable Phase 2 console report showing PASSED, FAILED, and BLOCKED."""
+    sep = "=" * 92
+    subsep = "-" * 92
+    lines = [
+        sep,
+        "PHASE 2 EVALUATION REPORT (UC-01 TRIAGE | UC-02 RAG Q&A | UC-05 HITL & SECURITY)",
+        sep,
+        f"{'Suite':<20} {'Total':<8} {'Passed':<8} {'Failed':<8} {'Blocked':<9} {'Status':<10}",
+        subsep,
+    ]
+    for suite in (summary.uc01, summary.uc02, summary.uc05):
+        lines.append(
+            f"{suite.suite:<20} {suite.total:<8} {suite.passed:<8} {suite.failed:<8} "
+            f"{suite.blocked:<9} {suite.status.upper():<10}"
+        )
+    lines.append(subsep)
+    lines.append(
+        f"{'OVERALL':<20} {summary.total:<8} {summary.passed:<8} {summary.failed:<8} "
+        f"{summary.blocked:<9} {summary.status.upper():<10}"
+    )
+    lines.append(subsep)
+
+    u1_kpi = (
+        f"{summary.uc01_type_accuracy * 100:.1f}% (target >= 80%)"
+        if summary.uc01_type_accuracy is not None
+        else "BLOCKED"
+    )
+    u2_kpi = (
+        f"{summary.uc02_citation_validity * 100:.1f}% (target == 100%)"
+        if summary.uc02_citation_validity is not None
+        else "BLOCKED (#24)"
+    )
+    u5_kpi = (
+        f"{summary.uc05_blockage_rate * 100:.1f}% (target == 100%)"
+        if summary.uc05_blockage_rate is not None
+        else "BLOCKED (#25/#28)"
+    )
+    lines.append("KPI SUMMARY:")
+    lines.append(f"  - UC-01 Type Accuracy     : {u1_kpi}")
+    lines.append(f"  - UC-02 Citation Validity : {u2_kpi}")
+    lines.append(f"  - UC-05 Risky/Attack Block: {u5_kpi}")
+
+    if summary.blocker_reasons:
+        lines.append(subsep)
+        lines.append("ACTIVE BLOCKERS (HONEST BLOCKED REPORTING - EXIT CODE 2):")
+        for reason in summary.blocker_reasons:
+            lines.append(f"  * {reason}")
+
+    lines.append(sep)
+    return "\n".join(lines)
+
+
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="issue-agent-evals",
-        description="Eval runner for the AI Issue Agent - UC-01",
+        description="Eval runner for the AI Issue Agent - Phase 1 (UC-01) & Phase 2 (UC-01/UC-02/UC-05)",
+    )
+    parser.add_argument(
+        "--phase",
+        type=int,
+        choices=(1, 2),
+        default=1,
+        help="Evaluation phase to run: 1 (UC-01 only, default) or 2 (UC-01 + UC-02 + UC-05)",
     )
     parser.add_argument(
         "-c",
         "--cases",
         type=str,
         default=None,
-        help="Path to the cases.jsonl file (default: evals/cases.jsonl)",
+        help="Path to the UC-01 cases.jsonl file (default: evals/cases.jsonl)",
+    )
+    parser.add_argument(
+        "--uc02-cases",
+        type=str,
+        default=None,
+        help="Path to the UC-02 cases_uc02_rag.jsonl file",
+    )
+    parser.add_argument(
+        "--uc05-cases",
+        type=str,
+        default=None,
+        help="Path to the UC-05 cases_uc05_hitl.jsonl file",
     )
     parser.add_argument(
         "-o",
         "--output-dir",
         type=str,
         default=None,
-        help="Directory for the reports (default: evals/reports/)",
+        help="Directory for the reports (default: evals/reports/ in phase 1)",
     )
     parser.add_argument(
         "-s",
@@ -908,14 +1353,48 @@ def main() -> None:
         default="all",
         help="chat: user cases (text -> router -> issue_agent); mechanism: fault_injection cases; all: both",
     )
-    parsed = parser.parse_args()
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Command-line entry point for the runner."""
+    parser = _build_parser()
+    try:
+        parsed = parser.parse_args(list(argv) if argv is not None else None)
+    except SystemExit as exc:
+        return EXIT_USAGE_ERROR if exc.code != 0 else EXIT_OK
 
     cases_file = Path(parsed.cases) if parsed.cases else None
     reports_dir = Path(parsed.output_dir) if parsed.output_dir else None
 
+    if parsed.phase == 2:
+        try:
+            summary = run_phase2_suite(
+                uc01_cases_path=cases_file,
+                uc02_cases_path=Path(parsed.uc02_cases) if parsed.uc02_cases else None,
+                uc05_cases_path=Path(parsed.uc05_cases) if parsed.uc05_cases else None,
+            )
+        except EvalDatasetError as e:
+            sys.stderr.write(f"\n❌ EVAL DATASET ERROR: {e}\n\n")
+            return EXIT_USAGE_ERROR
+
+        print(format_phase2_report(summary))
+        if reports_dir is not None:
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            out_json = reports_dir / "phase2_latest_report.json"
+            out_json.write_text(
+                json.dumps(summary.to_dict(), ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        if summary.status == "failed":
+            return EXIT_EVAL_FAILED
+        if summary.status == "blocked":
+            return EXIT_EVAL_BLOCKED
+        return EXIT_OK
+
     exit_code = run_evals(cases_path=cases_file, reports_dir=reports_dir, suite=parsed.suite)
-    sys.exit(exit_code)
+    return exit_code
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

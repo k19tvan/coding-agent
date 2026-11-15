@@ -19,3 +19,4 @@ __all__ = [
     "ScoredChunk",
     "format_qa_prompt",
 ]
+"""RAG Q&A subagent module (UC-02)."""

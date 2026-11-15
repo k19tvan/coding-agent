@@ -11,6 +11,8 @@ import logging
 import re
 from pathlib import Path
 
+from langgraph.errors import GraphBubbleUp
+
 from agent_system.core.contracts import (
     GatherContextInput,
     GatherContextOutput,
@@ -200,6 +202,8 @@ def gather_context(
             )
             all_files = []
 
+    except GraphBubbleUp:
+        raise
     except Exception as exc:
         logger.error("gather_context: error calling list_files: %s", exc, exc_info=True)
         all_files = []
@@ -266,6 +270,8 @@ def gather_context(
                     "gather_context: search_code '%s' -> no matches", keyword
                 )
 
+        except GraphBubbleUp:
+            raise
         except Exception as exc:
             logger.error(
                 "gather_context: search_code error for '%s': %s", keyword, exc, exc_info=True
@@ -332,6 +338,8 @@ def gather_context(
                         read_result.error,
                     )
 
+            except GraphBubbleUp:
+                raise
             except Exception as exc:
                 logger.error(
                     "gather_context: read_file error for '%s': %s",

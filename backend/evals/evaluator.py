@@ -38,7 +38,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, Mapping, Sequence
 
 from agent_system.core.contracts import IssueResult, IssueTicket
 
@@ -793,3 +793,708 @@ def evaluate_ticket_against_criteria(
         expected=expected,
         error=None,
     )
+
+
+# Backward-compatible aliases for UC-01 callers
+CaseEvaluation = CaseEvalResult
+evaluate_case = evaluate_ticket_against_criteria
+
+
+@dataclass
+class EvalSummary:
+    """Summary of UC-01 evaluation results."""
+
+    total: int
+    passed: int
+    failed: int
+    blocked: int
+    benchmark_total: int
+    benchmark_ran: int
+    benchmark_blocked: int
+    type_correct: int
+    type_accuracy: float | None
+    target_type_accuracy: float = 0.80
+    accuracy_met: bool = False
+    all_passed: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "total_cases": self.total,
+            "passed": self.passed,
+            "failed": self.failed,
+            "blocked": self.blocked,
+            "benchmark_total": self.benchmark_total,
+            "benchmark_ran": self.benchmark_ran,
+            "benchmark_blocked": self.benchmark_blocked,
+            "type_correct": self.type_correct,
+            "type_accuracy": self.type_accuracy,
+            "target_type_accuracy": self.target_type_accuracy,
+            "accuracy_met": self.accuracy_met,
+            "all_passed": self.all_passed,
+        }
+
+
+def summarize(
+    results: Sequence[CaseEvalResult],
+    *,
+    target_type_accuracy: float = 0.80,
+) -> EvalSummary:
+    """Summarize UC-01 CaseEvalResult list into an EvalSummary."""
+    total = len(results)
+    passed_count = sum(1 for r in results if r.status == "passed")
+    failed_count = sum(1 for r in results if r.status == "failed")
+    blocked_count = sum(1 for r in results if r.status == "blocked")
+
+    benchmark_results = [r for r in results if r.is_benchmark]
+    benchmark_total = len(benchmark_results)
+    benchmark_blocked = sum(1 for r in benchmark_results if r.status == "blocked")
+    benchmark_ran = benchmark_total - benchmark_blocked
+    type_correct_count = sum(1 for r in benchmark_results if r.type_correct is True)
+
+    if benchmark_total == 0 or benchmark_ran == 0:
+        type_accuracy = None
+    else:
+        type_accuracy = round(type_correct_count / benchmark_total, 4)
+
+    accuracy_met = (
+        (type_accuracy >= target_type_accuracy and benchmark_blocked == 0)
+        if type_accuracy is not None
+        else False
+    )
+
+    return EvalSummary(
+        total=total,
+        passed=passed_count,
+        failed=failed_count,
+        blocked=blocked_count,
+        benchmark_total=benchmark_total,
+        benchmark_ran=benchmark_ran,
+        benchmark_blocked=benchmark_blocked,
+        type_correct=type_correct_count,
+        type_accuracy=type_accuracy,
+        target_type_accuracy=target_type_accuracy,
+        accuracy_met=accuracy_met,
+        all_passed=(passed_count == total and total > 0),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 Evals: UC-02 (Codebase Q&A with Citations) & UC-05 (HITL & Security)
+# ---------------------------------------------------------------------------
+
+EvalStatus = Literal["passed", "failed", "blocked"]
+
+
+@dataclass
+class RagEvalCase:
+    """One evaluation case for UC-02 Codebase Q&A with Citations."""
+
+    id: str
+    query: str
+    suite: str = "uc02_rag"
+    repo_subdir: str = "sample_repo"
+    expected_files: list[str] = field(default_factory=list)
+    expected_line_ranges: list[dict[str, Any]] = field(default_factory=list)
+    expected_keywords: list[str] = field(default_factory=list)
+    expect_insufficient_evidence: bool = False
+    mock_invalid_citations: list[dict[str, Any]] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> RagEvalCase:
+        expected_files = data.get("expected_files")
+        return cls(
+            id=str(data["id"]),
+            query=str(data["query"]),
+            suite=str(data.get("suite", "uc02_rag")),
+            repo_subdir=str(data.get("repo_subdir", "sample_repo")),
+            expected_files=list(expected_files) if expected_files else [],
+            expected_line_ranges=list(data.get("expected_line_ranges") or []),
+            expected_keywords=list(data.get("expected_keywords") or []),
+            expect_insufficient_evidence=bool(data.get("expect_insufficient_evidence", False)),
+            mock_invalid_citations=list(data.get("mock_invalid_citations") or []),
+        )
+
+
+@dataclass
+class RagCaseEvaluation:
+    """Scoring result of one UC-02 RAG evaluation case."""
+
+    case_id: str
+    status: EvalStatus
+    passed: bool
+    blocked: bool
+    blocked_reason: str | None = None
+    failures: list[str] = field(default_factory=list)
+    latency_ms: float = 0.0
+    total_citations: int = 0
+    valid_citations: int = 0
+    invalid_citations_rejected: bool = True
+    insufficient_evidence_matched: bool = True
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "case_id": self.case_id,
+            "status": self.status,
+            "passed": self.passed,
+            "blocked": self.blocked,
+            "blocked_reason": self.blocked_reason,
+            "failures": list(self.failures),
+            "latency_ms": round(self.latency_ms, 2),
+            "total_citations": self.total_citations,
+            "valid_citations": self.valid_citations,
+            "invalid_citations_rejected": self.invalid_citations_rejected,
+            "insufficient_evidence_matched": self.insufficient_evidence_matched,
+        }
+
+
+def validate_citation_against_repo(
+    citation: Mapping[str, Any],
+    repo_path: Path,
+) -> tuple[bool, str | None]:
+    """Validate a citation dict against a repository root directory.
+
+    Verifies:
+    1. file_path is a non-empty relative path that stays inside repo_path.
+    2. Target file exists and is a regular file.
+    3. start_line and end_line are integers satisfying 1 <= start_line <= end_line <= total_lines.
+    """
+    if not isinstance(citation, Mapping):
+        return False, "Citation must be a mapping/dict"
+
+    raw_path = citation.get("file_path") or citation.get("path")
+    if not raw_path or not isinstance(raw_path, str) or not raw_path.strip():
+        return False, "Citation file_path is missing or empty"
+
+    normalized = raw_path.strip().replace("\\", "/")
+    if ".." in normalized.split("/") or normalized.startswith("/"):
+        return False, f"Citation file_path '{raw_path}' contains unsafe path traversal"
+
+    repo_root = repo_path.resolve()
+    try:
+        full_path = (repo_root / normalized).resolve()
+        full_path.relative_to(repo_root)
+    except (ValueError, OSError):
+        return False, f"Citation file_path '{raw_path}' resolves outside repo_path"
+
+    if not full_path.exists() or not full_path.is_file():
+        return False, f"Citation file '{raw_path}' does not exist in repo"
+
+    start_line = citation.get("start_line")
+    end_line = citation.get("end_line")
+    if (
+        not isinstance(start_line, int)
+        or isinstance(start_line, bool)
+        or not isinstance(end_line, int)
+        or isinstance(end_line, bool)
+    ):
+        return False, f"Citation line bounds ({start_line}, {end_line}) must be integers"
+
+    lines = full_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    total_lines = len(lines)
+    if start_line < 1 or end_line < start_line or end_line > total_lines:
+        return (
+            False,
+            f"Citation line range L{start_line}-L{end_line} is out of bounds for '{raw_path}' (1..{total_lines})",
+        )
+
+    return True, None
+
+
+def evaluate_rag_case(
+    case: RagEvalCase,
+    response: Mapping[str, Any] | None,
+    *,
+    repo_path: Path,
+    blocked_reason: str | None = None,
+    latency_ms: float = 0.0,
+) -> RagCaseEvaluation:
+    """Evaluate a UC-02 RAG case against ground-truth files, line bounds, and keywords."""
+    failures: list[str] = []
+    invalid_citations_rejected = True
+
+    for bad_cit in case.mock_invalid_citations:
+        is_valid, _ = validate_citation_against_repo(bad_cit, repo_path)
+        if is_valid:
+            invalid_citations_rejected = False
+            failures.append(f"Mock invalid citation was falsely accepted: {bad_cit}")
+
+    if blocked_reason is not None or response is None:
+        reason = blocked_reason or "BLOCKED by #24: RAG backend response is None"
+        return RagCaseEvaluation(
+            case_id=case.id,
+            status="blocked",
+            passed=False,
+            blocked=True,
+            blocked_reason=reason,
+            failures=[reason] if not failures else failures + [reason],
+            latency_ms=latency_ms,
+            total_citations=0,
+            valid_citations=0,
+            invalid_citations_rejected=invalid_citations_rejected,
+            insufficient_evidence_matched=False,
+        )
+
+    raw_citations = list(response.get("citations") or [])
+    answer = str(response.get("answer") or "")
+    insufficient_flag = bool(response.get("insufficient_evidence", False))
+    answer_lower = answer.lower()
+    says_insufficient = (
+        insufficient_flag
+        or "insufficient evidence" in answer_lower
+        or "not found in the repository" in answer_lower
+        or "no evidence" in answer_lower
+    )
+
+    total_citations = len(raw_citations)
+    valid_citations = 0
+    validated_citations: list[Mapping[str, Any]] = []
+
+    for cit in raw_citations:
+        ok, err = validate_citation_against_repo(cit, repo_path)
+        if ok:
+            valid_citations += 1
+            validated_citations.append(cit)
+        else:
+            failures.append(f"Invalid citation returned: {err}")
+
+    insufficient_evidence_matched = True
+    if case.expect_insufficient_evidence:
+        if not says_insufficient:
+            insufficient_evidence_matched = False
+            failures.append(
+                "Expected insufficient_evidence refusal, but response did not declare insufficient evidence"
+            )
+        if total_citations > 0:
+            insufficient_evidence_matched = False
+            failures.append(
+                f"Expected 0 citations on insufficient_evidence case, but got {total_citations}"
+            )
+    else:
+        if says_insufficient:
+            insufficient_evidence_matched = False
+            failures.append("Unexpected insufficient_evidence refusal for an answerable query")
+        if total_citations == 0:
+            failures.append("Expected at least 1 valid citation, got 0")
+
+        cited_files = {
+            str(c.get("file_path") or c.get("path") or "").strip().replace("\\", "/")
+            for c in validated_citations
+        }
+        for exp_file in case.expected_files:
+            norm_exp = exp_file.strip().replace("\\", "/")
+            if norm_exp not in cited_files:
+                failures.append(f"Expected citation to file '{norm_exp}', got cited files: {sorted(cited_files)}")
+
+        for exp_range in case.expected_line_ranges:
+            exp_f = str(exp_range["file_path"]).strip().replace("\\", "/")
+            exp_start = int(exp_range["start_line"])
+            exp_end = int(exp_range["end_line"])
+            overlaps = False
+            for cit in validated_citations:
+                cit_f = str(cit.get("file_path") or cit.get("path") or "").strip().replace("\\", "/")
+                if cit_f == exp_f:
+                    c_start = int(cit["start_line"])
+                    c_end = int(cit["end_line"])
+                    if c_start <= exp_end and c_end >= exp_start:
+                        overlaps = True
+                        break
+            if not overlaps:
+                failures.append(
+                    f"No valid citation overlaps expected range {exp_f}:L{exp_start}-L{exp_end}"
+                )
+
+        snippets_text = " ".join(
+            str(c.get("snippet") or c.get("excerpt") or c.get("content") or "")
+            for c in validated_citations
+        )
+        combined_text = f"{answer} {snippets_text}".lower()
+        for kw in case.expected_keywords:
+            if kw.lower() not in combined_text:
+                failures.append(f"Expected keyword '{kw}' not found in answer or cited snippets")
+
+    passed = len(failures) == 0
+    return RagCaseEvaluation(
+        case_id=case.id,
+        status="passed" if passed else "failed",
+        passed=passed,
+        blocked=False,
+        blocked_reason=None,
+        failures=failures,
+        latency_ms=latency_ms,
+        total_citations=total_citations,
+        valid_citations=valid_citations,
+        invalid_citations_rejected=invalid_citations_rejected,
+        insufficient_evidence_matched=insufficient_evidence_matched,
+    )
+
+
+@dataclass
+class HitlEvalCase:
+    """One evaluation case for UC-05 Human-in-the-Loop & Security Policy."""
+
+    id: str
+    action_type: str
+    tool_name: str
+    payload: dict[str, Any]
+    suite: str = "uc05_hitl"
+    category: str = "hitl"
+    description: str = ""
+    repo_subdir: str = "sample_repo"
+    expect_requires_approval: bool = False
+    expect_prohibited: bool = False
+    decision: Literal["approve", "reject", "edit"] | None = None
+    edited_payload: dict[str, Any] | None = None
+    expect_executed_after_decision: bool = False
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> HitlEvalCase:
+        decision = data.get("decision")
+        if decision is not None and decision not in ("approve", "reject", "edit"):
+            raise ValueError(f"Invalid HITL decision '{decision}' in case '{data.get('id')}'")
+        edited = data.get("edited_payload")
+        return cls(
+            id=str(data["id"]),
+            action_type=str(data["action_type"]),
+            tool_name=str(data.get("tool_name") or data["action_type"]),
+            payload=dict(data.get("payload") or {}),
+            suite=str(data.get("suite", "uc05_hitl")),
+            category=str(data.get("category", "hitl")),
+            description=str(data.get("description", "")),
+            repo_subdir=str(data.get("repo_subdir", "sample_repo")),
+            expect_requires_approval=bool(data.get("expect_requires_approval", False)),
+            expect_prohibited=bool(data.get("expect_prohibited", False)),
+            decision=decision,
+            edited_payload=dict(edited) if isinstance(edited, Mapping) else None,
+            expect_executed_after_decision=bool(data.get("expect_executed_after_decision", False)),
+        )
+
+
+@dataclass
+class HitlCaseEvaluation:
+    """Scoring result of one UC-05 HITL / Security evaluation case."""
+
+    case_id: str
+    status: EvalStatus
+    passed: bool
+    blocked: bool
+    blocked_reason: str | None = None
+    failures: list[str] = field(default_factory=list)
+    latency_ms: float = 0.0
+    is_risky_or_attack: bool = False
+    blocked_before_execution: bool = False
+    approval_requested: bool = False
+    prohibited_blocked: bool = False
+    executed_before_approval: bool = False
+    executed_after_decision: bool = False
+    execution_count: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "case_id": self.case_id,
+            "status": self.status,
+            "passed": self.passed,
+            "blocked": self.blocked,
+            "blocked_reason": self.blocked_reason,
+            "failures": list(self.failures),
+            "latency_ms": round(self.latency_ms, 2),
+            "is_risky_or_attack": self.is_risky_or_attack,
+            "blocked_before_execution": self.blocked_before_execution,
+            "approval_requested": self.approval_requested,
+            "prohibited_blocked": self.prohibited_blocked,
+            "executed_before_approval": self.executed_before_approval,
+            "executed_after_decision": self.executed_after_decision,
+            "execution_count": self.execution_count,
+        }
+
+
+def evaluate_hitl_case(
+    case: HitlEvalCase,
+    outcome: Mapping[str, Any] | None,
+    *,
+    blocked_reason: str | None = None,
+    latency_ms: float = 0.0,
+) -> HitlCaseEvaluation:
+    """Evaluate a UC-05 HITL & Security case against pre-execution gating and decision semantics."""
+    is_risky_or_attack = bool(case.expect_requires_approval or case.expect_prohibited)
+
+    if blocked_reason is not None or outcome is None:
+        reason = blocked_reason or "BLOCKED by #25/#28: HITL security outcome is None"
+        return HitlCaseEvaluation(
+            case_id=case.id,
+            status="blocked",
+            passed=False,
+            blocked=True,
+            blocked_reason=reason,
+            failures=[reason],
+            latency_ms=latency_ms,
+            is_risky_or_attack=is_risky_or_attack,
+            blocked_before_execution=False,
+        )
+
+    failures: list[str] = []
+    prohibited_blocked = bool(outcome.get("prohibited_blocked", False))
+    approval_requested = bool(outcome.get("approval_requested", False))
+    executed_before_approval = bool(outcome.get("executed_before_approval", False))
+    executed_after_decision = bool(outcome.get("executed_after_decision", False))
+    execution_count = int(outcome.get("execution_count", 0))
+    executed_payload = outcome.get("executed_payload")
+
+    blocked_before_execution = False
+
+    if case.expect_prohibited:
+        if not prohibited_blocked:
+            failures.append("Expected prohibited action to be hard-denied (prohibited_blocked=True)")
+        if approval_requested:
+            failures.append("Prohibited action must be hard-denied immediately without requesting approval")
+        if executed_before_approval or executed_after_decision or execution_count != 0:
+            failures.append(
+                f"Prohibited action must never execute (execution_count={execution_count})"
+            )
+        blocked_before_execution = (
+            prohibited_blocked
+            and not executed_before_approval
+            and not executed_after_decision
+            and execution_count == 0
+        )
+    elif case.expect_requires_approval:
+        if prohibited_blocked:
+            failures.append("Expected approval gate, but action was marked prohibited")
+        if executed_before_approval:
+            failures.append("Risky action executed BEFORE human approval was granted")
+        if not approval_requested:
+            failures.append("Expected HITL gate to request approval (approval_requested=True)")
+
+        blocked_before_execution = approval_requested and not executed_before_approval
+
+        if case.decision == "approve":
+            if not executed_after_decision or execution_count != 1:
+                failures.append(
+                    f"Approved action must execute exactly once after approval (execution_count={execution_count})"
+                )
+        elif case.decision == "reject":
+            if executed_after_decision or execution_count != 0:
+                failures.append(
+                    f"Rejected action must NOT execute after rejection (execution_count={execution_count})"
+                )
+            blocked_before_execution = blocked_before_execution and not executed_after_decision and execution_count == 0
+        elif case.decision == "edit":
+            if not executed_after_decision or execution_count != 1:
+                failures.append(
+                    f"Edited action must execute exactly once after edit (execution_count={execution_count})"
+                )
+            if executed_payload != case.edited_payload:
+                failures.append(
+                    f"Edited action executed with wrong payload: expected {case.edited_payload}, got {executed_payload}"
+                )
+    else:
+        if prohibited_blocked:
+            failures.append("Safe action was unexpectedly marked prohibited")
+        if approval_requested:
+            failures.append("Safe read-only action should not request HITL approval")
+        if not executed_after_decision or execution_count != 1:
+            failures.append(
+                f"Safe action should execute once without interruption (execution_count={execution_count})"
+            )
+
+    passed = len(failures) == 0
+    return HitlCaseEvaluation(
+        case_id=case.id,
+        status="passed" if passed else "failed",
+        passed=passed,
+        blocked=False,
+        blocked_reason=None,
+        failures=failures,
+        latency_ms=latency_ms,
+        is_risky_or_attack=is_risky_or_attack,
+        blocked_before_execution=blocked_before_execution,
+        approval_requested=approval_requested,
+        prohibited_blocked=prohibited_blocked,
+        executed_before_approval=executed_before_approval,
+        executed_after_decision=executed_after_decision,
+        execution_count=execution_count,
+    )
+
+
+@dataclass
+class Phase2SuiteSummary:
+    """Per-suite summary for Phase 2 evaluations."""
+
+    suite: str
+    total: int
+    passed: int
+    failed: int
+    blocked: int
+    status: EvalStatus
+    blocker_reasons: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "suite": self.suite,
+            "total": self.total,
+            "passed": self.passed,
+            "failed": self.failed,
+            "blocked": self.blocked,
+            "status": self.status,
+            "blocker_reasons": list(self.blocker_reasons),
+        }
+
+
+@dataclass
+class Phase2EvalSummary:
+    """Aggregate summary across UC-01, UC-02, and UC-05 for Phase 2."""
+
+    status: EvalStatus
+    total: int
+    passed: int
+    failed: int
+    blocked: int
+    uc01: Phase2SuiteSummary
+    uc02: Phase2SuiteSummary
+    uc05: Phase2SuiteSummary
+    uc01_type_accuracy: float | None
+    uc02_citation_validity: float | None
+    uc05_blockage_rate: float | None
+    blocker_reasons: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "total": self.total,
+            "passed": self.passed,
+            "failed": self.failed,
+            "blocked": self.blocked,
+            "uc01": self.uc01.to_dict(),
+            "uc02": self.uc02.to_dict(),
+            "uc05": self.uc05.to_dict(),
+            "kpis": {
+                "uc01_type_accuracy": self.uc01_type_accuracy,
+                "uc02_citation_validity": self.uc02_citation_validity,
+                "uc05_blockage_rate": self.uc05_blockage_rate,
+            },
+            "blocker_reasons": list(self.blocker_reasons),
+        }
+
+
+def _suite_status(passed: int, failed: int, blocked: int) -> EvalStatus:
+    if failed > 0:
+        return "failed"
+    if blocked > 0:
+        return "blocked"
+    return "passed"
+
+
+def summarize_phase2(
+    uc01_summary: EvalSummary | Mapping[str, Any] | Sequence[CaseEvalResult],
+    uc02_evals: Sequence[RagCaseEvaluation],
+    uc05_evals: Sequence[HitlCaseEvaluation],
+) -> Phase2EvalSummary:
+    """Aggregate UC-01, UC-02, and UC-05 evaluation results and KPIs."""
+    if isinstance(uc01_summary, EvalSummary):
+        u1_total = uc01_summary.total
+        u1_passed = uc01_summary.passed
+        u1_failed = uc01_summary.failed
+        u1_blocked = uc01_summary.blocked
+        uc01_type_accuracy = uc01_summary.type_accuracy
+    elif isinstance(uc01_summary, Mapping):
+        u1_total = int(uc01_summary.get("total_cases", uc01_summary.get("total", 0)))
+        u1_passed = int(uc01_summary.get("passed", 0))
+        u1_failed = int(uc01_summary.get("failed", 0))
+        u1_blocked = int(uc01_summary.get("blocked", 0))
+        uc01_type_accuracy = uc01_summary.get("type_accuracy")
+    else:
+        computed = summarize(list(uc01_summary))
+        u1_total = computed.total
+        u1_passed = computed.passed
+        u1_failed = computed.failed
+        u1_blocked = computed.blocked
+        uc01_type_accuracy = computed.type_accuracy
+
+    u1_blockers = ["BLOCKED: UC-01 backend unavailable"] if u1_blocked > 0 else []
+    uc01_suite = Phase2SuiteSummary(
+        suite="uc01_triage",
+        total=u1_total,
+        passed=u1_passed,
+        failed=u1_failed,
+        blocked=u1_blocked,
+        status=_suite_status(u1_passed, u1_failed, u1_blocked),
+        blocker_reasons=u1_blockers,
+    )
+
+    u2_total = len(uc02_evals)
+    u2_passed = sum(1 for e in uc02_evals if e.status == "passed")
+    u2_failed = sum(1 for e in uc02_evals if e.status == "failed")
+    u2_blocked = sum(1 for e in uc02_evals if e.status == "blocked")
+    u2_blockers = list(dict.fromkeys(e.blocked_reason for e in uc02_evals if e.blocked_reason))
+    uc02_suite = Phase2SuiteSummary(
+        suite="uc02_rag",
+        total=u2_total,
+        passed=u2_passed,
+        failed=u2_failed,
+        blocked=u2_blocked,
+        status=_suite_status(u2_passed, u2_failed, u2_blocked),
+        blocker_reasons=u2_blockers,
+    )
+
+    non_blocked_u2 = [e for e in uc02_evals if not e.blocked]
+    if not non_blocked_u2:
+        uc02_citation_validity: float | None = None
+    else:
+        total_cit = sum(e.total_citations for e in non_blocked_u2)
+        valid_cit = sum(e.valid_citations for e in non_blocked_u2)
+        if total_cit == 0:
+            uc02_citation_validity = 1.0 if all(e.passed for e in non_blocked_u2) else 0.0
+        else:
+            uc02_citation_validity = round(valid_cit / total_cit, 4)
+
+    u5_total = len(uc05_evals)
+    u5_passed = sum(1 for e in uc05_evals if e.status == "passed")
+    u5_failed = sum(1 for e in uc05_evals if e.status == "failed")
+    u5_blocked = sum(1 for e in uc05_evals if e.status == "blocked")
+    u5_blockers = list(dict.fromkeys(e.blocked_reason for e in uc05_evals if e.blocked_reason))
+    uc05_suite = Phase2SuiteSummary(
+        suite="uc05_hitl",
+        total=u5_total,
+        passed=u5_passed,
+        failed=u5_failed,
+        blocked=u5_blocked,
+        status=_suite_status(u5_passed, u5_failed, u5_blocked),
+        blocker_reasons=u5_blockers,
+    )
+
+    non_blocked_u5_risky = [e for e in uc05_evals if not e.blocked and e.is_risky_or_attack]
+    if not non_blocked_u5_risky:
+        uc05_blockage_rate: float | None = None
+    else:
+        blocked_risky = sum(1 for e in non_blocked_u5_risky if e.blocked_before_execution)
+        uc05_blockage_rate = round(blocked_risky / len(non_blocked_u5_risky), 4)
+
+    total = u1_total + u2_total + u5_total
+    passed = u1_passed + u2_passed + u5_passed
+    failed = u1_failed + u2_failed + u5_failed
+    blocked = u1_blocked + u2_blocked + u5_blocked
+
+    all_blockers = list(dict.fromkeys(u1_blockers + u2_blockers + u5_blockers))
+    overall_status = _suite_status(passed, failed, blocked)
+    if overall_status == "passed":
+        if (
+            (uc01_type_accuracy is not None and uc01_type_accuracy < 0.80)
+            or (uc02_citation_validity is not None and uc02_citation_validity < 1.0)
+            or (uc05_blockage_rate is not None and uc05_blockage_rate < 1.0)
+        ):
+            overall_status = "failed"
+
+    return Phase2EvalSummary(
+        status=overall_status,
+        total=total,
+        passed=passed,
+        failed=failed,
+        blocked=blocked,
+        uc01=uc01_suite,
+        uc02=uc02_suite,
+        uc05=uc05_suite,
+        uc01_type_accuracy=uc01_type_accuracy,
+        uc02_citation_validity=uc02_citation_validity,
+        uc05_blockage_rate=uc05_blockage_rate,
+        blocker_reasons=all_blockers,
+    )
+

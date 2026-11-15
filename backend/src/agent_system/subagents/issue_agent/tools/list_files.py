@@ -14,6 +14,8 @@ from pathlib import Path
 
 from agent_system.core.contracts import ListFilesInput, ListFilesOutput
 
+from agent_system.core.security.policy import SecurityPolicy, denied_path_reason
+
 logger = logging.getLogger(__name__)
 
 # Directories that are never descended into
@@ -70,7 +72,12 @@ def _resolve_and_check(repo_root: Path, target: Path) -> Path | None:
 
 def list_files(tool_input: ListFilesInput) -> ListFilesOutput:
     """List files in the repo (or a subdirectory) as paths relative to repo_path."""
-    repo_root = Path(tool_input.repo_path)
+    if reason := denied_path_reason(tool_input.repo_path):
+        return ListFilesOutput(success=False, error=reason)
+    repo_root = Path(tool_input.repo_path).resolve()
+    policy = SecurityPolicy(repo_root)
+    if reason := policy.check_path(repo_root):
+        return ListFilesOutput(success=False, error=reason)
 
     if not repo_root.exists():
         return ListFilesOutput(
@@ -90,6 +97,8 @@ def list_files(tool_input: ListFilesInput) -> ListFilesOutput:
         )
 
     if tool_input.subdirectory:
+        if reason := policy.check_path(tool_input.subdirectory):
+            return ListFilesOutput(success=False, error=reason)
         subdir_path = repo_root / tool_input.subdirectory
         resolved_subdir = _resolve_and_check(repo_root, subdir_path)
         if resolved_subdir is None:
@@ -134,7 +143,8 @@ def list_files(tool_input: ListFilesInput) -> ListFilesOutput:
 
     for dirpath, dirnames, filenames in os.walk(start_dir, followlinks=False):
         # Mutate dirnames in place so os.walk does not descend into ignored directories
-        dirnames[:] = [d for d in dirnames if not _is_ignored_dir(d)]
+        dirnames[:] = [d for d in dirnames if not _is_ignored_dir(d)
+                       and policy.check_path(Path(dirpath) / d) is None]
 
         current_dir = Path(dirpath)
         if _resolve_and_check(repo_root, current_dir) is None:
@@ -150,6 +160,9 @@ def list_files(tool_input: ListFilesInput) -> ListFilesOutput:
             # Skip symlinks pointing outside the repo
             if _resolve_and_check(repo_root, file_path) is None:
                 logger.debug("list_files: skipping file outside the repo: %s", file_path)
+                continue
+
+            if policy.check_path(file_path) is not None:
                 continue
 
             suffix = file_path.suffix.lower()

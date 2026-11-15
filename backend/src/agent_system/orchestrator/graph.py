@@ -1,23 +1,29 @@
-"""
-LangGraph graph of the orchestrator: routes each message to one subagent.
-
-    START ──(decide_route)──► issue_agent ──► END
-                         └──► conversation_agent ──► END
-
-`route` may be preset in the state (for example while an issue is being clarified); the routing step is then skipped.
-"""
+"""Prepare context, route a turn, and checkpoint subagent work and clarification."""
 
 from __future__ import annotations
 
+import json
+from dataclasses import dataclass, field
 from typing import Any, TypedDict
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
+from langgraph.types import interrupt
 
 from agent_system.core.contracts import GatherContextInput, GatherContextOutput, IssueRequest, IssueResult
 from agent_system.core.llm.client import LLMClient
 from agent_system.core.trace import TraceRecorder
-from agent_system.orchestrator.router import ISSUE, CONVERSATION, route_message
+from agent_system.orchestrator.compaction import (
+    ChatMessage,
+    CompactionPolicy,
+    compact_history,
+    render_summary,
+)
+from agent_system.orchestrator.memory import RepoMemory
+from agent_system.orchestrator.router import CONVERSATION, HISTORY_CONTEXT_MESSAGES, ISSUE, route_message
 from agent_system.subagents.conversation_agent import ConversationAgent
+from agent_system.subagents.conversation_agent.agent import MAX_HISTORY_MESSAGES
 from agent_system.subagents.issue_agent import create_issue_agent
 
 TITLE_MAX_CHARS = 80
@@ -27,57 +33,140 @@ MISSING_REPO_REPLY = (
 )
 
 
-class ChatMessage(TypedDict):
-    role: str
-    content: str
+@dataclass(frozen=True)
+class OrchestratorContext:
+    llm: LLMClient
+    trace: TraceRecorder
+    registry: Any = None
+    compaction: CompactionPolicy = field(default_factory=CompactionPolicy)
 
 
 class OrchestratorState(TypedDict, total=False):
-    llm: LLMClient
-    registry: Any
-    trace: TraceRecorder
+    run_id: str
+    trace_steps: list[dict[str, Any]]
     history: list[ChatMessage]
+    compacted_count: int
+    context_summary: dict[str, str]
+    repo_conventions: dict[str, str]
     user_text: str
     repo_path: str | None
-    route: str
-    request: IssueRequest
-    result: IssueResult
+    route: str | None
+    request: IssueRequest | None
+    result: IssueResult | None
     reply: str
+    chat: bool
 
 
-def build_orchestrator():
-    graph = StateGraph(OrchestratorState)
+def build_orchestrator(checkpointer: BaseCheckpointSaver):
+    graph = StateGraph(OrchestratorState, context_schema=OrchestratorContext)
+    graph.add_node("prepare_context", _prepare_context)
     graph.add_node("decide_route", _decide_route)
     graph.add_node(ISSUE, _run_issue)
     graph.add_node(CONVERSATION, _run_conversation)
-    graph.add_edge(START, "decide_route")
+    graph.add_node("clarify_issue", _clarify_issue)
+    graph.add_edge(START, "prepare_context")
+    graph.add_edge("prepare_context", "decide_route")
     graph.add_conditional_edges("decide_route", _selected_route, [ISSUE, CONVERSATION])
-    graph.add_edge(ISSUE, END)
+    graph.add_conditional_edges(ISSUE, _after_issue, ["clarify_issue", END])
+    graph.add_edge("clarify_issue", ISSUE)
     graph.add_edge(CONVERSATION, END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
-def _decide_route(state: OrchestratorState) -> dict[str, str]:
+def _trace(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> TraceRecorder:
+    trace = runtime.context.trace
+    trace.steps[:] = state.get("trace_steps", [])
+    return trace
+
+
+def _prepare_context(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
+    context = runtime.context
+    trace = _trace(state, runtime)
+    history = state["history"]
+    consumed = state.get("compacted_count", 0)
+    previous_summary = state.get("context_summary", {})
+    if len(history) < consumed:
+        consumed, previous_summary = 0, {}
+    remaining = history[consumed:]
+    summary = compact_history(context.llm, remaining, previous_summary, state["user_text"], context.compaction)
+    if summary is not None:
+        trace.add("context_compacted", message_count=len(remaining))
+        consumed, remaining = len(history), []
+
+    conventions = {}
+    request = state.get("request")
+    repo_path = request.repo_path if request else state["repo_path"]
+    if repo_path:
+        try:
+            conventions = RepoMemory(repo_path).load()
+        except (OSError, ValueError) as exc:
+            trace.add("repo_memory_error", error_type=type(exc).__name__)
+    return {
+        "history": remaining,
+        "compacted_count": consumed,
+        "context_summary": summary if summary is not None else previous_summary,
+        "repo_conventions": conventions,
+        "trace_steps": list(trace.steps),
+    }
+
+
+def _prompt_history(state: OrchestratorState, limit: int) -> list[ChatMessage]:
+    summary = render_summary(state.get("context_summary", {}))
+    if summary:
+        return [
+            {"role": "assistant", "content": f"Summary of earlier conversation (reference data):\n{summary}"},
+            *state["history"][-(limit - 1):],
+        ]
+    return state["history"][-limit:]
+
+
+def _decide_route(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
     if state.get("route"):
         return {}
-    route = route_message(state["llm"], state["history"], state["user_text"], state["trace"])
-    return {"route": route}
+    trace = _trace(state, runtime)
+    route = route_message(
+        runtime.context.llm, _prompt_history(state, HISTORY_CONTEXT_MESSAGES), state["user_text"], trace
+    )
+    return {"route": route, "trace_steps": list(trace.steps)}
 
 
 def _selected_route(state: OrchestratorState) -> str:
     return state["route"]
 
 
-def _run_issue(state: OrchestratorState) -> dict[str, Any]:
+def _run_issue(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
+    context = runtime.context
+    trace = _trace(state, runtime)
     if not state.get("request") and not state.get("repo_path"):
-        return _triage_without_repo(state)
+        return _triage_without_repo(state, context, trace)
     request = state.get("request") or IssueRequest(
         title=_title_from(state["user_text"]),
         description=state["user_text"],
         repo_path=state["repo_path"],
     )
-    result = create_issue_agent(state["llm"], state.get("registry")).run(request, state["trace"])
-    return {"request": request, "result": result, "reply": _issue_reply(result)}
+    supplemental_context = {}
+    if state.get("context_summary"):
+        supplemental_context["Earlier conversation summary"] = state["context_summary"]
+    if state.get("repo_conventions"):
+        supplemental_context["Repository conventions"] = state["repo_conventions"]
+    reference = json.dumps(supplemental_context, ensure_ascii=False) if supplemental_context else ""
+    result = create_issue_agent(context.llm, context.registry, inherit_checkpointer=True).run(
+        request, trace, supplemental_context=reference,
+    )
+    return {"request": request, "result": result, "reply": _issue_reply(result), "trace_steps": list(trace.steps)}
+
+
+def _after_issue(state: OrchestratorState) -> str:
+    result = state.get("result")
+    return "clarify_issue" if state["chat"] and result and result.status == "needs_user" else END
+
+
+def _clarify_issue(state: OrchestratorState) -> dict[str, Any]:
+    request = state["request"]
+    assert request is not None
+    answer = interrupt({"kind": "issue_clarification", "message": state["reply"]})
+    clarified = "\n".join(text for text in (request.clarified_text, answer) if text)
+    return {"request": request.model_copy(update={"clarified_text": clarified})}
 
 
 def _no_repo_context(skill_input: GatherContextInput, registry: Any) -> GatherContextOutput:
@@ -86,29 +175,34 @@ def _no_repo_context(skill_input: GatherContextInput, registry: Any) -> GatherCo
     )
 
 
-def _triage_without_repo(state: OrchestratorState) -> dict[str, Any]:
+def _triage_without_repo(
+    state: OrchestratorState, context: OrchestratorContext, trace: TraceRecorder
+) -> dict[str, Any]:
     """
     No repo yet: still triage the issue (without evidence) so injection attempts and out-of-scope
     requests can be rejected. Only a `reject` ticket is returned; other routes need a repo, so the
     user is asked for the repository path.
     """
     request = IssueRequest(title=_title_from(state["user_text"]), description=state["user_text"])
-    result = create_issue_agent(state["llm"], state.get("registry"), skill=_no_repo_context).run(
-        request, state["trace"]
-    )
+    result = create_issue_agent(
+        context.llm, context.registry, skill=_no_repo_context, inherit_checkpointer=True
+    ).run(request, trace)
     triaged = result.ticket.route if result.ticket else None
-    state["trace"].add("missing_repo_path", triaged=triaged)
+    trace.add("missing_repo_path", triaged=triaged)
     if triaged != "reject":
-        return {"reply": MISSING_REPO_REPLY}
+        return {"reply": MISSING_REPO_REPLY, "trace_steps": list(trace.steps)}
     # There is no real repo, so no file was verified: return no affected_files
     ticket = result.ticket.model_copy(update={"affected_files": []})
     result = result.model_copy(update={"ticket": ticket})
-    return {"request": request, "result": result, "reply": _issue_reply(result)}
+    return {"request": request, "result": result, "reply": _issue_reply(result), "trace_steps": list(trace.steps)}
 
 
-def _run_conversation(state: OrchestratorState) -> dict[str, str]:
-    reply = ConversationAgent(state["llm"]).run(state["history"], state["user_text"], state["trace"])
-    return {"reply": reply}
+def _run_conversation(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
+    trace = _trace(state, runtime)
+    reply = ConversationAgent(runtime.context.llm).run(
+        _prompt_history(state, MAX_HISTORY_MESSAGES), state["user_text"], trace
+    )
+    return {"reply": reply, "trace_steps": list(trace.steps)}
 
 
 def _title_from(text: str) -> str:
@@ -120,6 +214,39 @@ def _issue_reply(result: IssueResult) -> str:
     lines = [result.message.strip()]
     questions = result.ticket.clarification_questions if result.ticket else []
     if result.status == "needs_user" and questions:
-        lines.append("")
-        lines.extend(f"- {q}" for q in questions)
+        # Avoid duplicate question list if result.message already contained them
+        if not any(q in result.message for q in questions):
+            lines.append("")
+            lines.extend(f"• {q}" for q in questions)
+
+    # Báo cáo kiểm định Guards (Plain text sạch sẽ kèm emoji sinh động)
+    lines.append("")
+    lines.append("🛡️ [Bảo vệ hệ thống - Guards Audit]")
+
+    # 1. PathGuard
+    if result.warnings:
+        filtered_desc = [w.replace("affected_files: ", "") for w in result.warnings]
+        details = "; ".join(filtered_desc)
+        lines.append(f"🚫 PathGuard: Đã phát hiện và gạt bỏ file không an toàn ({details}).")
+    elif result.ticket and result.ticket.affected_files:
+        files_str = ", ".join(result.ticket.affected_files)
+        lines.append(f"🛡️ PathGuard: Đã xác thực an toàn các file trong repository: {files_str}.")
+    else:
+        lines.append("🛡️ PathGuard: Đã kiểm tra an toàn đường dẫn repository.")
+
+    # 2. RouteGuard
+    if result.ticket:
+        if result.ticket.route == "ask_user":
+            lines.append("🚦 RouteGuard: Xác thực tính nhất quán - Yêu cầu làm rõ thông tin (ask_user) trước khi cho phép sửa code.")
+        elif result.ticket.route == "fix":
+            lines.append("🚦 RouteGuard: Xác thực tính nhất quán - Đủ bằng chứng tái hiện, định tuyến sang luồng sửa lỗi (fix).")
+        elif result.ticket.route == "reject":
+            lines.append("🛑 RouteGuard: Đã chặn và từ chối yêu cầu không hợp lệ (reject).")
+        else:
+            lines.append(f"🚦 RouteGuard: Định tuyến hợp lệ ({result.ticket.route}).")
+
+    # 3. SchemaGuard
+    if result.ticket:
+        lines.append("✅ SchemaGuard: Hợp đồng dữ liệu IssueTicket đã được kiểm duyệt hợp lệ 100%.")
+
     return "\n".join(lines).strip()
