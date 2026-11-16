@@ -1,5 +1,4 @@
-import { useState } from "react";
-import type { Citation, EvidenceItem, IssueResult, TraceStep } from "../types";
+import type { EvidenceItem, IssueResult } from "../types";
 import { Badge } from "./ui";
 
 export interface TicketCardProps {
@@ -128,24 +127,8 @@ export function EvidenceRow({
   );
 }
 
-const traceLabel = (step: TraceStep) =>
-  [step.step ?? step.action ?? "step", step.selected ?? step.tool, step.status, step.decision]
-    .filter(Boolean)
-    .join(" · ");
-
-const formatCitationLabel = (c: Citation): string => {
-  const cleanPath = c.file_path.replace(/\\/g, "/").replace(/^(?:\.\/+|\/+)/, "");
-  if (c.end_line && c.end_line !== c.start_line) {
-    return `${cleanPath}:L${c.start_line}-L${c.end_line}`;
-  }
-  return `${cleanPath}:L${c.start_line}`;
-};
-
 export function TicketCard({ result, onOpenFile }: TicketCardProps) {
-  const [showTrace, setShowTrace] = useState(false);
   const ticket = result.ticket;
-  const trace = result.trace ?? [];
-  const citations = result.citations ?? ticket?.citations ?? [];
   const evidenceItems = result.evidence ?? ticket?.evidence ?? [];
 
   return (
@@ -193,51 +176,9 @@ export function TicketCard({ result, onOpenFile }: TicketCardProps) {
           </ul>
         </section>
       )}
-      {citations.length > 0 && (
-        <section className="ticket-section">
-          <h4>Source Citations</h4>
-          <div className="citations-chip-list">
-            {citations.map((c, i) => {
-              const cleanPath = c.file_path.replace(/\\/g, "/").replace(/^(?:\.\/+|\/+)/, "");
-              const label = formatCitationLabel(c);
-              return (
-                <button
-                  key={`${cleanPath}-${c.start_line}-${c.end_line}-${i}`}
-                  type="button"
-                  className="citation-chip"
-                  onClick={() => onOpenFile?.(cleanPath, c.start_line, c.end_line)}
-                  title={c.symbol ? `${label} (${c.symbol})` : `Open ${label} in Code Workspace`}
-                >
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14 2 14 8 20 8" />
-                  </svg>
-                  <code>{label}</code>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
       <Section title="Acceptance criteria" items={ticket?.acceptance_criteria} />
       <Section title="Clarification questions" items={ticket?.clarification_questions} />
       <Section title="Warnings" items={result.warnings} />
-      {trace.length > 0 && (
-        <>
-          <button type="button" className="link" onClick={() => setShowTrace((v) => !v)}>
-            {showTrace ? "Hide" : "Show"} trace ({trace.length} steps)
-          </button>
-          {showTrace && (
-            <ol className="trace">
-              {trace.map((step, i) => (
-                <li key={i}>
-                  <code>{traceLabel(step)}</code>
-                </li>
-              ))}
-            </ol>
-          )}
-        </>
-      )}
     </div>
   );
 }

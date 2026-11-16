@@ -5,9 +5,10 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode,
 } from "react";
 import type { ApprovalRequest, ApprovalStatus, ChatMessage, Citation, SessionDetail } from "../types";
+import { AgentTrace, LiveActivity } from "./AgentTrace";
+import { Markdown } from "./Markdown";
 import { TicketCard } from "./TicketCard";
 
 export type ChatMode = "triage" | "rag";
@@ -63,6 +64,33 @@ export const USECASE_SUGGESTIONS: UsecaseSuggestion[] = [
     description: "Phân loại issue, gán độ ưu tiên và đối chiếu tệp tin ảnh hưởng",
     example: "/triage Implement exponential calculation function",
     mode: "triage",
+  },
+];
+
+const STARTERS: { title: string; subtitle: string; prompt: string; mode: ChatMode }[] = [
+  {
+    title: "Triage a bug report",
+    subtitle: "Turn an error into a prioritized ticket",
+    prompt: "/issue ZeroDivisionError occurs when divisor is 0 in calculate()",
+    mode: "triage",
+  },
+  {
+    title: "Request a feature",
+    subtitle: "Scope it against the existing code",
+    prompt: "/issue Add an exponential (power) operation to the calculator",
+    mode: "triage",
+  },
+  {
+    title: "Explain some code",
+    subtitle: "Grounded answer with file citations",
+    prompt: "/ask How does the divide function handle zero division?",
+    mode: "rag",
+  },
+  {
+    title: "Explore the structure",
+    subtitle: "Find classes, modules and entry points",
+    prompt: "/ask What classes are defined in this project and where?",
+    mode: "rag",
   },
 ];
 
@@ -127,47 +155,6 @@ function parseInlineCitations(text: string): Citation[] {
   return found;
 }
 
-function renderContentWithInlineCitations(
-  text: string,
-  onOpenFile?: (path: string, startLine?: number, endLine?: number) => void,
-): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  const regex = new RegExp(INLINE_CITATION_REGEX.source, "g");
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  let keyCounter = 0;
-
-  while ((match = regex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      nodes.push(text.slice(lastIndex, match.index));
-    }
-    const rawMatch = match[0];
-    const filePath = normalizePath(match[1]);
-    const startLine = Number.parseInt(match[2], 10);
-    const endLine = match[3] ? Number.parseInt(match[3], 10) : startLine;
-    const label = formatCitationLabel(filePath, startLine, endLine);
-
-    nodes.push(
-      <button
-        key={`inline-cit-${keyCounter++}-${match.index}`}
-        type="button"
-        className="citation-inline-btn"
-        onClick={() => onOpenFile?.(filePath, startLine, endLine)}
-        title={`Open ${label} in Code Workspace`}
-      >
-        <code>{rawMatch}</code>
-      </button>,
-    );
-    lastIndex = match.index + rawMatch.length;
-  }
-
-  if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
-  }
-
-  return nodes.length > 0 ? nodes : [text];
-}
-
 function deduplicateCitations(citations: Citation[]): Citation[] {
   const seen = new Set<string>();
   const result: Citation[] = [];
@@ -223,6 +210,11 @@ export function ChatView({
   const busy = pendingText !== null;
   const messages = session?.messages ?? [];
   const isEmpty = messages.length === 0 && !busy && pendingApprovals.length === 0;
+  const pendingMode: ChatMode = /^\/(ask|qa)\s/i.test(pendingText ?? "")
+    ? "rag"
+    : /^\/(issue|triage)\s/i.test(pendingText ?? "")
+      ? "triage"
+      : mode;
 
   const isTypingPrefix = draft.startsWith("/") && !draft.includes(" ");
   const currentToken = isTypingPrefix ? draft.split(/\s+/)[0].toLowerCase() : "";
@@ -416,9 +408,31 @@ export function ChatView({
           <h1>
             What are we <span className="grad-text">working on</span>?
           </h1>
+          <p className="hero-sub">
+            Triage issues into actionable tickets or ask grounded questions about your codebase.
+          </p>
           {composer}
+          <div className="starter-grid">
+            {STARTERS.map((s) => (
+              <button
+                key={s.title}
+                type="button"
+                className="starter-card"
+                onClick={() => {
+                  setDraft(s.prompt);
+                  handleModeSelect(s.mode);
+                  setSuggestionsDismissed(true);
+                  textareaRef.current?.focus();
+                }}
+              >
+                <span className={`starter-tag ${s.mode}`}>{s.mode === "rag" ? "Q&A" : "Triage"}</span>
+                <span className="starter-title">{s.title}</span>
+                <span className="starter-sub">{s.subtitle}</span>
+              </button>
+            ))}
+          </div>
           <p className="hint">
-            Enter to send · Shift + Enter for a new line · Switch between Issue Triage and Codebase Q&amp;A
+            <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>/</kbd> for commands
           </p>
           {error && (
             <div className="error-banner" role="alert">
@@ -524,11 +538,9 @@ export function ChatView({
                 <div className="bubble">{pendingText}</div>
               </div>
               <div className="msg assistant">
-                <div className="avatar" aria-hidden="true" />
-                <div className="typing" aria-label="Thinking">
-                  <span />
-                  <span />
-                  <span />
+                <div className="avatar thinking" aria-hidden="true" />
+                <div className="assistant-body">
+                  <LiveActivity mode={pendingMode} />
                 </div>
               </div>
             </>
@@ -563,9 +575,10 @@ export function MessageBubble({
       ...(message.citations ?? []),
       ...(message.outcome?.citations ?? []),
       ...(message.result?.citations ?? []),
+      ...(message.result?.ticket?.citations ?? []),
     ];
     return deduplicateCitations([...structured, ...inlineCitations]);
-  }, [message.citations, message.outcome?.citations, message.result?.citations, inlineCitations]);
+  }, [message.citations, message.outcome?.citations, message.result?.citations, message.result?.ticket?.citations, inlineCitations]);
 
   const messageApprovals = useMemo(() => {
     return [
@@ -575,10 +588,21 @@ export function MessageBubble({
     ];
   }, [message.approval_requests, message.result?.approval_requests, message.outcome?.approval_requests]);
 
+  const trace = message.result?.trace ?? message.outcome?.result?.trace ?? [];
+  const resultStatus = message.result?.status ?? message.outcome?.status;
+  const showTicket =
+    !!message.result &&
+    (!!message.result.ticket ||
+      (message.result.warnings?.length ?? 0) > 0 ||
+      (message.result.evidence?.length ?? 0) > 0);
+
   if (message.role === "user") {
     return (
       <div className="msg user">
-        <div className="bubble">{message.content}</div>
+        <div className="user-col">
+          <div className="bubble">{message.content}</div>
+          <MessageActions text={message.content} createdAt={message.created_at} align="end" />
+        </div>
       </div>
     );
   }
@@ -587,23 +611,27 @@ export function MessageBubble({
     <div className="msg assistant">
       <div className="avatar" aria-hidden="true" />
       <div className="assistant-body">
-        <div className="assistant-meta-row">
-          {message.route && (
-            <span className="route-tag">{ROUTE_LABEL[message.route] ?? message.route}</span>
-          )}
-          {message.grounded && (
-            <span className="grounded-badge ok">Grounded in repo</span>
-          )}
-          {message.insufficient_evidence && (
-            <span className="grounded-badge warn">Insufficient evidence</span>
-          )}
-        </div>
+        {(message.route || message.grounded || message.insufficient_evidence) && (
+          <div className="assistant-meta-row">
+            {message.route && (
+              <span className="route-tag">{ROUTE_LABEL[message.route] ?? message.route}</span>
+            )}
+            {message.grounded && <span className="grounded-badge ok">Grounded in repo</span>}
+            {message.insufficient_evidence && (
+              <span className="grounded-badge warn">Insufficient evidence</span>
+            )}
+          </div>
+        )}
 
-        <p className="reply">{renderContentWithInlineCitations(message.content, onOpenFile)}</p>
+        {trace.length > 0 && <AgentTrace trace={trace} failed={resultStatus === "failed"} />}
+
+        <div className="reply">
+          <Markdown text={message.content || ""} onOpenFile={onOpenFile} />
+        </div>
 
         {allCitations.length > 0 && (
           <div className="message-citations-row" aria-label="Source citations">
-            <span className="citations-row-label">Sources:</span>
+            <span className="citations-row-label">Sources</span>
             {allCitations.map((c, idx) => {
               const label = formatCitationLabel(c.file_path, c.start_line, c.end_line);
               return (
@@ -634,12 +662,8 @@ export function MessageBubble({
                 </span>
                 <code className="hitl-tool-code">{app.tool_name}</code>
                 {app.status === "pending" && onOpenApprovalModal && (
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => onOpenApprovalModal(app)}
-                  >
-                    Open approval modal
+                  <button type="button" className="link" onClick={() => onOpenApprovalModal(app)}>
+                    Review request
                   </button>
                 )}
               </div>
@@ -647,8 +671,44 @@ export function MessageBubble({
           </div>
         )}
 
-        {message.result && <TicketCard result={message.result} onOpenFile={onOpenFile} />}
+        {showTicket && message.result && <TicketCard result={message.result} onOpenFile={onOpenFile} />}
+
+        <MessageActions text={message.content} createdAt={message.created_at} />
       </div>
+    </div>
+  );
+}
+
+function MessageActions({ text, createdAt, align = "start" }: { text: string; createdAt?: string; align?: "start" | "end" }) {
+  const [copied, setCopied] = useState(false);
+  const time = createdAt ? new Date(createdAt) : null;
+  const timeLabel =
+    time && !Number.isNaN(time.getTime())
+      ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : null;
+
+  const copy = () => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  return (
+    <div className={`msg-actions align-${align}`}>
+      <button type="button" className="msg-action-btn" onClick={copy} title={copied ? "Copied" : "Copy"} aria-label="Copy message">
+        {copied ? (
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <rect x="9" y="9" width="12" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+            <path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        )}
+      </button>
+      {timeLabel && <span className="msg-time">{timeLabel}</span>}
     </div>
   );
 }

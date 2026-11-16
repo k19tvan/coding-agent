@@ -38,8 +38,10 @@ src/
 ├── styles.css            styles + bundled Exo 2 font (SIL OFL)
 ├── fonts/                Exo 2 woff2 files
 └── components/
-    ├── ChatView.tsx      message thread, input box, repo path field
-    ├── Sidebar.tsx       session list, new/delete chat, backend status
-    ├── TicketCard.tsx    issue ticket rendering with trace
+    ├── ChatView.tsx      message thread, starter prompts, input box, repo path field
+    ├── AgentTrace.tsx    collapsible, human-readable agent trace + live "thinking" indicator
+    ├── Markdown.tsx      lightweight Markdown renderer with clickable file citations
+    ├── Sidebar.tsx       date-grouped session list, new/delete chat, backend status
+    ├── TicketCard.tsx    issue ticket rendering
     └── ui.tsx            Badge
 ```

@@ -85,6 +85,10 @@ export interface TraceStep {
   reason?: string;
   approval_id?: string;
   decision?: string;
+  seq?: number;
+  ts?: string;
+  duration_ms?: number;
+  [key: string]: unknown;
 }
 
 export interface PendingClarification {
