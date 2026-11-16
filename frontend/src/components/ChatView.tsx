@@ -12,6 +12,60 @@ import { TicketCard } from "./TicketCard";
 
 export type ChatMode = "triage" | "rag";
 
+export interface UsecaseSuggestion {
+  id: string;
+  prefix: string;
+  command: string;
+  name: string;
+  usecaseCode: string;
+  description: string;
+  example: string;
+  mode: ChatMode;
+}
+
+export const USECASE_SUGGESTIONS: UsecaseSuggestion[] = [
+  {
+    id: "rag-ask",
+    prefix: "/ask",
+    command: "/ask ",
+    name: "Codebase Q&A",
+    usecaseCode: "UC-02",
+    description: "Hỏi đáp mã nguồn, cấu trúc hàm/lớp và logic dự án kèm trích dẫn nguồn",
+    example: "/ask How does the divide function handle zero division?",
+    mode: "rag",
+  },
+  {
+    id: "rag-qa",
+    prefix: "/qa",
+    command: "/qa ",
+    name: "Codebase Q&A (Direct)",
+    usecaseCode: "UC-02",
+    description: "Truy vấn trực tiếp QAAgent để tra cứu mã nguồn nhanh",
+    example: "/qa What classes are defined in calculator.py?",
+    mode: "rag",
+  },
+  {
+    id: "issue-triage",
+    prefix: "/issue",
+    command: "/issue ",
+    name: "Issue Intake & Triage",
+    usecaseCode: "UC-01",
+    description: "Tiếp nhận, phân tích và phân loại bug, feature, refactor thành ticket",
+    example: "/issue ZeroDivisionError occurs when divisor is 0 in calculate()",
+    mode: "triage",
+  },
+  {
+    id: "issue-triage-alias",
+    prefix: "/triage",
+    command: "/triage ",
+    name: "Issue Triage",
+    usecaseCode: "UC-01",
+    description: "Phân loại issue, gán độ ưu tiên và đối chiếu tệp tin ảnh hưởng",
+    example: "/triage Implement exponential calculation function",
+    mode: "triage",
+  },
+];
+
 const ROUTE_LABEL: Record<string, string> = {
   conversation_agent: "Chat",
   issue_agent: "Issue analysis",
@@ -161,11 +215,39 @@ export function ChatView({
   };
 
   const [draft, setDraft] = useState("");
+  const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
+  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0);
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = pendingText !== null;
   const messages = session?.messages ?? [];
   const isEmpty = messages.length === 0 && !busy && pendingApprovals.length === 0;
+
+  const isTypingPrefix = draft.startsWith("/") && !draft.includes(" ");
+  const currentToken = isTypingPrefix ? draft.split(/\s+/)[0].toLowerCase() : "";
+  const filteredSuggestions = isTypingPrefix
+    ? USECASE_SUGGESTIONS.filter(
+        (s) =>
+          currentToken === "/" ||
+          s.prefix.toLowerCase().startsWith(currentToken) ||
+          s.name.toLowerCase().includes(currentToken.slice(1)) ||
+          s.usecaseCode.toLowerCase().includes(currentToken.slice(1))
+      )
+    : [];
+
+  const showSuggestions = !suggestionsDismissed && isTypingPrefix && filteredSuggestions.length > 0;
+
+  const applySuggestion = (item: UsecaseSuggestion) => {
+    const firstWordLength = draft.trimStart().split(/\s+/)[0].length;
+    const leadingSpaces = draft.length - draft.trimStart().length;
+    const remainder = draft.slice(leadingSpaces + firstWordLength).trimStart();
+    const newDraft = remainder ? `${item.command}${remainder}` : item.command;
+    setDraft(newDraft);
+    handleModeSelect(item.mode);
+    setSuggestionsDismissed(true);
+    textareaRef.current?.focus();
+  };
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -191,6 +273,32 @@ export function ChatView({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (showSuggestions) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setSelectedSuggestionIndex((prev) => (prev + 1) % filteredSuggestions.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setSelectedSuggestionIndex((prev) => (prev - 1 + filteredSuggestions.length) % filteredSuggestions.length);
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        const chosen = filteredSuggestions[selectedSuggestionIndex] ?? filteredSuggestions[0];
+        if (chosen) {
+          applySuggestion(chosen);
+        }
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSuggestionsDismissed(true);
+        return;
+      }
+    }
+
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void submit();
@@ -205,39 +313,56 @@ export function ChatView({
         void submit();
       }}
     >
+      {showSuggestions && (
+        <div className="usecase-suggestions-popover" role="listbox" aria-label="Usecase suggestions">
+          <div className="suggestions-header">
+            <span>Gợi ý Usecase &amp; Commands (Tab / Enter để chọn)</span>
+            <span className="suggestions-esc-hint">Esc để đóng</span>
+          </div>
+          {filteredSuggestions.map((item, idx) => (
+            <div
+              key={item.id}
+              className={`suggestion-item ${idx === selectedSuggestionIndex ? "selected" : ""}`}
+              onMouseEnter={() => setSelectedSuggestionIndex(idx)}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                applySuggestion(item);
+              }}
+              role="option"
+              aria-selected={idx === selectedSuggestionIndex}
+            >
+              <div className="suggestion-top-row">
+                <code className="suggestion-prefix">{item.prefix}</code>
+                <span className="suggestion-name">{item.name}</span>
+                <span className={`suggestion-badge ${item.usecaseCode === "UC-02" ? "rag" : "triage"}`}>
+                  {item.usecaseCode}
+                </span>
+              </div>
+              <div className="suggestion-desc">{item.description}</div>
+              <div className="suggestion-example">
+                Ví dụ: <span>{item.example}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <textarea
         ref={textareaRef}
         value={draft}
         rows={1}
-        placeholder={
-          mode === "rag"
-            ? "Ask a grounded question about the codebase (e.g. Where are tool schemas validated?)…"
-            : "Describe an issue to triage, or type /ask <question> for Codebase Q&A…"
-        }
-        onChange={(e) => setDraft(e.target.value)}
+        placeholder='Describe an issue or ask a question, or type "/" for use cases (/ask, /issue)…'
+        onChange={(e) => {
+          const val = e.target.value;
+          setDraft(val);
+          if (val.startsWith("/")) {
+            setSuggestionsDismissed(false);
+            setSelectedSuggestionIndex(0);
+          }
+        }}
         onKeyDown={handleKeyDown}
       />
       <div className="composer-bar">
         <div className="composer-controls-left">
-          <div className="mode-selector-pill" role="group" aria-label="Interaction mode">
-            <button
-              type="button"
-              className={`mode-pill-btn ${mode === "triage" ? "active" : ""}`}
-              aria-pressed={mode === "triage"}
-              onClick={() => handleModeSelect("triage")}
-            >
-              Issue Triage
-            </button>
-            <button
-              type="button"
-              className={`mode-pill-btn ${mode === "rag" ? "active" : ""}`}
-              aria-pressed={mode === "rag"}
-              onClick={() => handleModeSelect("rag")}
-            >
-              Codebase Q&amp;A
-            </button>
-          </div>
-
           <label className="repo-input" title="Repository the agent analyzes">
             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
               <path

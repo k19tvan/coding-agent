@@ -284,9 +284,16 @@ export default function App() {
 
   const send = async (content: string, requestedMode?: ChatMode): Promise<boolean> => {
     const trimmed = content.trim();
-    const isSlashAsk = trimmed.toLowerCase().startsWith("/ask ");
-    const effectiveMode: ChatMode = isSlashAsk ? "rag" : (requestedMode ?? mode);
-    const queryText = isSlashAsk ? trimmed.slice(5).trim() : trimmed;
+    const isSlashAsk = trimmed.toLowerCase().startsWith("/ask ") || trimmed.toLowerCase().startsWith("/qa ");
+    const isSlashIssue = trimmed.toLowerCase().startsWith("/issue ") || trimmed.toLowerCase().startsWith("/triage ");
+    const effectiveMode: ChatMode = isSlashAsk ? "rag" : (isSlashIssue ? "triage" : (requestedMode ?? mode));
+    
+    let queryText = trimmed;
+    if (isSlashAsk) {
+      queryText = trimmed.toLowerCase().startsWith("/ask ") ? trimmed.slice(5).trim() : trimmed.slice(4).trim();
+    } else if (isSlashIssue) {
+      queryText = trimmed.toLowerCase().startsWith("/issue ") ? trimmed.slice(7).trim() : trimmed.slice(8).trim();
+    }
 
     if (!queryText) return false;
 
@@ -353,7 +360,7 @@ export default function App() {
         }
       }
 
-      const res = await api.sendMessage(session.id, content, repoPath);
+      const res = await api.sendMessage(session.id, isSlashIssue ? (queryText || content) : content, repoPath);
       const newApprovals = [
         ...(res.pending_approvals ?? []),
         ...(res.approval_requests ?? []),
