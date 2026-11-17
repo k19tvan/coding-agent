@@ -28,6 +28,10 @@ from evals.issues.prepare import (  # noqa: E402
     validate_case_id,
     validate_workspace_destination,
 )
+from evals.issues.validate_bank import (  # noqa: E402
+    discover_case_ids,
+    validate_issue_bank,
+)
 from scripts.fetch_target import (  # noqa: E402
     TARGET_COMMIT_SHA,
     get_default_target_dir,
@@ -458,3 +462,22 @@ class TestThreeFeatureScenarios:
         assert ref_res["hidden_suite"]["passed"] >= 3
 
 
+class TestValidateBankRunner:
+    """Verify the validate_bank.py runner and report contract."""
+
+    def test_discover_case_ids_finds_all_thirteen_cases(self) -> None:
+        ids = discover_case_ids()
+        assert ids == [f"bug-{i:03d}" for i in range(1, 11)] + [
+            f"feature-{i:03d}" for i in range(1, 4)
+        ]
+
+    @requires_target_cache
+    def test_validate_issue_bank_subset_and_sanitized_report(self) -> None:
+        report = validate_issue_bank(case_ids=["bug-001", "feature-001"])
+        assert report["summary"]["total_cases"] == 2
+        assert report["summary"]["verified_cases"] == 2
+        assert report["summary"]["all_verified"] is True
+        assert report["target_repository"]["commit_sha"] == TARGET_COMMIT_SHA
+        serialized = json.dumps(report)
+        assert "Users\\Lenovo" not in serialized
+        assert "Users/Lenovo" not in serialized
