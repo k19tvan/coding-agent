@@ -317,15 +317,18 @@ def fetch_target_repo(
 
 
 def _normalize_classname(classname: str) -> str:
-    """Strip any parent directory prefix before 'tests.' or 'hidden_tests.'."""
-    for marker in ("tests.", "hidden_tests."):
-        idx = classname.find(marker)
-        if idx > 0:
-            return classname[idx:]
-    if classname.endswith(".tests"):
-        return "tests"
+    """Strip any parent directory prefix before 'hidden_tests.' or 'tests.'."""
+    for marker in ("hidden_tests.", "tests."):
+        if classname.startswith(marker):
+            return classname
+        dot_marker = f".{marker}"
+        idx = classname.find(dot_marker)
+        if idx >= 0:
+            return classname[idx + 1 :]
     if classname.endswith(".hidden_tests"):
         return "hidden_tests"
+    if classname.endswith(".tests"):
+        return "tests"
     return classname
 
 
