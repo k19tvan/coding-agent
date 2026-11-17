@@ -1,0 +1,70 @@
+diff --git a/sqlparse/cli.py b/sqlparse/cli.py
+index 8d2f45c..7d9b011 100644
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -93,6 +93,13 @@ def create_parser():
+         default=False,
+         help='remove comments')
+ 
++    group.add_argument(
++        '--strip-semicolon',
++        dest='strip_trailing_semicolon',
++        action='store_true',
++        default=False,
++        help='remove trailing semicolons')
++
+     group.add_argument(
+         '-r', '--reindent',
+         dest='reindent',
+diff --git a/sqlparse/filters/others.py b/sqlparse/filters/others.py
+index 6f1c5d2..08d15e4 100644
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -167,6 +167,20 @@ class StripTrailingSemicolonFilter:
+         while stmt.tokens and (stmt.tokens[-1].is_whitespace
+                                or stmt.tokens[-1].value == ';'):
+             stmt.tokens.pop()
++        if stmt.tokens and (
++            isinstance(stmt.tokens[-1], sql.Comment)
++            or stmt.tokens[-1].ttype in T.Comment
++        ):
++            idx = len(stmt.tokens) - 2
++            while idx >= 0 and stmt.tokens[idx].is_whitespace:
++                idx -= 1
++            if idx >= 0 and stmt.tokens[idx].value == ';':
++                while idx >= 0 and (
++                    stmt.tokens[idx].value == ';'
++                    or stmt.tokens[idx].is_whitespace
++                ):
++                    stmt.tokens.pop(idx)
++                    idx -= 1
+         return stmt
+ 
+ 
+diff --git a/sqlparse/formatter.py b/sqlparse/formatter.py
+index 7a11a89..bc45019 100644
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -33,6 +33,12 @@ def validate_options(options):
+         raise SQLParseError('Invalid value for strip_comments: '
+                             f'{strip_comments!r}')
+ 
++    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)
++    if strip_trailing_semicolon not in [True, False]:
++        raise SQLParseError('Invalid value for strip_trailing_semicolon: '
++                            f'{strip_trailing_semicolon!r}')
++    options['strip_trailing_semicolon'] = strip_trailing_semicolon
++
+     space_around_operators = options.get('use_space_around_operators', False)
+     if space_around_operators not in [True, False]:
+         raise SQLParseError('Invalid value for use_space_around_operators: '
+@@ -189,6 +195,9 @@ def build_filter_stack(stack, options):
+         stack.stmtprocess.append(
+             filters.RightMarginFilter(width=options['right_margin']))
+ 
++    if options.get('strip_trailing_semicolon'):
++        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())
++
+     # Serializer
+     if options.get('output_format'):
+         frmt = options['output_format']

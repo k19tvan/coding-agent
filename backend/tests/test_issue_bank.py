@@ -419,3 +419,42 @@ class TestTenSeededBugBank:
         assert restored_res["tests_failed"] == 0
         assert restored_res["hidden_suite"]["passed"] >= 1
 
+
+class TestThreeFeatureScenarios:
+    """Verify all 3 multi-step feature cases fail on baseline and pass with reference.patch."""
+
+    def test_three_features_exist_and_touch_at_least_three_files(self) -> None:
+        feature_ids = [f"feature-{i:03d}" for i in range(1, 4)]
+        for fid in feature_ids:
+            meta = load_issue_meta(fid)
+            assert meta.type == "feature"
+            assert len(meta.files_touched) >= 3
+            assert "multi_step_feature" in meta.tags
+            ref_patch = ISSUES_ROOT / fid / "reference.patch"
+            assert ref_patch.is_file()
+            patched = parse_patch_paths(ref_patch.read_text(encoding="utf-8"))
+            assert sorted(patched) == sorted(meta.files_touched)
+
+    @requires_target_cache
+    @pytest.mark.parametrize("feature_id", [f"feature-{i:03d}" for i in range(1, 4)])
+    def test_each_feature_baseline_fails_and_reference_patch_passes(
+        self, feature_id: str, tmp_path: Path
+    ) -> None:
+        ws = tmp_path / f"ws_{feature_id}"
+        info = prepare_workspace(feature_id, ws)
+        assert info["seeded"] is False
+        assert not (ws / "hidden_tests").exists()
+        assert not (ws / "reference.patch").exists()
+
+        baseline_res = grade_workspace(feature_id, ws)
+        assert baseline_res["resolved"] is False
+        assert baseline_res["hidden_suite"]["failed"] >= 1
+
+        apply_patch_in_dir(ws, ISSUES_ROOT / feature_id / "reference.patch", reverse=False)
+        ref_res = grade_workspace(feature_id, ws)
+        assert ref_res["resolved"] is True
+        assert ref_res["regressions"] == []
+        assert ref_res["tests_failed"] == 0
+        assert ref_res["hidden_suite"]["passed"] >= 3
+
+
