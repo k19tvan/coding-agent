@@ -227,16 +227,6 @@ def check_workspace_integrity(
         if (workspace_dir / cfg).is_file():
             violations.append(f"unauthorized_pytest_config:{cfg}")
 
-    # 5. Check for extra files in tests/ directory
-    if ws_tests_dir.is_dir():
-        for ws_file in sorted(ws_tests_dir.rglob("*")):
-            if not ws_file.is_file() or "__pycache__" in ws_file.parts:
-                continue
-            rel = ws_file.relative_to(workspace_dir).as_posix()
-            clean_file = clean_target_dir / rel
-            if not clean_file.is_file():
-                violations.append(f"extra_baseline_test_file:{rel}")
-
     return violations
 
 

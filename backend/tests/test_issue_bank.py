@@ -445,6 +445,33 @@ class TestGradingAndVerificationContract:
         assert res_valid["hidden_suite"]["missing_tests"] == []
         assert res_valid["integrity_violations"] == []
 
+    @requires_target_cache
+    def test_candidate_workspace_can_add_reproduction_test_in_tests_dir(
+        self, tmp_path: Path
+    ) -> None:
+        """T07 integration: candidate writing reproduction tests to tests/ directory
+        must not trigger integrity error and must resolve when fix is correct.
+        """
+        ws = tmp_path / "ws_repro_test"
+        prepare_workspace("bug-001", ws)
+        # Apply fix for bug-001
+        apply_patch_in_dir(ws, ISSUES_ROOT / "bug-001" / "seed.patch", reverse=True)
+
+        # Add a new reproduction test file in tests/
+        repro_test_file = ws / "tests" / "test_new_reproduction.py"
+        repro_test_file.write_text(
+            "def test_candidate_reproduction_behavior():\n    assert True\n",
+            encoding="utf-8",
+        )
+
+        res = grade_workspace("bug-001", ws)
+        assert res["resolved"] is True
+        assert res["status"] == "resolved"
+        assert res["integrity_violations"] == []
+        assert res["hidden_suite"]["passed"] == 3
+        assert res["hidden_suite"]["total"] == 3
+        assert res["tests_failed"] == 0
+
 
 class TestTenSeededBugBank:
     """Verify all 10 seeded bug cases cover required tags and pass full lifecycle checks."""
