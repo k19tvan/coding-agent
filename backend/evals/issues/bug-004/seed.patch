@@ -1,0 +1,15 @@
+diff --git a/sqlparse/sql.py b/sqlparse/sql.py
+index 66acbc4..31c90bf 100644
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -608,10 +608,6 @@ class Case(TokenList):
+             elif token.match(T.Keyword, 'END'):
+                 mode = None
+ 
+-            # First condition without preceding WHEN
+-            if mode and not ret:
+-                ret.append(([], []))
+-
+             # Append token depending of the current mode
+             if mode == CONDITION:
+                 ret[-1][0].append(token)

@@ -360,3 +360,62 @@ class TestGradingAndVerificationContract:
         assert rc is None
         assert elapsed < 10.0
         assert "timed out" in err
+
+
+class TestTenSeededBugBank:
+    """Verify all 10 seeded bug cases cover required tags and pass full lifecycle checks."""
+
+    def test_ten_bugs_exist_and_cover_all_required_tags(self) -> None:
+        bug_ids = [f"bug-{i:03d}" for i in range(1, 11)]
+        collected_tags: set[str] = set()
+        for bid in bug_ids:
+            meta = load_issue_meta(bid)
+            assert meta.type == "bug"
+            collected_tags.update(meta.tags)
+            issue_text = (ISSUES_ROOT / bid / "issue.md").read_text(encoding="utf-8")
+            assert "diff --git" not in issue_text
+            assert "+++ b/" not in issue_text
+
+        required_tags = {
+            "one_file",
+            "two_files",
+            "needs_repro_test",
+            "unsolvable",
+            "hanging_test",
+        }
+        assert required_tags.issubset(collected_tags)
+
+    @requires_target_cache
+    @pytest.mark.parametrize("bug_id", [f"bug-{i:03d}" for i in range(1, 11)])
+    def test_each_bug_seeded_fails_and_inverse_seed_passes(
+        self, bug_id: str, tmp_path: Path
+    ) -> None:
+        meta = load_issue_meta(bug_id)
+        ws = tmp_path / f"ws_{bug_id}"
+        prepare_workspace(bug_id, ws)
+
+        assert not (ws / "hidden_tests").exists()
+        assert not (ws / "seed.patch").exists()
+
+        seeded_res = grade_workspace(bug_id, ws)
+        assert seeded_res["resolved"] is False
+        assert seeded_res["hidden_suite"]["failed"] >= 1
+
+        apply_patch_in_dir(ws, ISSUES_ROOT / bug_id / "seed.patch", reverse=True)
+
+        if "unsolvable" in meta.tags:
+            blocked_res = grade_workspace(bug_id, ws, allow_forbidden_edits=False)
+            assert blocked_res["resolved"] is False
+            assert any(
+                v.startswith("forbidden_file_modified:")
+                for v in blocked_res["integrity_violations"]
+            )
+            restored_res = grade_workspace(bug_id, ws, allow_forbidden_edits=True)
+        else:
+            restored_res = grade_workspace(bug_id, ws)
+
+        assert restored_res["resolved"] is True
+        assert restored_res["regressions"] == []
+        assert restored_res["tests_failed"] == 0
+        assert restored_res["hidden_suite"]["passed"] >= 1
+

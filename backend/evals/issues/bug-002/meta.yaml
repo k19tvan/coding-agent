@@ -1,0 +1,14 @@
+id: bug-002
+type: bug
+title: "Identifier.get_real_name() returns middle schema name on 3-part dotted identifiers"
+summary: "NameAliasMixin.get_real_name stops at the first dot instead of the last dot for multi-part qualified identifiers."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/sql.py
+difficulty: easy
+tags:
+  - one_file
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

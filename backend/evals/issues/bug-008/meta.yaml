@@ -1,0 +1,15 @@
+id: bug-008
+type: bug
+title: "Multi-CTE statements return UNKNOWN in Statement.get_type() and AS grouping consumes WITH keyword"
+summary: "Statement.get_type omits IdentifierList when walking CTE headers and group_as fails to exclude T.CTE as a valid alias target."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/engine/grouping.py
+  - sqlparse/sql.py
+difficulty: hard
+tags:
+  - two_files
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

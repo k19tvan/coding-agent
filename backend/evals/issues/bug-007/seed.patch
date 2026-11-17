@@ -1,0 +1,26 @@
+diff --git a/sqlparse/filters/reindent.py b/sqlparse/filters/reindent.py
+index 8fc21b4..e110c48 100644
+--- a/sqlparse/filters/reindent.py
++++ b/sqlparse/filters/reindent.py
+@@ -250,7 +250,7 @@ class ReindentFilter:
+                 with offset(self, len("WHEN ")):
+                     self._process_default(tlist)
+             end_idx, end = tlist.token_next_by(m=sql.Case.M_CLOSE)
+-            if end_idx is not None and not self.compact:
++            if end_idx is not None:
+                 tlist.insert_before(end_idx, self.nl())
+ 
+     def _process_values(self, tlist):
+diff --git a/sqlparse/formatter.py b/sqlparse/formatter.py
+index 7a11a89..9572a1c 100644
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -177,7 +177,7 @@ def build_filter_stack(stack, options):
+                 indent_columns=options['indent_columns'],
+                 wrap_after=options['wrap_after'],
+                 comma_first=options['comma_first'],
+-                compact=options['compact'],))
++                compact=False,))
+ 
+     if options.get('reindent_aligned', False):
+         stack.enable_grouping()
