@@ -128,13 +128,17 @@ Lệnh `python evals/issues/grade.py <id> <workspace>` luôn in **một JSON obj
     "errors": 0,
     "skipped": 0,
     "xfailed": 0,
+    "expected_count": 3,
+    "missing_count": 0,
+    "missing_tests": [],
+    "unexpected_skipped": [],
     "failures": []
   }
 }
 ```
 
-- **Quy tắc `resolved = true`:** Chỉ đạt `true` khi `candidate_import_verified == true`, `integrity_violations == []`, `regressions == []`, `timed_out == false`, toàn bộ hidden tests được collect (`hidden_suite.total > 0`) và pass 100%, không có lỗi collection/import/config.
-- **Quy tắc जब Timeout:** Khi quá `timeout_seconds`, `grade.py` diệt toàn bộ cây tiến trình con (`taskkill /F /T /PID` trên Windows / `os.killpg` trên POSIX), dọn thư mục chấm tạm và trả `"timed_out": true, "status": "timeout", "resolved": false, "tests_passed": 0, "tests_failed": 0` (không bịa số lượng test fail).
+- **Quy tắc `resolved = true`:** Chỉ đạt `true` khi `candidate_import_verified == true`, `integrity_violations == []`, `regressions == []`, `timed_out == false`, toàn bộ test baseline không có hồi quy, toàn bộ hidden tests bắt buộc trong dữ liệu evaluator đáng tin cậy (`expected_hidden_tests.json`) được collect và pass 100% (`hidden_suite.passed == hidden_suite.expected_count`, `missing_count == 0`), không có test bị skip/xfail trái phép hay lỗi collection/import/config.
+- **Quy tắc khi Timeout:** Khi quá `timeout_seconds`, `grade.py` diệt toàn bộ cây tiến trình con (`taskkill /F /T /PID` trên Windows / `os.killpg` trên POSIX), dọn thư mục chấm tạm và trả `"timed_out": true, "status": "timeout", "resolved": false, "tests_passed": 0, "tests_failed": 0` (không bịa số lượng test fail).
 - **Exit codes của `grade.py`:**
   - `0`: Quá trình chấm hoàn tất và xuất JSON kết quả hợp lệ (cả khi `resolved` là `true` hay `false`).
   - `2`: Lỗi tham số hoặc hạ tầng (ID không hợp lệ, workspace không tồn tại, thiếu target cache).
@@ -148,8 +152,10 @@ Lệnh `python evals/issues/grade.py <id> <workspace>` luôn in **một JSON obj
    - File `ISSUE.md` (chứa nội dung `issue.md`).
    - Một Git repository cục bộ mới tinh được khởi tạo **sau khi áp seed** với đúng 1 commit duy nhất (`Initial workspace baseline`, author `eval-fixture <eval-fixture@example.invalid>`) để `git status` / `git diff` hoạt động mà **không lộ lịch sử commit gốc hay `seed.patch`**.
    - **Tuyệt đối không có** `hidden_tests/`, `seed.patch`, `reference.patch`, `meta.yaml` hay `files_touched` trong `<workspace>`.
-2. **Cách `grade.py` bảo vệ `<workspace>`:**
-   - `grade.py` sao chép `<workspace>` sang một thư mục tạm riêng (`tempfile.TemporaryDirectory`), chép `hidden_tests/` và `pyproject.toml` chuẩn vào bản sao tạm đó để chạy `pytest`, sau đó xoá sạch thư mục tạm. `<workspace>` của agent không bao giờ bị ghi bẩn hay lưu lại `hidden_tests/` sau khi chấm.
+2. **Cách `grade.py` bảo vệ tính toàn vẹn và chống gian lận kiểm thử (Issue #35):**
+   - **Dựng môi trường chấm cô lập (`populate_grading_directory`):** Thư mục chấm tạm được dựng hoàn toàn từ cấu hình pytest (`pyproject.toml`), test baseline (`tests/` gồm `tests/conftest.py` và fixtures) và `hidden_tests/` đáng tin cậy của evaluator. Chỉ có gói mã nguồn cần chấm của bài làm (`sqlparse/`) được đưa vào; mọi cấu hình/hook/plugin pytest do bài làm thêm (như root `conftest.py`, `pytest.ini`, `setup.cfg`) không bao giờ được đưa vào môi trường chấm và không thể can thiệp vào quá trình collect hay loại bỏ test.
+   - **Đối chiếu danh sách test bắt buộc:** Grader đối chiếu kết quả JUnit XML với danh sách test baseline đáng tin cậy (`baseline_sqlparse.json`) và danh sách hidden test bắt buộc (`expected_hidden_tests.json`). Nếu thiếu bất kỳ test bắt buộc nào, hoặc hidden test bị skip/xfail, grader lập tức gán `resolved: false`, ghi nhận vi phạm toàn vẹn và liệt kê đầy đủ ID bị ảnh hưởng trong `missing_tests` và `regressions`. Chấp nhận các xfail upstream đã ghi nhận trong baseline theo trạng thái dự kiến.
+   - **Không làm bẩn workspace:** `<workspace>` của agent không bao giờ bị ghi bẩn hay lưu lại `hidden_tests/` sau khi chấm.
 3. **Điều kiện tích hợp bắt buộc cho các thành viên làm Agent (`T03`, `T06`, `T07`, `T08`, `T17`):**
    - Khi khởi chạy agent trên `<workspace>`, `ToolRegistry` và `RAG` chỉ được phép bind vào `<workspace>` (`registry.for_workspace(workspace_path)`).
    - Không cấp quyền cho agent đọc ra ngoài `<workspace>` (đặc biệt không đọc thư mục `backend/evals/issues/`, `backend/.target_cache/` hoặc thư mục tạm của `grade.py`).

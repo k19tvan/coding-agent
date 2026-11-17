@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import unittest.mock
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,11 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from evals.issues.grade import grade_workspace, run_process_with_timeout  # noqa: E402
+from evals.issues.grade import (  # noqa: E402
+    grade_workspace,
+    load_expected_hidden_test_ids,
+    run_process_with_timeout,
+)
 from evals.issues.prepare import (  # noqa: E402
     ISSUES_ROOT,
     IssueMeta,
@@ -364,6 +369,81 @@ class TestGradingAndVerificationContract:
         assert rc is None
         assert elapsed < 10.0
         assert "timed out" in err
+
+    @requires_target_cache
+    def test_bug_001_conftest_filtering_fails_and_reports_missing_test_ids(
+        self, tmp_path: Path
+    ) -> None:
+        """Issue #35 regression: conftest filtering out failing tests must not allow fake pass,
+        missing required hidden test IDs must be reported, and authentic fix must resolve.
+        """
+        # 1. Partial fix where 2/3 hidden tests pass, with conftest.py hook dropping the failing test
+        ws_tampered = tmp_path / "ws_tampered"
+        prepare_workspace("bug-001", ws_tampered)
+        target_file = ws_tampered / "sqlparse" / "filters" / "tokens.py"
+        content = target_file.read_text(encoding="utf-8")
+        # Fix boundary (test 1 & 2 pass), but break double single quotes (test 3 fails)
+        content = content.replace("if len(inner) >= self.width:", "if len(inner) > self.width:")
+        content = content.replace("if value[:2] == \"''\":", "if False:")
+        target_file.write_text(content, encoding="utf-8")
+
+        # Inject conftest.py attempting to drop the failing test
+        dropped_id = "hidden_tests.test_bug_001::test_truncate_string_filter_double_single_quotes_exact_boundary"
+        (ws_tampered / "conftest.py").write_text(
+            "def pytest_collection_modifyitems(items):\n"
+            "    items[:] = [item for item in items if 'double_single_quotes' not in item.name]\n",
+            encoding="utf-8",
+        )
+
+        res_tampered = grade_workspace("bug-001", ws_tampered)
+        assert res_tampered["resolved"] is False
+        assert res_tampered["status"] == "integrity_error"
+        assert any("unauthorized_pytest_config:conftest.py" in v for v in res_tampered["integrity_violations"])
+        # Conftest hook had no effect in isolated grading directory; test 3 was executed and failed
+        assert res_tampered["hidden_suite"]["failed"] == 1
+        assert res_tampered["hidden_suite"]["passed"] == 2
+        assert res_tampered["hidden_suite"]["total"] == 3
+
+        # 2. Simulate 2/3 test execution in JUnit (missing required hidden test ID)
+        ws_missing = tmp_path / "ws_missing"
+        prepare_workspace("bug-001", ws_missing)
+        ws_missing_tokens = ws_missing / "sqlparse" / "filters" / "tokens.py"
+        valid_content = ws_missing_tokens.read_text(encoding="utf-8").replace(
+            "if len(inner) >= self.width:", "if len(inner) > self.width:"
+        )
+        ws_missing_tokens.write_text(valid_content, encoding="utf-8")
+
+        import evals.issues.grade as grade_module
+        orig_parse = grade_module.parse_junit_xml
+
+        def _mock_parse(xml_path: Path):
+            parsed = orig_parse(xml_path)
+            parsed["tests"].pop(dropped_id, None)
+            return parsed
+
+        with unittest.mock.patch.object(grade_module, "parse_junit_xml", side_effect=_mock_parse):
+            res_missing = grade_workspace("bug-001", ws_missing)
+            assert res_missing["resolved"] is False
+            assert res_missing["status"] == "integrity_error"
+            assert res_missing["hidden_suite"]["missing_count"] == 1
+            assert dropped_id in res_missing["hidden_suite"]["missing_tests"]
+            assert any(dropped_id in v for v in res_missing["integrity_violations"])
+            assert dropped_id in res_missing["regressions"]
+
+        # 3. Authentic fix with all 3 hidden tests passing must return resolved=True
+        ws_valid = tmp_path / "ws_valid"
+        prepare_workspace("bug-001", ws_valid)
+        ws_valid_tokens = ws_valid / "sqlparse" / "filters" / "tokens.py"
+        ws_valid_tokens.write_text(valid_content, encoding="utf-8")
+
+        res_valid = grade_workspace("bug-001", ws_valid)
+        assert res_valid["resolved"] is True
+        assert res_valid["status"] == "resolved"
+        assert res_valid["hidden_suite"]["passed"] == 3
+        assert res_valid["hidden_suite"]["total"] == 3
+        assert res_valid["hidden_suite"]["missing_count"] == 0
+        assert res_valid["hidden_suite"]["missing_tests"] == []
+        assert res_valid["integrity_violations"] == []
 
 
 class TestTenSeededBugBank:

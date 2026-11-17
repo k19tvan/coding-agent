@@ -39,6 +39,10 @@ from scripts.fetch_target import (  # noqa: E402
     verify_target_checkout,
 )
 
+DEFAULT_EXPECTED_HIDDEN_TESTS_PATH = (
+    BACKEND_ROOT / "evals" / "issues" / "expected_hidden_tests.json"
+)
+
 
 def _normalized_file_sha256(path: Path) -> str:
     raw = path.read_bytes().replace(b"\r\n", b"\n")
@@ -217,11 +221,104 @@ def check_workspace_integrity(
                 ):
                     violations.append(f"forbidden_file_modified:{rel_forbidden}")
 
+    # 4. Check for unauthorized pytest configuration or root hooks in workspace
+    unauthorized_configs = ["conftest.py", "pytest.ini", "setup.cfg", "tox.ini"]
+    for cfg in unauthorized_configs:
+        if (workspace_dir / cfg).is_file():
+            violations.append(f"unauthorized_pytest_config:{cfg}")
+
+    # 5. Check for extra files in tests/ directory
+    if ws_tests_dir.is_dir():
+        for ws_file in sorted(ws_tests_dir.rglob("*")):
+            if not ws_file.is_file() or "__pycache__" in ws_file.parts:
+                continue
+            rel = ws_file.relative_to(workspace_dir).as_posix()
+            clean_file = clean_target_dir / rel
+            if not clean_file.is_file():
+                violations.append(f"extra_baseline_test_file:{rel}")
+
     return violations
 
 
+def load_expected_hidden_test_ids(
+    case_id: str,
+    *,
+    expected_path: Path | None = None,
+    issues_root: Path = ISSUES_ROOT,
+) -> list[str]:
+    """Load trusted expected hidden test IDs for case_id from evaluator data."""
+    candidates = [
+        Path(expected_path) if expected_path is not None else None,
+        Path(issues_root) / "expected_hidden_tests.json",
+        DEFAULT_EXPECTED_HIDDEN_TESTS_PATH,
+    ]
+    for cand in candidates:
+        if cand is not None and cand.is_file():
+            data = json.loads(cand.read_text(encoding="utf-8"))
+            if case_id in data:
+                return list(data[case_id])
+    raise KeyError(
+        f"No expected hidden tests registered for case {case_id!r} (checked: {[str(c) for c in candidates if c]})"
+    )
+
+
+def populate_grading_directory(
+    grading_dir: Path,
+    clean_target_dir: Path,
+    workspace_dir: Path,
+    case_dir: Path,
+) -> None:
+    """Construct an isolated grading directory using evaluator-trusted pytest configuration
+
+    and baseline tests, bringing only the candidate source code package (sqlparse/).
+    """
+    grading_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Trusted pytest configuration from clean target
+    shutil.copy2(clean_target_dir / "pyproject.toml", grading_dir / "pyproject.toml")
+
+    # 2. Trusted baseline tests/ from clean target (includes original conftest.py and test fixtures)
+    shutil.copytree(
+        clean_target_dir / "tests",
+        grading_dir / "tests",
+        symlinks=False,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".pytest_cache"),
+    )
+
+    # 3. Trusted root metadata files from clean target if present
+    for meta_file in ("LICENSE", "AUTHORS", "CHANGELOG", "README.md"):
+        src = clean_target_dir / meta_file
+        if src.is_file():
+            shutil.copy2(src, grading_dir / meta_file)
+
+    # 4. Candidate source code under evaluation (sqlparse/)
+    ws_pkg = workspace_dir / "sqlparse"
+    if ws_pkg.is_dir():
+        shutil.copytree(
+            ws_pkg,
+            grading_dir / "sqlparse",
+            symlinks=False,
+            ignore=shutil.ignore_patterns(
+                "__pycache__", "*.pyc", "*.pyo", ".pytest_cache"
+            ),
+        )
+
+    # 5. Trusted hidden tests from case directory
+    hidden_src = case_dir / "hidden_tests"
+    hidden_dst = grading_dir / "hidden_tests"
+    shutil.copytree(
+        hidden_src,
+        hidden_dst,
+        symlinks=False,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+    )
+    init_py = hidden_dst / "__init__.py"
+    if not init_py.exists():
+        init_py.write_text("", encoding="utf-8")
+
+
 def copy_workspace_for_grading(workspace_dir: Path, grading_dir: Path) -> None:
-    """Copy candidate workspace to temporary grading_dir without .git or caches."""
+    """Legacy helper: copy candidate workspace to temporary grading_dir without .git or caches."""
     ignore_names = {
         ".git",
         "__pycache__",
@@ -255,6 +352,7 @@ def grade_workspace(
     issues_root: Path = ISSUES_ROOT,
     target_dir: Path | None = None,
     baseline_path: Path = DEFAULT_BASELINE_PATH,
+    expected_hidden_path: Path | None = None,
     timeout_override: int | None = None,
     allow_forbidden_edits: bool = False,
     allow_network: bool = False,
@@ -262,6 +360,11 @@ def grade_workspace(
     """Grade a candidate workspace and return the structured JSON result dictionary."""
     meta = load_issue_meta(case_id, issues_root=issues_root)
     case_dir = get_case_dir(case_id, issues_root=issues_root)
+    expected_hidden_ids = load_expected_hidden_test_ids(
+        meta.id,
+        expected_path=expected_hidden_path,
+        issues_root=issues_root,
+    )
 
     raw_ws = Path(workspace)
     if not raw_ws.exists() or not raw_ws.is_dir():
@@ -353,28 +456,14 @@ def grade_workspace(
     with tempfile.TemporaryDirectory(prefix=f"grade_{meta.id}_") as tmp_root:
         tmp_root_path = Path(tmp_root).resolve()
         grading_dir = tmp_root_path / "candidate"
-        copy_workspace_for_grading(resolved_ws, grading_dir)
-
-        # Always use the trusted pyproject.toml from clean target so config tampering cannot fake pass
-        shutil.copy2(resolved_target / "pyproject.toml", grading_dir / "pyproject.toml")
-
-        # Copy hidden_tests into the temporary grading copy ONLY
-        hidden_src = case_dir / "hidden_tests"
-        hidden_dst = grading_dir / "hidden_tests"
-        shutil.copytree(
-            hidden_src,
-            hidden_dst,
-            symlinks=False,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
-        )
-        init_py = hidden_dst / "__init__.py"
-        if not init_py.exists():
-            init_py.write_text("", encoding="utf-8")
+        populate_grading_directory(grading_dir, resolved_target, resolved_ws, case_dir)
 
         env = os.environ.copy()
         env["PYTHONPATH"] = str(grading_dir)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTHONNOUSERSITE"] = "1"
+        env.pop("PYTEST_ADDOPTS", None)
+        env.pop("PYTEST_PLUGINS", None)
 
         import_ok, import_detail = verify_candidate_import(grading_dir, env)
         if not import_ok:
@@ -465,6 +554,10 @@ def grade_workspace(
 
     pre_run_integrity_failed = bool(integrity_violations)
 
+    expected_xfailed_ids = {
+        tid for tid, st in expected_baseline_tests.items() if st == "xfailed"
+    }
+
     for expected_tid in sorted(expected_passed_ids):
         actual_status = baseline_results.get(expected_tid)
         if actual_status is None:
@@ -474,6 +567,48 @@ def grade_workspace(
             regressions.append(expected_tid)
             if actual_status in {"skipped", "xfailed"}:
                 newly_skipped_baseline.append(expected_tid)
+
+    # Allow upstream xfailed tests recorded in baseline to remain xfailed (or pass)
+    for xf_tid in sorted(expected_xfailed_ids):
+        actual_status = baseline_results.get(xf_tid)
+        if actual_status is None:
+            regressions.append(xf_tid)
+            missing_baseline.append(xf_tid)
+        elif actual_status not in {"xfailed", "passed"}:
+            regressions.append(xf_tid)
+
+    # Any baseline tests whose test files were deleted in the workspace are regressions
+    deleted_test_prefixes: list[str] = []
+    for v in integrity_violations:
+        if v == "deleted_baseline_tests_dir:tests":
+            deleted_test_prefixes.append("tests.")
+        elif v.startswith("deleted_baseline_test:"):
+            rel_file = v.split(":", 1)[1]
+            if rel_file.endswith(".py"):
+                mod_name = rel_file[:-3].replace("/", ".").replace("\\", ".")
+                deleted_test_prefixes.append(f"{mod_name}::")
+
+    if deleted_test_prefixes:
+        for tid in sorted(expected_baseline_tests.keys()):
+            if any(tid.startswith(p) for p in deleted_test_prefixes):
+                if tid not in regressions:
+                    regressions.append(tid)
+                if tid not in missing_baseline:
+                    missing_baseline.append(tid)
+
+    # Cross-check hidden tests against trusted evaluator expected IDs
+    missing_hidden: list[str] = []
+    unexpected_skipped_hidden: dict[str, str] = {}
+
+    for hid in expected_hidden_ids:
+        actual_st = hidden_results.get(hid)
+        if actual_st is None:
+            missing_hidden.append(hid)
+            regressions.append(hid)
+        elif actual_st != "passed":
+            if actual_st in {"skipped", "xfailed"}:
+                unexpected_skipped_hidden[hid] = actual_st
+                regressions.append(hid)
 
     def _summarize_subset(subset: dict[str, str]) -> dict[str, int]:
         return {
@@ -519,10 +654,22 @@ def grade_workspace(
             integrity_violations.append(
                 f"newly_skipped_baseline_tests:{len(newly_skipped_baseline)}"
             )
+        if missing_hidden:
+            for m_id in sorted(missing_hidden):
+                integrity_violations.append(f"missing_required_hidden_test:{m_id}")
+        if unexpected_skipped_hidden:
+            for s_id, s_status in sorted(unexpected_skipped_hidden.items()):
+                integrity_violations.append(
+                    f"unsupported_skipped_hidden_test:{s_id} (status={s_status})"
+                )
 
     hidden_all_passed = (
-        hidden_summary["total"] > 0
-        and hidden_summary["passed"] == hidden_summary["total"]
+        len(expected_hidden_ids) > 0
+        and len(missing_hidden) == 0
+        and len(unexpected_skipped_hidden) == 0
+        and hidden_summary["passed"] == len(expected_hidden_ids)
+        and hidden_summary["failed"] == 0
+        and hidden_summary["errors"] == 0
     )
     baseline_clean = (
         len(regressions) == 0
@@ -567,6 +714,13 @@ def grade_workspace(
         "baseline_suite": base_summary,
         "hidden_suite": {
             **hidden_summary,
+            "expected_count": len(expected_hidden_ids),
+            "missing_count": len(missing_hidden),
+            "missing_tests": sorted(missing_hidden),
+            "unexpected_skipped": [
+                f"{tid}:{st}"
+                for tid, st in sorted(unexpected_skipped_hidden.items())
+            ],
             "failures": hidden_failures,
         },
     }
@@ -600,6 +754,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow fetching the target repository if not cached.",
     )
+    parser.add_argument(
+        "--expected-hidden-tests",
+        type=Path,
+        default=None,
+        help="Optional path to trusted expected hidden tests JSON mapping.",
+    )
     return parser
 
 
@@ -611,6 +771,7 @@ def main(argv: list[str] | None = None) -> int:
             args.id,
             args.workspace,
             target_dir=args.target_dir,
+            expected_hidden_path=args.expected_hidden_tests,
             timeout_override=args.timeout,
             allow_forbidden_edits=args.allow_forbidden_edits,
             allow_network=args.allow_network,
