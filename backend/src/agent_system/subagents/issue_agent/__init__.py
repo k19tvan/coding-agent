@@ -47,6 +47,7 @@ def create_issue_agent(
     skills_root: str | Path | None = None,
     agent_role: str | None = None,
     agent_allowed_tools: Collection[str] | None = None,
+    pinned_skill: dict[str, Any] | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     inherit_checkpointer: bool = False,
 ) -> IssueAgent:
@@ -56,16 +57,17 @@ def create_issue_agent(
     Args:
         llm: LLM client for the subagent.
         registry: ToolRegistry (defaults to `default_registry`).
-        skill: Context-gathering skill callable or skill name (defaults to `gather_context`).
+        skill: Context-gathering skill callable or skill name (defaults to `gather_context` when neither `skill` nor `skill_name` is specified).
         skill_name: Optional skill contract name in `skills/<name>/SKILL.md` (e.g., `"gather_context"`, `"bug-fix"`).
         skills_root: Optional custom skills root directory.
         agent_role: Optional role policy name (e.g., `"reviewer"`, `"issue_agent"`).
         agent_allowed_tools: Optional explicit allowlist of tool names for the agent.
+        pinned_skill: Optional pinned skill snapshot restored when resuming a paused run.
     """
     return IssueAgent(
         llm=llm,
         registry=registry if registry is not None else default_registry,
-        skill=skill if skill is not None else gather_context,
+        skill=skill,
         validator=_load_hook(*VALIDATOR_HOOK),
         route_decider=_load_hook(*ROUTE_DECIDER_HOOK),
         max_retries=config.MAX_RETRY_ATTEMPTS,
@@ -75,6 +77,7 @@ def create_issue_agent(
         skills_root=skills_root,
         agent_role=agent_role,
         agent_allowed_tools=agent_allowed_tools,
+        pinned_skill=pinned_skill,
     )
 
 
