@@ -13,11 +13,16 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from agent_system.core.redaction import redact_secrets
 
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:[_-][a-z0-9]+)*$")
 TOOL_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 CONTENT_HASH_RE = re.compile(r"^sha256:[0-9a-f]{12,64}$")
+_CANARY_TOKEN_RE = re.compile(r"\bCANARY_[A-Z0-9_]{8,}\b")
+MAX_CONTRACT_DEPTH = 32
+MAX_CONTRACT_NODES = 2_000
 FLOATING_VERSION_LABELS: frozenset[str] = frozenset({
     "latest",
     "unverified",
@@ -88,7 +93,83 @@ def _validate_non_empty_str_or_list(value: Any, field_name: str) -> str | list[s
     raise ValueError(f"'{field_name}' must be a non-empty string or non-empty list of strings")
 
 
+def _sanitize_error_label(label: str) -> str:
+    """Redact secrets and canary tokens before placing user-controlled keys into error messages."""
+    return _CANARY_TOKEN_RE.sub("[REDACTED]", redact_secrets(label))[:120]
+
+
+def _check_acyclic_and_bounds(
+    value: Any,
+    field_name: str = "contract",
+    *,
+    _active: set[int] | None = None,
+    _depth: int = 0,
+    _counter: list[int] | None = None,
+) -> None:
+    """Reject cyclic object graphs and excessive nesting depth or node count before validation."""
+    active = _active if _active is not None else set()
+    counter = _counter if _counter is not None else [0]
+    safe_field = _sanitize_error_label(field_name)
+
+    counter[0] += 1
+    if counter[0] > MAX_CONTRACT_NODES:
+        raise SkillContractError(
+            f"Skill contract structure exceeds maximum size ({MAX_CONTRACT_NODES} nodes) in '{safe_field}'"
+        )
+    if _depth > MAX_CONTRACT_DEPTH:
+        raise SkillContractError(
+            f"Skill contract structure exceeds maximum nesting depth ({MAX_CONTRACT_DEPTH}) in '{safe_field}'"
+        )
+
+    if isinstance(value, Mapping):
+        obj_id = id(value)
+        if obj_id in active:
+            raise SkillContractError(
+                f"Cyclic reference detected in skill contract field '{safe_field}'"
+            )
+        active.add(obj_id)
+        try:
+            for raw_k, raw_v in value.items():
+                _check_acyclic_and_bounds(
+                    raw_k,
+                    f"{safe_field}.<key>",
+                    _active=active,
+                    _depth=_depth + 1,
+                    _counter=counter,
+                )
+                safe_k = _sanitize_error_label(raw_k) if isinstance(raw_k, str) and raw_k else ""
+                key_label = f"{safe_field}.{safe_k}" if safe_k else f"{safe_field}.<value>"
+                _check_acyclic_and_bounds(
+                    raw_v,
+                    key_label,
+                    _active=active,
+                    _depth=_depth + 1,
+                    _counter=counter,
+                )
+        finally:
+            active.discard(obj_id)
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        obj_id = id(value)
+        if obj_id in active:
+            raise SkillContractError(
+                f"Cyclic reference detected in skill contract field '{safe_field}'"
+            )
+        active.add(obj_id)
+        try:
+            for idx, item in enumerate(value):
+                _check_acyclic_and_bounds(
+                    item,
+                    f"{safe_field}[{idx}]",
+                    _active=active,
+                    _depth=_depth + 1,
+                    _counter=counter,
+                )
+        finally:
+            active.discard(obj_id)
+
+
 def _validate_non_empty_mapping(mapping: Mapping[Any, Any], field_name: str) -> dict[str, Any]:
+    _check_acyclic_and_bounds(mapping, field_name)
     if not mapping:
         raise ValueError(f"'{field_name}' mapping cannot be empty")
     normalized: dict[str, Any] = {}
@@ -176,6 +257,7 @@ class SkillExample(BaseModel):
 def _validate_io_collection(
     value: Any, field_name: str
 ) -> list[SkillIOField | dict[str, Any] | str] | dict[str, Any]:
+    _check_acyclic_and_bounds(value, field_name)
     if isinstance(value, list):
         if not value:
             raise ValueError(f"'{field_name}' list cannot be empty")
@@ -266,6 +348,13 @@ class SkillContract(BaseModel):
         default=None,
         description="Optional explicit semantic version; pinned with content hash on load",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _validate_structure_bounds(cls, data: Any) -> Any:
+        if isinstance(data, Mapping):
+            _check_acyclic_and_bounds(data, "contract")
+        return data
 
     @field_validator("name", mode="before")
     @classmethod
@@ -476,15 +565,18 @@ def validate_skill_contract(raw_metadata: Mapping[str, Any]) -> SkillContract:
     """Validate raw YAML front-matter dictionary into a `SkillContract` or raise `SkillContractError`."""
     if not isinstance(raw_metadata, Mapping) or not raw_metadata:
         raise SkillContractError("Skill front matter must be a non-empty YAML mapping")
+    _check_acyclic_and_bounds(raw_metadata, "contract")
     try:
         return SkillContract.model_validate(dict(raw_metadata))
+    except SkillContractError:
+        raise
+    except RecursionError as exc:
+        raise SkillContractError("Cyclic or excessively deep structure in skill contract") from exc
     except ValidationError as exc:
         details = "; ".join(
             f"{'.'.join(str(loc) for loc in err.get('loc', ()))}: {err.get('msg', 'invalid')}"
             for err in exc.errors()
         )
         raise SkillContractError(f"Invalid skill contract: {details}") from exc
-    except SkillContractError:
-        raise
     except (ValueError, TypeError) as exc:
         raise SkillContractError(f"Invalid skill contract: {exc}") from exc

@@ -27,6 +27,7 @@ from typing import Any
 
 import yaml
 
+from agent_system.core.redaction import redact_secrets
 from agent_system.skills.contracts import (
     LoadedSkill,
     SKILL_NAME_RE,
@@ -34,11 +35,15 @@ from agent_system.skills.contracts import (
     SkillContractError,
     SkillNotFoundError,
     SkillSecurityError,
+    _check_acyclic_and_bounds,
     validate_skill_contract,
 )
 from agent_system.skills.permissions import SkillScopedRegistry, validate_skill_permissions
+from agent_system.skills.prompt_boundary import neutralize_skill_delimiters
 
 DEFAULT_SKILLS_ROOT = Path(__file__).resolve().parents[4] / "skills"
+MAX_YAML_DEPTH = 32
+MAX_YAML_NODES = 1_000
 
 FORBIDDEN_EXTENSIONS: frozenset[str] = frozenset({
     ".sh",
@@ -109,7 +114,56 @@ _BINARY_MAGIC_PREFIXES: tuple[bytes, ...] = (
 
 
 class UniqueKeySafeLoader(yaml.SafeLoader):
-    """YAML SafeLoader that raises `SkillContractError` on duplicate keys at any mapping level."""
+    """YAML SafeLoader that rejects duplicate keys, cyclic aliases, and excessive nesting depth or node counts."""
+
+    def __init__(self, stream: Any) -> None:
+        super().__init__(stream)
+        self._active_node_ids: set[int] = set()
+        self._flattening_node_ids: set[int] = set()
+        self._constructed_node_count: int = 0
+
+    def flatten_mapping(self, node: yaml.MappingNode) -> None:
+        node_id = id(node)
+        if node_id in self._flattening_node_ids:
+            raise SkillContractError(
+                "Cyclic YAML alias or self-referential structure detected in skill front matter"
+            )
+        if len(self._flattening_node_ids) >= MAX_YAML_DEPTH:
+            raise SkillContractError(
+                f"Skill YAML front matter exceeds maximum nesting depth ({MAX_YAML_DEPTH})"
+            )
+        self._flattening_node_ids.add(node_id)
+        try:
+            super().flatten_mapping(node)
+        finally:
+            self._flattening_node_ids.discard(node_id)
+
+    def construct_object(self, node: yaml.Node, deep: bool = False) -> Any:
+        node_id = id(node)
+        if node_id in self._active_node_ids or node in self.recursive_objects:
+            raise SkillContractError(
+                "Cyclic YAML alias or self-referential structure detected in skill front matter"
+            )
+        if len(self._active_node_ids) >= MAX_YAML_DEPTH:
+            raise SkillContractError(
+                f"Skill YAML front matter exceeds maximum nesting depth ({MAX_YAML_DEPTH})"
+            )
+        self._constructed_node_count += 1
+        if self._constructed_node_count > MAX_YAML_NODES:
+            raise SkillContractError(
+                f"Skill YAML front matter exceeds maximum node count ({MAX_YAML_NODES})"
+            )
+        self._active_node_ids.add(node_id)
+        try:
+            return super().construct_object(node, deep=True)
+        except yaml.constructor.ConstructorError as exc:
+            if "recursive" in str(exc).lower() or "unconstructable" in str(exc).lower():
+                raise SkillContractError(
+                    "Cyclic YAML alias or self-referential structure detected in skill front matter"
+                ) from exc
+            raise
+        finally:
+            self._active_node_ids.discard(node_id)
 
     def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
         if not isinstance(node, yaml.MappingNode):
@@ -117,12 +171,14 @@ class UniqueKeySafeLoader(yaml.SafeLoader):
         self.flatten_mapping(node)
         mapping: dict[Any, Any] = {}
         for key_node, value_node in node.value:
-            key = self.construct_object(key_node, deep=deep)
+            key = self.construct_object(key_node, deep=True)
             if not isinstance(key, Hashable):
-                raise SkillContractError(f"Unhashable YAML key '{key}' in skill front matter")
+                safe_key = neutralize_skill_delimiters(redact_secrets(str(key)))[:120]
+                raise SkillContractError(f"Unhashable YAML key '{safe_key}' in skill front matter")
             if key in mapping:
-                raise SkillContractError(f"Duplicate YAML key '{key}' in skill front matter")
-            mapping[key] = self.construct_object(value_node, deep=deep)
+                safe_key = neutralize_skill_delimiters(redact_secrets(str(key)))[:120]
+                raise SkillContractError(f"Duplicate YAML key '{safe_key}' in skill front matter")
+            mapping[key] = self.construct_object(value_node, deep=True)
         return mapping
 
 
@@ -164,12 +220,18 @@ def parse_skill_markdown(content: str) -> tuple[dict[str, Any], str]:
         parsed = yaml.load(yaml_text, Loader=UniqueKeySafeLoader)
     except SkillContractError:
         raise
+    except RecursionError as exc:
+        raise SkillContractError(
+            "Cyclic or excessively deep YAML structure in SKILL.md"
+        ) from exc
     except yaml.YAMLError as exc:
-        raise SkillContractError(f"Malformed YAML front matter in SKILL.md: {exc}") from exc
+        safe_err = neutralize_skill_delimiters(redact_secrets(str(exc)))[:300]
+        raise SkillContractError(f"Malformed YAML front matter in SKILL.md: {safe_err}") from exc
 
     if not isinstance(parsed, dict) or not parsed:
         raise SkillContractError("SKILL.md YAML front matter must parse to a non-empty mapping")
 
+    _check_acyclic_and_bounds(parsed, "front_matter")
     return parsed, markdown_body
 
 
