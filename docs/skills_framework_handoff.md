@@ -142,3 +142,13 @@ else:
 | **9. Trace, Error & HITL Interrupt/Resume** | `skill_start`/`skill_end` có `skill`, `version`, `run_id`; lỗi phản ánh `status="failed"`, `success=False` và redact secret; `GraphBubbleUp` interrupt/resume hoạt động nguyên vẹn | `subagents/issue_agent/graph.py`, `skills/permissions.py` | `uv run pytest tests/integration/test_skills_consumer_e2e.py -k "TestAgentFlowPermissionEnforcement or TestForgedSkillPromptInjectionDefenseE2E or TestTraceFailureAndHITLInterruptSemantics" -v` | **PASS (5/5)**: Trace giữ nguyên khi `SkillError` xảy ra, không phát thành công giả khi lỗi, không lộ canary, và HITL pause/resume chạy đúng. |
 | **10. Regression** | Toàn bộ luồng `gather_context`/tool/agent/orchestrator/CLI/API và `evals.runner` hiện có hoạt động đúng baseline | Toàn bộ `backend/` | `LLM_PROVIDER=fake uv run pytest` & `LLM_PROVIDER=fake uv run python -m evals.runner` | **PASS**: 123/123 test mới pass; 714/724 tổng test pass (9 lỗi baseline môi trường/cũ trên `origin/main`, 0 regression mới); UC-01 eval 14/14 (100%). |
 
+---
+
+## 5. Milestone Commits & Verification Summary
+
+- **Base `origin/main` SHA**: `92c59c05dd4576514dce24594f1742e3444f1265`
+- **Branch**: `feature/skills-framework`
+- **C1**: `1429522b96ffcf6e8e4c605a7c83211b00539584` — `feat(skills): add validated skill contracts and secure loader`
+- **C2**: `e8d4392cf89f4bd3425ca08b225af5be637c6d81` — `feat(skills): integrate skill consumers and versioned tracing`
+- **C3**: `5d5508535caa4068ba6338741cf7aa0fd26c82c0` — `test(skills): verify skill execution and reject privilege escalation`
+- **C4**: `659fbda2045216e34503007f67cc40caab6b97f7` — `docs(skills): document framework and acceptance evidence`
