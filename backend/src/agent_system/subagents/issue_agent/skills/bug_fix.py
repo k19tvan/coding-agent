@@ -26,6 +26,7 @@ from agent_system.core.contracts import (
     SearchCodeInput,
 )
 from agent_system.core.redaction import redact_secrets
+from agent_system.skills.contracts import SkillError
 from agent_system.subagents.issue_agent.skills.gather_context import (
     _MAX_FILES,
     _MAX_FILES_TO_READ,
@@ -234,7 +235,7 @@ def bug_fix_context(
                     relevance_note="Tool error",
                 )
             )
-    except GraphBubbleUp:
+    except (GraphBubbleUp, SkillError):
         raise
     except Exception as exc:
         logger.error("bug_fix_context: error calling list_files: %s", exc, exc_info=True)
@@ -296,7 +297,7 @@ def bug_fix_context(
                             relevance_note=f"Defect localization match for '{keyword}'",
                         )
                     )
-        except GraphBubbleUp:
+        except (GraphBubbleUp, SkillError):
             raise
         except Exception as exc:
             logger.error(
@@ -379,7 +380,7 @@ def bug_fix_context(
                         file_path,
                         read_result.error,
                     )
-            except GraphBubbleUp:
+            except (GraphBubbleUp, SkillError):
                 raise
             except Exception as exc:
                 logger.error(
