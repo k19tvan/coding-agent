@@ -82,11 +82,75 @@ flowchart TD
 - **Self-Healing Retry Loop**: If the LLM generates invalid JSON or schema errors, the agent reflects on the validation error and retries up to 2 times before gracefully reporting failure.
 - **Clarification Flow (`ask_user`)**: When requirements or reproduction steps are ambiguous, the agent flags missing info and formulates clarifying questions instead of hallucinating.
 
-### 2. Repo Harness & Skills
-- **`gather_context` Skill**: An automated context gathering workflow that:
-  - Discovers repository layout via `list_files`.
-  - Searches for keywords and error signatures across files via `search_code`.
-  - Reads relevant source code files via `read_file`.
+### 2. Repo Harness & Skills Framework (`skills/`)
+Each skill is a specification-only directory `skills/<name>/SKILL.md` loaded and validated by `SkillLoader` (`backend/src/agent_system/skills/`):
+
+| Skill (`skills/<name>/SKILL.md`) | Target UC / Task | Status in T04 | Active Consumer / Entry Point | Allowed Tools (T04) |
+|---|---|:---:|---|---|
+| `gather_context` | UC-01 (Issue Triage) | **Full Contract + Active Consumer** | `IssueAgent` / `process_issue(request)` (`gather_context`) | `list_files`, `read_file`, `search_code` |
+| `bug-fix` | UC-03 (T04 Localization & T07 Repair) | **Full Contract + Active Consumer** | `IssueAgent(skill="bug-fix")` / `process_issue(request, skill_name="bug-fix")` (`bug_fix_context`) | `list_files`, `read_file`, `search_code` *(T07 extends with `apply_patch`, `run_tests`)* |
+| `code-review` | UC-06 (T11 Reviewer Agent) | **Contract Scaffold** *(khung contract)* | Prepared for T11 `reviewer_agent` (strictly read-only) | `list_files`, `read_file`, `search_code` |
+| `unit-test-generation` | UC-07 (T12 Test Generation) | **Contract Scaffold** *(khung contract)* | Prepared for T12 test generator | `list_files`, `read_file`, `search_code` *(T12 extends with `apply_patch`, `run_tests`)* |
+| `bug-triage` | UC-08 (T13 CI/Test Log Analysis) | **Contract Scaffold** *(khung contract)* | Prepared for T13 CI log triage subagent | `list_files`, `read_file`, `search_code` |
+| `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Contract Scaffold** *(khung contract)* | Prepared for T14 release notes subagent | `list_files`, `read_file`, `search_code` *(T14 extends with `git_log`, `git_diff`)* |
+
+#### Skill Contract Schema (`SkillContract`)
+Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via `UniqueKeySafeLoader` (subclass of `yaml.SafeLoader` that rejects duplicate keys) and validated by Pydantic (`extra="forbid"`). All 10 required fields must be non-empty:
+- `name`: Must match `^[a-z0-9]+(?:[_-][a-z0-9]+)*$` and equal the directory name `<name>`.
+- `description`: Purpose and scope of the skill.
+- `when_to_use`: Trigger conditions (string or list of strings).
+- `inputs`: Typed input parameters (`list[SkillIOField | dict | str]` or mapping).
+- `outputs`: Typed output fields (`list[SkillIOField | dict | str]` or mapping).
+- `steps`: Ordered list of procedural steps (`list[str]`).
+- `constraints`: Safety and operational invariants (`list[str]`).
+- `examples`: Concrete input/output examples (`list[SkillExample | dict | str]`).
+- `final_check`: Verifiable completion checklist (`str | list[str]`).
+- `allowed_tools`: Explicit list of permitted tool names (`list[str]`, no duplicates).
+- **Versioning**: Each loaded skill receives a deterministic content hash `sha256:<12-hex>` computed over LF-normalized UTF-8 `SKILL.md` content (or `<semver>+sha256:<12-hex>` if an optional `version` field is specified; floating versions like `"latest"` are rejected). Trace events `skill_start`, `skill_error`, and `skill_end` record `skill`, `version`, and `run_id`.
+
+#### Script Policy, Root Security & Tool Permissions
+- **No Executable Scripts or Binaries**: `SkillLoader` recursively scans `skills/<name>/` and rejects any skill directory containing scripts or executables (`.sh`, `.bash`, `.py`, `.ps1`, `.psm1`, `.bat`, `.cmd`, `.js`, `.ts`, `.vbs`, `.exe`, `.dll`, `.so`, `.dylib`, `.bin`, `.wasm`, etc.), files starting with a `#!` shebang, POSIX executable bits (`0o111`), binary headers (`MZ`, `\x7fELF`, Mach-O), or null bytes (`\x00`). Files are only inspected, never executed.
+- **Trusted Root & Symlink/Junction Protection**: Skill loading is confined to the host-configured `skills_root`. Path traversal (`..`), path separators, drive letters, symlinks, Windows directory junctions (`mklink /J`), and reparse points are rejected with `SkillSecurityError`.
+- **Two-Layer Tool Permission Enforcement**:
+  1. **Load-Time (`validate_skill_permissions`)**: Verifies `allowed_tools` is a strict subset of the agent's registered tools and role policy (`ROLE_TOOL_POLICIES`, e.g., `reviewer` is restricted to read-only tools and cannot load a skill requesting `run_command`).
+  2. **Runtime (`SkillScopedRegistry`)**: Wraps `ToolRegistry` / `TracingRegistry` during skill execution and blocks any tool call outside `skill.allowed_tools` with `SkillPermissionError` before the tool or `HITLGate` can run, even if the host registry has that tool registered. Permitted calls still pass through `SecurityPolicy`, `HITLGate`, and `AuditLogger`.
+- **Untrusted Prompt Boundary (`<skill_contract>`)**: Skill metadata and notes are rendered via `render_skill_prompt_block(loaded_skill)` into an untrusted `<skill_contract name="..." version="..." source="..." trust="untrusted_data">...</skill_contract>` block in the `user` message (never concatenated into the privileged `system` prompt). Closing tags (`</skill_contract>`, `</repo_context>`, `</issue_data>`, `</evidence_files>`) and secrets/canaries are neutralized and redacted.
+
+#### How to Add a New Skill & Invoke the Framework
+1. Create `skills/<new-skill>/SKILL.md` with all 10 required YAML front-matter fields and `allowed_tools` restricted to tools registered in the target agent's `ToolRegistry`. Do not place any `.py`, `.sh`, `.ps1`, `.bat`, `.cmd`, or binary files inside `skills/<new-skill>/`.
+2. Load and execute the skill in Python:
+   ```python
+   from agent_system.core.contracts import IssueRequest
+   from agent_system.orchestrator import process_issue
+   from agent_system.skills import SkillLoader, render_skill_prompt_block
+   from agent_system.subagents.issue_agent.tools.registry import default_registry
+
+   # 1. Validate and inspect a skill contract directly
+   loader = SkillLoader()
+   skill = loader.load("bug-fix", registry=default_registry)
+   scoped_registry = loader.scoped_registry(skill, default_registry)
+   prompt_block = render_skill_prompt_block(skill)
+
+   # 2. Run IssueAgent via orchestrator with default 'gather_context' or 'bug-fix' skill
+   res_triage = process_issue(IssueRequest(
+       title="ZeroDivisionError in Calculator.divide",
+       description="divide(10, 0) crashes on line 25 in calculator.py",
+       repo_path="tests/fixtures/sample_repo",
+   ))
+   res_bugfix = process_issue(IssueRequest(
+       title="ZeroDivisionError in Calculator.divide",
+       description="divide(10, 0) crashes on line 25 in calculator.py",
+       repo_path="tests/fixtures/sample_repo",
+   ), skill_name="bug-fix")
+   ```
+3. Verify all skills and security boundaries from a clean clone/install:
+   ```bash
+   cd backend
+   uv sync --frozen
+   LLM_PROVIDER=fake uv run pytest tests/unit/test_skills_framework.py tests/integration/test_skills_consumer_e2e.py -v
+   ```
+   See [`docs/skills_framework_handoff.md`](docs/skills_framework_handoff.md) for downstream integration interfaces for T07, T11, T12, T13, and T14.
+
 - **RBAC Tool Registry**:
   - `list_files`: Scans repository structure safely within the workspace.
   - `read_file`: Reads file content up to line limits; denylists secret files (`.env`, `*.pem`, `~/.ssh`, `.git/config`).
@@ -182,13 +246,15 @@ npm run build
 
 ```text
 .
+├── skills/                               # Validated SKILL.md contracts (gather_context, bug-fix, scaffolds)
 ├── backend/                              # Python agent system, CLI, and REST API
 │   ├── src/agent_system/
 │   │   ├── core/                         # Contracts, config, logging, LLM client, tracing
+│   │   ├── skills/                       # SkillContract, SkillLoader, SkillScopedRegistry, prompt boundary
 │   │   ├── orchestrator/                 # LangGraph orchestrator & subagent dispatcher
 │   │   ├── subagents/
 │   │   │   └── issue_agent/              # Intake & triage graph, prompt, tools, validation
-│   │   │       ├── skills/               # gather_context skill
+│   │   │       ├── skills/               # gather_context & bug_fix_context skill consumers
 │   │   │       ├── tools/                # list_files, read_file, search_code
 │   │   │       └── validation/           # SchemaGuard, PathGuard, RouteGuard
 │   │   └── interfaces/                   # CLI, HTTP REST server, adapter

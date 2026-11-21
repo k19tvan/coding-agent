@@ -55,6 +55,7 @@ backend/
 │   │   ├── checkpointer.py     SQLite saver and thread IDs
 │   │   ├── compaction.py       token budget and five-section summary
 │   │   └── memory.py           JSON repository conventions
+│   ├── skills/                 SkillContract, SkillLoader, SkillScopedRegistry, prompt_boundary
 │   ├── subagents/
 │   │   ├── base.py             Subagent contract
 │   │   └── issue_agent/
@@ -62,7 +63,7 @@ backend/
 │   │       ├── ticket_rules.py cross-field ticket rules and result messages
 │   │       ├── tracing.py      traces every tool call
 │   │       ├── prompts.py, offline_llm.py
-│   │       ├── skills/         gather_context
+│   │       ├── skills/         gather_context, bug_fix (backed by ../skills/*/SKILL.md)
 │   │       ├── tools/          list_files, read_file, search_code, registry
 │   │       └── validation/     schema, path/route guards, routing
 │   ├── core/                   contracts, config, logging, trace, llm/ (OpenAI-compatible client)
