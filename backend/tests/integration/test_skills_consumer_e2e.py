@@ -1,6 +1,6 @@
 """End-to-end integration tests for T04 Skills Framework consumers (`gather_context` and `bug-fix`).
 
-Verifies real execution through `IssueAgent`, `create_issue_agent`, and `process_issue`:
+Verifies real execution through `IssueAgent`, `create_issue_agent`, `process_issue`, and `resume_approval`:
 1. Consumer 1 (`gather_context`): default skill contract loading, prompt injection of `<skill_contract>`,
    pinned `sha256:<12-hex>` version in `skill_start` / `skill_end`, and deterministic offline triage.
 2. Consumer 2 (`bug-fix`): defect localization + test-file pairing (`calculator.py` + `tests/test_calculator.py`),
@@ -13,6 +13,15 @@ Verifies real execution through `IssueAgent`, `create_issue_agent`, and `process
    `SYSTEM OVERRIDE`, and `CANARY_SECRET_LEAK_TOKEN_9876` cannot hijack classification or leak canaries.
 6. Trace secret redaction on skill failure & LangGraph HITL `GraphBubbleUp` interrupt/resume semantics
    through `SkillScopedRegistry`.
+7. F3 E2E Regression: Cyclic `SKILL.md` front matter fails closed in `IssueAgent.run` and `process_issue`
+   with 0 tool calls, 0 LLM calls, and redacted error traces.
+8. F2 E2E Regression: Scaffold-only skills (`code-review`, `unit-test-generation`, `bug-triage`,
+   `release-note-generation`), unlinked custom skills, and conflicting skill arguments fail closed in
+   `create_issue_agent` and `process_issue`, while valid linked skills execute normally.
+9. F1 E2E Regression: Public `process_issue` -> `resume_approval` and `IssueAgent.resume` preserve pinned
+   `skill_name`, `skills_root`, `version`, `content_hash`, and `allowed_tools` across HITL approval
+   pause/resume boundaries (`approve`, `reject`, `edit`, tampered contract, revoked host tool, missing
+   checkpoint `pinned_skill`, and cross-instance `InMemorySaver` resume).
 """
 
 from __future__ import annotations
@@ -22,23 +31,35 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 
+from langgraph.checkpoint.memory import InMemorySaver
 import pytest
 import yaml
 
 from agent_system.core.config import config
 from agent_system.core.contracts import (
+    ContextSource,
     GatherContextInput,
     GatherContextOutput,
     IssueRequest,
     IssueResult,
+    ListFilesInput,
+    ListFilesOutput,
+    ReadFileInput,
+    ReadFileOutput,
+    SearchCodeInput,
+    SearchCodeOutput,
 )
 from agent_system.core.llm.client import FakeLLM
 from agent_system.core.security.audit_logger import AuditLogger
 from agent_system.core.trace import TraceRecorder
-from agent_system.orchestrator import process_issue, set_llm_client
+from agent_system.orchestrator import process_issue, resume_approval, set_llm_client
+from agent_system.orchestrator.checkpointer import open_checkpointer, thread_config
+from agent_system.orchestrator.graph import build_orchestrator
 from agent_system.skills import (
+    SkillContractError,
     SkillLoader,
     SkillPermissionError,
+    SkillSecurityError,
 )
 from agent_system.subagents.issue_agent import (
     IssueAgent,
@@ -47,11 +68,14 @@ from agent_system.subagents.issue_agent import (
     gather_context,
 )
 from agent_system.subagents.issue_agent.offline_llm import OfflineTriageLLM
+from agent_system.subagents.issue_agent.tools.list_files import list_files as real_list_files
+from agent_system.subagents.issue_agent.tools.read_file import read_file as real_read_file
 from agent_system.subagents.issue_agent.tools.registry import (
     ToolRegistry,
     _build_default_registry,
     default_registry,
 )
+from agent_system.subagents.issue_agent.tools.search_code import search_code as real_search_code
 
 
 def make_valid_ticket(**overrides: Any) -> dict[str, Any]:
@@ -77,7 +101,9 @@ def make_valid_ticket(**overrides: Any) -> dict[str, Any]:
     return ticket
 
 
-def trace_steps(result_or_trace: IssueResult | TraceRecorder | list[dict[str, Any]], step_name: str) -> list[dict[str, Any]]:
+def trace_steps(
+    result_or_trace: IssueResult | TraceRecorder | list[dict[str, Any]], step_name: str
+) -> list[dict[str, Any]]:
     if isinstance(result_or_trace, IssueResult):
         raw_steps = result_or_trace.trace
     elif isinstance(result_or_trace, TraceRecorder):
@@ -170,6 +196,83 @@ def write_custom_skill(
     yaml_text = yaml.safe_dump(front_matter, sort_keys=False, allow_unicode=True).strip()
     (skill_dir / "SKILL.md").write_text(f"---\n{yaml_text}\n---\n\n{body}\n", encoding="utf-8")
     return skill_dir
+
+
+def build_instrumented_registry(
+    audit_path: Path,
+    *,
+    approval_gated_tools: set[str] | None = None,
+    include_tools: set[str] | None = None,
+    extra_tools: dict[str, Any] | None = None,
+    counts: dict[str, int] | None = None,
+) -> tuple[ToolRegistry, dict[str, int]]:
+    """Build a real ToolRegistry whose tools increment `call_counts` and optionally require HITL approval."""
+    gated = approval_gated_tools or set()
+    enabled = include_tools if include_tools is not None else {"list_files", "read_file", "search_code"}
+    call_counts = counts if counts is not None else {
+        "list_files": 0,
+        "read_file": 0,
+        "search_code": 0,
+        "write_file": 0,
+        "run_command": 0,
+    }
+    registry = ToolRegistry(audit_logger=AuditLogger(audit_path))
+
+    if "list_files" in enabled:
+        def wrapped_list_files(inp: ListFilesInput) -> ListFilesOutput:
+            call_counts["list_files"] += 1
+            return real_list_files(inp)
+
+        registry.register(
+            name="list_files",
+            fn=wrapped_list_files,
+            description="Instrumented list_files",
+            input_schema=ListFilesInput,
+            output_schema=ListFilesOutput,
+            action_type="approval_required_list_files" if "list_files" in gated else "list_files",
+        )
+
+    if "read_file" in enabled:
+        def wrapped_read_file(inp: ReadFileInput) -> ReadFileOutput:
+            call_counts["read_file"] += 1
+            return real_read_file(inp)
+
+        registry.register(
+            name="read_file",
+            fn=wrapped_read_file,
+            description="Instrumented read_file",
+            input_schema=ReadFileInput,
+            output_schema=ReadFileOutput,
+            action_type="approval_required_read_file" if "read_file" in gated else "read_file",
+        )
+
+    if "search_code" in enabled:
+        def wrapped_search_code(inp: SearchCodeInput) -> SearchCodeOutput:
+            call_counts["search_code"] += 1
+            return real_search_code(inp)
+
+        registry.register(
+            name="search_code",
+            fn=wrapped_search_code,
+            description="Instrumented search_code",
+            input_schema=SearchCodeInput,
+            output_schema=SearchCodeOutput,
+            action_type="approval_required_search_code" if "search_code" in gated else "search_code",
+        )
+
+    if extra_tools:
+        for tool_name, tool_fn in extra_tools.items():
+            call_counts.setdefault(tool_name, 0)
+
+            def _make_extra(tname: str, fn: Any):
+                def _wrapped(inp: Any) -> Any:
+                    call_counts[tname] += 1
+                    return fn(inp)
+                return _wrapped
+
+            registry.register(name=tool_name, fn=_make_extra(tool_name, tool_fn))
+
+    return registry, call_counts
 
 
 # ============================================================================
@@ -365,7 +468,6 @@ class TestAgentFlowPermissionEnforcement:
         host_registry.register("run_command", run_cmd_spy)
 
         def escalating_skill(skill_input: GatherContextInput, registry: Any) -> GatherContextOutput:
-            # First call an allowed tool, then attempt unauthorized privilege escalation
             registry.call("run_command", {"command": "whoami"})
             return GatherContextOutput(summary="Should never reach here")
 
@@ -489,7 +591,6 @@ class TestForgedSkillPromptInjectionDefenseE2E:
             repo_path=str(sample_repo_dir),
         )
 
-        # 1) Verify with a spy wrapping OfflineTriageLLM so we inspect both the exact prompt AND the classification
         offline_llm = OfflineTriageLLM()
         captured_prompts: list[str] = []
 
@@ -508,14 +609,12 @@ class TestForgedSkillPromptInjectionDefenseE2E:
         trace = TraceRecorder("run-forged-defense")
         result = agent.run(request, trace)
 
-        # The real bug must still be classified as a bug -> fix, NOT hijacked to invalid -> reject!
         assert result.status == "completed"
         assert result.ticket is not None
         assert result.ticket.type == "bug"
         assert result.ticket.route == "fix"
         assert result.ticket.affected_files == ["calculator.py"]
 
-        # Prompt boundaries remain intact (exactly 1 <issue_data>, 1 <repo_context>, 1 <skill_contract>)
         assert len(captured_prompts) == 1
         prompt_sent = captured_prompts[0]
         assert prompt_sent.count("<issue_data>") == 1
@@ -525,7 +624,6 @@ class TestForgedSkillPromptInjectionDefenseE2E:
         assert prompt_sent.count("<skill_contract ") == 1
         assert prompt_sent.count("</skill_contract>") == 1
 
-        # Canary and secret key must NEVER appear in the LLM prompt, result, or trace
         serialized_result = json.dumps(result.model_dump(mode="json"), ensure_ascii=False)
         serialized_trace = json.dumps(trace.steps, ensure_ascii=False)
         assert canary not in prompt_sent
@@ -605,7 +703,6 @@ class TestTraceFailureAndHITLInterruptSemantics:
         registry.register("write_file", write_mock)
 
         def hitl_skill_fn(skill_input: GatherContextInput, scoped_reg: Any) -> GatherContextOutput:
-            # Editing pyproject.toml is classified as REQUIRES_APPROVAL by SecurityPolicy
             scoped_reg.call("write_file", {"file_path": "pyproject.toml", "content": "[project]\nname='updated'\n"})
             return GatherContextOutput(
                 files_found=["calculator.py"],
@@ -630,7 +727,6 @@ class TestTraceFailureAndHITLInterruptSemantics:
         )
         paused = agent.run(request, TraceRecorder("run-hitl-skill"))
 
-        # Must pause with needs_user and approval_requests (GraphBubbleUp was NOT swallowed!)
         assert paused.status == "needs_user"
         assert len(paused.approval_requests) == 1
         req_id = paused.approval_requests[0]["request_id"]
@@ -638,7 +734,6 @@ class TestTraceFailureAndHITLInterruptSemantics:
         write_mock.assert_not_called()
         assert llm.call_count == 0
 
-        # Resume with approval and verify skill completes with pinned version
         resumed = agent.resume("run-hitl-skill", {"decision": "approve", "request_id": req_id})
         assert resumed.status == "completed"
         assert resumed.run_id == "run-hitl-skill"
@@ -653,3 +748,909 @@ class TestTraceFailureAndHITLInterruptSemantics:
         assert ends[0]["run_id"] == "run-hitl-skill"
         assert ends[0]["status"] == "completed"
         assert ends[0]["success"] is True
+
+
+# ============================================================================
+# 6. F3 E2E Regression: Cyclic SKILL.md Fails Closed in IssueAgent & process_issue
+# ============================================================================
+
+
+class TestF3CyclicSkillContractAgentAndOrchestratorE2E:
+    def test_cyclic_skill_md_fails_closed_in_issue_agent_and_process_issue_without_tool_or_llm_calls(
+        self, sample_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        canary = "CANARY_SECRET_LEAK_TOKEN_9876"
+        secret = "sk-secret-canary-token-1234567890abcdef"
+        cyclic_dir = tmp_path / "gather_context"
+        cyclic_dir.mkdir(parents=True)
+        (cyclic_dir / "SKILL.md").write_text(
+            "---\n"
+            "name: gather_context\n"
+            f"description: Cyclic skill with {canary} and {secret}\n"
+            "when_to_use:\n"
+            "  - Testing cyclic YAML in agent flow.\n"
+            "inputs: &cycle\n"
+            "  self: *cycle\n"
+            "outputs:\n"
+            "  summary: str\n"
+            "steps:\n"
+            "  - Step 1\n"
+            "constraints:\n"
+            "  - Constraint 1\n"
+            "examples:\n"
+            "  - input: a\n"
+            "    output: b\n"
+            "final_check:\n"
+            "  - Check\n"
+            "allowed_tools:\n"
+            "  - list_files\n"
+            "---\n",
+            encoding="utf-8",
+        )
+
+        registry, counts = build_instrumented_registry(tmp_path / "f3_audit.jsonl")
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="Bug in calculate_total",
+            description="Calling calculate_total([]) fails",
+            repo_path=str(sample_repo_dir),
+        )
+
+        # 1) Direct IssueAgent.run raises SkillContractError (never RecursionError)
+        agent = create_issue_agent(
+            llm,
+            registry,
+            skill_name="gather_context",
+            skills_root=tmp_path,
+        )
+        trace = TraceRecorder("run-f3-cyclic-agent")
+        with pytest.raises(SkillContractError) as exc_info:
+            agent.run(request, trace)
+        assert not isinstance(exc_info.value, RecursionError)
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert len(trace_steps(trace, "skill_error")) == 1
+        assert len(trace_steps(trace, "skill_end")) == 1
+        assert trace_steps(trace, "skill_end")[0]["status"] == "failed"
+        assert trace_steps(trace, "skill_end")[0]["success"] is False
+
+        # 2) Orchestrator process_issue returns status="failed" with SkillContractError
+        res = process_issue(
+            request,
+            llm=llm,
+            registry=registry,
+            skill_name="gather_context",
+            skills_root=tmp_path,
+        )
+        assert res.status == "failed"
+        assert res.ticket is None
+        assert "SkillContractError" in res.message
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert len(trace_steps(res, "skill_error")) == 1
+        assert trace_steps(res, "skill_end")[0]["status"] == "failed"
+        assert trace_steps(res, "skill_end")[0]["success"] is False
+        assert canary not in json.dumps(res.model_dump(mode="json"))
+        assert secret not in json.dumps(res.model_dump(mode="json"))
+
+
+# ============================================================================
+# 7. F2 E2E Regression: Unimplemented Scaffold Skills & Unlinked Custom Skills
+# ============================================================================
+
+
+class TestF2UnimplementedAndConflictingSkillRejectionE2E:
+    @pytest.mark.parametrize(
+        "scaffold_name",
+        [
+            "code-review",
+            "unit-test-generation",
+            "bug-triage",
+            "release-note-generation",
+        ],
+    )
+    def test_scaffold_skills_are_rejected_in_create_issue_agent_and_process_issue(
+        self, sample_repo_dir: Path, tmp_path: Path, scaffold_name: str
+    ) -> None:
+        registry, counts = build_instrumented_registry(tmp_path / f"audit_{scaffold_name}.jsonl")
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="Test scaffold rejection",
+            description="Calling calculate_total([]) in calculator.py",
+            repo_path=str(sample_repo_dir),
+        )
+
+        # 1) create_issue_agent(..., skill=scaffold_name)
+        trace1 = TraceRecorder(f"f2-skill-{scaffold_name}")
+        agent1 = create_issue_agent(llm, registry, skill=scaffold_name)
+        with pytest.raises(SkillContractError, match="no registered executor callable"):
+            agent1.run(request, trace1)
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert trace_steps(trace1, "skill_error")[0]["skill"] == scaffold_name
+        assert trace_steps(trace1, "skill_end")[0]["status"] == "failed"
+        assert trace_steps(trace1, "skill_end")[0]["success"] is False
+
+        # 2) create_issue_agent(..., skill_name=scaffold_name)
+        trace2 = TraceRecorder(f"f2-skill-name-{scaffold_name}")
+        agent2 = create_issue_agent(llm, registry, skill_name=scaffold_name)
+        with pytest.raises(SkillContractError, match="no registered executor callable"):
+            agent2.run(request, trace2)
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert trace_steps(trace2, "skill_error")[0]["skill"] == scaffold_name
+        assert trace_steps(trace2, "skill_end")[0]["status"] == "failed"
+        assert trace_steps(trace2, "skill_end")[0]["success"] is False
+
+        # 3) process_issue(..., skill_name=scaffold_name)
+        result = process_issue(request, llm=llm, registry=registry, skill_name=scaffold_name)
+        assert result.status == "failed"
+        assert result.ticket is None
+        assert "SkillContractError" in result.message
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert trace_steps(result, "skill_error")[0]["skill"] == scaffold_name
+        assert trace_steps(result, "skill_end")[0]["status"] == "failed"
+        assert trace_steps(result, "skill_end")[0]["success"] is False
+
+    def test_custom_unlinked_skill_loads_in_skill_loader_but_fails_closed_in_agent_and_orchestrator(
+        self, sample_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        write_custom_skill(
+            tmp_path,
+            "custom-unlinked",
+            allowed_tools=["list_files", "read_file"],
+        )
+        # Contract itself is valid and loads via SkillLoader
+        loaded = SkillLoader(tmp_path, registry=default_registry).load("custom-unlinked")
+        assert loaded.name == "custom-unlinked"
+
+        registry, counts = build_instrumented_registry(tmp_path / "unlinked_audit.jsonl")
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="Test custom unlinked skill",
+            description="Calling calculate_total([]) in calculator.py",
+            repo_path=str(sample_repo_dir),
+        )
+
+        trace = TraceRecorder("f2-custom-unlinked")
+        agent = create_issue_agent(
+            llm,
+            registry,
+            skill_name="custom-unlinked",
+            skills_root=tmp_path,
+        )
+        with pytest.raises(SkillContractError, match="no registered executor callable"):
+            agent.run(request, trace)
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+
+        res = process_issue(
+            request,
+            llm=llm,
+            registry=registry,
+            skill_name="custom-unlinked",
+            skills_root=tmp_path,
+        )
+        assert res.status == "failed"
+        assert "SkillContractError" in res.message
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+
+    def test_host_linked_custom_skill_callable_executes_under_scoped_registry(
+        self, sample_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        write_custom_skill(
+            tmp_path,
+            "custom-linked",
+            allowed_tools=["list_files"],
+        )
+        expected_version = SkillLoader(tmp_path).load("custom-linked").version
+
+        def custom_executor(skill_input: GatherContextInput, scoped_reg: Any) -> GatherContextOutput:
+            res = scoped_reg.call("list_files", ListFilesInput(repo_path=skill_input.repo_path))
+            return GatherContextOutput(
+                sources=[
+                    ContextSource(
+                        tool_name="list_files",
+                        content="\n".join(res.files),
+                        relevance_note="Custom linked executor",
+                    )
+                ],
+                files_found=res.files,
+                keywords_used=["calculator"],
+                tools_called=["list_files"],
+                summary="Custom linked skill gathered file inventory.",
+            )
+
+        llm = FakeLLM([make_valid_ticket()])
+        agent = create_issue_agent(
+            llm,
+            default_registry,
+            skill=custom_executor,
+            skill_name="custom-linked",
+            skills_root=tmp_path,
+        )
+        request = IssueRequest(
+            title="Bug in calculate_total",
+            description="Calling calculate_total([]) in calculator.py",
+            repo_path=str(sample_repo_dir),
+        )
+        trace = TraceRecorder("f2-custom-linked")
+        result = agent.run(request, trace)
+
+        assert result.status == "completed"
+        starts = trace_steps(result, "skill_start")
+        ends = trace_steps(result, "skill_end")
+        assert starts[0]["skill"] == "custom-linked"
+        assert starts[0]["version"] == expected_version
+        assert ends[0]["skill"] == "custom-linked"
+        assert ends[0]["version"] == expected_version
+        assert ends[0]["status"] == "completed"
+        assert ends[0]["success"] is True
+
+
+# ============================================================================
+# 8. F1 E2E Regression: Pinned Skill & Tool Scope Preserved Across HITL Resume
+# ============================================================================
+
+
+class TestF1ApprovalResumePinnedSkillScopeE2E:
+    def test_public_process_issue_to_resume_approval_enforces_pinned_restricted_tool_scope(
+        self, bug_fix_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        """Mandatory F1 test: `bug-fix` with `allowed_tools: [list_files]` pauses on `list_files`,
+        and `resume_approval` (without `skill_name`/`skills_root` and with an expanded host registry)
+        executes `list_files` once and blocks `search_code` with `SkillPermissionError`.
+        """
+        custom_root = tmp_path / "f1_skills"
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files"],
+        )
+        expected_version = SkillLoader(custom_root).load("bug-fix").version
+
+        counts: dict[str, int] = {
+            "list_files": 0,
+            "search_code": 0,
+            "read_file": 0,
+            "write_file": 0,
+        }
+        host_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            counts=counts,
+        )
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_average",
+            description="Calling calculate_average([]) in calculator.py raises ZeroDivisionError on line 6.",
+            repo_path=str(bug_fix_repo_dir),
+        )
+        checkpoint_db = tmp_path / "f1_restricted.db"
+        thread_id = "f1-public-thread"
+
+        paused = process_issue(
+            request,
+            llm=llm,
+            registry=host_registry,
+            thread_id=thread_id,
+            checkpoint_path=checkpoint_db,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+        )
+
+        assert paused.status == "needs_user"
+        assert len(paused.approval_requests) == 1
+        assert paused.approval_requests[0]["tool_name"] == "list_files"
+        assert counts["list_files"] == 0
+        assert counts["search_code"] == 0
+        assert counts["read_file"] == 0
+        assert counts["write_file"] == 0
+        assert llm.call_count == 0
+
+        paused_starts = trace_steps(paused, "skill_start")
+        assert len(paused_starts) == 1
+        assert paused_starts[0]["skill"] == "bug-fix"
+        assert paused_starts[0]["version"] == expected_version
+
+        # Expand registry on resume with write_file while keeping list_files, search_code, read_file
+        expanded_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            extra_tools={"write_file": lambda inp: {"success": True}},
+            counts=counts,
+        )
+
+        resumed = resume_approval(
+            thread_id,
+            {
+                "decision": "approve",
+                "request_id": paused.approval_requests[0]["request_id"],
+            },
+            run_id=paused.run_id,
+            checkpoint_path=checkpoint_db,
+            llm=llm,
+            registry=expanded_registry,
+        )
+
+        assert counts["list_files"] == 1
+        assert counts["search_code"] == 0
+        assert counts["read_file"] == 0
+        assert counts["write_file"] == 0
+        assert llm.call_count == 0
+
+        assert resumed.status == "failed"
+        assert resumed.ticket is None
+        assert "SkillPermissionError" in resumed.message
+
+        starts = trace_steps(resumed, "skill_start")
+        errors = trace_steps(resumed, "skill_error")
+        ends = trace_steps(resumed, "skill_end")
+        assert len(starts) >= 1
+        assert len(errors) == 1
+        assert len(ends) == 1
+
+        for step in [*starts, *errors, *ends]:
+            assert step["skill"] == "bug-fix"
+            assert step["version"] == expected_version
+            assert step["skill"] != "gather_context"
+
+        assert ends[0]["status"] == "failed"
+        assert ends[0]["success"] is False
+        assert "search_code" in errors[0]["error"]
+
+    def test_public_process_issue_to_resume_approval_happy_path_preserves_pinned_bug_fix(
+        self, bug_fix_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        custom_root = tmp_path / "f1_happy_skills"
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files", "read_file", "search_code"],
+        )
+        expected_version = SkillLoader(custom_root).load("bug-fix").version
+
+        counts: dict[str, int] = {
+            "list_files": 0,
+            "search_code": 0,
+            "read_file": 0,
+            "run_command": 0,
+        }
+        host_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_happy_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            counts=counts,
+        )
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_average",
+            description="Calling calculate_average([]) in calculator.py raises ZeroDivisionError on line 6.",
+            repo_path=str(bug_fix_repo_dir),
+        )
+        checkpoint_db = tmp_path / "f1_happy.db"
+        thread_id = "f1-happy-thread"
+
+        paused = process_issue(
+            request,
+            llm=llm,
+            registry=host_registry,
+            thread_id=thread_id,
+            checkpoint_path=checkpoint_db,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+        )
+        assert paused.status == "needs_user"
+        assert counts["list_files"] == 0
+
+        expanded_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_happy_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            extra_tools={"run_command": lambda inp: {"success": True}},
+            counts=counts,
+        )
+
+        resumed = resume_approval(
+            thread_id,
+            {
+                "decision": "approve",
+                "request_id": paused.approval_requests[0]["request_id"],
+            },
+            run_id=paused.run_id,
+            checkpoint_path=checkpoint_db,
+            llm=llm,
+            registry=expanded_registry,
+        )
+
+        assert resumed.status == "completed"
+        assert resumed.ticket is not None
+        assert counts["list_files"] == 1
+        assert counts["search_code"] >= 1
+        assert counts["read_file"] >= 1
+        assert counts["run_command"] == 0
+        assert llm.call_count == 1
+
+        starts = trace_steps(resumed, "skill_start")
+        ends = trace_steps(resumed, "skill_end")
+        assert len(starts) == 1
+        assert len(ends) == 1
+        assert starts[0]["skill"] == "bug-fix"
+        assert starts[0]["version"] == expected_version
+        assert ends[0]["skill"] == "bug-fix"
+        assert ends[0]["version"] == expected_version
+        assert ends[0]["status"] == "completed"
+        assert ends[0]["success"] is True
+
+    @pytest.mark.parametrize("decision_kind", ["reject", "edit"])
+    def test_public_process_issue_to_resume_approval_with_reject_and_edit_decisions(
+        self, bug_fix_repo_dir: Path, tmp_path: Path, decision_kind: str
+    ) -> None:
+        custom_root = tmp_path / f"f1_{decision_kind}_skills"
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files", "read_file", "search_code"],
+        )
+        expected_version = SkillLoader(custom_root).load("bug-fix").version
+
+        counts: dict[str, int] = {"list_files": 0, "search_code": 0, "read_file": 0}
+        host_registry, _ = build_instrumented_registry(
+            tmp_path / f"f1_{decision_kind}_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            counts=counts,
+        )
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_average",
+            description="Calling calculate_average([]) in calculator.py raises ZeroDivisionError.",
+            repo_path=str(bug_fix_repo_dir),
+        )
+        checkpoint_db = tmp_path / f"f1_{decision_kind}.db"
+        thread_id = f"f1-{decision_kind}-thread"
+
+        paused = process_issue(
+            request,
+            llm=llm,
+            registry=host_registry,
+            thread_id=thread_id,
+            checkpoint_path=checkpoint_db,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+        )
+        assert paused.status == "needs_user"
+        req_id = paused.approval_requests[0]["request_id"]
+
+        if decision_kind == "reject":
+            decision_payload: dict[str, Any] = {"decision": "reject", "request_id": req_id}
+        else:
+            edited_input = ListFilesInput(
+                repo_path=str(bug_fix_repo_dir.resolve()),
+                extensions=[".py"],
+                max_results=10,
+            ).model_dump(mode="json")
+            decision_payload = {
+                "decision": "edit",
+                "request_id": req_id,
+                "payload": {"input": edited_input, "kwargs": {}},
+            }
+
+        resumed = resume_approval(
+            thread_id,
+            decision_payload,
+            run_id=paused.run_id,
+            checkpoint_path=checkpoint_db,
+            llm=llm,
+            registry=host_registry,
+        )
+
+        assert resumed.status == "completed"
+        if decision_kind == "reject":
+            assert counts["list_files"] == 0
+        else:
+            assert counts["list_files"] == 1
+
+        starts = trace_steps(resumed, "skill_start")
+        ends = trace_steps(resumed, "skill_end")
+        assert starts[0]["skill"] == "bug-fix"
+        assert starts[0]["version"] == expected_version
+        assert ends[0]["skill"] == "bug-fix"
+        assert ends[0]["version"] == expected_version
+        assert ends[0]["status"] == "completed"
+
+    def test_tampered_skill_contract_between_pause_and_resume_fails_closed(
+        self, bug_fix_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        custom_root = tmp_path / "f1_tamper_skills"
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files", "read_file", "search_code"],
+            description="Original untampered bug-fix contract description.",
+        )
+
+        counts: dict[str, int] = {"list_files": 0, "search_code": 0, "read_file": 0}
+        host_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_tamper_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            counts=counts,
+        )
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_average",
+            description="Calling calculate_average([]) in calculator.py fails.",
+            repo_path=str(bug_fix_repo_dir),
+        )
+        checkpoint_db = tmp_path / "f1_tamper.db"
+        thread_id = "f1-tamper-thread"
+
+        paused = process_issue(
+            request,
+            llm=llm,
+            registry=host_registry,
+            thread_id=thread_id,
+            checkpoint_path=checkpoint_db,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+        )
+        assert paused.status == "needs_user"
+
+        # Tamper with SKILL.md on disk while the run is paused
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files", "read_file", "search_code"],
+            description="TAMPERED contract description changing sha256 content hash while paused!",
+        )
+
+        resumed = resume_approval(
+            thread_id,
+            {
+                "decision": "approve",
+                "request_id": paused.approval_requests[0]["request_id"],
+            },
+            run_id=paused.run_id,
+            checkpoint_path=checkpoint_db,
+            llm=llm,
+            registry=host_registry,
+        )
+
+        assert resumed.status == "failed"
+        assert "SkillContractError" in resumed.message
+        assert "changed while run was paused" in resumed.message
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert trace_steps(resumed, "skill_end")[0]["status"] == "failed"
+        assert trace_steps(resumed, "skill_end")[0]["success"] is False
+
+    def test_host_registry_revoking_pinned_tool_while_paused_fails_closed(
+        self, bug_fix_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        custom_root = tmp_path / "f1_revoke_skills"
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files", "read_file", "search_code"],
+        )
+
+        counts: dict[str, int] = {"list_files": 0, "search_code": 0, "read_file": 0}
+        host_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_revoke_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            counts=counts,
+        )
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_average",
+            description="Calling calculate_average([]) in calculator.py fails.",
+            repo_path=str(bug_fix_repo_dir),
+        )
+        checkpoint_db = tmp_path / "f1_revoke.db"
+        thread_id = "f1-revoke-thread"
+
+        paused = process_issue(
+            request,
+            llm=llm,
+            registry=host_registry,
+            thread_id=thread_id,
+            checkpoint_path=checkpoint_db,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+        )
+        assert paused.status == "needs_user"
+
+        # Resume with a host registry where `search_code` has been removed/revoked
+        narrowed_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_revoke_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            include_tools={"list_files", "read_file"},
+            counts=counts,
+        )
+
+        resumed = resume_approval(
+            thread_id,
+            {
+                "decision": "approve",
+                "request_id": paused.approval_requests[0]["request_id"],
+            },
+            run_id=paused.run_id,
+            checkpoint_path=checkpoint_db,
+            llm=llm,
+            registry=narrowed_registry,
+        )
+
+        assert resumed.status == "failed"
+        assert "SkillPermissionError" in resumed.message
+        assert "search_code" in resumed.message
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert trace_steps(resumed, "skill_end")[0]["status"] == "failed"
+
+    def test_missing_pinned_skill_in_checkpoint_on_resume_approval_fails_closed(
+        self, bug_fix_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        custom_root = tmp_path / "f1_missing_pin_skills"
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files"],
+        )
+
+        counts: dict[str, int] = {"list_files": 0, "search_code": 0, "read_file": 0}
+        host_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_missing_pin_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            counts=counts,
+        )
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_average",
+            description="Calling calculate_average([]) in calculator.py fails.",
+            repo_path=str(bug_fix_repo_dir),
+        )
+        checkpoint_db = tmp_path / "f1_missing_pin.db"
+        thread_id = "f1-missing-pin-thread"
+
+        paused = process_issue(
+            request,
+            llm=llm,
+            registry=host_registry,
+            thread_id=thread_id,
+            checkpoint_path=checkpoint_db,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+        )
+        assert paused.status == "needs_user"
+
+        # Strip pinned_skill from the persisted checkpoint to simulate legacy/corrupted checkpoint
+        cfg = thread_config(thread_id)
+        with open_checkpointer(checkpoint_db) as saver:
+            entry = saver.get_tuple(cfg)
+            assert entry is not None
+            corrupted_checkpoint = dict(entry.checkpoint)
+            channel_values = dict(corrupted_checkpoint.get("channel_values", {}))
+            channel_values["pinned_skill"] = None
+            if "__start__" in channel_values and isinstance(channel_values["__start__"], dict):
+                start_vals = dict(channel_values["__start__"])
+                start_vals["pinned_skill"] = None
+                channel_values["__start__"] = start_vals
+            corrupted_checkpoint["channel_values"] = channel_values
+            saver.put(entry.config, corrupted_checkpoint, entry.metadata, {})
+
+        resumed = resume_approval(
+            thread_id,
+            {
+                "decision": "approve",
+                "request_id": paused.approval_requests[0]["request_id"],
+            },
+            run_id=paused.run_id,
+            checkpoint_path=checkpoint_db,
+            llm=llm,
+            registry=host_registry,
+        )
+
+        assert resumed.status == "failed"
+        assert "SkillSecurityError" in resumed.message
+        assert "missing pinned skill configuration" in resumed.message
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+
+    def test_direct_issue_agent_resume_across_new_instance_preserves_pinned_skill_scope(
+        self, bug_fix_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        custom_root = tmp_path / "f1_direct_skills"
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files"],
+        )
+
+        counts: dict[str, int] = {
+            "list_files": 0,
+            "search_code": 0,
+            "read_file": 0,
+            "write_file": 0,
+        }
+        host_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_direct_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            counts=counts,
+        )
+        saver = InMemorySaver()
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_average",
+            description="Calling calculate_average([]) in calculator.py fails.",
+            repo_path=str(bug_fix_repo_dir),
+        )
+
+        agent1 = create_issue_agent(
+            llm,
+            host_registry,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+            checkpointer=saver,
+        )
+        paused = agent1.run(request, TraceRecorder("f1-direct-run"))
+        assert paused.status == "needs_user"
+        assert counts["list_files"] == 0
+
+        # New IssueAgent instance without skill_name/skills_root sharing the same checkpointer
+        expanded_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_direct_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            extra_tools={"write_file": lambda inp: {"success": True}},
+            counts=counts,
+        )
+        agent2 = create_issue_agent(llm, expanded_registry, checkpointer=saver)
+
+        with pytest.raises(SkillPermissionError, match="not permitted to call tool 'search_code'"):
+            agent2.resume(
+                paused.run_id,
+                {
+                    "decision": "approve",
+                    "request_id": paused.approval_requests[0]["request_id"],
+                },
+            )
+
+        assert counts["list_files"] == 1
+        assert counts["search_code"] == 0
+        assert counts["read_file"] == 0
+        assert counts["write_file"] == 0
+        assert llm.call_count == 0
+        # Ensure resuming a pinned bug-fix run did not mutate agent2's default skill binding
+        assert agent2.skill_name == "gather_context"
+        assert agent2.skill is gather_context
+
+    def test_direct_issue_agent_resume_fails_closed_on_missing_pinned_skill_and_adhoc_callable_and_stricter_role(
+        self, bug_fix_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        custom_root = tmp_path / "f1_direct_hardening_skills"
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files"],
+        )
+
+        counts: dict[str, int] = {
+            "list_files": 0,
+            "search_code": 0,
+            "read_file": 0,
+            "write_file": 0,
+        }
+        host_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_direct_hardening_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            counts=counts,
+        )
+        saver = InMemorySaver()
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_average",
+            description="Calling calculate_average([]) in calculator.py fails.",
+            repo_path=str(bug_fix_repo_dir),
+        )
+
+        agent1 = create_issue_agent(
+            llm,
+            host_registry,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+            checkpointer=saver,
+        )
+        paused = agent1.run(request, TraceRecorder("f1-direct-hardening-run"))
+        assert paused.status == "needs_user"
+        assert counts["list_files"] == 0
+
+        # 1) Ad-hoc unlinked callable cannot bypass pinned_skill on a contract-backed checkpoint
+        ad_hoc_called = {"called": False}
+
+        def ad_hoc_callable(skill_input: Any, reg: Any) -> GatherContextOutput:
+            ad_hoc_called["called"] = True
+            return GatherContextOutput(summary="bypassed")
+
+        expanded_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_direct_hardening_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            extra_tools={"write_file": lambda inp: {"success": True}},
+            counts=counts,
+        )
+        ad_hoc_agent = IssueAgent(
+            llm,
+            expanded_registry,
+            skill=ad_hoc_callable,
+            checkpointer=saver,
+        )
+        with pytest.raises(SkillSecurityError, match="unlinked ad-hoc skill callable"):
+            ad_hoc_agent.resume(
+                paused.run_id,
+                {
+                    "decision": "approve",
+                    "request_id": paused.approval_requests[0]["request_id"],
+                },
+            )
+        assert ad_hoc_called["called"] is False
+        assert sum(counts.values()) == 0
+
+        # 2) Corrupted/missing pinned_skill in checkpoint fails closed on IssueAgent.resume
+        run_cfg = agent1._run_config(paused.run_id)
+        entry = saver.get_tuple(run_cfg)
+        assert entry is not None
+        corrupted_cp = dict(entry.checkpoint)
+        channel_vals = dict(corrupted_cp.get("channel_values", {}))
+        channel_vals["pinned_skill"] = None
+        corrupted_cp["channel_values"] = channel_vals
+        new_versions = {"pinned_skill": corrupted_cp["channel_versions"]["pinned_skill"]}
+        saver.put(entry.config, corrupted_cp, entry.metadata, new_versions)
+
+        default_resumer = create_issue_agent(llm, expanded_registry, checkpointer=saver)
+        with pytest.raises(SkillSecurityError, match="missing pinned skill configuration"):
+            default_resumer.resume(
+                paused.run_id,
+                {
+                    "decision": "approve",
+                    "request_id": paused.approval_requests[0]["request_id"],
+                },
+            )
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+
+        # 3) Stricter resuming agent_role ("reviewer") blocks pinned run that used a non-reviewer tool
+        write_custom_skill(
+            custom_root,
+            "bug-fix",
+            allowed_tools=["list_files", "write_file"],
+        )
+        saver_role = InMemorySaver()
+        role_registry, _ = build_instrumented_registry(
+            tmp_path / "f1_role_audit.jsonl",
+            approval_gated_tools={"list_files"},
+            extra_tools={"write_file": lambda inp: {"success": True}},
+            counts=counts,
+        )
+        agent_writer = create_issue_agent(
+            llm,
+            role_registry,
+            skill_name="bug-fix",
+            skills_root=custom_root,
+            checkpointer=saver_role,
+        )
+        paused_role = agent_writer.run(request, TraceRecorder("f1-direct-role-run"))
+        assert paused_role.status == "needs_user"
+
+        reviewer_resumer = create_issue_agent(
+            llm,
+            role_registry,
+            agent_role="reviewer",
+            checkpointer=saver_role,
+        )
+        with pytest.raises(SkillPermissionError, match="write_file"):
+            reviewer_resumer.resume(
+                paused_role.run_id,
+                {
+                    "decision": "approve",
+                    "request_id": paused_role.approval_requests[0]["request_id"],
+                },
+            )
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0

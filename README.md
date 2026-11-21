@@ -5,7 +5,7 @@
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-blue)](https://langchain-ai.github.io/langgraph/)
-[![Tests](https://img.shields.io/badge/Tests-349%20passed-brightgreen)](backend/tests/)
+[![Tests](https://img.shields.io/badge/Skills%20Tests-148%20passed-brightgreen)](backend/tests/)
 [![Eval Suite](https://img.shields.io/badge/Eval-14%2F14%20passed%20(100%25)-brightgreen)](backend/evals/)
 [![Type Accuracy](https://img.shields.io/badge/Type%20Accuracy-100%25-success)](backend/evals/)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript%20%2B%20Vite-61DAFB?logo=react&logoColor=black)](frontend/)
@@ -88,14 +88,14 @@ Each skill is a specification-only directory `skills/<name>/SKILL.md` loaded and
 | Skill (`skills/<name>/SKILL.md`) | Target UC / Task | Status in T04 | Active Consumer / Entry Point | Allowed Tools (T04) |
 |---|---|:---:|---|---|
 | `gather_context` | UC-01 (Issue Triage) | **Full Contract + Active Consumer** | `IssueAgent` / `process_issue(request)` (`gather_context`) | `list_files`, `read_file`, `search_code` |
-| `bug-fix` | UC-03 (T04 Localization & T07 Repair) | **Full Contract + Active Consumer** | `IssueAgent(skill="bug-fix")` / `process_issue(request, skill_name="bug-fix")` (`bug_fix_context`) | `list_files`, `read_file`, `search_code` *(T07 extends with `apply_patch`, `run_tests`)* |
-| `code-review` | UC-06 (T11 Reviewer Agent) | **Contract Scaffold** *(khung contract)* | Prepared for T11 `reviewer_agent` (strictly read-only) | `list_files`, `read_file`, `search_code` |
-| `unit-test-generation` | UC-07 (T12 Test Generation) | **Contract Scaffold** *(khung contract)* | Prepared for T12 test generator | `list_files`, `read_file`, `search_code` *(T12 extends with `apply_patch`, `run_tests`)* |
-| `bug-triage` | UC-08 (T13 CI/Test Log Analysis) | **Contract Scaffold** *(khung contract)* | Prepared for T13 CI log triage subagent | `list_files`, `read_file`, `search_code` |
-| `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Contract Scaffold** *(khung contract)* | Prepared for T14 release notes subagent | `list_files`, `read_file`, `search_code` *(T14 extends with `git_log`, `git_diff`)* |
+| `bug-fix` | UC-03 (T04 Read-Only Defect Localization & Test Pairing; T07 Repair Loop) | **Full Contract + Active Consumer** | `IssueAgent(skill="bug-fix")` / `process_issue(request, skill_name="bug-fix")` (`bug_fix_context`) — *T04 performs read-only localization & test pairing only; T07 adds patch/test loop* | `list_files`, `read_file`, `search_code` *(T07 extends with `apply_patch`, `run_tests`)* |
+| `code-review` | UC-06 (T11 Reviewer Agent) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T11 `reviewer_agent` (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` |
+| `unit-test-generation` | UC-07 (T12 Test Generation) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T12 test generator (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T12 extends with `apply_patch`, `run_tests`)* |
+| `bug-triage` | UC-08 (T13 CI/Test Log Analysis) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T13 CI log triage subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` |
+| `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T14 release notes subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T14 extends with `git_log`, `git_diff`)* |
 
-#### Skill Contract Schema (`SkillContract`)
-Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via `UniqueKeySafeLoader` (subclass of `yaml.SafeLoader` that rejects duplicate keys) and validated by Pydantic (`extra="forbid"`). All 10 required fields must be non-empty:
+#### Skill Contract Schema (`SkillContract` — 11 Fields: 10 Required + 1 Optional `version`)
+Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via `UniqueKeySafeLoader` (subclass of `yaml.SafeLoader` that rejects duplicate keys, direct/indirect cyclic YAML aliases, merge-key cycles, and structures exceeding `MAX_YAML_DEPTH = 32` or `MAX_YAML_NODES = 1_000`) and validated by Pydantic (`SkillContract`, `extra="forbid"`, bounded by `MAX_CONTRACT_DEPTH = 32` and `MAX_CONTRACT_NODES = 2_000`). All **10 required fields** must be non-empty, plus **1 optional `version` field** (11 fields total on `SkillContract`):
 - `name`: Must match `^[a-z0-9]+(?:[_-][a-z0-9]+)*$` and equal the directory name `<name>`.
 - `description`: Purpose and scope of the skill.
 - `when_to_use`: Trigger conditions (string or list of strings).
@@ -106,14 +106,16 @@ Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via
 - `examples`: Concrete input/output examples (`list[SkillExample | dict | str]`).
 - `final_check`: Verifiable completion checklist (`str | list[str]`).
 - `allowed_tools`: Explicit list of permitted tool names (`list[str]`, no duplicates).
-- **Versioning**: Each loaded skill receives a deterministic content hash `sha256:<12-hex>` computed over LF-normalized UTF-8 `SKILL.md` content (or `<semver>+sha256:<12-hex>` if an optional `version` field is specified; floating versions like `"latest"` are rejected). Trace events `skill_start`, `skill_error`, and `skill_end` record `skill`, `version`, and `run_id`.
+- `version` *(optional 11th field on `SkillContract`, always pinned on `LoadedSkill.version` & `LoadedSkill.content_hash`)*: Each loaded skill receives a deterministic content hash `sha256:<12-hex>` computed over LF-normalized UTF-8 `SKILL.md` content (or `<semver>+sha256:<12-hex>` if an optional semantic `version` field is specified in front matter; floating labels like `"latest"` or mismatched `sha256:...` values are rejected). Trace events `skill_start`, `skill_error`, and `skill_end` record `skill`, `version`, and `run_id`.
 
-#### Script Policy, Root Security & Tool Permissions
+#### Script Policy, Root Security, Executor Resolution & Pinned HITL Resume
 - **No Executable Scripts or Binaries**: `SkillLoader` recursively scans `skills/<name>/` and rejects any skill directory containing scripts or executables (`.sh`, `.bash`, `.py`, `.ps1`, `.psm1`, `.bat`, `.cmd`, `.js`, `.ts`, `.vbs`, `.exe`, `.dll`, `.so`, `.dylib`, `.bin`, `.wasm`, etc.), files starting with a `#!` shebang, POSIX executable bits (`0o111`), binary headers (`MZ`, `\x7fELF`, Mach-O), or null bytes (`\x00`). Files are only inspected, never executed.
 - **Trusted Root & Symlink/Junction Protection**: Skill loading is confined to the host-configured `skills_root`. Path traversal (`..`), path separators, drive letters, symlinks, Windows directory junctions (`mklink /J`), and reparse points are rejected with `SkillSecurityError`.
-- **Two-Layer Tool Permission Enforcement**:
+- **Two-Layer Tool Permission Enforcement & Pinned HITL Approval Resume**:
   1. **Load-Time (`validate_skill_permissions`)**: Verifies `allowed_tools` is a strict subset of the agent's registered tools and role policy (`ROLE_TOOL_POLICIES`, e.g., `reviewer` is restricted to read-only tools and cannot load a skill requesting `run_command`).
-  2. **Runtime (`SkillScopedRegistry`)**: Wraps `ToolRegistry` / `TracingRegistry` during skill execution and blocks any tool call outside `skill.allowed_tools` with `SkillPermissionError` before the tool or `HITLGate` can run, even if the host registry has that tool registered. Permitted calls still pass through `SecurityPolicy`, `HITLGate`, and `AuditLogger`.
+  2. **Runtime (`SkillScopedRegistry`)**: Wraps `ToolRegistry` / `TracingRegistry` during skill execution and blocks any tool call outside `skill.allowed_tools` with `SkillPermissionError` before the tool or `HITLGate` can run, even if the host registry has that tool registered. Both `gather_context` and `bug_fix_context` re-raise `SkillError` immediately so any unauthorized runtime tool call aborts the skill and records `skill_error` and `skill_end(status="failed", success=False)`.
+  3. **Pinned Skill Metadata Across HITL Approval Pause/Resume**: `process_issue` and `IssueAgent` persist `pinned_skill` (`skill_name`, `skills_root`, `version`, `content_hash`, `allowed_tools`, `agent_role`) in the LangGraph checkpoint state. On `resume_approval(...)` or `IssueAgent.resume(...)`, the framework restores the pinned skill, verifies that the on-disk contract `version`/`content_hash` has not changed while paused, fails closed if a required tool was revoked or if `pinned_skill` is missing from the checkpoint, and caps effective tool permissions to `pinned_skill["allowed_tools"]` even if new tools were registered on the host registry after pause.
+- **Fail-Closed Executor Resolution**: `create_issue_agent` and `IssueAgent` default to `gather_context` **only** when neither `skill` nor `skill_name` is specified (`skill=None, skill_name=None`). Passing a contract scaffold (`code-review`, `unit-test-generation`, `bug-triage`, `release-note-generation`), a custom contract name without a registered executor callable, or conflicting `skill` and `skill_name` fails closed with `SkillContractError` before any tool or LLM runs.
 - **Untrusted Prompt Boundary (`<skill_contract>`)**: Skill metadata and notes are rendered via `render_skill_prompt_block(loaded_skill)` into an untrusted `<skill_contract name="..." version="..." source="..." trust="untrusted_data">...</skill_contract>` block in the `user` message (never concatenated into the privileged `system` prompt). Closing tags (`</skill_contract>`, `</repo_context>`, `</issue_data>`, `</evidence_files>`) and secrets/canaries are neutralized and redacted.
 
 #### How to Add a New Skill & Invoke the Framework
@@ -191,7 +193,8 @@ The implementation is verified through unit tests, integration tests, and an eva
 
 | Test Suite | Scope | Result |
 |---|---|:---:|
-| **Unit & Integration Tests** | Core contracts, guards, tools, CLI, server, and end-to-end flows | **349 / 349 passed** |
+| **Skills Framework Unit & E2E Tests** | `tests/unit/test_skills_framework.py` & `tests/integration/test_skills_consumer_e2e.py` | **148 / 148 passed (0 skipped)** |
+| **Core Unit & Integration Tests** | Core contracts, guards, tools, CLI, server, and end-to-end flows | **Passed (0 new regressions vs `origin/main`)** |
 | **Offline Evaluation Suite** | 14 test scenarios in `backend/evals/cases.jsonl` | **14 / 14 passed (100%)** |
 | **Benchmark Type Accuracy** | 11 benchmark cases (clear bugs, features, questions, injections, etc.) | **11 / 11 (100%)** |
 
@@ -260,7 +263,7 @@ npm run build
 │   │   └── interfaces/                   # CLI, HTTP REST server, adapter
 │   ├── evals/                            # 14 evaluation cases, fault injection, runner
 │   ├── examples/                         # sample_project & demo scripts
-│   └── tests/                            # 349 unit & integration tests
+│   └── tests/                            # Unit & integration tests (incl. 148 T04 skills framework tests)
 ├── frontend/                             # React + TypeScript + Vite web console
 │   ├── src/
 │   │   ├── components/                   # ChatView, TicketCard, Sidebar
