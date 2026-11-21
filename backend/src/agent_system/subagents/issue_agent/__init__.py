@@ -7,19 +7,29 @@ tool registry, or build `IssueAgent(...)` directly to swap individual parts (tes
 
 from __future__ import annotations
 
+from collections.abc import Collection
 import importlib
 import logging
+from pathlib import Path
 from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from agent_system.core.config import config
 from agent_system.core.llm.client import LLMClient
-from agent_system.subagents.issue_agent.graph import IssueAgent, SkillFn
+from agent_system.subagents.issue_agent.graph import BUILTIN_SKILL_EXECUTORS, IssueAgent, SkillFn
+from agent_system.subagents.issue_agent.skills.bug_fix import bug_fix_context, bug_fix_skill
 from agent_system.subagents.issue_agent.skills.gather_context import gather_context
 from agent_system.subagents.issue_agent.tools.registry import default_registry
 
-__all__ = ["IssueAgent", "create_issue_agent"]
+__all__ = [
+    "BUILTIN_SKILL_EXECUTORS",
+    "IssueAgent",
+    "bug_fix_context",
+    "bug_fix_skill",
+    "create_issue_agent",
+    "gather_context",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +41,12 @@ ROUTE_DECIDER_HOOK = ("agent_system.subagents.issue_agent.validation.routing", "
 def create_issue_agent(
     llm: LLMClient,
     registry: Any | None = None,
-    skill: SkillFn | None = None,
+    skill: SkillFn | str | None = None,
     *,
+    skill_name: str | None = None,
+    skills_root: str | Path | None = None,
+    agent_role: str | None = None,
+    agent_allowed_tools: Collection[str] | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     inherit_checkpointer: bool = False,
 ) -> IssueAgent:
@@ -42,7 +56,11 @@ def create_issue_agent(
     Args:
         llm: LLM client for the subagent.
         registry: ToolRegistry (defaults to `default_registry`).
-        skill: Context-gathering skill (defaults to `gather_context`).
+        skill: Context-gathering skill callable or skill name (defaults to `gather_context`).
+        skill_name: Optional skill contract name in `skills/<name>/SKILL.md` (e.g., `"gather_context"`, `"bug-fix"`).
+        skills_root: Optional custom skills root directory.
+        agent_role: Optional role policy name (e.g., `"reviewer"`, `"issue_agent"`).
+        agent_allowed_tools: Optional explicit allowlist of tool names for the agent.
     """
     return IssueAgent(
         llm=llm,
@@ -53,6 +71,10 @@ def create_issue_agent(
         max_retries=config.MAX_RETRY_ATTEMPTS,
         checkpointer=checkpointer,
         inherit_checkpointer=inherit_checkpointer,
+        skill_name=skill_name,
+        skills_root=skills_root,
+        agent_role=agent_role,
+        agent_allowed_tools=agent_allowed_tools,
     )
 
 

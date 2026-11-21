@@ -39,6 +39,8 @@ class OrchestratorContext:
     trace: TraceRecorder
     registry: Any = None
     compaction: CompactionPolicy = field(default_factory=CompactionPolicy)
+    skill_name: str | None = None
+    skills_root: str | None = None
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -150,7 +152,13 @@ def _run_issue(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) 
     if state.get("repo_conventions"):
         supplemental_context["Repository conventions"] = state["repo_conventions"]
     reference = json.dumps(supplemental_context, ensure_ascii=False) if supplemental_context else ""
-    result = create_issue_agent(context.llm, context.registry, inherit_checkpointer=True).run(
+    result = create_issue_agent(
+        context.llm,
+        context.registry,
+        skill_name=context.skill_name,
+        skills_root=context.skills_root,
+        inherit_checkpointer=True,
+    ).run(
         request, trace, supplemental_context=reference,
     )
     return {"request": request, "result": result, "reply": _issue_reply(result), "trace_steps": list(trace.steps)}

@@ -22,7 +22,9 @@ from __future__ import annotations
 import logging
 import operator
 import time
+from collections.abc import Collection
 from copy import deepcopy
+from pathlib import Path
 from typing import Annotated, Any, Callable, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -45,11 +47,20 @@ from agent_system.core.contracts import (
 from agent_system.core.llm.client import LLMClient, LLMError, LLMMessage, parse_json_object
 from agent_system.core.redaction import redact_secrets
 from agent_system.core.trace import TraceRecorder, ms_since
+from agent_system.skills import (
+    LoadedSkill,
+    SkillError,
+    SkillLoader,
+    SkillScopedRegistry,
+    neutralize_skill_delimiters,
+    render_skill_prompt_block,
+)
 from agent_system.subagents.issue_agent.prompts import (
     build_initial_messages,
     build_retry_messages,
     ticket_json_schema,
 )
+from agent_system.subagents.issue_agent.skills.bug_fix import bug_fix_context
 from agent_system.subagents.issue_agent.skills.gather_context import gather_context
 from agent_system.subagents.issue_agent.ticket_rules import (
     check_ticket_rules,
@@ -69,6 +80,11 @@ RouteDecider = Callable[[IssueTicket], tuple[Route, str]]
 """valid ticket -> (selected route, short reason). Pure function provided by the validation module."""
 
 SkillFn = Callable[[GatherContextInput, Any], GatherContextOutput]
+
+BUILTIN_SKILL_EXECUTORS: dict[str, SkillFn] = {
+    "gather_context": gather_context,
+    "bug-fix": bug_fix_context,
+}
 
 MAX_TRACE_ERRORS = 10
 
@@ -122,19 +138,53 @@ class IssueAgent:
         self,
         llm: LLMClient,
         registry: Any,
-        skill: SkillFn = gather_context,
+        skill: SkillFn | str = gather_context,
         validator: TicketValidator | None = None,
         route_decider: RouteDecider | None = None,
         max_retries: int = config.MAX_RETRY_ATTEMPTS,
         checkpointer: BaseCheckpointSaver | None = None,
         *,
         inherit_checkpointer: bool = False,
+        skill_name: str | None = None,
+        skills_root: str | Path | None = None,
+        agent_role: str | None = None,
+        agent_allowed_tools: Collection[str] | None = None,
     ) -> None:
         if max_retries < 0:
             raise ValueError("max_retries must be >= 0")
         self.llm = llm
         self.registry = registry
-        self.skill = skill
+
+        if isinstance(skill, str):
+            self._explicit_skill_name: str | None = skill
+            self.skill_name = skill
+            self.skill: SkillFn = BUILTIN_SKILL_EXECUTORS.get(skill, gather_context)
+            self._is_contract_backed_skill = True
+        else:
+            self._explicit_skill_name = skill_name
+            inferred_name = skill_name or getattr(skill, "skill_name", None)
+            self.skill_name = inferred_name or "gather_context"
+            if skill_name and skill is gather_context and skill_name in BUILTIN_SKILL_EXECUTORS:
+                self.skill = BUILTIN_SKILL_EXECUTORS[skill_name]
+            else:
+                self.skill = skill
+            self._is_contract_backed_skill = bool(
+                inferred_name is not None
+                or skills_root is not None
+                or agent_role is not None
+                or agent_allowed_tools is not None
+            )
+
+        self.skills_root = Path(skills_root) if skills_root is not None else None
+        self.agent_role = agent_role
+        self.agent_allowed_tools = (
+            frozenset(agent_allowed_tools) if agent_allowed_tools is not None else None
+        )
+        self.skill_loader = SkillLoader(
+            skills_root=self.skills_root,
+            agent_allowed_tools=self.agent_allowed_tools,
+            agent_role=self.agent_role,
+        )
         self.validator = validator
         self.route_decider = route_decider
         self.max_retries = max_retries
@@ -150,11 +200,19 @@ class IssueAgent:
             settings.pop("configurable")
         elif self.graph.get_state(settings).values:
             raise ValueError("Run already exists; resume its pending approval or use a new run_id")
-        final_state = self.graph.invoke(
-            {"request": request, "trace": {"run_id": trace.run_id, "steps": deepcopy(trace.steps)},
-             "supplemental_context": supplemental_context, "warnings": [], "attempt": 0},
-            settings,
-        )
+        try:
+            final_state = self.graph.invoke(
+                {"request": request, "trace": {"run_id": trace.run_id, "steps": deepcopy(trace.steps)},
+                 "supplemental_context": supplemental_context, "warnings": [], "attempt": 0},
+                settings,
+            )
+        except GraphBubbleUp:
+            raise
+        except Exception as exc:
+            failed_steps = getattr(exc, "_failed_trace_steps", None)
+            if isinstance(failed_steps, list):
+                trace.steps[:] = failed_steps
+            raise
         trace.steps[:] = final_state["trace"]["steps"]
         return self._public_result(final_state)
 
@@ -193,7 +251,13 @@ class IssueAgent:
         def invoke(state: CheckpointState) -> dict[str, Any]:
             trace = TraceRecorder(state["trace"]["run_id"])
             trace.steps = deepcopy(state["trace"]["steps"])
-            result = node({**state, "trace": trace})
+            try:
+                result = node({**state, "trace": trace})
+            except GraphBubbleUp:
+                raise
+            except Exception as exc:
+                setattr(exc, "_failed_trace_steps", list(trace.steps))
+                raise
             return {**result, "trace": {"run_id": trace.run_id, "steps": trace.steps}}
         return invoke
 
@@ -236,6 +300,24 @@ class IssueAgent:
         )
         return {}
 
+    def _resolve_loaded_skill(self, registry: Any) -> tuple[LoadedSkill | None, str]:
+        """Load the active skill contract and return `(loaded_skill, version)`."""
+        if self._is_contract_backed_skill:
+            loaded = self.skill_loader.load(
+                self.skill_name,
+                registry=registry,
+                agent_allowed_tools=self.agent_allowed_tools,
+                agent_role=self.agent_role,
+            )
+            return loaded, loaded.version
+
+        # Ad-hoc test callable without a skill_name attribute: still resolve deterministic version for trace
+        try:
+            loaded_default = SkillLoader().load("gather_context")
+            return None, loaded_default.version
+        except Exception:
+            return None, "sha256:000000000000"
+
     def _gather_context(self, state: TriageState) -> dict[str, Any]:
         request, trace = state["request"], state["trace"]
         registry = self.registry
@@ -249,23 +331,120 @@ class IssueAgent:
             clarified_text=request.clarified_text,
         )
 
-        trace.add("skill_start", skill="gather_context")
+        active_skill_name = self.skill_name
         started = time.perf_counter()
+        try:
+            loaded_skill, skill_version = self._resolve_loaded_skill(registry)
+        except SkillError as exc:
+            error_msg = neutralize_skill_delimiters(f"{type(exc).__name__}: {exc}")
+            trace.add(
+                "skill_start",
+                skill=active_skill_name,
+                version="unverified",
+                run_id=trace.run_id,
+            )
+            trace.add(
+                "skill_error",
+                skill=active_skill_name,
+                version="unverified",
+                run_id=trace.run_id,
+                status="failed",
+                error=error_msg,
+                tools=[],
+                duration_ms=ms_since(started),
+            )
+            trace.add(
+                "skill_end",
+                skill=active_skill_name,
+                version="unverified",
+                run_id=trace.run_id,
+                status="failed",
+                success=False,
+                error=error_msg,
+                tools=[],
+                source_count=0,
+                files_found=0,
+                keywords=[],
+                duration_ms=ms_since(started),
+            )
+            raise
+
+        execution_registry: Any = traced_registry
+        skill_prompt_block = ""
+        if loaded_skill is not None:
+            execution_registry = SkillScopedRegistry.from_skill(
+                traced_registry,
+                loaded_skill,
+                agent_allowed_tools=self.agent_allowed_tools,
+                agent_role=self.agent_role,
+            )
+            skill_prompt_block = render_skill_prompt_block(loaded_skill)
+
+        trace.add(
+            "skill_start",
+            skill=active_skill_name,
+            version=skill_version,
+            run_id=trace.run_id,
+        )
         warnings: list[str] = []
         context: GatherContextOutput | None = None
         context_error: str | None = None
         try:
-            context = self.skill(skill_input, traced_registry)
+            context = self.skill(skill_input, execution_registry)
         except GraphBubbleUp:
             raise
-        except Exception as exc:
-            context_error = f"{type(exc).__name__}: {exc}"
-            logger.exception("gather_context failed (run=%s)", trace.run_id)
+        except SkillError as exc:
+            context_error = neutralize_skill_delimiters(f"{type(exc).__name__}: {exc}")
             trace.add(
                 "skill_error",
-                skill="gather_context",
+                skill=active_skill_name,
+                version=skill_version,
+                run_id=trace.run_id,
+                status="failed",
                 error=context_error,
                 tools=traced_registry.tools_called,
+                duration_ms=ms_since(started),
+            )
+            trace.add(
+                "skill_end",
+                skill=active_skill_name,
+                version=skill_version,
+                run_id=trace.run_id,
+                status="failed",
+                success=False,
+                error=context_error,
+                tools=traced_registry.tools_called,
+                source_count=0,
+                files_found=0,
+                keywords=[],
+                duration_ms=ms_since(started),
+            )
+            raise
+        except Exception as exc:
+            context_error = neutralize_skill_delimiters(f"{type(exc).__name__}: {exc}")
+            logger.exception("%s failed (run=%s)", active_skill_name, trace.run_id)
+            trace.add(
+                "skill_error",
+                skill=active_skill_name,
+                version=skill_version,
+                run_id=trace.run_id,
+                status="failed",
+                error=context_error,
+                tools=traced_registry.tools_called,
+                duration_ms=ms_since(started),
+            )
+            trace.add(
+                "skill_end",
+                skill=active_skill_name,
+                version=skill_version,
+                run_id=trace.run_id,
+                status="failed",
+                success=False,
+                error=context_error,
+                tools=traced_registry.tools_called,
+                source_count=0,
+                files_found=0,
+                keywords=[],
                 duration_ms=ms_since(started),
             )
             warnings.append(
@@ -275,7 +454,11 @@ class IssueAgent:
         else:
             trace.add(
                 "skill_end",
-                skill="gather_context",
+                skill=active_skill_name,
+                version=skill_version,
+                run_id=trace.run_id,
+                status="completed",
+                success=True,
                 tools=traced_registry.tools_called,
                 source_count=len(context.sources),
                 files_found=len(context.files_found),
@@ -285,7 +468,13 @@ class IssueAgent:
             warnings.extend(f"Tool error while gathering context: {e}" for e in traced_registry.errors)
 
         return {
-            "messages": build_initial_messages(request, context, context_error, state.get("supplemental_context", "")),
+            "messages": build_initial_messages(
+                request,
+                context,
+                context_error,
+                state.get("supplemental_context", ""),
+                skill_prompt_block=skill_prompt_block,
+            ),
             "warnings": warnings,
         }
 

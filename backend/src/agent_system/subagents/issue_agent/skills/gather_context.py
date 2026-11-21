@@ -372,6 +372,9 @@ def gather_context(
     )
 
 
+gather_context.skill_name = "gather_context"  # type: ignore[attr-defined]
+
+
 def _find_relevant_files(files: list[str], keywords: list[str]) -> list[str]:
     """Return up to 10 files whose name or path matches at least one keyword."""
     relevant: list[str] = []

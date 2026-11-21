@@ -79,6 +79,8 @@ def process_issue(
     registry: Any | None = None,
     thread_id: str | None = None,
     checkpoint_path: str | Path | None = None,
+    skill_name: str | None = None,
+    skills_root: str | Path | None = None,
 ) -> IssueResult:
     """
     Process one issue through the orchestrator. Always returns an IssueResult (errors are not raised).
@@ -87,6 +89,8 @@ def process_issue(
         request: Issue from the application. Omit it to recover work using the same thread_id.
         llm: LLM client for this call (takes precedence over set_llm_client).
         registry: ToolRegistry for the issue agent (defaults to `default_registry`).
+        skill_name: Optional skill contract name to execute (defaults to `"gather_context"`, supports `"bug-fix"`).
+        skills_root: Optional custom skills root directory.
     """
     run_id = uuid.uuid4().hex[:12]
     trace = TraceRecorder(run_id)
@@ -102,7 +106,15 @@ def process_issue(
                 history=[], user_text=request.description, repo_path=request.repo_path, route=ISSUE, request=request
             )
         final_state = _execute_turn(
-            state_in, thread_id, checkpoint_path, llm, registry, trace, chat=False
+            state_in,
+            thread_id,
+            checkpoint_path,
+            llm,
+            registry,
+            trace,
+            chat=False,
+            skill_name=skill_name,
+            skills_root=skills_root,
         )
         return final_state["result"]
     except LLMError as exc:
@@ -243,6 +255,8 @@ def _execute_turn(
     compaction: CompactionPolicy | None = None,
     approval: ApprovalDecision | None = None,
     expected_run_id: str | None = None,
+    skill_name: str | None = None,
+    skills_root: str | Path | None = None,
 ) -> OrchestratorState:
     if state_in is None and thread_id is None:
         raise ValueError("Resuming requires a thread_id")
@@ -295,7 +309,14 @@ def _execute_turn(
             if payload["repo_path"]:
                 payload["repo_path"] = str(Path(payload["repo_path"]).resolve())
 
-        context = OrchestratorContext(llm or get_llm_client(), trace, registry, compaction or CompactionPolicy())
+        context = OrchestratorContext(
+            llm or get_llm_client(),
+            trace,
+            registry,
+            compaction or CompactionPolicy(),
+            skill_name=skill_name,
+            skills_root=str(skills_root) if skills_root is not None else None,
+        )
         result = graph.invoke(payload, checkpoint_config, context=context, durability="sync")
         return _with_tool_approvals(result, _tool_approvals(result.get("__interrupt__", ())))
 
