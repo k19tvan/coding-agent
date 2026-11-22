@@ -113,7 +113,7 @@ def test_verified_repair_has_report_trace_and_correct_test_sequence(request_data
     assert len(result.iterations) == 1 and result.iterations[0].test_result is not None
     assert [name for name, _ in backend.calls] == ["run_tests", "apply_patch", "run_tests", "run_tests"]
     assert [e["node"] for e in result.trace if e["step"] == "bugfix_step"] == [
-        "reproduce", "locate", "hypothesize", "patch", "test_patch", "decide",
+        "reproduce", "locate", "hypothesize", "patch", "test", "decide",
     ]
     assert result.estimated_tokens > 0 and not result.usage_complete and result.cost_usd is None
 
@@ -387,3 +387,16 @@ def test_reusing_agent_starts_with_fresh_counters(request_data):
     assert first.status == second.status == "success"
     assert first.llm_calls == second.llm_calls == 2
     assert first.run_id != second.run_id
+
+
+def test_large_test_suite_does_not_crowd_source_evidence_out_of_prompt(request_data):
+    baseline = {**FAIL, **{f"tests/test_many.py::test_case_{i}": "passed" for i in range(2000)}}
+    passed = {key: "passed" for key in baseline}
+    agent, _, _ = make_agent(request_data, outcomes=[baseline, passed, passed])
+    result = agent.run(request_data)
+    assert result.status == "success"
+    prompt = agent.llm.calls[0][1].content
+    assert "return a - b" in prompt and "calc.py:L1" in prompt
+    assert "test_case_1999" not in prompt
+    iteration = next(e for e in result.trace if e["step"] == "bugfix_iteration")
+    assert all(key in iteration for key in ("observation", "reasoning", "action", "test_result"))

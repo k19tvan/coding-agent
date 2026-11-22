@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, TypedDict
 from uuid import uuid4
@@ -44,8 +45,8 @@ class RepairState(TypedDict, total=False):
     reproduction_tests: list[str]
     selector: list[str]
     context: LocatedContext
-    hypothesis: Hypothesis
-    proposal: PatchProposal
+    hypothesis: Hypothesis | None
+    proposal: PatchProposal | None
     target: TestRun | None
     suite: TestRun | None
     regressions: list[str]
@@ -93,10 +94,10 @@ class _Run:
         # This trace is an outward-facing artifact, not raw tool/model storage.
         self.trace.add(step, **sanitize_data(data))
 
-    def node(self, fn: Callable):
+    def node(self, name: str, fn: Callable):
         def invoke(state: RepairState):
             started = time.monotonic()
-            self.event("bugfix_step", node=fn.__name__, iteration=len(state.get("iterations", [])))
+            self.event("bugfix_step", node=name, iteration=len(state.get("iterations", [])))
             try:
                 self.check_budget()
                 return fn(state)
@@ -116,10 +117,10 @@ class _Run:
                 return {**state, "status": "failed", "stop_reason": exc.reason, "detail": str(exc)}
             except Exception as exc:
                 detail = f"{type(exc).__name__}: {exc}"
-                self.event("bugfix_error", node=fn.__name__, error=detail)
+                self.event("bugfix_error", node=name, error=detail)
                 return {**state, "status": "failed", "stop_reason": "execution_error", "detail": detail}
             finally:
-                self.event("bugfix_step_end", node=fn.__name__,
+                self.event("bugfix_step_end", node=name,
                            duration_ms=int((time.monotonic() - started) * 1000))
         return invoke
 
@@ -162,10 +163,17 @@ class _Run:
         payload = {
             "issue": self.request.issue.model_dump(exclude={"repo_path", "request_id"}),
             "recent_iterations": [
-                item.model_dump(mode="json") for item in state.get("iterations", [])[-3:]
+                {
+                    "number": item.number, "reasoning": item.reasoning[:1000],
+                    "action": item.action, "error": item.error[:1000],
+                    "target_test": self.test_observation(item.target_test),
+                    "full_suite": self.test_observation(item.test_result),
+                    "regressions": item.regressions[:20],
+                }
+                for item in state.get("iterations", [])[-3:]
             ],
             "hypothesis": state["hypothesis"].model_dump() if state.get("hypothesis") else None,
-            "reproduction": state["reproduction"].model_dump() if state.get("reproduction") else None,
+            "reproduction": self.test_observation(state.get("reproduction")),
             "known_files": context.files[:100],
             "available_citations": self.citations(context),
             "context": context.summary,
@@ -195,6 +203,18 @@ class _Run:
                    estimated_tokens=self.estimated_tokens)
         self.check_budget()  # Never apply a response obtained after exhausting the budget.
         return schema.model_validate(parse_json_object(response.text))
+
+    @staticmethod
+    def test_observation(result: TestRun | None) -> dict | None:
+        if result is None:
+            return None
+        return {
+            "status": result.status,
+            "counts": dict(Counter(result.outcomes.values())),
+            "failed_ids": sorted(result.failed_ids)[:20],
+            "failures": [failure[:1000] for failure in result.failures[:5]],
+            "error": result.error[:1000],
+        }
 
     @staticmethod
     def citations(context: LocatedContext) -> list[str]:
@@ -357,7 +377,7 @@ class _Run:
             ("hypothesize", self.hypothesize), ("patch", self.patch),
             ("test", self.test_patch), ("decide", self.decide),
         ):
-            graph.add_node(name, self.node(fn))
+            graph.add_node(name, self.node(name, fn))
         graph.add_edge(START, "reproduce")
         for source, destination in (
             ("reproduce", "locate"), ("locate", "hypothesize"), ("hypothesize", "patch"),
@@ -427,6 +447,8 @@ class _Run:
              if state["stop_reason"] == "missing_t03"
              else "Inspect the recorded attempts and test failures; review/discard workspace changes."),
         ]
+        for iteration in state["iterations"]:
+            self.event("bugfix_iteration", **iteration.model_dump(mode="json"))
         self.event("bugfix_finish", status=state["status"], stop_reason=state["stop_reason"],
                    iterations=len(state["iterations"]), duration_ms=duration_ms,
                    prompt_tokens=self.prompt_tokens, completion_tokens=self.completion_tokens,
