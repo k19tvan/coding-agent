@@ -1,0 +1,450 @@
+"""Bounded LangGraph repair loop; execution is injected through the T03 port."""
+
+from __future__ import annotations
+
+import math
+import time
+from pathlib import Path
+from typing import Any, Callable, TypedDict
+from uuid import uuid4
+
+from langgraph.errors import GraphBubbleUp
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel
+
+from agent_system.core.llm.client import LLMClient, parse_json_object
+from agent_system.core.security.hitl_gate import ApprovalRequired
+from agent_system.core.trace import TraceRecorder
+from agent_system.skills import neutralize_skill_delimiters
+
+from .context import RepositoryContext
+from .contracts import (
+    BugFixConfig, BugFixReport, BugFixRequest, Hypothesis, Iteration, LocatedContext,
+    PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
+    regression_ids,
+)
+from .patches import inspect_diff, safe_path, validate_selector
+from .ports import ContextProvider, MissingDependency, RepairBackend
+from .prompts import messages_for, sanitize_data
+
+
+class StopRun(Exception):
+    def __init__(self, reason: str, detail: str = ""):
+        self.reason = reason
+        super().__init__(detail or reason)
+
+
+class RepairState(TypedDict, total=False):
+    status: str
+    stop_reason: str
+    detail: str
+    iterations: list[Iteration]
+    baseline: dict
+    reproduction: TestRun
+    reproduction_tests: list[str]
+    selector: list[str]
+    context: LocatedContext
+    hypothesis: Hypothesis
+    proposal: PatchProposal
+    target: TestRun | None
+    suite: TestRun | None
+    regressions: list[str]
+    rejected: list[str]
+    patch_errors: int
+    size_justifications: list[str]
+    approvals: list[dict]
+
+
+class BugFixAgent:
+    """Reusable configuration; each run builds independent graph/state/counters."""
+
+    def __init__(self, llm: LLMClient, backend: RepairBackend | None = None, *,
+                 context: ContextProvider | None = None, config: BugFixConfig | None = None):
+        self.llm = llm
+        self.backend = backend
+        self.context = context or RepositoryContext()
+        self.config = config or BugFixConfig()
+
+    def run(self, request: BugFixRequest, trace: TraceRecorder | None = None) -> BugFixReport:
+        return _Run(self, request, trace or TraceRecorder(uuid4().hex[:12])).execute()
+
+
+class _Run:
+    def __init__(self, agent: BugFixAgent, request: BugFixRequest, trace: TraceRecorder):
+        self.agent, self.request, self.trace = agent, request, trace
+        self.config = agent.config
+        self.started = time.monotonic()
+        self.trace_offset = len(trace.steps)
+        self.prompt_tokens = self.completion_tokens = self.estimated_tokens = 0
+        self.usage_complete = True
+        self.tool_calls = self.llm_calls = 0
+        self.workspace = Path(request.issue.repo_path).resolve()
+
+    def remaining(self) -> float:
+        return self.config.time_limit_seconds - (time.monotonic() - self.started)
+
+    def check_budget(self):
+        if self.remaining() <= 0:
+            raise StopRun("time_budget", "Run time budget exhausted")
+        if self.prompt_tokens + self.completion_tokens + self.estimated_tokens >= self.config.max_tokens:
+            raise StopRun("token_budget", "Run token budget exhausted")
+
+    def event(self, step: str, **data):
+        # This trace is an outward-facing artifact, not raw tool/model storage.
+        self.trace.add(step, **sanitize_data(data))
+
+    def node(self, fn: Callable):
+        def invoke(state: RepairState):
+            started = time.monotonic()
+            self.event("bugfix_step", node=fn.__name__, iteration=len(state.get("iterations", [])))
+            try:
+                self.check_budget()
+                return fn(state)
+            except GraphBubbleUp:
+                # A checkpointed host must handle LangGraph's own interrupt protocol.
+                raise
+            except ApprovalRequired as exc:
+                return {
+                    **state,
+                    "status": "needs_user", "stop_reason": "approval_required",
+                    "detail": "T03 action needs approval; no automatic approval or retry was performed",
+                    "approvals": [exc.request],
+                }
+            except MissingDependency as exc:
+                return {**state, "status": "blocked", "stop_reason": "missing_t03", "detail": str(exc)}
+            except StopRun as exc:
+                return {**state, "status": "failed", "stop_reason": exc.reason, "detail": str(exc)}
+            except Exception as exc:
+                detail = f"{type(exc).__name__}: {exc}"
+                self.event("bugfix_error", node=fn.__name__, error=detail)
+                return {**state, "status": "failed", "stop_reason": "execution_error", "detail": detail}
+            finally:
+                self.event("bugfix_step_end", node=fn.__name__,
+                           duration_ms=int((time.monotonic() - started) * 1000))
+        return invoke
+
+    def tool(self, name: str, fn: Callable, *args, **kwargs):
+        self.check_budget()
+        self.tool_calls += 1
+        started = time.monotonic()
+        self.event("tool_call", tool=name)
+        try:
+            result = fn(*args, **kwargs)
+        except BaseException:
+            self.event("tool_result", tool=name, success=False,
+                       duration_ms=int((time.monotonic() - started) * 1000))
+            raise
+        success = getattr(result, "applied", getattr(result, "success", True))
+        if isinstance(result, TestRun):
+            success = result.status == "completed"
+        self.event("tool_result", tool=name, success=success,
+                   duration_ms=int((time.monotonic() - started) * 1000))
+        self.check_budget()
+        return result
+
+    def test(self, selector: list[str]) -> TestRun:
+        validate_selector(selector, self.workspace)
+        command = TestCommand(selector=selector, timeout=min(
+            self.config.test_timeout_seconds, max(0.001, self.remaining()),
+        ))
+        result = self.tool("run_tests", self.agent.backend.run_tests, command)
+        result = TestRun.model_validate(result)
+        if result.status == "timeout":
+            raise StopRun("test_timeout", "run_tests timed out; stop instead of repeating a hanging test")
+        if result.status == "error" or not result.outcomes:
+            raise StopRun("test_execution_error", result.error or "No test outcomes were collected")
+        return result
+
+    def model(self, task: str, schema: type[BaseModel], state: RepairState):
+        self.check_budget()
+        context = state.get("context", LocatedContext())
+        # Keep current observations before source material so retries see the latest failure.
+        payload = {
+            "issue": self.request.issue.model_dump(exclude={"repo_path", "request_id"}),
+            "recent_iterations": [
+                item.model_dump(mode="json") for item in state.get("iterations", [])[-3:]
+            ],
+            "hypothesis": state["hypothesis"].model_dump() if state.get("hypothesis") else None,
+            "reproduction": state["reproduction"].model_dump() if state.get("reproduction") else None,
+            "known_files": context.files[:100],
+            "available_citations": self.citations(context),
+            "context": context.summary,
+            "skill": context.skill_prompt,
+        }
+        messages = messages_for(task, schema, payload, self.config.max_context_chars)
+        self.llm_calls += 1
+        self.event("llm_request", purpose=task)
+        response = self.agent.llm.complete(messages, response_schema=schema.model_json_schema())
+        usage = response.usage
+        incoming = usage.get("prompt_tokens", usage.get("input_tokens"))
+        outgoing = usage.get("completion_tokens", usage.get("output_tokens"))
+        if (
+            isinstance(incoming, int) and not isinstance(incoming, bool) and incoming >= 0
+            and isinstance(outgoing, int) and not isinstance(outgoing, bool) and outgoing >= 0
+        ):
+            self.prompt_tokens += incoming
+            self.completion_tokens += outgoing
+        else:
+            self.usage_complete = False
+            # Explicit estimate for a bounded fake/provider lacking usage; never call it billed usage.
+            self.estimated_tokens += math.ceil(
+                (sum(len(m.content) for m in messages) + len(response.text)) / 4
+            )
+        self.event("llm_response", purpose=task, usage_complete=self.usage_complete,
+                   prompt_tokens=self.prompt_tokens, completion_tokens=self.completion_tokens,
+                   estimated_tokens=self.estimated_tokens)
+        self.check_budget()  # Never apply a response obtained after exhausting the budget.
+        return schema.model_validate(parse_json_object(response.text))
+
+    @staticmethod
+    def citations(context: LocatedContext) -> list[str]:
+        return sorted({
+            f"{s.file_path}:L{s.line_number}" for s in context.sources
+            if s.file_path and s.line_number
+        })
+
+    def reproduce(self, state: RepairState):
+        if self.agent.backend is None:
+            raise MissingDependency("T03 RepairBackend is not configured; no write/test tools were executed")
+        if Path(self.agent.backend.workspace_root).resolve() != self.workspace:
+            raise StopRun("workspace_mismatch", "Backend workspace must match the host-selected issue workspace")
+        if not self.workspace.is_dir():
+            raise StopRun("invalid_workspace")
+        initial_diff = self.tool("git_diff", self.agent.backend.get_diff, timeout=self.remaining())
+        if initial_diff.strip():
+            raise StopRun("dirty_workspace", "Start from a clean isolated workspace, not existing user changes")
+        suite = self.test([])
+        baseline = self.request.baseline or suite.outcomes
+        target = self.test(self.request.selector) if self.request.selector else suite
+        state.update(baseline=baseline, reproduction=target, selector=self.request.selector)
+        if target.failed_ids:
+            return state
+        state["context"] = self.agent.context.locate(self.request, self.trace)
+        plan = self.model(
+            "Add a NEW tests/test_*.py reproduction file as a unified diff. "
+            "Return its pytest selector. Never edit source or existing tests.", ReproductionPlan, state,
+        )
+        summary = inspect_diff(plan.diff, self.workspace, reproduction=True)
+        self.check_size(summary, plan.size_justification)
+        if neutralize_skill_delimiters(plan.diff) != plan.diff:
+            raise StopRun("unsafe_reproduction", "Reproduction patch contains secret or boundary content")
+        if any(selector.split("::", 1)[0] not in summary.files for selector in plan.selector):
+            raise StopRun("invalid_reproduction", "Reproduction selectors must name the newly added tests")
+        result = PatchResult.model_validate(self.tool(
+            "apply_patch", self.agent.backend.apply_patch,
+            PatchCommand(diff=plan.diff, timeout=self.remaining()),
+        ))
+        if not result.applied:
+            raise StopRun("reproduction_patch_failed", result.error)
+        target = self.test(plan.selector)
+        if not target.failed_ids:
+            raise StopRun("not_reproduced", "New reproduction tests did not expose the reported failure")
+        state.update(
+            reproduction=target, reproduction_tests=summary.files, selector=plan.selector,
+            size_justifications=[plan.size_justification] if plan.size_justification else [],
+        )
+        return state
+
+    def locate(self, state: RepairState):
+        context = self.agent.context.locate(self.request, self.trace)
+        self.check_budget()
+        return {"context": context}
+
+    def hypothesize(self, state: RepairState):
+        number = len(state["iterations"]) + 1
+        if number > self.config.max_iterations:
+            raise StopRun("iteration_limit")
+        iteration = Iteration(number=number, observation=(
+            "Reproduced failing tests: " + ", ".join(sorted(state["reproduction"].failed_ids))
+        ))
+        state["iterations"] = [*state["iterations"], iteration]
+        try:
+            hypothesis = self.model(
+                "Explain one root-cause hypothesis. Cite exact entries from available_citations.",
+                Hypothesis, state,
+            )
+            for file in hypothesis.files:
+                if file not in state["context"].files or not safe_path(self.workspace, file).is_file():
+                    raise ValueError("Hypothesis refers to a file not present in repository evidence")
+            citations = set(self.citations(state["context"]))
+            if not set(hypothesis.evidence) <= citations:
+                raise ValueError("Hypothesis evidence must use observed file:line citations")
+            iteration.hypothesis = hypothesis
+            iteration.reasoning = hypothesis.root_cause
+            self.event("bugfix_hypothesis", iteration=number,
+                       root_cause=hypothesis.root_cause, evidence=hypothesis.evidence)
+            return {**state, "hypothesis": hypothesis, "proposal": None}
+        except (ValueError, TypeError) as exc:
+            iteration.error = str(exc)
+            return {**state, "hypothesis": None, "proposal": None}
+
+    @staticmethod
+    def check_size(summary, justification: str):
+        if (len(summary.files) > 3 or summary.lines > 100) and not justification.strip():
+            raise ValueError("Diff >3 files or >100 lines requires size_justification")
+
+    def patch(self, state: RepairState):
+        if state.get("hypothesis") is None:
+            return {}
+        iteration = state["iterations"][-1]
+        try:
+            proposal = self.model("Propose the minimal repair as a unified diff.", PatchProposal, state)
+            summary = inspect_diff(proposal.diff, self.workspace)
+            self.check_size(summary, proposal.size_justification)
+            # Never write a secret produced by the model; do not silently change its patch.
+            if neutralize_skill_delimiters(proposal.diff) != proposal.diff:
+                raise ValueError("Patch contains secret or prompt-boundary content; revise it")
+            iteration.action = "apply_patch: " + ", ".join(summary.files)
+            result = PatchResult.model_validate(self.tool(
+                "apply_patch", self.agent.backend.apply_patch,
+                PatchCommand(diff=proposal.diff, timeout=self.remaining()),
+            ))
+            if not result.applied:
+                raise ValueError(result.error or "Patch was not applied")
+            return {
+                "proposal": proposal, "patch_errors": 0, "target": None, "suite": None,
+                "size_justifications": [
+                    *state["size_justifications"],
+                    *([proposal.size_justification] if proposal.size_justification else []),
+                ],
+            }
+        except (ValueError, TypeError) as exc:
+            iteration.error = str(exc)
+            count = state["patch_errors"] + 1
+            if count > self.config.max_patch_retries:
+                raise StopRun("patch_retry_limit", str(exc)) from exc
+            return {"proposal": None, "patch_errors": count}
+
+    def test_patch(self, state: RepairState):
+        if state.get("proposal") is None:
+            return {}
+        iteration = state["iterations"][-1]
+        target = self.test(state["selector"])
+        iteration.target_test = target
+        suite = self.test([])
+        regressions = regression_ids(state["baseline"], suite)
+        iteration.test_result = suite
+        iteration.regressions = regressions
+        self.event("bugfix_test", iteration=iteration.number, target_passed=target.passed,
+                   regressions=regressions, failures=suite.failures)
+        return {"target": target, "suite": suite, "regressions": regressions}
+
+    def decide(self, state: RepairState):
+        current = state["iterations"][-1]
+        target, suite = state.get("target"), state.get("suite")
+        if (
+            state.get("proposal") is not None and target is not None and target.passed
+            and suite is not None and suite.status == "completed" and not state["regressions"]
+            and all(suite.outcomes.get(t) == "passed" for t in state["reproduction"].failed_ids)
+        ):
+            return {"status": "success", "stop_reason": "verified"}
+        rejected = list(state["rejected"])
+        if current.hypothesis is not None:
+            rejected.append(
+                f"Round {current.number}: {current.hypothesis.root_cause}; "
+                f"not verified: {current.error or 'target/full-suite checks failed'}"
+            )
+        self.event("bugfix_decision", iteration=current.number, success=False,
+                   error=current.error, regressions=current.regressions)
+        if len(state["iterations"]) >= self.config.max_iterations:
+            return {"status": "failed", "stop_reason": "iteration_limit", "rejected": rejected}
+        return {"rejected": rejected}
+
+    def execute(self) -> BugFixReport:
+        graph = StateGraph(RepairState)
+        for name, fn in (
+            ("reproduce", self.reproduce), ("locate", self.locate),
+            ("hypothesize", self.hypothesize), ("patch", self.patch),
+            ("test", self.test_patch), ("decide", self.decide),
+        ):
+            graph.add_node(name, self.node(fn))
+        graph.add_edge(START, "reproduce")
+        for source, destination in (
+            ("reproduce", "locate"), ("locate", "hypothesize"), ("hypothesize", "patch"),
+            ("patch", "test"), ("test", "decide"), ("decide", "locate"),
+        ):
+            graph.add_conditional_edges(
+                source, lambda state, dest=destination: END if state.get("status") else dest,
+                {END: END, destination: destination},
+            )
+        initial = RepairState(
+            status="", stop_reason="", detail="", iterations=[], rejected=[], patch_errors=0,
+            size_justifications=[], regressions=[], approvals=[], reproduction_tests=[],
+        )
+        self.event("bugfix_start", max_iterations=self.config.max_iterations)
+        final = graph.compile().invoke(initial, {"recursion_limit": 6 * self.config.max_iterations + 10})
+        return self.report(final)
+
+    def report(self, state: RepairState) -> BugFixReport:
+        diff, summary, available = "", None, False
+        # Read-only final evidence may be collected after a budget stop. Never run another
+        # model, test or patch while finalizing; the adapter must bound get_diff itself.
+        if self.agent.backend is not None and state.get("stop_reason") not in {
+            "workspace_mismatch", "dirty_workspace", "invalid_workspace",
+        }:
+            try:
+                diff_started = time.monotonic()
+                self.event("tool_call", tool="git_diff", phase="finalize")
+                diff = self.agent.backend.get_diff(timeout=5)
+                if not isinstance(diff, str):
+                    raise ValueError("get_diff must return text")
+                summary = inspect_diff(diff, self.workspace, validate_edits=False) if diff else None
+                available = True
+            except Exception:
+                diff, summary, available = "", None, False
+                if state["status"] == "success":
+                    state.update(status="failed", stop_reason="diff_unavailable")
+            finally:
+                self.event("tool_result", tool="git_diff", phase="finalize", success=available,
+                           duration_ms=int((time.monotonic() - diff_started) * 1000))
+        if state["status"] == "success" and not diff.strip():
+            state.update(status="failed", stop_reason="empty_diff")
+        if state["status"] == "success" and not set(state["reproduction_tests"]) <= set(summary.files):
+            state.update(status="failed", stop_reason="incomplete_diff")
+        justification = "\n".join(filter(None, state["size_justifications"]))
+        if summary and (len(summary.files) > 3 or summary.lines > 100) and not justification:
+            state.update(status="failed", stop_reason="unjustified_large_diff")
+            justification = (
+                "Combined changes exceeded the size limit without a model justification; "
+                "the run is failed and requires human review before use."
+            )
+        cost = None
+        if (
+            self.usage_complete and self.config.input_usd_per_million is not None
+            and self.config.output_usd_per_million is not None
+        ):
+            cost = (
+                self.prompt_tokens * self.config.input_usd_per_million
+                + self.completion_tokens * self.config.output_usd_per_million
+            ) / 1_000_000
+        duration_ms = int((time.monotonic() - self.started) * 1000)
+        self.tool_calls = sum(
+            step.get("step") == "tool_call" for step in self.trace.steps[self.trace_offset:]
+        )
+        next_steps = [] if state["status"] == "success" else [
+            state.get("detail") or state["stop_reason"],
+            ("Provide the verified T03 adapter and rerun in a fresh workspace."
+             if state["stop_reason"] == "missing_t03"
+             else "Inspect the recorded attempts and test failures; review/discard workspace changes."),
+        ]
+        self.event("bugfix_finish", status=state["status"], stop_reason=state["stop_reason"],
+                   iterations=len(state["iterations"]), duration_ms=duration_ms,
+                   prompt_tokens=self.prompt_tokens, completion_tokens=self.completion_tokens,
+                   estimated_tokens=self.estimated_tokens, cost_usd=cost)
+        report = BugFixReport(
+            status=state["status"], run_id=self.trace.run_id, stop_reason=state["stop_reason"],
+            root_cause=(state["hypothesis"].root_cause if state.get("hypothesis") else ""),
+            diff=diff, diff_available=available,
+            files_changed=summary.files if summary else [], lines_changed=summary.lines if summary else 0,
+            iterations=state["iterations"], rejected_hypotheses=state["rejected"],
+            next_steps=next_steps, size_justification=justification,
+            baseline=state.get("baseline", {}), reproduction=state.get("reproduction"),
+            reproduction_tests=state["reproduction_tests"],
+            target_test=state.get("target"), full_suite=state.get("suite"),
+            regressions=state["regressions"], prompt_tokens=self.prompt_tokens,
+            completion_tokens=self.completion_tokens, estimated_tokens=self.estimated_tokens,
+            usage_complete=self.usage_complete, cost_usd=cost, duration_ms=duration_ms,
+            tool_calls=self.tool_calls, llm_calls=self.llm_calls,
+            approval_requests=state["approvals"], trace=self.trace.steps,
+        )
+        return BugFixReport.model_validate(sanitize_data(report))

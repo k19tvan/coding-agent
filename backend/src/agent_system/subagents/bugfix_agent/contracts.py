@@ -1,0 +1,164 @@
+"""T07-owned contracts. These are NOT a declaration of T03's final tool schemas."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from agent_system.core.contracts import ContextSource, IssueRequest
+
+TestStatus = Literal["passed", "failed", "error", "skipped", "xfailed"]
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+
+
+class BugFixConfig(Contract):
+    max_iterations: int = Field(default=5, ge=1, le=5)
+    max_patch_retries: int = Field(default=2, ge=0, le=4)
+    max_tokens: int = Field(default=30_000, ge=1)
+    time_limit_seconds: float = Field(default=600, gt=0, allow_inf_nan=False)
+    test_timeout_seconds: float = Field(default=120, gt=0, allow_inf_nan=False)
+    max_context_chars: int = Field(default=20_000, ge=1000, le=100_000)
+    # No invented provider prices: absent rates produce cost_usd=None.
+    input_usd_per_million: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    output_usd_per_million: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+
+
+class BugFixRequest(Contract):
+    issue: IssueRequest
+    selector: list[str] = Field(default_factory=list)
+    # Trusted host-supplied baseline (never sent to the model).
+    baseline: dict[str, TestStatus] = Field(default_factory=dict)
+
+
+class TestCommand(Contract):
+    __test__ = False
+    selector: list[str] = Field(default_factory=list)
+    timeout: float = Field(gt=0, allow_inf_nan=False)
+
+
+class TestRun(Contract):
+    __test__ = False
+    status: Literal["completed", "timeout", "error"]
+    outcomes: dict[str, TestStatus] = Field(default_factory=dict)
+    failures: list[str] = Field(default_factory=list)
+    duration: float = Field(default=0, ge=0, allow_inf_nan=False)
+    error: str = ""
+
+    @property
+    def passed(self) -> bool:
+        # Zero collected tests, incomplete runs and skips cannot prove success.
+        return (
+            self.status == "completed"
+            and bool(self.outcomes)
+            and any(value == "passed" for value in self.outcomes.values())
+            and all(value in {"passed", "xfailed"} for value in self.outcomes.values())
+        )
+
+    @property
+    def failed_ids(self) -> set[str]:
+        return {key for key, value in self.outcomes.items() if value in {"failed", "error"}}
+
+
+class PatchCommand(Contract):
+    diff: str = Field(min_length=1, max_length=200_000)
+    timeout: float = Field(gt=0, allow_inf_nan=False)
+
+
+class PatchResult(Contract):
+    applied: bool
+    error: str = ""
+
+
+class Hypothesis(Contract):
+    root_cause: str = Field(min_length=1, max_length=3000)
+    files: list[str] = Field(min_length=1, max_length=20)
+    evidence: list[str] = Field(min_length=1, max_length=20)
+
+
+class PatchProposal(Contract):
+    diff: str = Field(min_length=1, max_length=200_000)
+    size_justification: str = Field(default="", max_length=3000)
+
+
+class ReproductionPlan(PatchProposal):
+    selector: list[str] = Field(min_length=1, max_length=10)
+
+
+class LocatedContext(Contract):
+    summary: str = ""
+    sources: list[ContextSource] = Field(default_factory=list)
+    files: list[str] = Field(default_factory=list)
+    skill_prompt: str = ""
+
+
+class Iteration(Contract):
+    number: int = Field(ge=1, le=5)
+    observation: str = ""
+    # A concise evidence-based rationale, not hidden model reasoning.
+    reasoning: str = ""
+    action: str = ""
+    hypothesis: Hypothesis | None = None
+    target_test: TestRun | None = None
+    test_result: TestRun | None = None
+    regressions: list[str] = Field(default_factory=list)
+    error: str = ""
+
+
+class BugFixReport(Contract):
+    status: Literal["success", "failed", "blocked", "needs_user"]
+    run_id: str
+    stop_reason: str
+    root_cause: str = ""
+    diff: str = ""
+    diff_available: bool = False
+    files_changed: list[str] = Field(default_factory=list)
+    lines_changed: int = Field(default=0, ge=0)
+    iterations: list[Iteration] = Field(default_factory=list, max_length=5)
+    rejected_hypotheses: list[str] = Field(default_factory=list)
+    next_steps: list[str] = Field(default_factory=list)
+    size_justification: str = ""
+    baseline: dict[str, TestStatus] = Field(default_factory=dict)
+    reproduction: TestRun | None = None
+    reproduction_tests: list[str] = Field(default_factory=list)
+    target_test: TestRun | None = None
+    full_suite: TestRun | None = None
+    regressions: list[str] = Field(default_factory=list)
+    prompt_tokens: int = Field(default=0, ge=0)
+    completion_tokens: int = Field(default=0, ge=0)
+    estimated_tokens: int = Field(default=0, ge=0)
+    usage_complete: bool = True
+    cost_usd: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    duration_ms: int = Field(default=0, ge=0)
+    tool_calls: int = Field(default=0, ge=0)
+    llm_calls: int = Field(default=0, ge=0)
+    approval_requests: list[dict] = Field(default_factory=list)
+    trace: list[dict] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def evidence_required(self):
+        if (len(self.files_changed) > 3 or self.lines_changed > 100) and not self.size_justification.strip():
+            raise ValueError("Large diffs require size_justification")
+        if self.status == "success":
+            if (
+                not self.diff_available or not self.diff.strip()
+                or self.target_test is None or not self.target_test.passed
+                or self.full_suite is None or self.full_suite.status != "completed"
+                or not self.full_suite.outcomes or self.regressions
+                or regression_ids(self.baseline, self.full_suite)
+                or self.reproduction is None or not self.reproduction.failed_ids
+                or any(self.full_suite.outcomes.get(t) != "passed" for t in self.reproduction.failed_ids)
+            ):
+                raise ValueError("Success requires an actual diff and verified tests without regressions")
+        return self
+
+
+def regression_ids(baseline: dict[str, TestStatus], current: TestRun) -> list[str]:
+    """Previously passing tests becoming missing/skipped/failing are regressions too."""
+    return sorted(
+        key for key, value in baseline.items()
+        if value == "passed" and current.outcomes.get(key) != "passed"
+    )
