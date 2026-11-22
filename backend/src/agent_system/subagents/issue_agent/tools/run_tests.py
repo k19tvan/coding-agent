@@ -48,9 +48,15 @@ def _unshare_works() -> bool:
         return False
 
 
-def sandbox_env(guard_dir: Path) -> dict[str, str]:
+def write_network_guard(directory: Path) -> None:
+    (directory / "sitecustomize.py").write_text(_NETWORK_GUARD)
+
+
+def sandbox_env(guard_dir: Path | None = None) -> dict[str, str]:
+    """Environment without secrets; with `guard_dir`, Python processes also get the socket guard."""
     env = {k: v for k, v in os.environ.items() if not any(m in k.upper() for m in _SECRET_MARKERS)}
-    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(guard_dir), env.get("PYTHONPATH", "")]))
+    if guard_dir is not None:
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(guard_dir), env.get("PYTHONPATH", "")]))
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONBREAKPOINT"] = "0"
     return env
@@ -63,9 +69,11 @@ def _kill_group(proc: subprocess.Popen) -> None:
         proc.kill()
 
 
-def run_sandboxed(argv: list[str], cwd: Path, timeout: int, env: dict[str, str]) -> tuple[int | None, str, str, bool]:
+def run_sandboxed(
+    argv: list[str], cwd: Path, timeout: int, env: dict[str, str], *, offline: bool = True
+) -> tuple[int | None, str, str, bool]:
     """Run argv without a shell; kill the whole process group on timeout."""
-    if _unshare_works():
+    if offline and _unshare_works():
         argv = ["unshare", "-rn", *argv]
     proc = subprocess.Popen(
         argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -114,7 +122,7 @@ def run_tests(tool_input: RunTestsInput) -> RunTestsOutput:
 
     with tempfile.TemporaryDirectory(prefix="run-tests-") as tmp:
         tmp_path = Path(tmp)
-        (tmp_path / "sitecustomize.py").write_text(_NETWORK_GUARD)
+        write_network_guard(tmp_path)
         junit = tmp_path / "junit.xml"
         argv = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", f"--junitxml={junit}", "-q"]
         if selector:
