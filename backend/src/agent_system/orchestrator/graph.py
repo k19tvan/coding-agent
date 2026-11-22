@@ -88,7 +88,9 @@ def _prepare_context(state: OrchestratorState, runtime: Runtime[OrchestratorCont
     if len(history) < consumed:
         consumed, previous_summary = 0, {}
     remaining = history[consumed:]
-    summary = compact_history(context.llm, remaining, previous_summary, state["user_text"], context.compaction)
+    summary = compact_history(
+        context.llm, remaining, previous_summary, state["user_text"], context.compaction, trace
+    )
     if summary is not None:
         trace.add("context_compacted", message_count=len(remaining))
         consumed, remaining = len(history), []

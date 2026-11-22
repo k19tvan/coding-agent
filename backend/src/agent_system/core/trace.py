@@ -21,6 +21,7 @@ from agent_system.core.security.audit_logger import redact_payload
 
 logger = logging.getLogger(__name__)
 
+_EPOCH = "1970-01-01T00:00:00+00:00"
 RUN_SUMMARY = "run_summary"
 LLM_CALL = "llm_call"
 
@@ -99,7 +100,12 @@ class TraceRecorder:
     def finish_run(self, status: str) -> dict[str, Any]:
         """Append (or replace, on resume) the `run_summary` step."""
         self.steps[:] = [s for s in self.steps if s["step"] != RUN_SUMMARY]
-        return self.add(RUN_SUMMARY, **self.summary(status))
+        summary = self.summary(status)
+        entry = self.add(RUN_SUMMARY, **summary)
+        # Reuse the last event's timestamp (epoch when there is none) so that recovering a finished or
+        # paused run from its checkpoint yields a summary identical to the original one.
+        entry["ts"] = self.steps[-2]["ts"] if len(self.steps) > 1 else _EPOCH
+        return entry
 
     def write(self, directory: str | Path | None = None) -> Path | None:
         """Write the run to `<dir>/<date>/<run_id>.jsonl`, replacing any earlier snapshot."""
