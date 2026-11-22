@@ -1,0 +1,17 @@
+diff --git a/sqlparse/engine/statement_splitter.py b/sqlparse/engine/statement_splitter.py
+index 9c1b9e6..d43f712 100644
+--- a/sqlparse/engine/statement_splitter.py
++++ b/sqlparse/engine/statement_splitter.py
+@@ -130,11 +130,9 @@ class StatementSplitter:
+         # it's a transaction statement, not a block.
+         if self._seen_begin and \
+                 (ttype is T.Keyword or ttype is T.Name) and \
+-                unified in ('TRANSACTION', 'WORK', 'TRAN',
+-                            'DISTRIBUTED', 'DEFERRED',
+-                            'IMMEDIATE', 'EXCLUSIVE'):
++                unified in ('TRANSACTION',):
+             self._seen_begin = False
+             if self._block_stack and self._block_stack[-1] == 'BEGIN':
+                 self._block_stack.pop()
+                 return -1
+             return 0

@@ -41,6 +41,10 @@ audit_log.jsonl
 # Local agent checkpoints and repository memory
 .agent_memory/
 
+# Cached external target repositories for evaluation (fetched on demand)
+.target_cache/
+backend/.target_cache/
+
 # Generated evaluation reports (curated evidence belongs in docs/)
 /backend/evals/reports/
 

@@ -1,0 +1,15 @@
+id: bug-004
+type: bug
+title: "Case.get_cases() raises IndexError on simple CASE expressions with an operand before WHEN"
+summary: "Case.get_cases fails to initialize the initial condition tuple when tokens appear between CASE and the first WHEN clause."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/sql.py
+difficulty: medium
+tags:
+  - one_file
+  - needs_repro_test
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

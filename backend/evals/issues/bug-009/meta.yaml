@@ -1,0 +1,16 @@
+id: bug-009
+type: bug
+title: "sqlparse.format(reindent_aligned=True) hangs infinitely on queries with UNION or EXCEPT"
+summary: "AlignedIndentFilter._split_kwds fails to advance token index tidx after inserting newline before UNION/EXCEPT keywords, causing an infinite loop."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/filters/aligned_indent.py
+difficulty: hard
+tags:
+  - one_file
+  - hanging_test
+  - needs_repro_test
+timeout_seconds: 30
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

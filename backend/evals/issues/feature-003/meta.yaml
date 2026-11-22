@@ -1,0 +1,16 @@
+id: feature-003
+type: feature
+title: "Add Statement.get_tables(), sqlparse.extract_tables(), and CLI --list-tables"
+summary: "Extract referenced table names across FROM, JOIN, INSERT INTO, and UPDATE clauses while resolving subqueries and excluding CTE aliases."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/__init__.py
+  - sqlparse/cli.py
+  - sqlparse/sql.py
+difficulty: hard
+tags:
+  - multi_step_feature
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

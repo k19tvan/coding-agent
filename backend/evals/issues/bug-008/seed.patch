@@ -1,0 +1,26 @@
+diff --git a/sqlparse/engine/grouping.py b/sqlparse/engine/grouping.py
+index 24fb8a1..9a18e44 100644
+--- a/sqlparse/engine/grouping.py
++++ b/sqlparse/engine/grouping.py
+@@ -203,7 +203,7 @@ def group_as(tlist):
+         return token.normalized == 'NULL' or not token.is_keyword
+ 
+     def valid_next(token):
+-        ttypes = T.DML, T.DDL, T.CTE
++        ttypes = T.DML, T.DDL
+         return not imt(token, t=ttypes) and token is not None
+ 
+     def post(tlist, pidx, tidx, nidx):
+diff --git a/sqlparse/sql.py b/sqlparse/sql.py
+index 66acbc4..7a20d11 100644
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -437,7 +437,7 @@ class Statement(TokenList):
+             tidx = self.token_index(token)
+             while tidx is not None:
+                 tidx, token = self.token_next(tidx, skip_ws=True)
+-                if isinstance(token, (Identifier, IdentifierList)):
++                if isinstance(token, Identifier):
+                     tidx, token = self.token_next(tidx, skip_ws=True)
+ 
+                     if token is not None \

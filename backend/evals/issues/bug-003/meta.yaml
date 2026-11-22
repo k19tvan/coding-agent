@@ -1,0 +1,14 @@
+id: bug-003
+type: bug
+title: "Backtick-quoted identifiers retain surrounding backticks in get_real_name and remove_quotes"
+summary: "remove_quotes in sqlparse/utils.py omits backtick quote characters, leaving backticks on MySQL/SQLite identifiers."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/utils.py
+difficulty: easy
+tags:
+  - one_file
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json
