@@ -167,6 +167,36 @@ class ToolRegistry:
         return f"ToolRegistry(tools={list(self._tools.keys())})"
 
 
+def _register_write_exec_tools(registry: ToolRegistry) -> None:
+    """Write/exec tools; every call goes through SecurityPolicy + HITLGate like any other tool."""
+    from agent_system.core import contracts as c
+    from agent_system.subagents.issue_agent.tools import git_tools
+    from agent_system.subagents.issue_agent.tools.apply_patch import apply_patch
+    from agent_system.subagents.issue_agent.tools.run_command import run_command
+    from agent_system.subagents.issue_agent.tools.run_tests import run_tests
+
+    specs = [
+        ("apply_patch", apply_patch, c.ApplyPatchInput, c.ApplyPatchOutput,
+         "Apply a unified diff atomically inside the workspace. Blocks patches that delete or weaken "
+         "existing test assertions."),
+        ("run_tests", run_tests, c.RunTestsInput, c.RunTestsOutput,
+         "Run pytest in the workspace (offline, time-limited) and return structured results."),
+        ("run_command", run_command, c.RunCommandInput, c.RunCommandOutput,
+         "Run one command without a shell. pytest, ruff, mypy and read-only git run automatically; "
+         "anything else needs approval."),
+        ("git_status", git_tools.git_status, c.GitReadInput, c.GitOutput, "Show git status."),
+        ("git_diff", git_tools.git_diff, c.GitReadInput, c.GitOutput, "Show the git diff."),
+        ("git_log", git_tools.git_log, c.GitReadInput, c.GitOutput, "Show recent commits."),
+        ("git_commit", git_tools.git_commit, c.GitCommitInput, c.GitOutput,
+         "Commit changes in the workspace (requires approval)."),
+        ("git_push", git_tools.git_push, c.GitPushInput, c.GitOutput,
+         "Push a branch (requires approval; main/master are prohibited)."),
+    ]
+    for name, fn, input_schema, output_schema, description in specs:
+        registry.register(name=name, fn=fn, description=description,
+                          input_schema=input_schema, output_schema=output_schema)
+
+
 def _build_default_registry() -> ToolRegistry:
     """Build a ToolRegistry with the three default tools registered."""
     from agent_system.subagents.issue_agent.tools.list_files import list_files
@@ -218,6 +248,8 @@ def _build_default_registry() -> ToolRegistry:
         input_schema=SearchCodeInput,
         output_schema=SearchCodeOutput,
     )
+
+    _register_write_exec_tools(registry)
 
     logger.info("Default ToolRegistry initialised with %d tool(s).", len(registry.list_tools()))
     return registry

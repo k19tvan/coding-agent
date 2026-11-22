@@ -233,7 +233,7 @@ class RunTestsOutput(ToolOutput):
     """Output of the run_tests tool."""
 
     status: Literal["passed", "failed", "timeout", "error"] = Field(
-        ..., description="passed | failed | timeout | error (could not run pytest)"
+        default="error", description="passed | failed | timeout | error (could not run pytest)"
     )
     passed: int = Field(default=0)
     failed: int = Field(default=0)
