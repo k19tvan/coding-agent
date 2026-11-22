@@ -242,6 +242,8 @@ class SecurityPolicy:
             if any(k in {"operation", "op", "action"} and v in {"delete", "remove", "rename", "move"}
                    for k, v in fields if isinstance(v, str)):
                 return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Structured edit deletes or renames a file.")
+            if any(k == "issue_says_test_is_wrong" and v is True for k, v in fields):
+                return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Editing existing test assertions requires approval.")
             diffs = [v for k, v in fields if k in {"diff", "patch"} and isinstance(v, str)]
             if any(re.search(r"(?m)^(deleted file mode |rename (from|to) |\+\+\+ /dev/null|\*\*\* (Delete File|Move to):)", d) for d in diffs):
                 return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Patch deletes or renames a file.")
