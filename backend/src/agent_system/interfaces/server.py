@@ -22,6 +22,7 @@ Endpoints:
     DELETE /api/sessions/<id>                  Delete a session -> {ok}
     POST   /api/sessions/<id>/messages         {content, repo_path?} -> {user_message, assistant_message, session}
     POST   /api/sessions/<id>/resume           {decision, payload?, approval_id?} -> resume paused HITL run
+    GET    /api/runs/<run_id>/trace            Saved trace steps of a run -> {run_id, trace}
     GET    /api/approvals                      List HITL approval requests -> {approvals}
     POST   /api/approvals/<id>/respond         {decision, payload?, session_id?, run_id?} -> resolve approval
     POST   /api/rag/query                      {query, repo_path?, session_id?, top_k?} -> grounded answer + citations
@@ -54,6 +55,7 @@ if str(BACKEND_ROOT) not in sys.path:
 from pydantic import ValidationError
 
 from agent_system.core.contracts import IssueRequest, IssueResult
+from agent_system.core.trace import read_trace_file
 from agent_system.interfaces.adapter import (
     BackendExecutionError,
     BackendMissingError,
@@ -100,6 +102,7 @@ MAX_MESSAGE_CHARS = 8_000
 MAX_TITLE_CHARS = 40
 SESSION_PREFIX = "/api/sessions/"
 APPROVAL_PREFIX = "/api/approvals/"
+RUN_PREFIX = "/api/runs/"
 
 # Optional hooks for unit tests and test doubles
 _TEST_PROCESSOR: Callable[[IssueRequest], IssueResult] | None = None
@@ -709,6 +712,14 @@ def handle_list_approvals(
     return {"approvals": approvals}
 
 
+def handle_get_run_trace(run_id: str) -> dict[str, Any]:
+    """Endpoint GET /api/runs/<run_id>/trace: the saved trace steps of a run."""
+    steps = read_trace_file(run_id)
+    if steps is None:
+        raise NotFoundError(f"Trace not found: {run_id}")
+    return {"run_id": run_id, "trace": steps}
+
+
 def handle_respond_approval(
     approval_id: str,
     body: dict[str, Any],
@@ -1052,6 +1063,9 @@ class Handler(BaseHTTPRequestHandler):
             repo_param = query.get("repo_path", [None])[0]
             file_param = query.get("path", [None])[0]
             self._run(lambda: handle_repo_file(repo_param, file_param))
+        elif path.startswith(RUN_PREFIX) and path.endswith("/trace"):
+            run_id = urllib.parse.unquote(path[len(RUN_PREFIX):-len("/trace")])
+            self._run(lambda: handle_get_run_trace(run_id))
         elif path.startswith(SESSION_PREFIX):
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):])
             self._run(lambda: handle_get_session(session_id, self.store))

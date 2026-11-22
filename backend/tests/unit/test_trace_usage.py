@@ -65,3 +65,17 @@ def test_run_id_cannot_escape_trace_dir(tmp_path: Path) -> None:
     trace.finish_run("completed")
     path = trace.write(tmp_path)
     assert tmp_path in path.parents
+
+
+def test_read_trace_file_roundtrip_and_unsafe_ids(tmp_path, monkeypatch):
+    from agent_system.core.trace import read_trace_file
+
+    monkeypatch.setenv("TRACE_DIR", str(tmp_path))
+    trace = TraceRecorder(run_id="abc123")
+    trace.add("finish", status="success")
+    trace.finish_run("success")
+    trace.write()
+    steps = read_trace_file("abc123")
+    assert steps and steps[-1]["step"] == "run_summary"
+    assert read_trace_file("missing") is None
+    assert read_trace_file("../abc123") is None

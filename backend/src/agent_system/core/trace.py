@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,6 +45,15 @@ def estimate_cost_usd(
 def trace_dir() -> Path:
     """Trace root: TRACE_DIR if set, otherwise `<repo root>/traces`."""
     return Path(os.getenv("TRACE_DIR") or config.PROJECT_ROOT.parent / "traces")
+
+
+def read_trace_file(run_id: str) -> list[dict[str, Any]] | None:
+    """Load the saved JSONL trace of a run, or None when unknown or the id is unsafe."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id or ""):
+        return None
+    for path in sorted(trace_dir().glob(f"*/{run_id}.jsonl"), reverse=True):
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return None
 
 
 class TraceRecorder:
