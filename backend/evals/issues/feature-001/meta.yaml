@@ -1,0 +1,16 @@
+id: feature-001
+type: feature
+title: "Support strip_trailing_semicolon option in sqlparse.format and --strip-semicolon in CLI"
+summary: "Add strip_trailing_semicolon boolean formatting option, CLI --strip-semicolon flag, and trailing-comment-aware semicolon stripping."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/cli.py
+  - sqlparse/filters/others.py
+  - sqlparse/formatter.py
+difficulty: medium
+tags:
+  - multi_step_feature
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

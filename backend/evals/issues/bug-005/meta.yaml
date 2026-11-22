@@ -1,0 +1,14 @@
+id: bug-005
+type: bug
+title: "sqlparse.split fails to split statements after BEGIN DEFERRED / IMMEDIATE / EXCLUSIVE / WORK / TRAN"
+summary: "StatementSplitter only recognizes BEGIN TRANSACTION and treats other SQL transaction starters as procedural BEGIN...END blocks."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/engine/statement_splitter.py
+difficulty: medium
+tags:
+  - one_file
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

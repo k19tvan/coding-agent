@@ -1,0 +1,17 @@
+id: feature-002
+type: feature
+title: "Add FunctionCaseFilter, function_case option in sqlparse.format, and -f/--functions CLI flag"
+summary: "Support independent case conversion (upper, lower, capitalize) for SQL function names across filters, formatter, and CLI."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/cli.py
+  - sqlparse/filters/__init__.py
+  - sqlparse/filters/others.py
+  - sqlparse/formatter.py
+difficulty: medium
+tags:
+  - multi_step_feature
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

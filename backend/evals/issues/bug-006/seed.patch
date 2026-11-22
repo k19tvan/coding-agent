@@ -1,0 +1,26 @@
+diff --git a/sqlparse/filters/others.py b/sqlparse/filters/others.py
+index 6f1c5d2..1c2e78a 100644
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -140,7 +140,7 @@ class SpacesAroundOperatorsFilter:
+     @staticmethod
+     def _process(tlist):
+ 
+-        ttypes = (T.Operator, T.Comparison)
++        ttypes = (T.Operator,)
+         tidx, token = tlist.token_next_by(t=ttypes)
+         while token:
+             nidx, next_ = tlist.token_next(tidx, skip_ws=False)
+diff --git a/sqlparse/formatter.py b/sqlparse/formatter.py
+index 7a11a89..43c8f2b 100644
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -154,7 +154,7 @@ def build_filter_stack(stack, options):
+         stack.preprocess.append(filters.TruncateStringFilter(
+             width=options['truncate_strings'], char=options['truncate_char']))
+ 
+-    if options.get('use_space_around_operators', False):
++    if options.get('space_around_operators', False):
+         stack.enable_grouping()
+         stack.stmtprocess.append(filters.SpacesAroundOperatorsFilter())
+ 

@@ -1,0 +1,97 @@
+diff --git a/sqlparse/cli.py b/sqlparse/cli.py
+index 8d2f45c..a9d164e 100644
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -78,6 +78,14 @@ def create_parser():
+         help='change case of identifiers, CHOICE is one of {}'.format(
+             ', '.join(f'"{x}"' for x in _CASE_CHOICES)))
+ 
++    group.add_argument(
++        '-f', '--functions',
++        metavar='CHOICE',
++        dest='function_case',
++        choices=_CASE_CHOICES,
++        help='change case of functions, CHOICE is one of {}'.format(
++            ', '.join(f'"{x}"' for x in _CASE_CHOICES)))
++
+     group.add_argument(
+         '-l', '--language',
+         metavar='LANG',
+diff --git a/sqlparse/filters/__init__.py b/sqlparse/filters/__init__.py
+index 4dc31a2..74bc012 100644
+--- a/sqlparse/filters/__init__.py
++++ b/sqlparse/filters/__init__.py
+@@ -7,6 +7,7 @@
+ 
+ from sqlparse.filters.aligned_indent import AlignedIndentFilter
+ from sqlparse.filters.others import (
++    FunctionCaseFilter,
+     SerializerUnicode,
+     SpacesAroundOperatorsFilter,
+     StripCommentsFilter,
+@@ -24,6 +25,7 @@ from sqlparse.filters.tokens import (
+ 
+ __all__ = [
+     'AlignedIndentFilter',
++    'FunctionCaseFilter',
+     'IdentifierCaseFilter',
+     'KeywordCaseFilter',
+     'OutputPHPFilter',
+diff --git a/sqlparse/filters/others.py b/sqlparse/filters/others.py
+index 6f1c5d2..6ca02e1 100644
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -170,6 +170,25 @@ class StripTrailingSemicolonFilter:
+         return stmt
+ 
+ 
++class FunctionCaseFilter:
++    def __init__(self, case=None):
++        case = case or 'upper'
++        self.convert = getattr(str, case)
++
++    def process(self, stmt):
++        for sgroup in stmt.get_sublists():
++            self.process(sgroup)
++        if isinstance(stmt, sql.Function) and stmt.tokens:
++            fn_head = stmt.tokens[0]
++            for tok in fn_head.flatten():
++                if (
++                    tok.ttype in (T.Name, T.String.Symbol)
++                    and tok.value.strip()[:1] != '"'
++                ):
++                    tok.value = self.convert(tok.value)
++        return stmt
++
++
+ # ---------------------------
+ # postprocess
+ 
+diff --git a/sqlparse/formatter.py b/sqlparse/formatter.py
+index 7a11a89..452bc8e 100644
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -23,6 +23,11 @@ def validate_options(options):
+         raise SQLParseError('Invalid value for identifier_case: '
+                             f'{idcase!r}')
+ 
++    fncase = options.get('function_case')
++    if fncase not in [None, 'upper', 'lower', 'capitalize']:
++        raise SQLParseError('Invalid value for function_case: '
++                            f'{fncase!r}')
++
+     ofrmt = options.get('output_format')
+     if ofrmt not in [None, 'sql', 'python', 'php']:
+         raise SQLParseError('Unknown output format: '
+@@ -154,6 +159,11 @@ def build_filter_stack(stack, options):
+         stack.preprocess.append(filters.TruncateStringFilter(
+             width=options['truncate_strings'], char=options['truncate_char']))
+ 
++    if options.get('function_case'):
++        stack.enable_grouping()
++        stack.stmtprocess.append(
++            filters.FunctionCaseFilter(options['function_case']))
++
+     if options.get('use_space_around_operators', False):
+         stack.enable_grouping()
+         stack.stmtprocess.append(filters.SpacesAroundOperatorsFilter())

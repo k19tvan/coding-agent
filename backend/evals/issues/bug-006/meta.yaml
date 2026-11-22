@@ -1,0 +1,15 @@
+id: bug-006
+type: bug
+title: "use_space_around_operators=True fails to format arithmetic and comparison operators"
+summary: "build_filter_stack checks wrong option key and SpacesAroundOperatorsFilter omits T.Comparison tokens."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/formatter.py
+  - sqlparse/filters/others.py
+difficulty: medium
+tags:
+  - two_files
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

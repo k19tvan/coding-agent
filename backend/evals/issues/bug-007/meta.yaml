@@ -1,0 +1,15 @@
+id: bug-007
+type: bug
+title: "sqlparse.format(reindent=True, compact=True) inserts line breaks inside CASE...END expressions"
+summary: "build_filter_stack omits compact option when instantiating ReindentFilter and _process_case breaks before END even when compact=True."
+target_repo: sqlparse
+target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
+files_touched:
+  - sqlparse/formatter.py
+  - sqlparse/filters/reindent.py
+difficulty: medium
+tags:
+  - two_files
+timeout_seconds: 60
+expected_outcome: resolved
+baseline_ref: baseline_sqlparse.json

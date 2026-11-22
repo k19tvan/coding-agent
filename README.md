@@ -181,7 +181,24 @@ Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via
 - Standardized exit codes (`0`: completed, `1`: bad input, `2`: needs user, `3`: pipeline failed, `4`: backend unavailable, `130`: cancelled).
 
 ### 6. Target Repositories
-The agent can run against any local Python repository. Included target fixtures:
+The agent can run against any local Python repository.
+
+#### Pinned Open-Source Evaluation Target (`Phase 3 — T02`)
+- **Repository**: [`andialbrecht/sqlparse`](https://github.com/andialbrecht/sqlparse) (`https://github.com/andialbrecht/sqlparse.git`)
+- **Pinned Commit SHA**: `09dbe1eec31ed1b3cd05366748865f11ba427d32`
+- **License**: `BSD-3-Clause` (`Copyright (c) 2016, Andi Albrecht <albrecht.andi@gmail.com>`)
+- **Scale**: 21 Python source files in `sqlparse/` (**4,398 total lines** / **3,262 non-empty non-comment SLOC**), plus 12 test files in `tests/` (**540 baseline pytest cases**: 538 passed, 2 upstream xfailed, 0 failed)
+- **Issue Bank (`backend/evals/issues/`)**: **10 verified seeded bugs** (`bug-001`..`bug-010`, covering `one_file`, `two_files`, `needs_repro_test`, `unsolvable`, `hanging_test`) and **3 multi-step features** (`feature-001`..`feature-003`, each touching $\ge 3$ files)
+- **Quick Commands** (run from `backend/`):
+  ```bash
+  uv run python scripts/fetch_target.py                        # fetch & verify pinned target in .target_cache/
+  uv run python evals/issues/prepare.py bug-001 /tmp/ws_bug01  # prepare isolated seeded workspace
+  uv run python evals/issues/grade.py bug-001 /tmp/ws_bug01    # grade workspace with hidden tests (JSON stdout)
+  uv run python evals/issues/validate_bank.py                  # validate all 13 cases end-to-end
+  ```
+- Detailed target specification & baseline: [`backend/evals/issues/TARGET.md`](backend/evals/issues/TARGET.md) · Issue bank guide: [`backend/evals/issues/README.md`](backend/evals/issues/README.md)
+
+#### Included Local Fixtures
 - `backend/tests/fixtures/sample_repo`: A Python repo with `calculator.py`, `user_service.py`, and `pytest` tests.
 - `backend/examples/sample_project`: A mini e-commerce order/payment service with models and services.
 

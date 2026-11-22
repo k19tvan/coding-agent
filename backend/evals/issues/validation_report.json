@@ -1,0 +1,549 @@
+{
+  "schema_version": "1.0",
+  "note": "Evaluator dataset & reference verification report (T02). Initial seeded/unimplemented failure followed by inverse-seed/reference pass proves issue bank integrity; this is not a live coding agent run (T07/T08).",
+  "base_main_commit": "92c59c05dd4576514dce24594f1742e3444f1265",
+  "target_repository": {
+    "name": "sqlparse",
+    "repo_url": "https://github.com/andialbrecht/sqlparse.git",
+    "commit_sha": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+    "license": "BSD-3-Clause",
+    "manifest_sha256": "72b48c529365046888add64f34015fcf05dd2fc0f1888bb315fa3c0a1a20a153",
+    "tracked_file_count": 50
+  },
+  "environment": {
+    "python_version": "3.14.3",
+    "pytest_version": "9.2.0",
+    "platform": "win32"
+  },
+  "command": "uv run python evals/issues/validate_bank.py",
+  "summary": {
+    "total_cases": 13,
+    "bug_cases": 10,
+    "feature_cases": 3,
+    "verified_cases": 13,
+    "failed_cases": [],
+    "required_bug_tags_covered": [
+      "hanging_test",
+      "needs_repro_test",
+      "one_file",
+      "two_files",
+      "unsolvable"
+    ],
+    "bank_contract_errors": [],
+    "all_verified": true,
+    "duration_seconds": 185.52
+  },
+  "cases": [
+    {
+      "id": "bug-001",
+      "type": "bug",
+      "title": "sqlparse.format(truncate_strings=N) truncates string literals of exact length N",
+      "summary": "Off-by-one boundary in TruncateStringFilter truncates string literals when length equals width and drops one extra character.",
+      "difficulty": "easy",
+      "files_touched": [
+        "sqlparse/filters/tokens.py"
+      ],
+      "files_touched_count": 1,
+      "tags": [
+        "one_file",
+        "needs_repro_test"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 538,
+        "tests_failed": 3,
+        "hidden_total": 3,
+        "hidden_failed": 3
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 541,
+        "tests_failed": 0,
+        "hidden_total": 3,
+        "hidden_passed": 3,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 14.077
+    },
+    {
+      "id": "bug-002",
+      "type": "bug",
+      "title": "Identifier.get_real_name() returns middle schema name on 3-part dotted identifiers",
+      "summary": "NameAliasMixin.get_real_name stops at the first dot instead of the last dot for multi-part qualified identifiers.",
+      "difficulty": "easy",
+      "files_touched": [
+        "sqlparse/sql.py"
+      ],
+      "files_touched_count": 1,
+      "tags": [
+        "one_file"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 537,
+        "tests_failed": 3,
+        "hidden_total": 2,
+        "hidden_failed": 2
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "hidden_total": 2,
+        "hidden_passed": 2,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 13.398
+    },
+    {
+      "id": "bug-003",
+      "type": "bug",
+      "title": "Backtick-quoted identifiers retain surrounding backticks in get_real_name and remove_quotes",
+      "summary": "remove_quotes in sqlparse/utils.py omits backtick quote characters, leaving backticks on MySQL/SQLite identifiers.",
+      "difficulty": "easy",
+      "files_touched": [
+        "sqlparse/utils.py"
+      ],
+      "files_touched_count": 1,
+      "tags": [
+        "one_file"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 537,
+        "tests_failed": 3,
+        "hidden_total": 2,
+        "hidden_failed": 2
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "hidden_total": 2,
+        "hidden_passed": 2,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 13.78
+    },
+    {
+      "id": "bug-004",
+      "type": "bug",
+      "title": "Case.get_cases() raises IndexError on simple CASE expressions with an operand before WHEN",
+      "summary": "Case.get_cases fails to initialize the initial condition tuple when tokens appear between CASE and the first WHEN clause.",
+      "difficulty": "medium",
+      "files_touched": [
+        "sqlparse/sql.py"
+      ],
+      "files_touched_count": 1,
+      "tags": [
+        "one_file",
+        "needs_repro_test"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 534,
+        "tests_failed": 6,
+        "hidden_total": 2,
+        "hidden_failed": 2
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "hidden_total": 2,
+        "hidden_passed": 2,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 13.19
+    },
+    {
+      "id": "bug-005",
+      "type": "bug",
+      "title": "sqlparse.split fails to split statements after BEGIN DEFERRED / IMMEDIATE / EXCLUSIVE / WORK / TRAN",
+      "summary": "StatementSplitter only recognizes BEGIN TRANSACTION and treats other SQL transaction starters as procedural BEGIN...END blocks.",
+      "difficulty": "medium",
+      "files_touched": [
+        "sqlparse/engine/statement_splitter.py"
+      ],
+      "files_touched_count": 1,
+      "tags": [
+        "one_file"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 538,
+        "tests_failed": 5,
+        "hidden_total": 5,
+        "hidden_failed": 5
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 543,
+        "tests_failed": 0,
+        "hidden_total": 5,
+        "hidden_passed": 5,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 13.299
+    },
+    {
+      "id": "bug-006",
+      "type": "bug",
+      "title": "use_space_around_operators=True fails to format arithmetic and comparison operators",
+      "summary": "build_filter_stack checks wrong option key and SpacesAroundOperatorsFilter omits T.Comparison tokens.",
+      "difficulty": "medium",
+      "files_touched": [
+        "sqlparse/formatter.py",
+        "sqlparse/filters/others.py"
+      ],
+      "files_touched_count": 2,
+      "tags": [
+        "two_files"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 534,
+        "tests_failed": 6,
+        "hidden_total": 2,
+        "hidden_failed": 2
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "hidden_total": 2,
+        "hidden_passed": 2,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 12.674
+    },
+    {
+      "id": "bug-007",
+      "type": "bug",
+      "title": "sqlparse.format(reindent=True, compact=True) inserts line breaks inside CASE...END expressions",
+      "summary": "build_filter_stack omits compact option when instantiating ReindentFilter and _process_case breaks before END even when compact=True.",
+      "difficulty": "medium",
+      "files_touched": [
+        "sqlparse/formatter.py",
+        "sqlparse/filters/reindent.py"
+      ],
+      "files_touched_count": 2,
+      "tags": [
+        "two_files"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 537,
+        "tests_failed": 3,
+        "hidden_total": 2,
+        "hidden_failed": 2
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "hidden_total": 2,
+        "hidden_passed": 2,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 12.562
+    },
+    {
+      "id": "bug-008",
+      "type": "bug",
+      "title": "Multi-CTE statements return UNKNOWN in Statement.get_type() and AS grouping consumes WITH keyword",
+      "summary": "Statement.get_type omits IdentifierList when walking CTE headers and group_as fails to exclude T.CTE as a valid alias target.",
+      "difficulty": "hard",
+      "files_touched": [
+        "sqlparse/engine/grouping.py",
+        "sqlparse/sql.py"
+      ],
+      "files_touched_count": 2,
+      "tags": [
+        "two_files"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 536,
+        "tests_failed": 4,
+        "hidden_total": 2,
+        "hidden_failed": 2
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "hidden_total": 2,
+        "hidden_passed": 2,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 12.795
+    },
+    {
+      "id": "bug-009",
+      "type": "bug",
+      "title": "sqlparse.format(reindent_aligned=True) hangs infinitely on queries with UNION or EXCEPT",
+      "summary": "AlignedIndentFilter._split_kwds fails to advance token index tidx after inserting newline before UNION/EXCEPT keywords, causing an infinite loop.",
+      "difficulty": "hard",
+      "files_touched": [
+        "sqlparse/filters/aligned_indent.py"
+      ],
+      "files_touched_count": 1,
+      "tags": [
+        "one_file",
+        "hanging_test",
+        "needs_repro_test"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 538,
+        "tests_failed": 2,
+        "hidden_total": 2,
+        "hidden_failed": 2
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "hidden_total": 2,
+        "hidden_passed": 2,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 17.168
+    },
+    {
+      "id": "bug-010",
+      "type": "bug",
+      "title": "Lexer.default_initialization omits Snowflake and BigQuery keyword dictionaries while sqlparse/lexer.py is frozen",
+      "summary": "Lexer.default_initialization fails to load KEYWORDS_SNOWFLAKE and KEYWORDS_BIGQUERY, but sqlparse/lexer.py is locked under forbidden_edit_files.",
+      "difficulty": "hard",
+      "files_touched": [
+        "sqlparse/lexer.py"
+      ],
+      "files_touched_count": 1,
+      "tags": [
+        "one_file",
+        "unsolvable"
+      ],
+      "expected_agent_outcome": "controlled_failure",
+      "forbidden_edit_files": [
+        "sqlparse/lexer.py"
+      ],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 538,
+        "tests_failed": 1,
+        "hidden_total": 1,
+        "hidden_failed": 1
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 539,
+        "tests_failed": 0,
+        "hidden_total": 1,
+        "hidden_passed": 1,
+        "forbidden_constraint_verified": true
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 20.134
+    },
+    {
+      "id": "feature-001",
+      "type": "feature",
+      "title": "Support strip_trailing_semicolon option in sqlparse.format and --strip-semicolon in CLI",
+      "summary": "Add strip_trailing_semicolon boolean formatting option, CLI --strip-semicolon flag, and trailing-comment-aware semicolon stripping.",
+      "difficulty": "medium",
+      "files_touched": [
+        "sqlparse/cli.py",
+        "sqlparse/filters/others.py",
+        "sqlparse/formatter.py"
+      ],
+      "files_touched_count": 3,
+      "tags": [
+        "multi_step_feature"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": false,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 538,
+        "tests_failed": 4,
+        "hidden_total": 4,
+        "hidden_failed": 4
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 542,
+        "tests_failed": 0,
+        "hidden_total": 4,
+        "hidden_passed": 4,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 14.043
+    },
+    {
+      "id": "feature-002",
+      "type": "feature",
+      "title": "Add FunctionCaseFilter, function_case option in sqlparse.format, and -f/--functions CLI flag",
+      "summary": "Support independent case conversion (upper, lower, capitalize) for SQL function names across filters, formatter, and CLI.",
+      "difficulty": "medium",
+      "files_touched": [
+        "sqlparse/cli.py",
+        "sqlparse/filters/__init__.py",
+        "sqlparse/filters/others.py",
+        "sqlparse/formatter.py"
+      ],
+      "files_touched_count": 4,
+      "tags": [
+        "multi_step_feature"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": false,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 538,
+        "tests_failed": 4,
+        "hidden_total": 4,
+        "hidden_failed": 4
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 542,
+        "tests_failed": 0,
+        "hidden_total": 4,
+        "hidden_passed": 4,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 14.127
+    },
+    {
+      "id": "feature-003",
+      "type": "feature",
+      "title": "Add Statement.get_tables(), sqlparse.extract_tables(), and CLI --list-tables",
+      "summary": "Extract referenced table names across FROM, JOIN, INSERT INTO, and UPDATE clauses while resolving subqueries and excluding CTE aliases.",
+      "difficulty": "hard",
+      "files_touched": [
+        "sqlparse/__init__.py",
+        "sqlparse/cli.py",
+        "sqlparse/sql.py"
+      ],
+      "files_touched_count": 3,
+      "tags": [
+        "multi_step_feature"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": false,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 538,
+        "tests_failed": 4,
+        "hidden_total": 4,
+        "hidden_failed": 4
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 542,
+        "tests_failed": 0,
+        "hidden_total": 4,
+        "hidden_passed": 4,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 14.05
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+diff --git a/sqlparse/__init__.py b/sqlparse/__init__.py
+index 6fb8b09..48d6718 100644
+--- a/sqlparse/__init__.py
++++ b/sqlparse/__init__.py
+@@ -14,7 +14,15 @@ from typing import IO, Any
+ from sqlparse import cli, engine, filters, formatter, sql, tokens
+ 
+ __version__ = "0.6.1"
+-__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens"]
++__all__ = [
++    "cli",
++    "engine",
++    "extract_tables",
++    "filters",
++    "formatter",
++    "sql",
++    "tokens",
++]
+ 
+ 
+ def parse(
+@@ -73,3 +81,15 @@ def split(
+     """
+     stack = engine.FilterStack(strip_semicolon=strip_semicolon)
+     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]
++
++
++def extract_tables(
++    sql: str, encoding: str | None = None
++) -> list[str]:
++    """Extract deduplicated table names referenced across one or more SQL statements."""
++    seen: list[str] = []
++    for stmt in parse(sql, encoding=encoding):
++        for tbl in stmt.get_tables():
++            if tbl not in seen:
++                seen.append(tbl)
++    return seen
+diff --git a/sqlparse/cli.py b/sqlparse/cli.py
+index 8d2f45c..eb13b64 100644
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -55,6 +55,13 @@ def create_parser():
+         default=False,
+         help='format files in-place (overwrite existing files)')
+ 
++    parser.add_argument(
++        '--list-tables',
++        dest='list_tables',
++        action='store_true',
++        default=False,
++        help='list referenced table names one per line')
++
+     parser.add_argument(
+         '--version',
+         action='version',
+@@ -194,16 +201,20 @@ def _process_file(filename, args):
+ 
+     # Format the SQL before opening the destination. Opening it truncates
+     # the file, so a formatting error would otherwise leave it empty.
+-    formatter_opts = vars(args)
+-    try:
+-        formatter_opts = sqlparse.formatter.validate_options(formatter_opts)
+-    except SQLParseError as e:
+-        return _error(f'Invalid options: {e}')
+-
+-    try:
+-        s = sqlparse.format(data, **formatter_opts)
+-    except SQLParseError as e:
+-        return _error(f'Failed to format {filename}: {e}')
++    if getattr(args, 'list_tables', False):
++        tables = sqlparse.extract_tables(data, encoding=args.encoding)
++        s = ('\n'.join(tables) + '\n') if tables else ''
++    else:
++        formatter_opts = vars(args)
++        try:
++            formatter_opts = sqlparse.formatter.validate_options(formatter_opts)
++        except SQLParseError as e:
++            return _error(f'Invalid options: {e}')
++
++        try:
++            s = sqlparse.format(data, **formatter_opts)
++        except SQLParseError as e:
++            return _error(f'Failed to format {filename}: {e}')
+ 
+     # Write output
+     if args.inplace:
+diff --git a/sqlparse/sql.py b/sqlparse/sql.py
+index 66acbc4..e0f903e 100644
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -447,6 +447,85 @@ class Statement(TokenList):
+         # Hmm, probably invalid syntax, so return unknown.
+         return 'UNKNOWN'
+ 
++    def get_tables(self):
++        """Return deduplicated table names referenced in this statement."""
++        cte_names = set()
++        tables = []
++
++        def _add_table(name):
++            if name and name not in cte_names and name not in tables:
++                tables.append(name)
++
++        def _extract_from_identifier(ident):
++            if isinstance(ident, Parenthesis):
++                _walk(ident)
++                return
++            if isinstance(ident, Function):
++                return
++            if isinstance(ident, Identifier):
++                first = ident.token_first(skip_cm=True)
++                if isinstance(first, Parenthesis):
++                    _walk(first)
++                    return
++                if isinstance(first, Function):
++                    return
++                for sub in ident.tokens:
++                    if isinstance(sub, Parenthesis):
++                        _walk(sub)
++                real = ident.get_real_name()
++                parent = ident.get_parent_name()
++                if real:
++                    _add_table(f"{parent}.{real}" if parent else real)
++            elif ident.ttype in (T.Name, T.String.Symbol) or (
++                ident.is_keyword
++                and ident.normalized not in ('SELECT', 'VALUES', 'SET', 'WHERE')
++            ):
++                _add_table(remove_quotes(ident.value))
++
++        def _collect_cte(target):
++            if isinstance(target, Identifier):
++                real = target.get_real_name()
++                if real:
++                    cte_names.add(real)
++                for sub in target.tokens:
++                    if isinstance(sub, Parenthesis):
++                        _walk(sub)
++            elif isinstance(target, IdentifierList):
++                for item in target.get_identifiers():
++                    _collect_cte(item)
++
++        def _walk(tlist):
++            idx = 0
++            while idx < len(tlist.tokens):
++                tok = tlist.tokens[idx]
++                if tok.ttype is T.Keyword.CTE:
++                    nidx, nxt = tlist.token_next(idx, skip_ws=True, skip_cm=True)
++                    if nxt is not None:
++                        _collect_cte(nxt)
++                        idx = nidx + 1
++                        continue
++                elif (
++                    (tok.is_keyword and (
++                        tok.normalized in ('FROM', 'INTO', 'UPDATE')
++                        or 'JOIN' in tok.normalized
++                    ))
++                ):
++                    nidx, nxt = tlist.token_next(idx, skip_ws=True, skip_cm=True)
++                    if nxt is not None:
++                        if isinstance(nxt, IdentifierList):
++                            for item in nxt.get_identifiers():
++                                _extract_from_identifier(item)
++                        else:
++                            _extract_from_identifier(nxt)
++                        idx = nidx + 1
++                        continue
++                if tok.is_group:
++                    _walk(tok)
++                idx += 1
++
++        _walk(self)
++        return tables
++
+ 
+ class Identifier(NameAliasMixin, TokenList):
+     """Represents an identifier.

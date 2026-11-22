@@ -1,0 +1,12 @@
+diff --git a/sqlparse/filters/tokens.py b/sqlparse/filters/tokens.py
+index 24df5a1..0e55b22 100644
+--- a/sqlparse/filters/tokens.py
++++ b/sqlparse/filters/tokens.py
+@@ -54,6 +54,6 @@ class TruncateStringFilter:
+                 inner = value[1:-1]
+                 quote = "'"
+ 
+-            if len(inner) > self.width:
++            if len(inner) >= self.width:
+                 value = ''.join((quote, inner[:self.width], self.char, quote))
+             yield ttype, value

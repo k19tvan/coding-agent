@@ -1,0 +1,14 @@
+diff --git a/sqlparse/filters/aligned_indent.py b/sqlparse/filters/aligned_indent.py
+index a50b992..b716b02 100644
+--- a/sqlparse/filters/aligned_indent.py
++++ b/sqlparse/filters/aligned_indent.py
+@@ -113,7 +113,8 @@ class AlignedIndentFilter:
+             else:
+                 token_indent = str(token)
+             tlist.insert_before(token, self.nl(token_indent))
+-            tidx += 1
++            if token.normalized not in ('UNION', 'EXCEPT'):
++                tidx += 1
+             tidx, token = self._next_token(tlist, tidx)
+ 
+     def _process_default(self, tlist):
