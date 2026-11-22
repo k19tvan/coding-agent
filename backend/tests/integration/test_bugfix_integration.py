@@ -3,6 +3,9 @@
 import json
 from pathlib import Path
 
+import pytest
+from langgraph.errors import GraphBubbleUp
+
 from agent_system.core.contracts import IssueRequest, IssueResult, IssueTicket
 from agent_system.core.llm.client import FakeLLM
 from agent_system.core.trace import TraceRecorder
@@ -165,3 +168,14 @@ def test_report_json_remains_valid_when_data_contains_prompt_tags(tmp_path):
     uc03.save_report(path, payload)
     parsed = json.loads(path.read_text())
     assert "CANARY_ARTIFACT_SECRET123" not in parsed["detail"]
+
+
+def test_localization_propagates_graph_interrupt_without_false_failure(sample_repo_dir, monkeypatch):
+    from agent_system.subagents.bugfix_agent import context as module
+    def pause(*args, **kwargs):
+        raise GraphBubbleUp()
+    monkeypatch.setattr(module, "bug_fix_context", pause)
+    trace = TraceRecorder("paused-context")
+    with pytest.raises(GraphBubbleUp):
+        RepositoryContext().locate(request(sample_repo_dir), trace)
+    assert not any(event["step"] == "skill_end" for event in trace.steps)

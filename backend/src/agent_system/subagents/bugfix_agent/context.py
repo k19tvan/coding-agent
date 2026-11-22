@@ -6,6 +6,8 @@ content must first pass the repository tools' boundary and redaction checks.
 
 from pathlib import Path
 
+from langgraph.errors import GraphBubbleUp
+
 from agent_system.core.contracts import ContextSource, GatherContextInput, ReadFileInput
 from agent_system.core.trace import TraceRecorder
 from agent_system.skills import SkillLoader, SkillScopedRegistry, render_skill_prompt_block
@@ -62,6 +64,8 @@ class RepositoryContext:
                         tool_name="read_file", file_path=path, line_number=chunk.start_line,
                         content=chunk.content, relevance_note=chunk.citation,
                     ))
+        except GraphBubbleUp:
+            raise
         except Exception:
             trace.add("skill_end", skill=skill.name, version=skill.version, success=False)
             raise

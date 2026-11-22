@@ -101,3 +101,18 @@ allowed_tools:
    - Searches `.py` files for the extracted symbols and exception signals to capture `file:line` snippets.
 4. **Balanced Context Reading (`read_file`)**:
    - Reads up to 3 files total, prioritizing top suspect source files while reserving a slot for the most relevant existing test file so the agent can formulate accurate reproduction steps and acceptance criteria.
+
+## T07 Repair Workflow Integration
+
+The T07 bugfix_agent now calls this read-only localization skill from its locate
+node, preserving the permission boundary of the existing T04 IssueAgent consumer.
+The surrounding graph performs reproduce -> locate -> hypothesize -> patch ->
+test -> decide through a separately injected, host-approved RepairBackend.
+
+This contract does not grant write/execute permissions. Without the T03 adapter,
+T07 returns a blocked report and does not claim to repair code or run pytest.
+After T03 integration, validate the runtime tool permissions and complete the live
+hidden-test benchmark before claiming UC-03 acceptance.
+
+See [T07 implementation and handover](../../docs/uc03_bug_fix_handoff.md) for the
+port types, graph budgets, report schema, verification and pending acceptance work.

@@ -400,3 +400,22 @@ def test_large_test_suite_does_not_crowd_source_evidence_out_of_prompt(request_d
     assert "test_case_1999" not in prompt
     iteration = next(e for e in result.trace if e["step"] == "bugfix_iteration")
     assert all(key in iteration for key in ("observation", "reasoning", "action", "test_result"))
+
+
+def test_python_token_variable_does_not_make_a_valid_patch_fail(request_data):
+    diff = DIFF.replace("return a - b", "token = a - b").replace("return a + b", "token = a + b")
+    agent, backend, _ = make_agent(request_data, replies=[HYPOTHESIS, {"diff": diff}])
+    result = agent.run(request_data)
+    assert result.status == "success" and backend.applied == 1
+    assert next(cmd.diff for name, cmd in backend.calls if name == "apply_patch") == diff
+
+
+def test_new_failing_test_in_full_suite_is_a_regression(request_data):
+    new_failure = "tests/test_new.py::test_edge"
+    agent, _, _ = make_agent(
+        request_data, outcomes=[FAIL, PASS, {**PASS, new_failure: "failed"}],
+        config=BugFixConfig(max_iterations=1),
+    )
+    result = agent.run(request_data)
+    assert result.status == "failed"
+    assert result.regressions == [new_failure]

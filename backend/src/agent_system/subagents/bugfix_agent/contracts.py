@@ -158,7 +158,11 @@ class BugFixReport(Contract):
 
 def regression_ids(baseline: dict[str, TestStatus], current: TestRun) -> list[str]:
     """Previously passing tests becoming missing/skipped/failing are regressions too."""
-    return sorted(
+    lost_passes = {
         key for key, value in baseline.items()
         if value == "passed" and current.outcomes.get(key) != "passed"
-    )
+    }
+    new_failures = {
+        key for key in current.failed_ids if baseline.get(key) not in {"failed", "error"}
+    }
+    return sorted(lost_passes | new_failures)

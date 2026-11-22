@@ -312,3 +312,4 @@ npm run build
 - [Frontend Documentation](frontend/README.md)
 - [Evaluation Suite Guide](backend/evals/README.md)
 - [ADR 01 — Tool Interface Agreement](docs/decisions/01_tool_interface_agreement.md)
+- [T07 Bug-fix Loop and T03 Handover](docs/uc03_bug_fix_handoff.md)

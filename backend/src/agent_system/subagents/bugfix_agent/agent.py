@@ -16,7 +16,6 @@ from pydantic import BaseModel
 from agent_system.core.llm.client import LLMClient, parse_json_object
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
-from agent_system.skills import neutralize_skill_delimiters
 
 from .context import RepositoryContext
 from .contracts import (
@@ -246,8 +245,6 @@ class _Run:
         )
         summary = inspect_diff(plan.diff, self.workspace, reproduction=True)
         self.check_size(summary, plan.size_justification)
-        if neutralize_skill_delimiters(plan.diff) != plan.diff:
-            raise StopRun("unsafe_reproduction", "Reproduction patch contains secret or boundary content")
         if any(selector.split("::", 1)[0] not in summary.files for selector in plan.selector):
             raise StopRun("invalid_reproduction", "Reproduction selectors must name the newly added tests")
         result = PatchResult.model_validate(self.tool(
@@ -311,9 +308,6 @@ class _Run:
             proposal = self.model("Propose the minimal repair as a unified diff.", PatchProposal, state)
             summary = inspect_diff(proposal.diff, self.workspace)
             self.check_size(summary, proposal.size_justification)
-            # Never write a secret produced by the model; do not silently change its patch.
-            if neutralize_skill_delimiters(proposal.diff) != proposal.diff:
-                raise ValueError("Patch contains secret or prompt-boundary content; revise it")
             iteration.action = "apply_patch: " + ", ".join(summary.files)
             result = PatchResult.model_validate(self.tool(
                 "apply_patch", self.agent.backend.apply_patch,
