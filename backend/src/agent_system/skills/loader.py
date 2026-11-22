@@ -9,7 +9,11 @@ Security invariants enforced on every skill load:
    files with shebangs (`#!`), POSIX executable bits, or binary magic headers/null bytes are
    rejected with `SkillSecurityError`.
 4. `SKILL.md` front matter is parsed exclusively with `UniqueKeySafeLoader` (a subclass of
-   `yaml.SafeLoader` that rejects duplicate YAML keys at all mapping depths).
+   `yaml.SafeLoader` that rejects YAML merge keys (`<<` / `tag:yaml.org,2002:merge`) before
+   flattening, rejects duplicate keys and cyclic aliases at all mapping depths, and enforces
+   `MAX_YAML_DEPTH` and `MAX_YAML_NODES` bounds; ordinary non-cyclic shared anchors are
+   permitted within those bounds, and quoted `"<<"` / `'<<'` scalars are treated as ordinary
+   strings).
 5. Contract metadata must satisfy `SkillContract` (`extra="forbid"`), `contract.name` must
    match the directory name, and `allowed_tools` is checked against the active registry,
    agent allowlist, and role policy.
@@ -44,6 +48,7 @@ from agent_system.skills.prompt_boundary import neutralize_skill_delimiters
 DEFAULT_SKILLS_ROOT = Path(__file__).resolve().parents[4] / "skills"
 MAX_YAML_DEPTH = 32
 MAX_YAML_NODES = 1_000
+YAML_MERGE_TAG = "tag:yaml.org,2002:merge"
 
 FORBIDDEN_EXTENSIONS: frozenset[str] = frozenset({
     ".sh",
@@ -114,31 +119,37 @@ _BINARY_MAGIC_PREFIXES: tuple[bytes, ...] = (
 
 
 class UniqueKeySafeLoader(yaml.SafeLoader):
-    """YAML SafeLoader that rejects duplicate keys, cyclic aliases, and excessive nesting depth or node counts."""
+    """YAML SafeLoader enforcing strict, fail-closed skill front-matter policy.
+
+    YAML policy:
+    - YAML merge keys (`<<` / `tag:yaml.org,2002:merge` / explicit `!!merge`) are rejected
+      before flattening; `yaml.SafeLoader.flatten_mapping` is never invoked so merge
+      expansion cannot occur.
+    - Quoted `"<<"` / `'<<'` keys and `<<` inside scalar strings carry `tag:yaml.org,2002:str`
+      and are treated as ordinary string scalars rather than merge keys.
+    - Ordinary non-cyclic shared YAML anchors/aliases (without `<<`) are allowed within
+      `MAX_YAML_DEPTH` and `MAX_YAML_NODES` bounds.
+    - Duplicate keys, direct/indirect cyclic aliases, excessive nesting depth or node counts,
+      and unsafe YAML tags are rejected.
+    """
 
     def __init__(self, stream: Any) -> None:
         super().__init__(stream)
         self._active_node_ids: set[int] = set()
-        self._flattening_node_ids: set[int] = set()
         self._constructed_node_count: int = 0
 
     def flatten_mapping(self, node: yaml.MappingNode) -> None:
-        node_id = id(node)
-        if node_id in self._flattening_node_ids:
-            raise SkillContractError(
-                "Cyclic YAML alias or self-referential structure detected in skill front matter"
-            )
-        if len(self._flattening_node_ids) >= MAX_YAML_DEPTH:
-            raise SkillContractError(
-                f"Skill YAML front matter exceeds maximum nesting depth ({MAX_YAML_DEPTH})"
-            )
-        self._flattening_node_ids.add(node_id)
-        try:
-            super().flatten_mapping(node)
-        finally:
-            self._flattening_node_ids.discard(node_id)
+        for key_node, _ in node.value:
+            if getattr(key_node, "tag", None) == YAML_MERGE_TAG:
+                raise SkillContractError(
+                    "YAML merge key ('<<') is prohibited in skill front matter"
+                )
 
     def construct_object(self, node: yaml.Node, deep: bool = False) -> Any:
+        if getattr(node, "tag", None) == YAML_MERGE_TAG:
+            raise SkillContractError(
+                "YAML merge key ('<<') is prohibited in skill front matter"
+            )
         node_id = id(node)
         if node_id in self._active_node_ids or node in self.recursive_objects:
             raise SkillContractError(

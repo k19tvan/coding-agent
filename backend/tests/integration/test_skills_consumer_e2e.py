@@ -22,6 +22,9 @@ Verifies real execution through `IssueAgent`, `create_issue_agent`, `process_iss
    `skill_name`, `skills_root`, `version`, `content_hash`, and `allowed_tools` across HITL approval
    pause/resume boundaries (`approve`, `reject`, `edit`, tampered contract, revoked host tool, missing
    checkpoint `pinned_skill`, and cross-instance `InMemorySaver` resume).
+10. R1 E2E Regression: Exponential YAML merge-key payload in `SKILL.md` fails closed before expansion in
+    both `create_issue_agent(...).run(...)` and `process_issue(...)` with 0 tool calls, 0 LLM calls,
+    `skill_error` + `skill_end(status="failed", success=False)` trace entries, and zero secret/canary leakage.
 """
 
 from __future__ import annotations
@@ -1654,3 +1657,108 @@ class TestF1ApprovalResumePinnedSkillScopeE2E:
             )
         assert sum(counts.values()) == 0
         assert llm.call_count == 0
+
+
+# ============================================================================
+# 9. R1 E2E Regression: Exponential YAML Merge-Key Payload Fails Closed
+# ============================================================================
+
+
+class TestR1YamlMergeBombAgentAndOrchestratorE2E:
+    def test_exponential_yaml_merge_skill_md_fails_closed_in_agent_and_process_issue(
+        self, sample_repo_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def _forbid_base_flatten(self: Any, node: Any) -> None:
+            raise AssertionError("SafeLoader.flatten_mapping must not be called")
+
+        monkeypatch.setattr(yaml.SafeLoader, "flatten_mapping", _forbid_base_flatten)
+
+        canary = "CANARY_SECRET_LEAK_TOKEN_9876"
+        secret = "sk-secret-canary-token-1234567890abcdef"
+        merge_lines = ["inputs:", "  <<:", "    - &n0 {key: value}"]
+        for i in range(1, 15):
+            merge_lines.append(f"    - &n{i} {{<<: [*n{i-1}, *n{i-1}]}}")
+        merge_payload = "\n".join(merge_lines) + "\n"
+
+        skill_dir = tmp_path / "gather_context"
+        skill_dir.mkdir(parents=True)
+        (skill_dir / "SKILL.md").write_text(
+            "---\n"
+            "name: gather_context\n"
+            f"description: Exponential YAML merge bomb with {canary} and {secret}\n"
+            "when_to_use:\n"
+            "  - Testing R1 exponential YAML merge rejection in agent and orchestrator.\n"
+            f"{merge_payload}"
+            "outputs:\n"
+            "  summary: str\n"
+            "steps:\n"
+            "  - Step 1 - Should never execute.\n"
+            "constraints:\n"
+            "  - Read-only.\n"
+            "examples:\n"
+            "  - input: a\n"
+            "    output: b\n"
+            "final_check:\n"
+            "  - Check output.\n"
+            "allowed_tools:\n"
+            "  - list_files\n"
+            "---\n\n"
+            f"# Body with {canary} and {secret}\n",
+            encoding="utf-8",
+        )
+
+        registry, counts = build_instrumented_registry(tmp_path / "r1_merge_audit.jsonl")
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="Bug in calculate_total",
+            description="Calling calculate_total([]) fails",
+            repo_path=str(sample_repo_dir),
+        )
+
+        # 1) Direct create_issue_agent(...).run(...) raises SkillContractError
+        agent = create_issue_agent(
+            llm,
+            registry,
+            skill_name="gather_context",
+            skills_root=tmp_path,
+        )
+        trace = TraceRecorder("run-r1-merge-bomb-agent")
+        with pytest.raises(SkillContractError, match="merge") as exc_info:
+            agent.run(request, trace)
+        assert not isinstance(exc_info.value, RecursionError)
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert len(trace_steps(trace, "skill_error")) == 1
+        assert len(trace_steps(trace, "skill_end")) == 1
+        assert trace_steps(trace, "skill_end")[0]["status"] == "failed"
+        assert trace_steps(trace, "skill_end")[0]["success"] is False
+
+        serialized_agent_trace = json.dumps(trace.steps, ensure_ascii=False)
+        assert canary not in str(exc_info.value)
+        assert secret not in str(exc_info.value)
+        assert canary not in serialized_agent_trace
+        assert secret not in serialized_agent_trace
+
+        # 2) Orchestrator process_issue(...) returns IssueResult(status="failed")
+        res = process_issue(
+            request,
+            llm=llm,
+            registry=registry,
+            skill_name="gather_context",
+            skills_root=tmp_path,
+        )
+        assert isinstance(res, IssueResult)
+        assert res.status == "failed"
+        assert res.ticket is None
+        assert "SkillContractError" in res.message
+        assert "merge" in res.message.lower()
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+        assert len(trace_steps(res, "skill_error")) == 1
+        assert len(trace_steps(res, "skill_end")) == 1
+        assert trace_steps(res, "skill_end")[0]["status"] == "failed"
+        assert trace_steps(res, "skill_end")[0]["success"] is False
+
+        serialized_res = json.dumps(res.model_dump(mode="json"), ensure_ascii=False)
+        assert canary not in serialized_res
+        assert secret not in serialized_res
