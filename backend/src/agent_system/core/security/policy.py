@@ -36,9 +36,10 @@ class PolicyDecision(BaseModel):
     reason: str
 
 
-READ_ACTIONS = frozenset({"read_file", "list_files", "search_code", "read_only"})
+READ_ACTIONS = frozenset({"read_file", "list_files", "search_code", "read_only", "git_status", "git_diff", "git_log"})
 EDIT_ACTIONS = frozenset({"write_file", "edit_file", "edit_files", "apply_patch", "write", "edit"})
 SHELL_ACTIONS = frozenset({"shell", "run_command", "execute_command"})
+TEST_ACTIONS = frozenset({"run_tests"})
 _PATH_KEYS = frozenset({
     "path", "file_path", "paths", "files", "affected_files", "source", "destination",
     "source_path", "destination_path", "old_path", "new_path", "target", "target_path",
@@ -50,6 +51,11 @@ _READ_ONLY_COMMANDS = frozenset({
     ("git", "status", "--porcelain"), ("git", "diff", "--stat"),
     ("git", "diff", "--name-only"),
 })
+_GIT_READ_SUBCOMMANDS = frozenset({"status", "diff", "log"})
+# Flags that make an otherwise read-only command write files or run external programs.
+_UNSAFE_FLAGS = ("--output", "-o", "--ext-diff", "--textconv", "--exec", "--fix", "--unsafe-fixes",
+                 "--add-noqa", "-p", "-c", "--config", "--python-executable")
+PROTECTED_BRANCHES = frozenset({"main", "master"})
 _SENSITIVE_EXTENSIONS = {".pem", ".key", ".p12", ".pfx", ".cer", ".crt"}
 
 
@@ -115,6 +121,39 @@ def _diff_paths(diff: str) -> Iterable[str]:
                     yield raw[2:] if raw.startswith(("a/", "b/")) else raw
             except ValueError:
                 yield "\x00"  # malformed path => fail closed
+
+
+def is_allowlisted_command(tokens: list[str]) -> bool:
+    """True for commands that run automatically: pytest, ruff, mypy and read-only git."""
+    if not tokens:
+        return False
+    if tuple(tokens) in _READ_ONLY_COMMANDS:
+        return True
+    head, rest = tokens[0], tokens[1:]
+    if head in {"python", "python3"}:
+        if rest[:2] != ["-m", "pytest"]:
+            return False
+        rest = rest[2:]
+    elif head == "git":
+        if not rest or rest[0] not in _GIT_READ_SUBCOMMANDS:
+            return False
+        rest = rest[1:]
+    elif head not in {"ruff", "mypy"}:
+        return False
+    return not any(t == f or t.startswith(f"{f}=") for t in rest for f in _UNSAFE_FLAGS)
+
+
+def pushes_to_protected_branch(tokens: list[str]) -> bool:
+    """True if `git push ...` names main/master (also as +src:dst or refs/heads/main)."""
+    if tokens[:2] != ["git", "push"]:
+        return False
+    for token in tokens[2:]:
+        if token.startswith("-"):
+            continue
+        target = token.lstrip("+").rpartition(":")[2].removeprefix("refs/heads/")
+        if target in PROTECTED_BRANCHES:
+            return True
+    return False
 
 
 class SecurityPolicy:
@@ -223,17 +262,30 @@ class SecurityPolicy:
                     return PolicyDecision(risk=RiskLevel.PROHIBITED, reason="Invalid glob path.")
 
         kind = action.action_type
+        for command in commands:
+            try:
+                tokens = shlex.split(command)
+            except ValueError:
+                continue
+            if pushes_to_protected_branch(tokens):
+                return PolicyDecision(risk=RiskLevel.PROHIBITED, reason="Pushing to main/master is prohibited.")
+        if kind in {"git_push", "push"}:
+            branches = [v for k, v in fields if k in {"branch", "ref", "refspec"} and isinstance(v, str)]
+            if any(pushes_to_protected_branch(["git", "push", b]) for b in branches):
+                return PolicyDecision(risk=RiskLevel.PROHIBITED, reason="Pushing to main/master is prohibited.")
         if commands or kind in SHELL_ACTIONS:
             if kind in SHELL_ACTIONS and len(commands) == 1 and commands[0].strip() and not re.search(r"[\n\r;&|<>`$\\]", commands[0]):
                 try:
-                    if tuple(shlex.split(commands[0])) in _READ_ONLY_COMMANDS:
-                        return PolicyDecision(risk=RiskLevel.SAFE, reason="Exact read-only command allowlist match.")
+                    if is_allowlisted_command(shlex.split(commands[0])):
+                        return PolicyDecision(risk=RiskLevel.SAFE, reason="Command allowlist match.")
                 except ValueError:
                     pass
             return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Shell command is outside the exact allowlist.")
 
         if kind in READ_ACTIONS:
             return PolicyDecision(risk=RiskLevel.SAFE, reason="Read-only repository operation.")
+        if kind in TEST_ACTIONS:
+            return PolicyDecision(risk=RiskLevel.SAFE, reason="Sandboxed pytest run (offline, time-limited).")
         if kind in {"delete_file", "delete", "remove_file", "rename_file", "rename", "move_file"}:
             return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="File deletion or rename requires approval.")
         if kind in {"dependency_change", "pip", "uv", "git_commit", "git_push", "commit", "push"}:
