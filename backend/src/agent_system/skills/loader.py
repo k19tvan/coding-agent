@@ -184,8 +184,9 @@ class UniqueKeySafeLoader(yaml.SafeLoader):
         for key_node, value_node in node.value:
             key = self.construct_object(key_node, deep=True)
             if not isinstance(key, Hashable):
-                safe_key = neutralize_skill_delimiters(redact_secrets(str(key)))[:120]
-                raise SkillContractError(f"Unhashable YAML key '{safe_key}' in skill front matter")
+                raise SkillContractError(
+                    f"Unhashable YAML key of type '{type(key).__name__}' in skill front matter"
+                )
             if key in mapping:
                 safe_key = neutralize_skill_delimiters(redact_secrets(str(key)))[:120]
                 raise SkillContractError(f"Duplicate YAML key '{safe_key}' in skill front matter")

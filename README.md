@@ -5,7 +5,7 @@
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-blue)](https://langchain-ai.github.io/langgraph/)
-[![Tests](https://img.shields.io/badge/Skills%20Tests-148%20passed-brightgreen)](backend/tests/)
+[![Tests](https://img.shields.io/badge/Skills%20Tests-163%20passed-brightgreen)](backend/tests/)
 [![Eval Suite](https://img.shields.io/badge/Eval-14%2F14%20passed%20(100%25)-brightgreen)](backend/evals/)
 [![Type Accuracy](https://img.shields.io/badge/Type%20Accuracy-100%25-success)](backend/evals/)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript%20%2B%20Vite-61DAFB?logo=react&logoColor=black)](frontend/)
@@ -95,7 +95,7 @@ Each skill is a specification-only directory `skills/<name>/SKILL.md` loaded and
 | `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T14 release notes subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T14 extends with `git_log`, `git_diff`)* |
 
 #### Skill Contract Schema (`SkillContract` — 11 Fields: 10 Required + 1 Optional `version`)
-Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via `UniqueKeySafeLoader` (subclass of `yaml.SafeLoader` that rejects duplicate keys, direct/indirect cyclic YAML aliases, merge-key cycles, and structures exceeding `MAX_YAML_DEPTH = 32` or `MAX_YAML_NODES = 1_000`) and validated by Pydantic (`SkillContract`, `extra="forbid"`, bounded by `MAX_CONTRACT_DEPTH = 32` and `MAX_CONTRACT_NODES = 2_000`). All **10 required fields** must be non-empty, plus **1 optional `version` field** (11 fields total on `SkillContract`):
+Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via `UniqueKeySafeLoader` (subclass of `yaml.SafeLoader` that prohibits all YAML merge keys `<<` / `!!merge` before flattening, rejects duplicate keys, direct/indirect cyclic YAML aliases, unhashable keys in $O(1)$, and structures exceeding `MAX_YAML_DEPTH = 32` or `MAX_YAML_NODES = 1_000`, while treating quoted `"<<"` / `'<<'` as ordinary strings and allowing bounded non-cyclic shared anchors) and validated by Pydantic (`SkillContract`, `extra="forbid"`, bounded by `MAX_CONTRACT_DEPTH = 32` and `MAX_CONTRACT_NODES = 2_000`). All **10 required fields** must be non-empty, plus **1 optional `version` field** (11 fields total on `SkillContract`):
 - `name`: Must match `^[a-z0-9]+(?:[_-][a-z0-9]+)*$` and equal the directory name `<name>`.
 - `description`: Purpose and scope of the skill.
 - `when_to_use`: Trigger conditions (string or list of strings).
@@ -210,7 +210,7 @@ The implementation is verified through unit tests, integration tests, and an eva
 
 | Test Suite | Scope | Result |
 |---|---|:---:|
-| **Skills Framework Unit & E2E Tests** | `tests/unit/test_skills_framework.py` & `tests/integration/test_skills_consumer_e2e.py` | **148 / 148 passed (0 skipped)** |
+| **Skills Framework Unit & E2E Tests** | `tests/unit/test_skills_framework.py` & `tests/integration/test_skills_consumer_e2e.py` | **163 / 163 passed (0 skipped)** |
 | **Core Unit & Integration Tests** | Core contracts, guards, tools, CLI, server, and end-to-end flows | **Passed (0 new regressions vs `origin/main`)** |
 | **Offline Evaluation Suite** | 14 test scenarios in `backend/evals/cases.jsonl` | **14 / 14 passed (100%)** |
 | **Benchmark Type Accuracy** | 11 benchmark cases (clear bugs, features, questions, injections, etc.) | **11 / 11 (100%)** |
@@ -280,7 +280,7 @@ npm run build
 │   │   └── interfaces/                   # CLI, HTTP REST server, adapter
 │   ├── evals/                            # 14 evaluation cases, fault injection, runner
 │   ├── examples/                         # sample_project & demo scripts
-│   └── tests/                            # Unit & integration tests (incl. 148 T04 skills framework tests)
+│   └── tests/                            # Unit & integration tests (incl. 163 T04 skills framework tests & T02 issue bank tests)
 ├── frontend/                             # React + TypeScript + Vite web console
 │   ├── src/
 │   │   ├── components/                   # ChatView, TicketCard, Sidebar

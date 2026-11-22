@@ -1371,3 +1371,62 @@ class TestGroup10R1YamlMergeKeyEarlyRejection:
 
         loaded_map = SkillLoader(DEFAULT_SKILLS_ROOT, registry=default_registry).load_all()
         assert set(loaded_map.keys()) == set(EXPECTED_REPO_SKILLS)
+
+        acyclic_md = (
+            "---\n"
+            "name: acyclic-inline\n"
+            "description: Ordinary shared YAML anchor without merge keys.\n"
+            "when_to_use:\n"
+            "  - &rule Never invoke unauthorized tools.\n"
+            "inputs:\n"
+            "  repo_path: str\n"
+            "outputs:\n"
+            "  summary: str\n"
+            "steps:\n"
+            "  - Step 1\n"
+            "constraints:\n"
+            "  - *rule\n"
+            "examples:\n"
+            "  - input: repo\n"
+            "    output: summary\n"
+            "final_check:\n"
+            "  - *rule\n"
+            "allowed_tools:\n"
+            "  - list_files\n"
+            "---\n"
+        )
+        parsed, _ = parse_skill_markdown(acyclic_md)
+        assert parsed["constraints"] == ["Never invoke unauthorized tools."]
+        assert parsed["final_check"] == ["Never invoke unauthorized tools."]
+
+    def test_ordinary_alias_dag_in_value_and_unhashable_complex_key_is_rejected_without_expansion(
+        self,
+    ) -> None:
+        secret = "sk-secret-canary-token-1234567890abcdef"
+        dag_defs = [
+            f"  a: &a ['{secret}', '{secret}', '{secret}', '{secret}', '{secret}', '{secret}', '{secret}', '{secret}', '{secret}']",
+            "  b: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a]",
+            "  c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b]",
+            "  d: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c]",
+            "  e: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d]",
+            "  f: &f [*e, *e, *e, *e, *e, *e, *e, *e, *e]",
+            "  g: &g [*f, *f, *f, *f, *f, *f, *f, *f, *f]",
+            "  h: &h [*g, *g, *g, *g, *g, *g, *g, *g, *g]",
+            "  i: &i [*h, *h, *h, *h, *h, *h, *h, *h, *h]",
+        ]
+
+        # 1) Value-position ordinary alias DAG is bounded by MAX_CONTRACT_NODES
+        dag_value_md = "---\nname: dag-val\ninputs:\n" + "\n".join(dag_defs) + "\n---\n"
+        with pytest.raises(SkillContractError, match="maximum size") as val_exc:
+            parse_skill_markdown(dag_value_md)
+        assert secret not in str(val_exc.value)
+
+        # 2) Unhashable complex-key position (? *i: val) rejects in O(1) by type name without str(key) expansion
+        dag_key_md = (
+            "---\nname: dag-key\ninputs:\n"
+            + "\n".join(dag_defs)
+            + "\n  ? *i\n  : value\n---\n"
+        )
+        with pytest.raises(SkillContractError, match="Unhashable YAML key of type 'list'") as key_exc:
+            parse_skill_markdown(dag_key_md)
+        assert secret not in str(key_exc.value)
