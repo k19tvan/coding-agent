@@ -194,6 +194,102 @@ class SearchCodeOutput(ToolOutput):
     query: str = Field(default="", description="Query that was searched")
 
 
+class ApplyPatchInput(ToolInput):
+    """Input for the apply_patch tool."""
+
+    repo_path: str = Field(..., description="Workspace root")
+    diff: str = Field(..., description="Unified diff to apply")
+    issue_says_test_is_wrong: bool = Field(
+        default=False,
+        description="Allow editing existing test assertions; always requires human approval",
+    )
+
+
+class ApplyPatchOutput(ToolOutput):
+    """Output of the apply_patch tool."""
+
+    files_changed: list[str] = Field(default_factory=list, description="Files modified, created or deleted")
+    lines_added: int = Field(default=0, description="Number of '+' lines")
+    lines_removed: int = Field(default=0, description="Number of '-' lines")
+
+
+class RunTestsInput(ToolInput):
+    """Input for the run_tests tool."""
+
+    repo_path: str = Field(..., description="Workspace root")
+    selector: str | None = Field(default=None, description="pytest selector, e.g. tests/test_a.py::test_x")
+    timeout: int = Field(default=120, ge=1, le=1800, description="Timeout in seconds")
+
+
+class FailedTest(BaseModel):
+    """One failing or erroring test."""
+
+    name: str = Field(..., description="Test id (classname::name)")
+    kind: Literal["failure", "error"] = Field(..., description="Failure or error")
+    message: str = Field(default="", description="Short failure message")
+
+
+class RunTestsOutput(ToolOutput):
+    """Output of the run_tests tool."""
+
+    status: Literal["passed", "failed", "timeout", "error"] = Field(
+        default="error", description="passed | failed | timeout | error (could not run pytest)"
+    )
+    passed: int = Field(default=0)
+    failed: int = Field(default=0)
+    errors: int = Field(default=0)
+    duration: float = Field(default=0.0, description="Seconds")
+    failures: list[FailedTest] = Field(default_factory=list)
+    output_tail: str = Field(default="", description="Last lines of pytest stdout/stderr")
+
+
+class RunCommandInput(ToolInput):
+    """Input for the run_command tool."""
+
+    repo_path: str = Field(..., description="Workspace root")
+    command: str = Field(..., description="Command line; executed without a shell")
+    timeout: int = Field(default=60, ge=1, le=600, description="Timeout in seconds")
+
+
+class RunCommandOutput(ToolOutput):
+    """Output of the run_command tool."""
+
+    exit_code: int | None = Field(default=None)
+    stdout: str = Field(default="")
+    stderr: str = Field(default="")
+    timed_out: bool = Field(default=False)
+
+
+class GitReadInput(ToolInput):
+    """Input for git_status, git_diff and git_log."""
+
+    repo_path: str = Field(..., description="Workspace root")
+    max_count: int = Field(default=20, ge=1, le=200, description="git_log only: number of commits")
+    ref: str | None = Field(default=None, description="git_diff only: ref or range to diff against")
+
+
+class GitCommitInput(ToolInput):
+    """Input for git_commit."""
+
+    repo_path: str = Field(..., description="Workspace root")
+    message: str = Field(..., min_length=1, description="Commit message")
+    paths: list[str] = Field(default_factory=list, description="Files to stage; empty = all changes")
+
+
+class GitPushInput(ToolInput):
+    """Input for git_push."""
+
+    repo_path: str = Field(..., description="Workspace root")
+    remote: str = Field(default="origin")
+    branch: str = Field(..., description="Branch to push; main/master are prohibited")
+
+
+class GitOutput(ToolOutput):
+    """Output of the git_* tools."""
+
+    output: str = Field(default="", description="Command stdout")
+
+
 class ContextSource(BaseModel):
     """A piece of collected context."""
 
