@@ -128,9 +128,15 @@ class T03RepairBackend:
         locations = list(dict.fromkeys(
             f"{path}:L{line}" for path, line in frames if path in self.snapshot.original
         ))
+        # The console tail can contain only the final failure in a long suite.
+        # Preserve the innermost frame of each of the first few failing tests.
+        primary = list(dict.fromkeys(f.location for f in result.failures
+                                     if f.location.rpartition(":L")[0] in self.snapshot.original))[:4]
+        locations = list(dict.fromkeys([*locations[-8:], *primary]))
         return TestRun(
-            source_locations=locations[-8:], status=status, outcomes=result.outcomes, duration=result.duration,
-            failures=[f"{f.name}: {f.message}" for f in result.failures],
+            source_locations=locations[-12:], status=status, outcomes=result.outcomes, duration=result.duration,
+            failures=[f"{f.name}: {f.message}" + (f" at {f.location}" if f.location in primary else "")
+                      for f in result.failures],
             error=result.error or ("Missing per-test evidence" if status == "error" else ""),
         )
 

@@ -4,7 +4,10 @@ Do not index the raw filesystem with IncrementalIndexer.index_repo here: all
 content must first pass the repository tools' boundary and redaction checks.
 """
 
+import ast
+from collections import Counter
 import re
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from langgraph.errors import GraphBubbleUp
@@ -54,25 +57,73 @@ def lookup_sources(context: LocatedContext, lookup: SourceLookup) -> list[Contex
             raise ValueError(f"Choose an indexed file from known_files: {path}")
         lines = context.indexed_files[path].splitlines()
         terms = [term.casefold() for term in lookup.search_terms if term.strip()]
-        matches = sorted(
-            range(len(lines)),
-            key=lambda i: -sum(term in lines[i].casefold() for term in terms),
-        )
-        ranges = []
+        symbols = ASTChunker().chunk_python(context.indexed_files[path], path) if path.endswith(".py") else []
+        definitions = [c for c in symbols if c.chunk_type in {"function", "class"} and len(c.content) <= 6000]
+        matches = sorted(range(len(lines)), key=lambda i: -sum(t in lines[i].casefold() for t in terms))
+        named = [c for c in definitions if {c.symbol_name.casefold(), c.symbol_name.split(".")[-1].casefold()}
+                 .intersection(terms)]
+        ranges = [(c.start_line - 1, c.end_line) for c in named[:3]]
         for i in matches:
-            if ranges and not any(t in lines[i].casefold() for t in terms):
+            if len(ranges) >= 3 or (ranges and not any(t in lines[i].casefold() for t in terms)):
                 break
-            start, end = max(0, i - 10), min(len(lines), i + 22)
-            if any(start < right and left < end for left, right in ranges):
-                continue
-            ranges.append((start, end))
+            containing = [c for c in definitions if c.chunk_type == "function" and c.start_line <= i + 1 <= c.end_line]
+            if containing:
+                method = min(containing, key=lambda c: c.end_line - c.start_line)
+                start, end = method.start_line - 1, method.end_line
+            else:
+                start, end = max(0, i - 10), min(len(lines), i + 22)
+            if not any(start < right and left < end for left, right in ranges):
+                ranges.append((start, end))
+        for start, end in ranges:
             excerpts.append(ContextSource(
                 tool_name="read_file", file_path=path, line_number=start + 1,
                 content="\n".join(lines[start:end]), relevance_note=f"{path}:L{start + 1}-L{end}",
             ))
-            if len(ranges) == 3:
-                break
     return excerpts
+
+
+def option_references(query: str, indexed_files: dict[str, str]) -> list[ContextSource]:
+    """Find option reads and forwarding sites using only code in the guarded index."""
+    names = set(re.findall(r"\b([a-zA-Z_]\w*)\s*=(?!=)", query))
+    if not names:
+        return []
+    found = {}
+    for path, content in indexed_files.items():
+        if is_test_path(path) or not path.endswith(".py"):
+            continue
+        try:
+            tree = ast.parse(content)
+        except SyntaxError:
+            continue
+        lines = content.splitlines()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.keyword) and node.arg in names:
+                key = node.arg
+                rank = 1 if isinstance(node.value, ast.Constant) else 3
+            else:
+                if isinstance(node, ast.Subscript):
+                    arg = node.slice
+                elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                      and node.func.attr in {"get", "pop", "setdefault"} and node.args):
+                    arg = node.args[0]
+                else:
+                    continue
+                if not isinstance(arg, ast.Constant) or not isinstance(arg.value, str):
+                    continue
+                key = arg.value
+                if key in names:
+                    rank = 2
+                elif len(key) >= 6 and any(SequenceMatcher(None, key, n).ratio() >= .82 for n in names):
+                    rank = 0
+                else:
+                    continue
+            start = node.lineno
+            found.setdefault((path, start), (rank, ContextSource(
+                tool_name="read_file", file_path=path, line_number=start, content=lines[start - 1],
+                relevance_note=f"keyword argument or mapping key {key!r}",
+            )))
+    return [source for _, source in sorted(found.values(), key=lambda item:
+            (item[0], item[1].file_path, item[1].line_number))[:16]]
 
 
 def public_test_symbols(failed_tests, files) -> dict[str, set[str]]:
@@ -221,8 +272,36 @@ class RepositoryContext:
             matches = [c for c in chunks if c.file_path == path and c.start_line <= int(number) <= c.end_line]
             if matches:
                 exception_sites.append(min(matches, key=lambda c: (c.chunk_type != "function", c.end_line - c.start_line)))
+        # Bug reports often name both a public entry point and a lower-level
+        # implementation. Keep the named method and its callers before incidental
+        # frames from a failing formatter or test harness displace either.
+        identifiers = set(re.findall(r"\b[A-Za-z_]\w*\b", query))
+        referenced_types = {name for name in identifiers if re.fullmatch(r"[A-Z][a-z]+[A-Z]\w*", name)}
+        quoted = set(re.findall(r"`([A-Za-z_]\w*)`", query))
+        named = [c for c in chunks if not auxiliary(c) and (
+            (c.chunk_type == "function" and (c.symbol_name in calls or c.symbol_name.split(".")[-1] in quoted))
+            or (c.chunk_type == "class" and c.symbol_name in referenced_types)
+        )]
+        named.sort(key=lambda c: (c.symbol_name not in calls and c.symbol_name.split(".")[-1] not in quoted,
+                                  -int("." in c.symbol_name), c.end_line - c.start_line, c.file_path))
+        callers = [c for c in chunks if not auxiliary(c) and c.chunk_type == "function"
+                   and any(re.search(r"\b" + re.escape(name) + r"\s*\(", c.content) for name in referenced_types)]
+        callers.sort(key=lambda c: (-sum(t in c.content.lower() for t in title_terms), c.end_line - c.start_line))
+        # Favor implementations that compare the literals/options in the report,
+        # even when the failing entry point delegates to a differently named module.
+        literal_terms = {t.casefold() for t in re.findall(r"\b[A-Z][A-Z_]{2,}\b|\b\w+_\w+\b", query)}
+        literal_hits = []
+        for c in chunks:
+            if c.chunk_type != "function" or auxiliary(c):
+                continue
+            terms = {t.casefold() for t in re.findall(r"""['"]([A-Za-z_]\w*)['"]""", c.content)} & literal_terms
+            if terms:
+                literal_hits.append((c, terms))
+        frequency = Counter(t for _, terms in literal_hits for t in terms)
+        literal_hits.sort(key=lambda hit: (-sum(1 / frequency[t] for t in sorted(hit[1])),
+                                           hit[0].end_line - hit[0].start_line, hit[0].file_path))
         selected = []
-        for chunk in [*exception_sites, *(c for c in exact if not auxiliary(c)), *(h.chunk for h in hits)]:
+        for chunk in [*named, *callers[:2], *(c for c, _ in literal_hits[:2]), *exception_sites[:3], *(c for c in exact if not auxiliary(c)), *(h.chunk for h in hits)]:
             if any(c.file_path == chunk.file_path
                    and max(c.start_line, chunk.start_line) <= min(c.end_line, chunk.end_line)
                    for c in selected):
@@ -242,4 +321,5 @@ class RepositoryContext:
             ) for c in selected], files=gathered.files_found,
             skill_prompt=render_skill_prompt_block(skill), indexed_files=indexed_files,
             truncated_files=truncated_files, public_tests=test_sources,
+            option_sources=option_references(query, indexed_files),
         )

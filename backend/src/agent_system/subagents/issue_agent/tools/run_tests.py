@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -106,7 +107,14 @@ def _parse_junit(path: Path) -> tuple[int, int, int, float, list[FailedTest]]:
             node = case.find(kind)
             if node is not None:
                 name = f"{case.get('classname', '')}::{case.get('name', '')}".strip(":")
-                failures.append(FailedTest(name=name, kind=kind, message=redact_secrets(node.get("message") or "")[:2000]))
+                frames = re.findall(r"(?m)^([\w./-]+\.py):(\d{1,7}):", node.text or "")
+                location = ""
+                for file, line in reversed(frames):
+                    if not file.startswith("/") and ".." not in Path(file).parts:
+                        location = f"{file}:L{line}"
+                        break
+                failures.append(FailedTest(name=name, kind=kind, location=location,
+                                           message=redact_secrets(node.get("message") or "")[:2000]))
     return total - failed - errors - skipped, failed, errors, duration, failures
 
 

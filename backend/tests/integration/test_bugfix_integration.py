@@ -221,3 +221,32 @@ def test_public_failure_selects_exact_class_method_and_ignores_unlisted_paths(tm
                                              failed_tests=[node, "../external.py::test_value"]).public_tests
         assert len(matches) == 1 and matches[0].line_number == 5
         assert "assert 2" in matches[0].content and "assert 1" not in matches[0].content
+
+
+
+def test_lookup_returns_complete_named_method():
+    from agent_system.subagents.bugfix_agent.context import lookup_sources
+    from agent_system.subagents.bugfix_agent.contracts import LocatedContext, SourceLookup
+
+    body = "class Worker:\n    def process(self):\n" + "        pass\n" * 50 + "        return 42\n"
+    ctx = LocatedContext(indexed_files={"worker.py": body})
+    hits = lookup_sources(ctx, SourceLookup(inspect_files=["worker.py"], search_terms=["Worker.process"]))
+    assert hits[0].line_number == 2
+    assert hits[0].content.startswith("    def process") and hits[0].content.endswith("return 42")
+
+
+def test_option_evidence_finds_mismatch_and_constant_forwarding():
+    from agent_system.subagents.bugfix_agent.context import option_references
+
+    indexed = {
+        "builder.py": (
+            "def build(options):\n"
+            "    if options.get('allow_item'):\n"
+            "        return Processor(allow_items=False)\n"
+        ),
+        "tests/test_api.py": "def test_api():\n    run(allow_items=True)\n",
+        "irrelevant.py": "value = flags.get('output_dir')\n",
+    }
+    found = option_references("Calling build(allow_items=True) ignores the setting", indexed)
+    assert [(s.file_path, s.line_number) for s in found] == [("builder.py", 2), ("builder.py", 3)]
+    assert option_references("No keyword argument mentioned", indexed) == []

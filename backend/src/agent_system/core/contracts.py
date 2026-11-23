@@ -228,6 +228,7 @@ class FailedTest(BaseModel):
     name: str = Field(..., description="Test id (classname::name)")
     kind: Literal["failure", "error"] = Field(..., description="Failure or error")
     message: str = Field(default="", description="Short failure message")
+    location: str = Field(default="", description="Deepest relative pytest frame, when available")
 
 
 class RunTestsOutput(ToolOutput):
