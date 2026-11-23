@@ -3,8 +3,7 @@
 An adapter supplied by the host must execute only in its isolated workspace,
 enforce SecurityPolicy/HITLGate and test integrity, use a network-disabled test
 runner, and terminate subprocess trees on timeout. T07 does not bypass the
-registry or implement a shell/patch executor. No production adapter is installed
-until T03's actual interface is available and integration-tested.
+registry or implement a shell/patch executor. The production adapter lives in backend.py and translates the actual T03 contracts.
 """
 
 from pathlib import Path

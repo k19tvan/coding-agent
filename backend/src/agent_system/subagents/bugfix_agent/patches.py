@@ -20,6 +20,7 @@ def safe_path(workspace: Path, name: str) -> Path:
     if (
         not name or "\\" in name or ":" in name or "\x00" in name
         or relative.is_absolute() or ".." in relative.parts
+        or any(part in {".git", ".hg", ".svn"} for part in relative.parts)
         or name != relative.as_posix()
     ):
         raise ValueError("Expected a normalized relative workspace path")

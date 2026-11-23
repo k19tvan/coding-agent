@@ -217,8 +217,9 @@ class RunTestsInput(ToolInput):
     """Input for the run_tests tool."""
 
     repo_path: str = Field(..., description="Workspace root")
-    selector: str | None = Field(default=None, description="pytest selector, e.g. tests/test_a.py::test_x")
-    timeout: int = Field(default=120, ge=1, le=1800, description="Timeout in seconds")
+    selector: str | list[str] | None = Field(default=None, description="Relative pytest path/node IDs; no options")
+    timeout: float = Field(default=120, gt=0, le=1800, allow_inf_nan=False, description="Timeout in seconds")
+    require_network_namespace: bool = False
 
 
 class FailedTest(BaseModel):
@@ -241,6 +242,8 @@ class RunTestsOutput(ToolOutput):
     duration: float = Field(default=0.0, description="Seconds")
     failures: list[FailedTest] = Field(default_factory=list)
     output_tail: str = Field(default="", description="Last lines of pytest stdout/stderr")
+    outcomes: dict[str, Literal["passed", "failed", "error", "skipped", "xfailed"]] = Field(default_factory=dict)
+    network_isolated: bool = False
 
 
 class RunCommandInput(ToolInput):

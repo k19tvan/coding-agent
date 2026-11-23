@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 from functools import lru_cache
 from pathlib import Path
 
+from agent_system.core.redaction import redact_secrets
 from agent_system.core.contracts import FailedTest, RunTestsInput, RunTestsOutput
 from agent_system.subagents.issue_agent.tools.workspace import Workspace, WorkspaceError
 
@@ -70,7 +71,7 @@ def _kill_group(proc: subprocess.Popen) -> None:
 
 
 def run_sandboxed(
-    argv: list[str], cwd: Path, timeout: int, env: dict[str, str], *, offline: bool = True
+    argv: list[str], cwd: Path, timeout: float, env: dict[str, str], *, offline: bool = True
 ) -> tuple[int | None, str, str, bool]:
     """Run argv without a shell; kill the whole process group on timeout."""
     if offline and _unshare_works():
@@ -105,18 +106,41 @@ def _parse_junit(path: Path) -> tuple[int, int, int, float, list[FailedTest]]:
             node = case.find(kind)
             if node is not None:
                 name = f"{case.get('classname', '')}::{case.get('name', '')}".strip(":")
-                failures.append(FailedTest(name=name, kind=kind, message=(node.get("message") or "")[:500]))
+                failures.append(FailedTest(name=name, kind=kind, message=redact_secrets(node.get("message") or "")[:2000]))
     return total - failed - errors - skipped, failed, errors, duration, failures
+
+
+def _test_outcomes(path: Path) -> dict[str, str]:
+    """Stable JUnit IDs shared by targeted and full-suite invocations."""
+    outcomes = {}
+    for case in ET.parse(path).getroot().iter("testcase"):
+        name = f"{case.get('classname', '')}::{case.get('name', '')}".strip(":")
+        if not name or name in outcomes:
+            raise ValueError("Missing or duplicate test ID in pytest report")
+        skipped = case.find("skipped")
+        status = ("error" if case.find("error") is not None else
+                  "failed" if case.find("failure") is not None else
+                  ("xfailed" if skipped.get("type") == "pytest.xfail" else "skipped")
+                  if skipped is not None else "passed")
+        outcomes[name] = status
+    return outcomes
 
 
 def run_tests(tool_input: RunTestsInput) -> RunTestsOutput:
     try:
         ws = Workspace(tool_input.repo_path)
-        selector = tool_input.selector
-        if selector:
-            if selector.startswith("-"):
-                return RunTestsOutput(success=False, status="error", error="Selector must not be an option.")
-            ws.resolve(selector.split("::", 1)[0])
+        selectors = tool_input.selector or []
+        if isinstance(selectors, str):
+            selectors = [selectors]
+        for selector in selectors:
+            path = selector.split("::", 1)[0]
+            if (not path or path.startswith("-") or Path(path).is_absolute()
+                    or ".." in Path(path).parts or "\\" in path):
+                return RunTestsOutput(success=False, status="error", error="Selector must be a relative repository path, not an option.")
+            ws.resolve(path)
+        isolated = _unshare_works()
+        if tool_input.require_network_namespace and not isolated:
+            return RunTestsOutput(success=False, status="error", error="OS network namespace unavailable; refusing execution.")
     except WorkspaceError as exc:
         return RunTestsOutput(success=False, status="error", error=str(exc))
 
@@ -125,12 +149,15 @@ def run_tests(tool_input: RunTestsInput) -> RunTestsOutput:
         write_network_guard(tmp_path)
         junit = tmp_path / "junit.xml"
         argv = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", f"--junitxml={junit}", "-q"]
-        if selector:
-            argv.append(selector)
+        argv.extend([f"--rootdir={ws.root}", *selectors])
+        env = sandbox_env(tmp_path)
+        env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), str(ws.root)])
+        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+        env.pop("PYTEST_ADDOPTS", None)
         code, stdout, stderr, timed_out = run_sandboxed(
-            argv, ws.root, tool_input.timeout, sandbox_env(tmp_path)
+            argv, ws.root, tool_input.timeout, env
         )
-        tail = (stdout + stderr)[-_TAIL_CHARS:]
+        tail = redact_secrets((stdout + stderr)[-_TAIL_CHARS:])
         if timed_out:
             return RunTestsOutput(
                 success=False, status="timeout", output_tail=tail,
@@ -141,11 +168,16 @@ def run_tests(tool_input: RunTestsInput) -> RunTestsOutput:
                 success=False, status="error", output_tail=tail,
                 error=f"pytest did not produce a report (exit code {code}).",
             )
-        passed, failed, errors, duration, failures = _parse_junit(junit)
+        try:
+            passed, failed, errors, duration, failures = _parse_junit(junit)
+            outcomes = _test_outcomes(junit)
+        except (ET.ParseError, ValueError, OSError) as exc:
+            return RunTestsOutput(success=False, status="error", error=f"Invalid pytest report: {type(exc).__name__}")
 
     status = "passed" if code == 0 else "failed" if (failed or errors) else "error"
     return RunTestsOutput(
         success=status == "passed", status=status, passed=passed, failed=failed, errors=errors,
         duration=duration, failures=failures, output_tail=tail,
+        outcomes=outcomes, network_isolated=isolated,
         error=None if status == "passed" else f"pytest exit code {code}",
     )

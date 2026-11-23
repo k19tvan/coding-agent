@@ -50,3 +50,13 @@ def test_resolve_blocks_denylisted_file(source: Path) -> None:
     with Workspace.create(source) as ws:
         with pytest.raises(WorkspaceError):
             ws.resolve(".env")
+
+
+def test_copy_does_not_inherit_host_credentials(source: Path) -> None:
+    (source / ".env").write_text("PRIVATE=value")
+    (source / "private.key").write_text("private key")
+    (source / ".env_example").write_text("LLM_API_KEY=")
+    with Workspace.create(source) as ws:
+        assert not (ws.root / ".env").exists()
+        assert not (ws.root / "private.key").exists()
+        assert (ws.root / ".env_example").exists()
