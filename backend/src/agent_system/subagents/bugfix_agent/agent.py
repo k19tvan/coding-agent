@@ -22,10 +22,10 @@ from agent_system.core.llm.client import (
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 
-from .candidates import missing_group
+from .candidates import collection_sites, materialize_extensions, missing_group
 from .context import RepositoryContext, lookup_sources, numbered_excerpts
 from .contracts import (
-    BugFixConfig, BugFixReport, BugFixRequest, Hypothesis, Iteration, LineReplacement, LocatedContext,
+    BugFixConfig, BugFixReport, BugFixRequest, CollectionEdits, Hypothesis, Iteration, LineReplacement, LocatedContext,
     NewTestFile, PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
     RangeEditSet, RangeReplacement, SourceLookup, regression_ids, verified_reproduction,
 )
@@ -299,6 +299,25 @@ class _Run:
                         "Copy the exact before lines, including indentation, from the current source. "
                         "Return their replacements in after. Check expected results in the public "
                         "tests and leave behavior outside the failing branch unchanged.")
+        sites = []
+        if schema is RepairEdit and not any(s.relevance_note.startswith("Check option wiring.") for s in context.option_sources):
+            prior = state["iterations"][:-1]
+            multi_file = len(suspects) > 1
+            alternatives = set(re.findall(r"\b[A-Z][A-Z_]{2,}\b", state["hypothesis"].root_cause))
+            if (multi_file or len(alternatives) >= 3) and len(prior) < 3:
+                sites = collection_sites(self.visible_context, suspects, state["hypothesis"].root_cause,
+                                         state["hypothesis"].evidence)
+            if sites:
+                wire_schema = CollectionEdits
+                payload["expression_choices"] = "\n".join(
+                    f"{i}. {path}:L{line} | {fragment}    [line: {original.strip()[:160]}]"
+                    for i, (path, line, _, _, original, fragment) in enumerate(sites, 1)
+                )
+                task = ("Choose the existing collections or class checks that are missing alternatives. "
+                        "For each selected id, list only the missing members. In a collection of strings "
+                        "return their text, without extra Python quote characters. For classes or token "
+                        "types use the qualified names from the issue and code. Cover each affected file "
+                        "when the diagnosis identifies multiple independent checks.")
         if schema is ReproductionPlan:
             wire_schema = NewTestFile
         if schema is not ReproductionPlan:
@@ -315,12 +334,15 @@ class _Run:
         payload["context"] = source_text
         diagnosis_shape = '{"root_cause":"explanation","files":["module.py"],"evidence":["module.py:L12"]}'
         forms = {
+            CollectionEdits: '{"extensions":[{"id":1,"members":["missing member"]}]}',
             Hypothesis: diagnosis_shape,
             Diagnosis: diagnosis_shape + '\nor {"inspect_files":["module.py"],"search_terms":["identifier"]}',
             NewTestFile: '{"path":"tests/test_repro.py","content":"complete Python module"}',
             LineReplacement: '{"path":"module.py","before":["    original line"],"after":["    corrected line"]}',
             RangeEditSet: '{"edits":[{"path":"module.py","start_line":12,"end_line":12,"after":["    corrected line"]}]}',
         }
+        if wire_schema is CollectionEdits:
+            payload = {key: payload[key] for key in ("issue", "hypothesis", "expression_choices")}
         messages = messages_for(task, forms[wire_schema], payload, self.config.max_context_chars)
         for attempt in range(3):
             self.check_budget()
@@ -369,6 +391,9 @@ class _Run:
                    estimated_tokens=self.estimated_tokens)
         self.check_budget()  # Never apply a response obtained after exhausting the budget.
         data = parse_json_object(response.text)
+        if sites and "extensions" in data:
+            edit = materialize_extensions(CollectionEdits.model_validate(data), sites)
+            return RepairEdit(root=edit)
         if schema is ReproductionPlan and "diff" not in data:
             return new_test_plan(NewTestFile.model_validate(data), self.workspace)
         return schema.model_validate(data)
@@ -455,6 +480,10 @@ class _Run:
         task = ("Return the path and complete source of ONE new pytest module for the issue, "
                 "with one focused assertion using the issue's explicit input and expected result. "
                 "Avoid assumptions outside the report. Keep existing tests and source intact.")
+        issue_text = self.request.issue.title + " " + self.request.issue.description
+        if re.search(r"\b(hangs?|timeouts?|infinite loop)\b", issue_text, re.I):
+            task += (" Use the supplied input literally and verify completion. Only assert output "
+                     "properties explicitly required by the issue. Do not invent exact whitespace or punctuation.")
         for attempt in range(self.config.max_patch_retries + 1):
             try:
                 plan = self.model(task, ReproductionPlan, state)

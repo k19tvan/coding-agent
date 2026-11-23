@@ -213,17 +213,25 @@ def validate_python_edits(diff: str, context: LocatedContext) -> None:
 
 
 def validated_repair_diff(diff: str, context: LocatedContext) -> str:
-    """Preserve surrounding call punctuation when a suggested option edit lost it."""
+    """Recover surrounding layout for an otherwise invalid one-line replacement."""
     try:
         validate_python_edits(diff, context)
         return diff
-    except ValueError:
+    except ValueError as exc:
         sections = PatchSet(diff)
         if len(sections) != 1 or len(sections[0]) != 1 or sections[0].added != 1 or sections[0].removed != 1:
             raise
         hunk = sections[0][0]
         removed = next(line for line in hunk if line.is_removed)
         added = next(line for line in hunk if line.is_added)
+        if "unexpected indent" in str(exc) or "unindent does not match" in str(exc):
+            old, new = removed.value, added.value
+            indent = old[:len(old) - len(old.lstrip(" "))]
+            if old.lstrip().startswith(("break", "continue", "return", "pass", "raise")):
+                added.value = indent + new.lstrip(" ")
+                corrected = str(sections)
+                validate_python_edits(corrected, context)
+                return corrected
         for source in context.option_sources:
             prefix = "Check option wiring. Possible replacement: "
             if (source.file_path != sections[0].path or source.line_number != removed.source_line_no

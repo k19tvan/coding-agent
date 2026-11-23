@@ -723,3 +723,37 @@ def test_restore_only_surrounding_punctuation_for_exact_observed_option():
     assert "+        verbose=opts.get('verbose', False),))" in validated_repair_diff(diff, ctx)
     with pytest.raises(ValueError):
         validated_repair_diff(diff.replace("+        verbose=opts.get", "+        verbose=other.get"), ctx)
+
+
+def test_expression_member_edits_preserve_existing_members_and_use_cited_sites():
+    from agent_system.subagents.bugfix_agent.candidates import collection_sites, materialize_extensions
+    from agent_system.subagents.bugfix_agent.contracts import CollectionEdits
+
+    src = ("def accept(x):\n    enabled = ('read',)\n    return isinstance(x, Reader) and x.mode in enabled\n")
+    ctx = LocatedContext(indexed_files={"io.py": src}, sources=[
+        ContextSource(tool_name="read_file", file_path="io.py", line_number=1, content=src),
+    ])
+    sites = collection_sites(ctx, ["io.py"], "accept write as an alternative", ["io.py:L2"])
+    ids = {s[-1]: i for i, s in enumerate(sites, 1)}
+    changes = CollectionEdits(extensions=[
+        {"id": ids["('read',)"], "members": ["read", "write"]},
+        {"id": ids["Reader"], "members": ["Writer"]},
+    ])
+    edits = materialize_extensions(changes, sites).edits
+    assert edits[0].after == ["    enabled = ('read', 'write')"]
+    assert edits[1].after == ["    return isinstance(x, (Reader, Writer)) and x.mode in enabled"]
+    with pytest.raises(ValueError, match="qualified names"):
+        materialize_extensions(CollectionEdits(extensions=[
+            {"id": ids["Reader"], "members": ["create()"]},
+        ]), sites)
+
+
+def test_one_line_control_flow_edit_reuses_observed_indentation():
+    from agent_system.subagents.bugfix_agent.contracts import RangeReplacement
+    from agent_system.subagents.bugfix_agent.patches import replacement_diff, validated_repair_diff
+
+    src = "def scan(xs):\n    for x in xs:\n        seen = x\n        break\n    return seen\n"
+    evidence = ContextSource(tool_name="read_file", file_path="scan.py", line_number=1, content=src)
+    ctx = LocatedContext(indexed_files={"scan.py": src}, sources=[evidence])
+    edit = RangeReplacement(path="scan.py", start_line=4, after=["         continue"])
+    assert "+        continue\n" in validated_repair_diff(replacement_diff(edit, [evidence]), ctx)

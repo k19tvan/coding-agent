@@ -247,3 +247,12 @@ def regression_ids(baseline: dict[str, TestStatus], current: TestRun) -> list[st
         key for key in current.failed_ids if baseline.get(key) not in {"failed", "error"}
     }
     return sorted(lost_passes | new_failures)
+
+
+class CollectionExtension(Contract):
+    id: int = Field(ge=1)
+    members: list[str] = Field(min_length=1, max_length=12)
+
+
+class CollectionEdits(Contract):
+    extensions: list[CollectionExtension] = Field(min_length=1, max_length=8)

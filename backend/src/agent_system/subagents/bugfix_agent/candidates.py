@@ -1,8 +1,9 @@
 """Small repair candidates derived from guarded source and actual pytest failures."""
 
 import ast
+import re
 
-from .contracts import LocatedContext, RangeReplacement, TestRun
+from .contracts import CollectionEdits, LocatedContext, RangeEditSet, RangeReplacement, TestRun
 
 
 def _receiver(node: ast.Call) -> tuple[str, list[int]] | None:
@@ -98,3 +99,112 @@ def missing_group(context: LocatedContext, run: TestRun, suspects: list[str]) ->
                 f"{indent}if not {name}:", f"{indent}    {initializers.pop()}", original,
             ])
     return None
+
+
+def collection_sites(context: LocatedContext, suspects: list[str], diagnosis: str, evidence=()):
+    """Rank small, complete expressions contained in the displayed source."""
+    terms = set(re.findall(r"[a-z_]\w+", diagnosis.lower()))
+    found = []
+    for path in dict.fromkeys(suspects):
+        code = context.indexed_files.get(path, "")
+        lines = code.splitlines()
+        visible = set()
+        for source in context.sources:
+            if source.file_path == path and source.line_number:
+                visible.update(range(source.line_number, source.line_number + len(source.content.splitlines())))
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            continue
+        anchors = []
+        for ref in evidence:
+            match = re.match(r"(.+?):L?(\d+)", ref.strip("` "))
+            if match and match[1] == path:
+                anchors.append(int(match[2]))
+        class_checks = {id(n.args[1]) for n in ast.walk(tree) if isinstance(n, ast.Call)
+                        and isinstance(n.func, ast.Name) and n.func.id in {"isinstance", "issubclass"}
+                        and len(n.args) == 2}
+        for node in ast.walk(tree):
+            collection = isinstance(node, (ast.Tuple, ast.Set, ast.List)) and bool(node.elts)
+            if collection:
+                if not isinstance(getattr(node, "ctx", ast.Load()), ast.Load):
+                    continue
+                if not all(isinstance(n, (ast.Name, ast.Attribute, ast.Constant, ast.Load))
+                           for item in node.elts for n in ast.walk(item)):
+                    continue
+            elif id(node) not in class_checks or not isinstance(node, (ast.Name, ast.Attribute)):
+                continue
+            if node.lineno not in visible or node.lineno != node.end_lineno:
+                continue
+            line = lines[node.lineno - 1]
+            fragment = line.encode()[node.col_offset:node.end_col_offset].decode()
+            if not 3 <= len(fragment) <= 180:
+                continue
+            words = set(re.findall(r"[a-z_]\w+", line.lower()))
+            score = len(terms & words) + int(isinstance(node, (ast.Tuple, ast.Compare)))
+            distance = min((abs(node.lineno - anchor) for anchor in anchors), default=999)
+            found.append((distance, -score, path, node.lineno,
+                          node.col_offset, node.end_col_offset, line, fragment))
+    # Keep space for each suspected file even when one is substantially larger.
+    sites, counts = [], {}
+    for _, _, path, line, start, end, original, fragment in sorted(found):
+        if counts.get(path, 0) < 10:
+            sites.append((path, line, start, end, original, fragment))
+            counts[path] = counts.get(path, 0) + 1
+        if len(sites) == 24:
+            break
+    return sites
+
+
+def extended_expression(fragment: str, members: list[str]) -> str:
+    """Extend a literal collection or class choice without dropping existing members."""
+    original = ast.parse(fragment, mode="eval").body
+    if isinstance(original, (ast.Tuple, ast.List, ast.Set)):
+        container = original
+    elif isinstance(original, (ast.Name, ast.Attribute)):
+        container = ast.Tuple(elts=[original], ctx=ast.Load())
+    else:
+        raise ValueError("Choose a collection or class name when adding members")
+    known = {ast.dump(elt) for elt in container.elts}
+    for member in members:
+        if len(member) > 200 or "\n" in member:
+            raise ValueError("Choose a short literal or qualified name")
+        if all(isinstance(elt, ast.Constant) and isinstance(elt.value, str) for elt in container.elts):
+            value = ast.Constant(value=member)
+        else:
+            value = ast.parse(member.strip(), mode="eval").body
+        if not all(isinstance(n, (ast.Name, ast.Attribute, ast.Constant, ast.Load)) for n in ast.walk(value)):
+            raise ValueError("New members must be literals or qualified names")
+        key = ast.dump(value)
+        if key not in known:
+            container.elts.append(value)
+            known.add(key)
+    return ast.unparse(container)
+
+
+def materialize_extensions(changes: CollectionEdits, sites) -> RangeEditSet:
+    """Replace only selected AST spans, preserving layout, delimiters and other edits."""
+    edits = {}
+    for change in changes.extensions:
+        if change.id > len(sites):
+            raise ValueError("Choose a displayed expression id and a single Python expression")
+        path, line, start, end, original, fragment = sites[change.id - 1]
+        try:
+            replacement = extended_expression(fragment, change.members)
+            if "\n" in replacement or "\r" in replacement:
+                raise ValueError("Choose a single-line expression")
+            ast.parse(replacement.strip(), mode="eval")
+        except SyntaxError as exc:
+            raise ValueError(f"Invalid replacement expression: {exc.msg}") from exc
+        edits.setdefault((path, line, original), []).append((start, end, replacement.strip()))
+    ranges = []
+    for (path, line, original), parts in edits.items():
+        raw = original.encode()
+        boundary = len(raw)
+        for start, end, replacement in sorted(parts, reverse=True):
+            if end > boundary:
+                raise ValueError("Selected expression spans overlap")
+            raw = raw[:start] + replacement.encode() + raw[end:]
+            boundary = start
+        ranges.append(RangeReplacement(path=path, start_line=line, after=[raw.decode()]))
+    return RangeEditSet(edits=ranges)
