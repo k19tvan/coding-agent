@@ -31,18 +31,21 @@ def sanitize_data(value):
     return value
 
 
-def messages_for(task: str, schema: type[BaseModel], payload: dict,
+def messages_for(task: str, format_example: str, payload: dict,
                  max_context_chars: int) -> list[LLMMessage]:
-    # Redact/neutralize BEFORE truncating, including keys and error strings.
-    text = neutralize_skill_delimiters(
-        json.dumps(payload, ensure_ascii=False, default=str),
-        extra_tags=("repair_data",),
-    )
-    text = text[:max_context_chars]
+    # Keep actual newlines in source: escaping the entire payload as JSON merges
+    # code lines during redaction and makes copying a multi-line edit unreliable.
+    parts = []
+    for key, value in payload.items():
+        if value is None or value == "" or value == []:
+            continue
+        raw = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+        parts.append(neutralize_skill_delimiters(f"{key}\n{raw}", extra_tags=("repair_data",)))
+    text = "\n\n".join(parts)[:max_context_chars]
     return [
         LLMMessage("system", SYSTEM),
         LLMMessage("user", (
-            f"Task: {task}\nSchema:\n{json.dumps(schema.model_json_schema())}\n"
+            f"Task: {task}\nRespond with an object of this shape, using the actual case data:\n{format_example}\n"
             f'<repair_data trust="untrusted_data">\n{text}\n</repair_data>'
         )),
     ]

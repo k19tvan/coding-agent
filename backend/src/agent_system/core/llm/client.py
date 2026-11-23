@@ -133,6 +133,7 @@ class OpenAICompatibleClient:
         base_url: str = DEFAULT_OPENAI_BASE_URL,
         timeout: float = 60.0,
         temperature: float = 0.0,
+        max_output_tokens: int | None = None,
     ) -> None:
         base_url = (base_url or DEFAULT_OPENAI_BASE_URL).rstrip("/")
         if not api_key and base_url == DEFAULT_OPENAI_BASE_URL:
@@ -145,12 +146,16 @@ class OpenAICompatibleClient:
         self._base_url = base_url
         self._timeout = timeout
         self._temperature = temperature
+        self._max_output_tokens = max_output_tokens
 
-    def with_timeout(self, timeout: float) -> OpenAICompatibleClient:
+    def with_timeout(self, timeout: float, *, max_output_tokens: int | None = None) -> OpenAICompatibleClient:
         """Per-call deadline cap without mutating a client shared by other runs."""
+        if self._max_output_tokens is not None:
+            max_output_tokens = min(self._max_output_tokens, max_output_tokens or self._max_output_tokens)
         return OpenAICompatibleClient(
             model=self.model, api_key=self._api_key, base_url=self._base_url,
             timeout=min(self._timeout, max(0.001, timeout)), temperature=self._temperature,
+            max_output_tokens=max_output_tokens,
         )
 
     def complete(
@@ -163,6 +168,8 @@ class OpenAICompatibleClient:
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "temperature": self._temperature,
         }
+        if self._max_output_tokens is not None:
+            payload["max_tokens"] = self._max_output_tokens
         if response_schema is not None:
             # json_object is more widely supported than strict json_schema; the schema is already in the prompt.
             payload["response_format"] = {"type": "json_object"}

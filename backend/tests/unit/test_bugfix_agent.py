@@ -642,3 +642,21 @@ def test_new_repro_module_becomes_a_complete_guarded_patch(request_data):
     assert plan.selector == ["tests/test_edge.py"]
     assert "".join(line.value for line in PatchSet(plan.diff)[0][0]) == source + "\n"
     validate_python_edits(plan.diff, LocatedContext())
+
+
+def test_malformed_reproduction_is_retried_before_any_write(request_data):
+    path = "tests/test_example.py"
+    node = f"{path}::test_add"
+    valid = "from calc import add\n\ndef test_add():\n    assert add(1, 2) == 3"
+    agent, backend, _ = make_agent(
+        request_data, replies=[
+            {"path": path, "content": "def test_add(:"},
+            {"path": path, "content": f"```python\n{valid}\n```"},
+            HYPOTHESIS, {"diff": DIFF},
+        ], outcomes=[PASS, {node: "failed"}, {node: "passed"}, {**PASS, node: "passed"}],
+    )
+    result = agent.run(request_data)
+    assert result.status == "success" and backend.applied == 2
+    assert "invalid syntax" in agent.llm.calls[1][1].content
+    assert "```" not in backend.reproduction_diff
+    assert sum(event["step"] == "bugfix_reproduction_retry" for event in result.trace) == 1

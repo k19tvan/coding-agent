@@ -15,6 +15,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, RootModel, model_validator
 
+from agent_system.core.contracts import ContextSource
 from agent_system.core.llm.client import (
     LLMAPIError, LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object,
 )
@@ -148,6 +149,9 @@ class _Run:
                     "detail": "T03 action needs approval; no automatic approval or retry was performed",
                     "approvals": [exc.request],
                 }
+            except LLMTimeoutError:
+                return {**state, "status": "blocked", "stop_reason": "provider_timeout",
+                        "detail": "LLM provider did not return a response before the request deadline."}
             except LLMAPIError as exc:
                 if exc.status_code != 429:
                     return {**state, "status": "failed", "stop_reason": "provider_error", "detail": str(exc)}
@@ -223,6 +227,8 @@ class _Run:
             "context": context.summary,
             "skill": context.skill_prompt if schema is ReproductionPlan else "",
         }
+        if schema is ReproductionPlan and state.get("detail"):
+            payload["previous_error"] = state["detail"]
         if context.public_tests:
             payload["failing_public_tests"] = numbered_excerpts(context.public_tests, 2800)[0]
         if state.get("proposal") and schema is not RepairEdit:
@@ -233,6 +239,23 @@ class _Run:
             sources = [s for s in sources if s.file_path in suspects] or sources
         limit = 4500 if schema is ReproductionPlan else 10500
         source_text, visible = numbered_excerpts(sources, min(limit, self.config.max_context_chars))
+        if schema is not ReproductionPlan:
+            extra_sources = list(context.option_sources)
+            observation = state.get("target") or state.get("reproduction")
+            for ref in observation.source_locations if observation else ():
+                path, _, line = ref.rpartition(":L")
+                if not line.isdecimal() or path not in context.indexed_files or is_test_path(path):
+                    continue
+                lines = context.indexed_files[path].splitlines()
+                if 1 <= int(line) <= len(lines):
+                    extra_sources.append(ContextSource(
+                        tool_name="read_file", file_path=path, line_number=int(line),
+                        content=lines[int(line) - 1], relevance_note="pytest traceback",
+                    ))
+            if extra_sources:
+                highlights, extra_visible = numbered_excerpts(extra_sources, 2400)
+                payload["traceback_and_option_evidence"] = highlights
+                visible = [*visible, *extra_visible]
         self.visible_context = context.model_copy(update={"sources": visible})
         if sources:
             payload["context"] = source_text
@@ -265,12 +288,30 @@ class _Run:
                         "tests and leave behavior outside the failing branch unchanged.")
         if schema is ReproductionPlan:
             wire_schema = NewTestFile
-        messages = messages_for(task, wire_schema, payload, self.config.max_context_chars)
+        if schema is not ReproductionPlan:
+            task += (" Trace the reported input from its caller to the failing statement. "
+                     "For option-driven behavior, verify the mapping key, forwarded argument and "
+                     "receiving implementation against all acceptance criteria.")
+        # Put higher-priority observations before repository excerpts in the bounded prompt.
+        source_text = payload.pop("context")
+        payload["context"] = source_text
+        diagnosis_shape = '{"root_cause":"explanation","files":["module.py"],"evidence":["module.py:L12"]}'
+        forms = {
+            Hypothesis: diagnosis_shape,
+            Diagnosis: diagnosis_shape + '\nor {"inspect_files":["module.py"],"search_terms":["identifier"]}',
+            NewTestFile: '{"path":"tests/test_repro.py","content":"complete Python module"}',
+            LineReplacement: '{"path":"module.py","before":["    original line"],"after":["    corrected line"]}',
+            RangeEditSet: '{"edits":[{"path":"module.py","start_line":12,"end_line":12,"after":["    corrected line"]}]}',
+        }
+        messages = messages_for(task, forms[wire_schema], payload, self.config.max_context_chars)
         for attempt in range(3):
             self.check_budget()
             client = self.agent.llm
             if isinstance(client, OpenAICompatibleClient):
-                client = client.with_timeout(self.remaining())
+                used = self.prompt_tokens + self.completion_tokens + self.estimated_tokens
+                client = client.with_timeout(
+                    self.remaining(), max_output_tokens=min(2400, self.config.max_tokens - used),
+                )
             self.llm_calls += 1
             self.event("llm_request", purpose=task, attempt=attempt + 1)
             try:
@@ -393,15 +434,23 @@ class _Run:
         if target.failed_ids:
             return state
         state["context"] = self.agent.context.locate(self.request, self.trace)
-        plan = self.model(
-            "Return the path and complete source of ONE new pytest module for the issue, "
-            "with one focused assertion using the issue's explicit input and expected result. "
-            "Avoid assumptions outside the report. The host runs pytest with a timeout. "
-            "Keep existing tests and source intact.", ReproductionPlan, state,
-        )
-        summary = inspect_diff(plan.diff, self.workspace, reproduction=True)
-        self.check_frozen(summary.files)
-        validate_python_edits(plan.diff, state["context"])
+        task = ("Return the path and complete source of ONE new pytest module for the issue, "
+                "with one focused assertion using the issue's explicit input and expected result. "
+                "Avoid assumptions outside the report. Keep existing tests and source intact.")
+        for attempt in range(self.config.max_patch_retries + 1):
+            try:
+                plan = self.model(task, ReproductionPlan, state)
+                # Check a new module in memory before making the first workspace change.
+                summary = inspect_diff(plan.diff, self.workspace, reproduction=True)
+                self.check_frozen(summary.files)
+                validate_python_edits(plan.diff, state["context"])
+                break
+            except ValueError as exc:
+                if attempt == self.config.max_patch_retries:
+                    raise StopRun("invalid_reproduction", "Could not produce a valid reproduction module") from exc
+                self.event("bugfix_reproduction_retry", attempt=attempt + 1, error=str(exc)[:240])
+                state["detail"] = str(exc)[:240]
+                task += " Correct the previous draft. Return the exact fields and valid Python."
         self.check_size(summary, plan.size_justification)
         if any(selector.split("::", 1)[0] not in summary.files for selector in plan.selector):
             raise StopRun("invalid_reproduction", "Reproduction selectors must name the newly added tests")
@@ -412,7 +461,7 @@ class _Run:
         if not result.applied:
             raise StopRun("reproduction_patch_failed", result.error)
         state.update(
-            reproduction_tests=summary.files, selector=plan.selector,
+            detail="", reproduction_tests=summary.files, selector=plan.selector,
             size_justifications=[plan.size_justification] if plan.size_justification else [],
         )
         target = self.test(plan.selector, capture_timeout=True)
@@ -430,7 +479,7 @@ class _Run:
             observed = state.get("target") or state["reproduction"]
             context = provider.locate(
                 self.request, self.trace,
-                failed_tests=sorted(observed.failed_ids) if state["iterations"] else (),
+                failed_tests=sorted(observed.failed_ids),
                 frames=observed.source_locations,
             )
         else:

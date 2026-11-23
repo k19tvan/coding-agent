@@ -2,6 +2,7 @@
 
 import ast
 import difflib
+import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -172,11 +173,17 @@ def multi_replacement_diff(batch: RangeEditSet, sources: Sequence[ContextSource]
     return "".join(str(section) for section in sections.values())
 
 
+def python_source(code: str) -> str:
+    """Accept bare Python or exactly one Markdown Python block."""
+    fenced = re.fullmatch(r"\s*```(?:python|py)?[ \t]*\r?\n(.*?)\r?\n```\s*", code, re.DOTALL | re.IGNORECASE)
+    return fenced[1] if fenced else code
+
+
 def new_test_plan(test: NewTestFile, workspace: Path) -> ReproductionPlan:
     safe_path(workspace, test.path)
     if any(ord(c) < 32 or ord(c) == 127 for c in test.path):
         raise ValueError("Control characters in test paths are unsupported")
-    content = test.content.rstrip("\r\n") + "\n"
+    content = python_source(test.content).rstrip("\r\n") + "\n"
     diff = "".join(difflib.unified_diff([], content.splitlines(keepends=True),
                                         fromfile="/dev/null", tofile=f"b/{test.path}"))
     return ReproductionPlan(diff=diff, selector=[test.path], size_justification=test.size_justification)

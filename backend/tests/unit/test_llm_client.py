@@ -255,3 +255,10 @@ class TestParseJsonObject:
     def test_invalid_raises_value_error(self, text, message):
         with pytest.raises(ValueError, match=message):
             parse_json_object(text)
+
+
+def test_per_call_output_limit_preserves_host_limit():
+    client = OpenAICompatibleClient(model="test", base_url="http://localhost", max_output_tokens=500)
+    assert client.with_timeout(10, max_output_tokens=800)._max_output_tokens == 500
+    assert client.with_timeout(10, max_output_tokens=200)._max_output_tokens == 200
+    assert client.with_timeout(10)._max_output_tokens == 500
