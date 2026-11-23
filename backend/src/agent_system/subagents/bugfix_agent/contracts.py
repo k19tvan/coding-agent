@@ -63,6 +63,21 @@ class TestRun(Contract):
         return {key for key, value in self.outcomes.items() if value in {"failed", "error"}}
 
 
+def verified_reproduction(reproduction: TestRun, target: TestRun, suite: TestRun,
+                          reproduction_tests: list[str]) -> bool:
+    if not target.passed or suite.status != "completed":
+        return False
+    if reproduction.status == "timeout":
+        # A timed-out process produces no JUnit IDs. Require fresh test IDs from
+        # the same generated selector to pass both by themselves and in the suite.
+        return bool(reproduction_tests) and all(
+            result == "passed" and suite.outcomes.get(test_id) == "passed"
+            for test_id, result in target.outcomes.items()
+        )
+    return (reproduction.status == "completed" and bool(reproduction.failed_ids)
+            and all(suite.outcomes.get(t) == "passed" for t in reproduction.failed_ids))
+
+
 class PatchCommand(Contract):
     diff: str = Field(min_length=1, max_length=200_000)
     timeout: float = Field(gt=0, allow_inf_nan=False)
@@ -152,8 +167,9 @@ class BugFixReport(Contract):
                 or self.full_suite is None or self.full_suite.status != "completed"
                 or not self.full_suite.outcomes or self.regressions
                 or regression_ids(self.baseline, self.full_suite)
-                or self.reproduction is None or not self.reproduction.failed_ids
-                or any(self.full_suite.outcomes.get(t) != "passed" for t in self.reproduction.failed_ids)
+                or self.reproduction is None or not verified_reproduction(
+                    self.reproduction, self.target_test, self.full_suite, self.reproduction_tests
+                )
             ):
                 raise ValueError("Success requires an actual diff and verified tests without regressions")
         return self

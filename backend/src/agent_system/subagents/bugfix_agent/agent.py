@@ -22,9 +22,9 @@ from .context import RepositoryContext
 from .contracts import (
     BugFixConfig, BugFixReport, BugFixRequest, Hypothesis, Iteration, LocatedContext,
     PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
-    regression_ids,
+    regression_ids, verified_reproduction,
 )
-from .patches import inspect_diff, safe_path, validate_selector
+from .patches import inspect_diff, is_test_path, safe_path, validate_selector
 from .ports import ContextProvider, MissingDependency, RepairBackend
 from .prompts import messages_for, sanitize_data
 
@@ -113,6 +113,11 @@ class _Run:
                     "detail": "T03 action needs approval; no automatic approval or retry was performed",
                     "approvals": [exc.request],
                 }
+            except LLMAPIError as exc:
+                if exc.status_code != 429:
+                    return {**state, "status": "failed", "stop_reason": "provider_error", "detail": str(exc)}
+                return {**state, "status": "blocked", "stop_reason": "provider_rate_limited",
+                        "detail": "LLM provider returned HTTP 429; retry when capacity is available."}
             except MissingDependency as exc:
                 return {**state, "status": "blocked", "stop_reason": "missing_t03", "detail": str(exc)}
             except StopRun as exc:
@@ -145,7 +150,7 @@ class _Run:
         self.check_budget()
         return result
 
-    def test(self, selector: list[str]) -> TestRun:
+    def test(self, selector: list[str], *, capture_timeout: bool = False) -> TestRun:
         validate_selector(selector, self.workspace)
         command = TestCommand(selector=selector, timeout=min(
             self.config.test_timeout_seconds, max(0.001, self.remaining()),
@@ -153,6 +158,8 @@ class _Run:
         result = self.tool("run_tests", self.agent.backend.run_tests, command)
         result = TestRun.model_validate(result)
         if result.status == "timeout":
+            if capture_timeout:
+                return result
             raise StopRun("test_timeout", "run_tests timed out; stop instead of repeating a hanging test")
         if result.status == "error" or not result.outcomes:
             raise StopRun("test_execution_error", result.error or "No test outcomes were collected")
@@ -176,6 +183,7 @@ class _Run:
             ],
             "hypothesis": state["hypothesis"].model_dump() if state.get("hypothesis") else None,
             "reproduction": self.test_observation(state.get("reproduction")),
+            "reproduction_selectors": state.get("selector", []),
             "known_files": context.files[:100],
             "available_citations": self.citations(context),
             "context": context.summary,
@@ -195,8 +203,13 @@ class _Run:
             except LLMAPIError as exc:
                 if exc.status_code not in {429, 500, 502, 503, 504} or attempt == 2:
                     raise
-                self.event("llm_retry", status_code=exc.status_code, attempt=attempt + 1)
-                time.sleep(min(2 ** attempt, max(0, self.remaining())))
+                delay = max((10 if exc.status_code == 429 else 1) * 2**attempt,
+                            exc.retry_after or 0)
+                if delay >= self.remaining():
+                    raise
+                self.event("llm_retry", status_code=exc.status_code, attempt=attempt + 1,
+                           wait_seconds=delay)
+                time.sleep(delay)
         usage = response.usage
         incoming = usage.get("prompt_tokens", usage.get("input_tokens"))
         outgoing = usage.get("completion_tokens", usage.get("output_tokens"))
@@ -290,8 +303,11 @@ class _Run:
             reproduction_tests=summary.files, selector=plan.selector,
             size_justifications=[plan.size_justification] if plan.size_justification else [],
         )
-        target = self.test(plan.selector)
+        target = self.test(plan.selector, capture_timeout=True)
         state["reproduction"] = target
+        if target.status == "timeout":
+            self.event("bugfix_reproduction_timeout", selector=plan.selector)
+            return state
         if not target.failed_ids:
             raise StopRun("not_reproduced", "New reproduction tests did not expose the reported failure")
         return state
@@ -306,6 +322,8 @@ class _Run:
         if number > self.config.max_iterations:
             raise StopRun("iteration_limit")
         iteration = Iteration(number=number, observation=(
+            "Reproduction test timed out: " + ", ".join(state["selector"])
+            if state["reproduction"].status == "timeout" else
             "Reproduced failing tests: " + ", ".join(sorted(state["reproduction"].failed_ids))
         ))
         state["iterations"] = [*state["iterations"], iteration]
@@ -379,9 +397,9 @@ class _Run:
         current = state["iterations"][-1]
         target, suite = state.get("target"), state.get("suite")
         if (
-            state.get("proposal") is not None and target is not None and target.passed
-            and suite is not None and suite.status == "completed" and not state["regressions"]
-            and all(suite.outcomes.get(t) == "passed" for t in state["reproduction"].failed_ids)
+            state.get("proposal") is not None and target is not None
+            and suite is not None and not state["regressions"]
+            and verified_reproduction(state["reproduction"], target, suite, state["reproduction_tests"])
         ):
             return {"status": "success", "stop_reason": "verified"}
         rejected = list(state["rejected"])
@@ -447,6 +465,8 @@ class _Run:
             state.update(status="failed", stop_reason="empty_diff")
         if state["status"] == "success" and not set(state["reproduction_tests"]) <= set(summary.files):
             state.update(status="failed", stop_reason="incomplete_diff")
+        if state["status"] == "success" and not any(not is_test_path(path) for path in summary.files):
+            state.update(status="failed", stop_reason="missing_source_change")
         justification = "\n".join(filter(None, state["size_justifications"]))
         if summary and (len(summary.files) > 3 or summary.lines > 100) and not justification:
             state.update(status="failed", stop_reason="unjustified_large_diff")

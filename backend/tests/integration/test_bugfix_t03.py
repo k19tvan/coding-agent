@@ -90,6 +90,24 @@ def test_agent_creates_failing_reproduction_then_repairs(setup):
     assert set(report.files_changed) == {"calc.py", "tests/test_repro.py"}
 
 
+def test_generated_reproduction_times_out_then_passes_after_source_fix(setup):
+    root, backend = setup
+    (root / "calc.py").write_text("def add(a, b):\n    while b:\n        pass\n    return a\n")
+    (root / "tests/test_calc.py").write_text(
+        "from calc import add\ndef test_existing():\n    assert add(2, 0) == 2\n"
+    )
+    backend.snapshot.original = backend.snapshot.read(timeout=2)
+    repro = ("--- /dev/null\n+++ b/tests/test_repro.py\n@@ -0,0 +1,3 @@\n"
+             "+from calc import add\n+def test_hang():\n+    assert add(1, 2) == 3\n")
+    fix = ("--- a/calc.py\n+++ b/calc.py\n@@ -1,4 +1,2 @@\n def add(a, b):\n"
+           "-    while b:\n-        pass\n-    return a\n+    return a + b\n")
+    llm = FakeLLM([{"diff": repro, "selector": ["tests/test_repro.py"]}, hypothesis, {"diff": fix}])
+    report = BugFixAgent(llm, backend, config=BugFixConfig(test_timeout_seconds=4)).run(request(root))
+    assert report.status == "success", report.next_steps
+    assert report.reproduction.status == "timeout" and not report.regressions
+    assert report.target_test.passed and report.full_suite.passed
+
+
 def test_real_unsolved_bug_stops_with_attempts_and_next_steps(setup):
     root, backend = setup
     wrong = DIFF.replace("return a + b", "return a * b")

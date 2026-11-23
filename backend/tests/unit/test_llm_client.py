@@ -152,12 +152,13 @@ class TestOpenAICompatibleClient:
 
     def test_http_error_is_api_error_with_status(self, urlopen):
         urlopen.reply = urllib.error.HTTPError(
-            "http://llm.local", 429, "Too Many Requests", {}, io.BytesIO(b"rate limited")
+            "http://llm.local", 429, "Too Many Requests", {"Retry-After": "37"}, io.BytesIO(b"rate limited")
         )
 
         with pytest.raises(LLMAPIError) as info:
             make_client().complete(MESSAGES)
         assert info.value.status_code == 429
+        assert info.value.retry_after == 37
         assert "rate limited" in str(info.value)
         assert info.value.kind == "api_error"
 

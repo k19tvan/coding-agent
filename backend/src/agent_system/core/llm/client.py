@@ -16,6 +16,8 @@ import socket
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Literal, Protocol, Sequence, Union
 
 from agent_system.core.config import config
@@ -63,9 +65,24 @@ class LLMAPIError(LLMError):
 
     kind = "api_error"
 
-    def __init__(self, message: str, status_code: int | None = None) -> None:
+    def __init__(self, message: str, status_code: int | None = None,
+                 retry_after: float | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
+        self.retry_after = retry_after
+
+
+def retry_after_seconds(header: str | None) -> float | None:
+    """Retry-After accepts either a delay in whole seconds or an HTTP date."""
+    if not header:
+        return None
+    try:
+        if header.strip().isascii() and header.strip().isdigit():
+            return float(header)
+        when = parsedate_to_datetime(header)
+        return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 class LLMConfigError(LLMError):
@@ -167,7 +184,8 @@ class OpenAICompatibleClient:
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
             raise LLMAPIError(
-                f"LLM API returned HTTP {exc.code}: {detail}", status_code=exc.code
+                f"LLM API returned HTTP {exc.code}: {detail}", status_code=exc.code,
+                retry_after=retry_after_seconds((exc.headers or {}).get("Retry-After")),
             ) from exc
         except (TimeoutError, socket.timeout) as exc:
             raise LLMTimeoutError(

@@ -439,7 +439,8 @@ def test_persistent_rate_limit_is_bounded(request_data, monkeypatch):
     monkeypatch.setattr("agent_system.subagents.bugfix_agent.agent.time.sleep", lambda _: None)
     agent, backend, _ = make_agent(request_data, replies=[LLMAPIError("busy", status_code=429)])
     report = agent.run(request_data)
-    assert report.status == "failed" and report.llm_calls == 3 and backend.applied == 0
+    assert report.status == "blocked" and report.stop_reason == "provider_rate_limited"
+    assert report.llm_calls == 3 and backend.applied == 0
 
 
 def test_citations_inside_observed_range_are_valid_but_invented_lines_are_not():
@@ -458,10 +459,41 @@ def test_citations_inside_observed_range_are_valid_but_invented_lines_are_not():
 def test_reproduction_timeout_retains_created_test_evidence(request_data):
     patch = "--- /dev/null\n+++ b/tests/test_hang.py\n@@ -0,0 +1,3 @@\n+import time\n+def test_hang():\n+    time.sleep(60)\n"
     agent, _, _ = make_agent(request_data,
-        replies=[{"diff": patch, "selector": ["tests/test_hang.py"]}],
-        outcomes=[PASS, TestRun(status="timeout")],
+        replies=[{"diff": patch, "selector": ["tests/test_hang.py"]}, HYPOTHESIS, {"diff": DIFF}],
+        outcomes=[PASS, TestRun(status="timeout"), TestRun(status="timeout")],
     )
     report = agent.run(request_data)
     assert report.stop_reason == "test_timeout"
+    assert report.reproduction.status == "timeout"
+    assert report.iterations[0].action.startswith("apply_patch")
     assert report.reproduction_tests == ["tests/test_hang.py"]
     assert "tests/test_hang.py" in report.files_changed
+
+def test_retry_after_within_budget_and_recovery(request_data, monkeypatch):
+    from agent_system.core.llm.client import LLMAPIError
+    delays = []
+    monkeypatch.setattr("agent_system.subagents.bugfix_agent.agent.time.sleep", delays.append)
+    agent, backend, _ = make_agent(request_data, replies=[
+        LLMAPIError("busy", status_code=429, retry_after=40), HYPOTHESIS, {"diff": DIFF},
+    ])
+    report = agent.run(request_data)
+    assert report.status == "success" and backend.applied == 1 and delays == [40]
+
+
+def test_retry_after_over_budget_blocks_without_wait(request_data, monkeypatch):
+    from agent_system.core.llm.client import LLMAPIError
+    monkeypatch.setattr("agent_system.subagents.bugfix_agent.agent.time.sleep",
+                        lambda _: pytest.fail("must not retry before provider deadline"))
+    agent, backend, _ = make_agent(request_data, replies=[
+        LLMAPIError("busy", status_code=429, retry_after=900),
+    ])
+    report = agent.run(request_data)
+    assert report.stop_reason == "provider_rate_limited" and report.llm_calls == 1
+    assert not backend.applied
+
+
+def test_timed_out_repro_must_reappear_in_full_suite():
+    from agent_system.subagents.bugfix_agent.contracts import verified_reproduction
+    target = TestRun(status="completed", outcomes={"test_repro::test_hang": "passed"})
+    suite = TestRun(status="completed", outcomes={"test_other::test_fast": "passed"})
+    assert not verified_reproduction(TestRun(status="timeout"), target, suite, ["test_repro.py"])
