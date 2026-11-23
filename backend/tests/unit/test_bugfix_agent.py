@@ -613,7 +613,8 @@ def test_batched_ranges_preserve_file_sections_offsets_and_block_overlap():
     first = RangeReplacement(path="a.py", start_line=1, end_line=1, after=["a1", "a2"])
     last = RangeReplacement(path="a.py", start_line=3, end_line=3, after=[])
     other = first.model_copy(update={"path": "b.py"})
-    patch = PatchSet(multi_replacement_diff(RangeEditSet(edits=[last, other, first]), sources))
+    unchanged = last.model_copy(update={"start_line": 2, "end_line": 2, "after": ["b"]})
+    patch = PatchSet(multi_replacement_diff(RangeEditSet(edits=[last, other, unchanged, first]), sources))
     assert [f.path for f in patch] == ["a.py", "b.py"]
     assert [(h.source_start, h.target_start) for h in patch[0]] == [(1, 1), (3, 3)]
     with pytest.raises(ValueError, match="overlap"):

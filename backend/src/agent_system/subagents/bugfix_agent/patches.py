@@ -18,6 +18,10 @@ from agent_system.subagents.issue_agent.tools.apply_patch import _apply_hunks
 from .contracts import LineReplacement, LocatedContext, NewTestFile, RangeEditSet, RangeReplacement, ReproductionPlan
 
 
+class UnchangedReplacement(ValueError):
+    """An observed and valid range already contains the requested text."""
+
+
 @dataclass(frozen=True)
 class DiffSummary:
     files: list[str]
@@ -137,7 +141,7 @@ def replacement_diff(edit: LineReplacement | RangeReplacement, sources: Sequence
     if any("\n" in line or "\r" in line for line in [*before, *edit.after]):
         raise ValueError("Use exactly one source line per array element")
     if before == edit.after:
-        raise ValueError("The replacement does not change the source")
+        raise UnchangedReplacement("The replacement does not change the source")
     header = (f"--- a/{edit.path}\n+++ b/{edit.path}\n"
               f"@@ -{start},{len(before)} +{start if edit.after else start - 1},{len(edit.after)} @@\n")
     return header + "".join("-" + line + "\n" for line in before) + "".join(
@@ -149,7 +153,10 @@ def multi_replacement_diff(batch: RangeEditSet, sources: Sequence[ContextSource]
     """Build one section per file and adjust target coordinates for earlier hunks."""
     sections = {}
     for edit in sorted(batch.edits, key=lambda item: (item.path, item.start_line)):
-        section = PatchSet(replacement_diff(edit, sources))[0]
+        try:
+            section = PatchSet(replacement_diff(edit, sources))[0]
+        except UnchangedReplacement:
+            continue
         if edit.path not in sections:
             sections[edit.path] = section
             continue
@@ -160,6 +167,8 @@ def multi_replacement_diff(batch: RangeEditSet, sources: Sequence[ContextSource]
         hunk = section[0]
         hunk.target_start += previous.added - previous.removed
         previous.append(hunk)
+    if not sections:
+        raise UnchangedReplacement("The replacements do not change the source")
     return "".join(str(section) for section in sections.values())
 
 
@@ -190,5 +199,7 @@ def validate_python_edits(diff: str, context: LocatedContext) -> None:
         try:
             ast.parse(preview)
         except SyntaxError as exc:
-            raise ValueError(f"Patch would cause {path}:L{exc.lineno}: {exc.msg}. "
-                             "Check indentation and preserve the adjacent statements.") from exc
+            hint = ("Change only the header line and preserve its indented body."
+                    if "expected an indented block" in exc.msg else
+                    "Check indentation and preserve adjacent statements.")
+            raise ValueError(f"Patch would cause {path}:L{exc.lineno}: {exc.msg}. {hint}") from exc

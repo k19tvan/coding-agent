@@ -149,6 +149,7 @@ class LocatedContext(Contract):
     sources: list[ContextSource] = Field(default_factory=list)
     files: list[str] = Field(default_factory=list)
     skill_prompt: str = ""
+    public_tests: list[ContextSource] = Field(default_factory=list)
     # Bounded, tool-read source buffers for follow-up lookups; never serialized into prompts.
     indexed_files: dict[str, str] = Field(default_factory=dict, exclude=True, repr=False)
     truncated_files: set[str] = Field(default_factory=set, exclude=True, repr=False)

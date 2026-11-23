@@ -223,6 +223,8 @@ class _Run:
             "context": context.summary,
             "skill": context.skill_prompt if schema is ReproductionPlan else "",
         }
+        if context.public_tests:
+            payload["failing_public_tests"] = numbered_excerpts(context.public_tests, 2800)[0]
         if state.get("proposal") and schema is not RepairEdit:
             payload["previous_patch"] = state["proposal"].diff[:2200]
         sources = context.sources
@@ -248,6 +250,12 @@ class _Run:
                      "branches and existing return values. To insert a statement, replace one nearby "
                      "line with itself and the new lines. Copy indentation, omit number prefixes. "
                      "Omit size_justification for small patches. Return code only in after.")
+            if len(state["iterations"]) > 1 and len(state["hypothesis"].files) == 1:
+                wire_schema = LineReplacement
+                task = ("Correct the diagnosed failure using one small, contiguous replacement. "
+                        "Quote before lines from the current source without number prefixes. "
+                        "Return their replacements in after. Check expected results in the public "
+                        "tests and leave behavior outside the failing branch unchanged.")
         if schema is ReproductionPlan:
             wire_schema = NewTestFile
         messages = messages_for(task, wire_schema, payload, self.config.max_context_chars)
@@ -408,7 +416,12 @@ class _Run:
         return state
 
     def locate(self, state: RepairState):
-        context = self.agent.context.locate(self.request, self.trace)
+        provider = self.agent.context
+        if isinstance(provider, RepositoryContext):
+            observed = state.get("target") or state["reproduction"]
+            context = provider.locate(self.request, self.trace, failed_tests=sorted(observed.failed_ids))
+        else:
+            context = provider.locate(self.request, self.trace)
         self.check_budget()
         return {"context": context}
 
@@ -463,6 +476,7 @@ class _Run:
         if state.get("hypothesis") is None:
             return {}
         iteration = state["iterations"][-1]
+        proposal = None
         try:
             hypothesis = state["hypothesis"]
             if all(p.casefold() in self.frozen_files for p in hypothesis.files):
@@ -500,6 +514,8 @@ class _Run:
             }
         except (ValueError, TypeError) as exc:
             iteration.error = str(exc)
+            if proposal is not None:
+                iteration.error += "\nRejected diff excerpt:\n" + proposal.diff[:700]
             count = state["patch_errors"] + 1
             if count > self.config.max_patch_retries:
                 raise StopRun("patch_retry_limit", str(exc)) from exc

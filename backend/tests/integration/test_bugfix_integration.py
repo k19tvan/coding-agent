@@ -209,3 +209,15 @@ def test_named_method_is_returned_whole_even_inside_large_file(tmp_path):
     first = context.sources[0]
     assert first.file_path == "ledger.py" and first.line_number == 127
     assert first.content.lstrip().startswith("def total(") and "return 42" in first.content
+
+
+def test_public_failure_selects_exact_class_method_and_ignores_unlisted_paths(tmp_path):
+    path = tmp_path / "tests/test_forms.py"
+    path.parent.mkdir()
+    path.write_text("class TestA:\n    def test_value(self):\n        assert 1\n"
+                    "class TestB:\n    def test_value(self):\n        assert 2\n")
+    for node in ["tests.test_forms.TestB::test_value[param]", "tests/test_forms.py::TestB::test_value"]:
+        matches = RepositoryContext().locate(request(tmp_path), TraceRecorder("public-tests"),
+                                             failed_tests=[node, "../external.py::test_value"]).public_tests
+        assert len(matches) == 1 and matches[0].line_number == 5
+        assert "assert 2" in matches[0].content and "assert 1" not in matches[0].content

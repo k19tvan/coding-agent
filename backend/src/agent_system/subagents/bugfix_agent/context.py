@@ -75,12 +75,38 @@ def lookup_sources(context: LocatedContext, lookup: SourceLookup) -> list[Contex
     return excerpts
 
 
+def public_test_symbols(failed_tests, files) -> dict[str, set[str]]:
+    """Match pytest or JUnit node ids to exact symbols in the public inventory."""
+    requests = {}
+    test_paths = {path for path in files if is_test_path(path) and path.endswith(".py")}
+    for node in failed_tests:
+        parts = node.partition("[")[0].split("::")
+        if len(parts) < 2 or not parts[-1].isidentifier():
+            continue
+        module = parts[0]
+        if module in test_paths:
+            path, symbol = module, ".".join(parts[1:])
+        else:
+            match = next((p for p in sorted(test_paths, key=len, reverse=True)
+                          if module == p[:-3].replace("/", ".")
+                          or module.startswith(p[:-3].replace("/", ".") + ".")), None)
+            if match is None:
+                continue
+            path = match
+            cls = module[len(path[:-3]) + 1:]
+            symbol = ".".join(filter(None, (cls, parts[-1])))
+        requests.setdefault(path, set()).add(symbol)
+        if sum(map(len, requests.values())) >= 3:
+            break
+    return requests
+
+
 class RepositoryContext:
     def __init__(self, *, registry=None, skills_root: Path | None = None):
         self.registry = registry if registry is not None else default_registry
         self.loader = SkillLoader(skills_root)
 
-    def locate(self, request: BugFixRequest, trace: TraceRecorder) -> LocatedContext:
+    def locate(self, request: BugFixRequest, trace: TraceRecorder, *, failed_tests=()) -> LocatedContext:
         bound = self.registry.for_workspace(request.issue.repo_path, run_id=trace.run_id)
         skill = self.loader.load("bug-fix", registry=bound, agent_role="read_only")
         scoped = SkillScopedRegistry.from_skill(
@@ -94,6 +120,8 @@ class RepositoryContext:
             gathered = bug_fix_context(
                 GatherContextInput(**request.issue.model_dump(exclude={"request_id"})), scoped,
             )
+            test_symbols = public_test_symbols(failed_tests, gathered.files_found)
+            test_sources = []
             # T04 wraps read excerpts in prose without line_number metadata. Read a
             # bounded subset through the SAME guarded tools to build accurate chunks;
             # do not infer source line ranges by counting those prose wrapper lines.
@@ -104,6 +132,7 @@ class RepositoryContext:
             # bounded source inventory, not just the first search-hit filenames.
             paths = list(dict.fromkeys([
                 *[p for p in observed if not is_test_path(p)],
+                *test_symbols,
                 *[p for p in gathered.files_found if p.endswith(".py") and not is_test_path(p)],
                 *[p for p in observed if is_test_path(p)],
             ]))[:32]
@@ -113,7 +142,7 @@ class RepositoryContext:
                     break
                 read = scoped.call("read_file", ReadFileInput(
                     repo_path=request.issue.repo_path, file_path=path,
-                    max_chars=min(40000, remaining_chars),
+                    max_chars=min(80000 if path in test_symbols else 40000, remaining_chars),
                 ))
                 if not read.success or not read.content or read.end_line < 1:
                     continue
@@ -131,6 +160,12 @@ class RepositoryContext:
                         chunk_type="module", content=read.content,
                     )]
                 )
+                for chunk in chunks:
+                    if chunk.chunk_type == "function" and chunk.symbol_name in test_symbols.get(path, ()):
+                        test_sources.append(ContextSource(
+                            tool_name="read_file", file_path=path, line_number=chunk.start_line,
+                            content=chunk.content, relevance_note=chunk.citation,
+                        ))
                 # Redaction can make Python unparseable. Preserve exact lines in
                 # bounded windows rather than ranking one enormous fallback file.
                 bounded = []
@@ -197,5 +232,5 @@ class RepositoryContext:
                 relevance_note=c.citation,
             ) for c in selected], files=gathered.files_found,
             skill_prompt=render_skill_prompt_block(skill), indexed_files=indexed_files,
-            truncated_files=truncated_files,
+            truncated_files=truncated_files, public_tests=test_sources,
         )
