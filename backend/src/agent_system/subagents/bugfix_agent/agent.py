@@ -245,15 +245,22 @@ class _Run:
         if schema is RepairEdit:
             wire_schema = RangeEditSet
             task = ("Return an edits array. Use one short range per change, even in the same file. "
-                    "Use path, start_line, end_line and after with original coordinates.")
+                    "Use path, start_line and after. Omit end_line to replace just the one line. "
+                    "Set end_line only when additional original lines must actually be removed.")
             task += (" Make the smallest edit that fixes the reproduced behavior. Preserve unrelated "
                      "branches and existing return values. To insert a statement, replace one nearby "
                      "line with itself and the new lines. Copy indentation, omit number prefixes. "
                      "Omit size_justification for small patches. Return code only in after.")
-            if len(state["iterations"]) > 1 and len(state["hypothesis"].files) == 1:
+            suspects = state["hypothesis"].files
+            observation = state.get("target") or state.get("reproduction")
+            exception_files = {ref.rpartition(":L")[0] for ref in observation.source_locations} if observation else set()
+            if len(suspects) == 1 and (len(state["iterations"]) > 1 or suspects[0] in exception_files):
                 wire_schema = LineReplacement
+                payload["context"] = "\n\n".join(
+                    f"{s.file_path}:L{s.line_number}\n{s.content}" for s in visible
+                )
                 task = ("Correct the diagnosed failure using one small, contiguous replacement. "
-                        "Quote before lines from the current source without number prefixes. "
+                        "Copy the exact before lines, including indentation, from the current source. "
                         "Return their replacements in after. Check expected results in the public "
                         "tests and leave behavior outside the failing branch unchanged.")
         if schema is ReproductionPlan:
@@ -315,6 +322,7 @@ class _Run:
             "status": result.status,
             "counts": dict(Counter(result.outcomes.values())),
             "failed_ids": sorted(result.failed_ids)[:20],
+            "traceback_locations": result.source_locations,
             "failures": [failure[-700:] for failure in result.failures[:3]],
             "error": result.error[:1000],
         }
@@ -387,8 +395,9 @@ class _Run:
         state["context"] = self.agent.context.locate(self.request, self.trace)
         plan = self.model(
             "Return the path and complete source of ONE new pytest module for the issue, "
-            "with a focused assertion for the expected behavior. The host applies the file "
-            "and runs pytest with a timeout. Keep existing tests and source intact.", ReproductionPlan, state,
+            "with one focused assertion using the issue's explicit input and expected result. "
+            "Avoid assumptions outside the report. The host runs pytest with a timeout. "
+            "Keep existing tests and source intact.", ReproductionPlan, state,
         )
         summary = inspect_diff(plan.diff, self.workspace, reproduction=True)
         self.check_frozen(summary.files)
@@ -419,7 +428,11 @@ class _Run:
         provider = self.agent.context
         if isinstance(provider, RepositoryContext):
             observed = state.get("target") or state["reproduction"]
-            context = provider.locate(self.request, self.trace, failed_tests=sorted(observed.failed_ids))
+            context = provider.locate(
+                self.request, self.trace,
+                failed_tests=sorted(observed.failed_ids) if state["iterations"] else (),
+                frames=observed.source_locations,
+            )
         else:
             context = provider.locate(self.request, self.trace)
         self.check_budget()

@@ -111,7 +111,7 @@ def replacement_diff(edit: LineReplacement | RangeReplacement, sources: Sequence
     if any(ord(c) < 32 or ord(c) == 127 for c in edit.path):
         raise ValueError("Control characters in repair paths are unsupported")
     if isinstance(edit, RangeReplacement):
-        count = edit.end_line - edit.start_line + 1
+        count = (edit.end_line or edit.start_line) - edit.start_line + 1
         if not 1 <= count <= 150:
             raise ValueError("Choose between 1 and 150 consecutive observed lines")
         for source in sources:

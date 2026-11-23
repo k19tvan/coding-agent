@@ -106,7 +106,7 @@ class RepositoryContext:
         self.registry = registry if registry is not None else default_registry
         self.loader = SkillLoader(skills_root)
 
-    def locate(self, request: BugFixRequest, trace: TraceRecorder, *, failed_tests=()) -> LocatedContext:
+    def locate(self, request: BugFixRequest, trace: TraceRecorder, *, failed_tests=(), frames=()) -> LocatedContext:
         bound = self.registry.for_workspace(request.issue.repo_path, run_id=trace.run_id)
         skill = self.loader.load("bug-fix", registry=bound, agent_role="read_only")
         scoped = SkillScopedRegistry.from_skill(
@@ -212,8 +212,17 @@ class RepositoryContext:
             -(h.score + 0.18 * sum(t in h.chunk.content.lower() for t in title_terms)),
             h.chunk.file_path, h.chunk.start_line,
         ))
+        exception_sites = []
+        chunks = index.all_chunks()
+        for frame in reversed(frames):
+            path, _, number = frame.rpartition(":L")
+            if not number.isdecimal() or is_test_path(path):
+                continue
+            matches = [c for c in chunks if c.file_path == path and c.start_line <= int(number) <= c.end_line]
+            if matches:
+                exception_sites.append(min(matches, key=lambda c: (c.chunk_type != "function", c.end_line - c.start_line)))
         selected = []
-        for chunk in [*(c for c in exact if not auxiliary(c)), *(h.chunk for h in hits)]:
+        for chunk in [*exception_sites, *(c for c in exact if not auxiliary(c)), *(h.chunk for h in hits)]:
             if any(c.file_path == chunk.file_path
                    and max(c.start_line, chunk.start_line) <= min(c.end_line, chunk.end_line)
                    for c in selected):

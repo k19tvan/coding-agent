@@ -217,3 +217,11 @@ def test_agent_applies_exact_line_replacement_with_t03(setup):
     assert report.status == "success", report.next_steps
     assert report.full_suite.passed and report.lines_changed == 3
     assert "result = a + b" in (root / "calc.py").read_text()
+
+
+def test_real_exception_points_to_workspace_implementation(setup):
+    root, backend = setup
+    (root / "calc.py").write_text("def add(a, b):\n    raise ValueError('invalid inputs')\n")
+    result = backend.run_tests(TestCommand(selector=["tests/test_calc.py"], timeout=10))
+    assert "calc.py:L2" in result.source_locations
+    assert all(not path.startswith("/") for path in result.source_locations)

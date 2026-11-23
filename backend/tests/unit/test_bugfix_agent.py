@@ -528,6 +528,8 @@ def test_range_edit_uses_observed_lines_and_disambiguates_repeated_code():
                            content="    return 0\n    return 0\n")
     edit = RangeReplacement(path="calc.py", start_line=11, end_line=11, after=["    return 1"])
     assert "@@ -11,1 +11,1 @@\n-    return 0\n+    return 1" in replacement_diff(edit, [source])
+    single = RangeReplacement(path="calc.py", start_line=11, after=["    return 1"])
+    assert replacement_diff(single, [source]) == replacement_diff(edit, [source])
     with pytest.raises(ValueError, match="displayed source"):
         replacement_diff(edit.model_copy(update={"end_line": 12}), [source])
 

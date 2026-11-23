@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import difflib
 import os
+import re
 import time
 from pathlib import Path
 
@@ -121,8 +122,14 @@ class T03RepairBackend:
         status = ("completed" if result.status in {"passed", "failed"} else result.status)
         if status == "completed" and not result.outcomes:
             status = "error"
+        # Only relative frames belonging to the run's original snapshot are evidence.
+        # Test stdout is untrusted; never use it to open an arbitrary path.
+        frames = re.findall(r"(?m)^([\w./-]+\.py):(\d+):", result.output_tail)
+        locations = list(dict.fromkeys(
+            f"{path}:L{line}" for path, line in frames if path in self.snapshot.original
+        ))
         return TestRun(
-            status=status, outcomes=result.outcomes, duration=result.duration,
+            source_locations=locations[-8:], status=status, outcomes=result.outcomes, duration=result.duration,
             failures=[f"{f.name}: {f.message}" for f in result.failures],
             error=result.error or ("Missing per-test evidence" if status == "error" else ""),
         )

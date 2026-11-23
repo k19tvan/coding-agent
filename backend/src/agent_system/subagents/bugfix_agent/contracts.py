@@ -45,6 +45,7 @@ class TestRun(Contract):
     status: Literal["completed", "timeout", "error"]
     outcomes: dict[str, TestStatus] = Field(default_factory=dict)
     failures: list[str] = Field(default_factory=list)
+    source_locations: list[str] = Field(default_factory=list)
     duration: float = Field(default=0, ge=0, allow_inf_nan=False)
     error: str = ""
 
@@ -112,7 +113,7 @@ class LineReplacement(Contract):
 class RangeReplacement(Contract):
     path: str
     start_line: int = Field(ge=1, description="First numbered source line to replace (inclusive)")
-    end_line: int = Field(ge=1, description="Last numbered source line to replace (inclusive)")
+    end_line: int | None = Field(default=None, ge=1, description="Omit for a single-line edit. Set only for deleting/replacing two or more original lines (inclusive).")
     after: list[str] = Field(max_length=150, description="New lines with exact indentation and no line-number prefixes")
     size_justification: str = Field(default="", max_length=3000, description="Omit for small, local fixes")
 
