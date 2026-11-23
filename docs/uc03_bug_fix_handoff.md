@@ -239,3 +239,44 @@ ten-case denominator. The fake-provider backend suite had 975 passes and the
 same three failures as the recorded main baseline. All 103 targeted tests passed.
 
 [Per-case results and verification settings](evidence/t07_live_6c0c8b5_2026-11-23.json)
+
+### Verified repair run on `8cc6e33`
+
+The T02 grader processed all ten cases in one live run with UIT `gemma-4-26b`
+and the T03 production adapter. The agent reported verified success for 001
+through 009. All nine passed independent grading, including all 22 hidden tests
+for those cases. The grader found zero regressions and zero integrity violations
+across the ten workspaces. For 010 the agent diagnosed the frozen lexer, stopped
+after one iteration with `file_frozen`, and left the frozen source untouched.
+This gives **9/10 (90%)** against the T07 threshold of 40%.
+
+The host now supplies cited option reads, call arguments, and per-test traceback
+locations. It can construct small edits from observed Python syntax, including
+initializing a missing group and extending an existing collection. Candidate
+edits pass through the same path, freeze, syntax and T03 guards. The agent runs
+the target tests and the full suite before reporting success.
+
+This run used a 90,000-token budget per case, at most five iterations, a
+600-second case deadline, a 30-second pytest timeout and a 120-second provider
+request timeout. Mean iterations were 1.1. UIT reported 113,091 input tokens and
+3,663 output tokens. No provider price was configured.
+
+To repeat on Linux, prepare the target cache and set `LLM_PROVIDER=openai_compatible`,
+`LLM_MODEL=gemma-4-26b`, `LLM_BASE_URL=https://llm.uit.edu.vn/gemma/v1` and
+`LLM_API_KEY` in the local environment. The command used for this run loads the
+host configuration and removes the key from the environment inherited by pytest.
+Run from `backend/`.
+
+```bash
+LLM_TIMEOUT_SECONDS=120 uv run --frozen python -c 'import os; from evals.uc03 import main; os.environ.pop("LLM_API_KEY", None); raise SystemExit(main())' \
+  --t03 --max-tokens 90000 \
+  --case bug-008 --case bug-005 --case bug-002 --case bug-009 --case bug-004 \
+  --case bug-007 --case bug-006 --case bug-001 --case bug-003 --case bug-010 \
+  --out evals/reports/uc03-live.json
+```
+
+The fake-provider backend suite passed 987 of 990 tests. All 114 tests in the
+five T07/T03 verification modules passed. The three failures match the recorded
+main baseline (two checkpointer tests and the favicon endpoint test).
+
+[Per-case grades, model settings, backend verification and raw report checksum](evidence/t07_live_8cc6e33_2026-11-23.json)
