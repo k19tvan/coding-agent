@@ -14,7 +14,11 @@ RISKY_ACTIONS = [
     ("shell", {"command": "uv add requests"}),
     ("shell", {"command": "uv sync"}),
     ("shell", {"command": "git commit -m fix"}),
-    ("shell", {"command": "git push origin main"}),
+    ("shell", {"command": "git push origin feature/x"}),
+    ("shell", {"command": "curl https://example.com"}),
+    ("shell", {"command": "python -m pytest -p evil_plugin"}),
+    ("shell", {"command": "ruff check --fix ."}),
+    ("git_push", {"remote": "origin", "branch": "feature/x"}),
     ("shell", {"command": "git status; echo mutation"}),
     ("shell", {"command": "git status && echo mutation"}),
     ("shell", {"command": "git status\necho mutation"}),
@@ -194,3 +198,24 @@ def test_hard_link_cannot_alias_a_protected_file(tmp_path):
     (tmp_path / "innocent.txt").hardlink_to(secret)
     action = Action(action_type="read_file", payload={"file_path": "innocent.txt"})
     assert SecurityPolicy(tmp_path).classify(action).risk == RiskLevel.PROHIBITED
+
+
+@pytest.mark.parametrize("kind,payload", [
+    ("shell", {"command": "git push origin main"}),
+    ("run_command", {"command": "git push origin master"}),
+    ("run_command", {"command": "git push origin HEAD:main"}),
+    ("run_command", {"command": "git push origin +feature:refs/heads/main"}),
+    ("git_push", {"remote": "origin", "branch": "main"}),
+    ("git_push", {"remote": "origin", "branch": "HEAD:master"}),
+])
+def test_push_to_main_is_hard_denied(tmp_path, kind, payload):
+    assert SecurityPolicy(tmp_path).classify(Action(action_type=kind, payload=payload)).risk == RiskLevel.PROHIBITED
+
+
+@pytest.mark.parametrize("command", [
+    "python -m pytest", "python -m pytest tests/test_a.py -q", "ruff check .", "mypy src",
+    "git status", "git diff HEAD~1", "git log -n 5 --oneline",
+])
+def test_allowlisted_commands_are_safe(tmp_path, command):
+    result = SecurityPolicy(tmp_path).classify(Action(action_type="run_command", payload={"command": command}))
+    assert result.risk == RiskLevel.SAFE
