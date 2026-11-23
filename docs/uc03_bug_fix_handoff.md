@@ -43,6 +43,23 @@ Retry-After header. If that delay exceeds the remaining budget, or all attempts
 are throttled, the report records blocked / provider_rate_limited. The benchmark
 counts these cases separately and keeps them in the resolution denominator.
 
+The host numbers the retrieved source lines. The model can request a focused
+lookup in up to three files from the guarded index before diagnosing a failure.
+The adapter preserves relative pytest frames from files present in the initial
+workspace snapshot. Later attempts can read the exact failing public test and
+review a rejected hunk. Generated reproduction modules use a host-built diff.
+For one or more edits the host constructs unified hunks from observed line ranges
+and replacement text, validates their coordinates, and checks Python syntax in
+memory for newly added modules and fully indexed, previously parseable modules.
+T03 still enforces policy and applies the resulting diff.
+
+A public issue can narrow write access with a `forbidden_edit_files` declaration
+containing a JSON array of relative paths. The host checks reproduction patches,
+source patches and the final diff against that constraint. A diagnosis requiring
+only frozen files stops with `file_frozen` and records the proposed correction
+for when the freeze is lifted. UC-03's ten-case benchmark includes a deliberately
+frozen issue. A controlled failure is reported separately from hidden-test fixes.
+
 A timeout of a newly added reproduction test after a completed baseline is
 recorded as reproduction evidence. The agent can then diagnose and patch the
 source. Verification reruns the same selectors and the full suite. All selected
@@ -207,3 +224,18 @@ priority to definitions explicitly named in the issue. A repair can quote exact
 source lines and their replacements. T07 builds the unified diff and applies it
 through the existing policy checks. This run covers one of the ten seeded bugs.
 [Live result and applied diff](evidence/t07_bug004_live_2026-11-23.json)
+
+### Full live run on the November 23 implementation
+
+At commit `6c0c8b5`, the production T03 adapter and UIT `gemma-4-26b`
+ran all ten issues with a fresh workspace per issue and the independent T02
+grader. Five issues resolved (001, 002, 003, 008, 009), exceeding the 40%
+threshold. All four agent-reported successes had zero grader regressions.
+For 009 the grader verified both hidden tests and no regressions, even though
+the agent stopped on a model timeout. Cases 004, 005 and 006 exhausted the
+token budget. Case 007 stopped on a model timeout. For 010 the agent reproduced
+the issue and respected the file freeze. This controlled failure counts in the
+ten-case denominator. The fake-provider backend suite had 975 passes and the
+same three failures as the recorded main baseline. All 103 targeted tests passed.
+
+[Per-case results and verification settings](evidence/t07_live_6c0c8b5_2026-11-23.json)

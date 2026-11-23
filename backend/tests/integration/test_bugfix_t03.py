@@ -45,7 +45,7 @@ def request(root):
 def hypothesis(messages):
     # Citation is real read evidence, not a forged fixture location.
     import re
-    citation = re.search(r'calc.py:L\d+', messages[-1].content).group()
+    citation = re.search(r'(?<![\w./-])calc\.py:L\d+', messages[-1].content).group()
     return {"root_cause": "add subtracts instead of adding", "files": ["calc.py"],
             "evidence": [citation]}
 
