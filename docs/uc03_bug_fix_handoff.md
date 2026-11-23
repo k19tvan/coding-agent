@@ -57,8 +57,8 @@ A public issue can narrow write access with a `forbidden_edit_files` declaration
 containing a JSON array of relative paths. The host checks reproduction patches,
 source patches and the final diff against that constraint. A diagnosis requiring
 only frozen files stops with `file_frozen` and records the proposed correction
-for when the freeze is lifted. UC-03's ten-case benchmark includes a deliberately
-frozen issue. A controlled failure is reported separately from hidden-test fixes.
+for when the freeze is lifted. UC-03 includes ten repairable cases and a deliberately
+frozen lexer variant (`bug-011`). A controlled failure is reported separately from hidden-test fixes.
 
 A timeout of a newly added reproduction test after a completed baseline is
 recorded as reproduction evidence. The agent can then diagnose and patch the
@@ -182,7 +182,7 @@ Metrics include resolution rate, regression rate among reported successes,
 average iterations, tokens, estimated tokens and cost. Cost remains `null` when
 provider pricing/usage is unavailable; it is not presented as zero-cost usage.
 The runner's exit 0 means selected cases were graded, **not** that acceptance was
-met. Inspect all ten cases: at least four must resolve and reported successful
+met. Inspect all eleven cases: at least five must resolve to meet 40%, and reported successful
 repairs must have zero regressions. A subset run cannot establish acceptance.
 
 ## Verification
@@ -261,7 +261,7 @@ This run used a 90,000-token budget per case, at most five iterations, a
 request timeout. Mean iterations were 1.1. UIT reported 113,091 input tokens and
 3,663 output tokens. No provider price was configured.
 
-To repeat on Linux, prepare the target cache and set `LLM_PROVIDER=openai_compatible`,
+To repeat this historical run, check out `8cc6e33` on Linux, prepare the target cache and set `LLM_PROVIDER=openai_compatible`,
 `LLM_MODEL=gemma-4-26b`, `LLM_BASE_URL=https://llm.uit.edu.vn/gemma/v1` and
 `LLM_API_KEY` in the local environment. The command used for this run loads the
 host configuration and removes the key from the environment inherited by pytest.
@@ -280,3 +280,26 @@ five T07/T03 verification modules passed. The three failures match the recorded
 main baseline (two checkpointer tests and the favicon endpoint test).
 
 [Per-case grades, model settings, backend verification and raw report checksum](evidence/t07_live_8cc6e33_2026-11-23.json)
+
+### Live results on the revised T02 bank (`90b9810`)
+
+Starting with this revision, `bug-010` permits the lexer repair. The former
+frozen scenario is preserved as `bug-011`, using the same defect and hidden
+assertions. The default UC-03 run grades all eleven cases. The repairable subset
+consists of `bug-001` through `bug-010`.
+
+Two independent live runs used UIT `gemma-4-26b`, the T03 adapter, fresh workspaces,
+and a 90,000-token ceiling per case. Both used the standard T02 grader.
+
+| Trial | Repairable cases resolved | Full bank resolved | Frozen control | Regressions on reported successes |
+| --- | --- | --- | --- | --- |
+| First | 9/10 | 9/11 | `file_frozen` | 0 |
+| Second | 10/10 | 10/11 | `file_frozen` | 0 |
+
+In the first trial `bug-008` reached its five-round limit. In the second trial
+all 23 hidden tests for the ten repairable cases passed. Both trials repaired
+`bug-010` and left the frozen lexer untouched in `bug-011`. The T02 reference
+validator verified all 14 entries, including the three features. The full
+backend suite passed all 991 tests with the fake provider.
+
+[Per-case results, run order and settings for both live trials](evidence/t02_revised_live_90b9810.json)
