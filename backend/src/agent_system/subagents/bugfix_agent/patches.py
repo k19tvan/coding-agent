@@ -210,3 +210,30 @@ def validate_python_edits(diff: str, context: LocatedContext) -> None:
                     if "expected an indented block" in exc.msg else
                     "Check indentation and preserve adjacent statements.")
             raise ValueError(f"Patch would cause {path}:L{exc.lineno}: {exc.msg}. {hint}") from exc
+
+
+def validated_repair_diff(diff: str, context: LocatedContext) -> str:
+    """Preserve surrounding call punctuation when a suggested option edit lost it."""
+    try:
+        validate_python_edits(diff, context)
+        return diff
+    except ValueError:
+        sections = PatchSet(diff)
+        if len(sections) != 1 or len(sections[0]) != 1 or sections[0].added != 1 or sections[0].removed != 1:
+            raise
+        hunk = sections[0][0]
+        removed = next(line for line in hunk if line.is_removed)
+        added = next(line for line in hunk if line.is_added)
+        for source in context.option_sources:
+            prefix = "Check option wiring. Possible replacement: "
+            if (source.file_path != sections[0].path or source.line_number != removed.source_line_no
+                    or source.content != removed.value.rstrip("\r\n") or not source.relevance_note.startswith(prefix)):
+                continue
+            candidate = source.relevance_note.removeprefix(prefix)
+            if candidate.rstrip(",)]} ") != added.value.rstrip("\r\n,)]} "):
+                continue
+            added.value = candidate + "\n"
+            corrected = str(sections)
+            validate_python_edits(corrected, context)
+            return corrected
+        raise

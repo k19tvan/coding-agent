@@ -22,6 +22,7 @@ from agent_system.core.llm.client import (
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 
+from .candidates import missing_group
 from .context import RepositoryContext, lookup_sources, numbered_excerpts
 from .contracts import (
     BugFixConfig, BugFixReport, BugFixRequest, Hypothesis, Iteration, LineReplacement, LocatedContext,
@@ -30,7 +31,7 @@ from .contracts import (
 )
 from .patches import (
     inspect_diff, is_test_path, multi_replacement_diff, new_test_plan, replacement_diff, safe_path,
-    validate_python_edits, validate_selector,
+    validate_python_edits, validate_selector, validated_repair_diff,
 )
 from .ports import ContextProvider, MissingDependency, RepairBackend
 from .prompts import messages_for, sanitize_data
@@ -560,10 +561,13 @@ class _Run:
             hypothesis = state["hypothesis"]
             if all(p.casefold() in self.frozen_files for p in hypothesis.files):
                 self.check_frozen(hypothesis.files, hypothesis.root_cause)
-            edit = self.model(
-                "Fix the diagnosed root cause.",
-                RepairEdit, state,
-            ).root
+            observation = state.get("target") or state["reproduction"]
+            edit = (missing_group(self.visible_context, observation, hypothesis.files)
+                    if iteration.number == 1 else None)
+            if edit is None:
+                edit = self.model("Fix the diagnosed root cause.", RepairEdit, state).root
+            else:
+                self.event("bugfix_candidate", kind="initialize_group", file=edit.path, line=edit.start_line)
             if isinstance(edit, (RangeReplacement, LineReplacement)):
                 safe_path(self.workspace, edit.path)
                 proposal = PatchProposal(diff=replacement_diff(edit, self.visible_context.sources),
@@ -575,7 +579,7 @@ class _Run:
                 proposal = edit
             summary = inspect_diff(proposal.diff, self.workspace)
             self.check_frozen(summary.files, hypothesis.root_cause)
-            validate_python_edits(proposal.diff, state["context"])
+            proposal = proposal.model_copy(update={"diff": validated_repair_diff(proposal.diff, state["context"])})
             self.check_size(summary, proposal.size_justification)
             iteration.action = "apply_patch: " + ", ".join(summary.files)
             result = PatchResult.model_validate(self.tool(

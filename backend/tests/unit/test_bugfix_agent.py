@@ -687,3 +687,39 @@ def test_range_batch_only_inherits_explicit_preceding_path():
     assert "path" not in change
     with pytest.raises(ValidationError):
         RangeEditSet(edits=[change])
+
+
+def test_observed_empty_group_reuses_only_unambiguous_literal():
+    from agent_system.subagents.bugfix_agent.candidates import missing_group
+
+    src = ("def group(values):\n    out = []\n    for x in values:\n"
+           "        if x is None:\n            out.append([[], None])\n"
+           "        out[-1][0].append(x)\n    return out")
+    context = LocatedContext(indexed_files={"group.py": src})
+    run = TestRun(status="completed", outcomes=FAIL, source_locations=["group.py:L6"],
+                  failures=["example: IndexError: list index out of range at group.py:L6"])
+    edit = missing_group(context, run, ["group.py"])
+    assert edit.start_line == 6 and edit.after == [
+        "        if not out:", "            out.append([[], None])", "        out[-1][0].append(x)",
+    ]
+    assert missing_group(context, run, ["other.py"]) is None
+    assert missing_group(context, run.model_copy(update={"failures": ["ValueError"]}), ["group.py"]) is None
+    context.indexed_files["group.py"] = src.replace("out.append([[], None])", "out.append(make_group())")
+    assert missing_group(context, run, ["group.py"]) is None
+
+
+def test_restore_only_surrounding_punctuation_for_exact_observed_option():
+    from agent_system.subagents.bugfix_agent.context import option_references
+    from agent_system.subagents.bugfix_agent.contracts import RangeReplacement
+    from agent_system.subagents.bugfix_agent.patches import replacement_diff, validated_repair_diff
+
+    src = ("def build(opts):\n    log(opts.get('verbose', False))\n"
+           "    return wrap(Call(\n        verbose=False,))\n")
+    files = {"build.py": src}
+    options = option_references("build(verbose=True)", files)
+    ctx = LocatedContext(indexed_files=files, option_sources=options)
+    change = RangeReplacement(path="build.py", start_line=4, after=["        verbose=opts.get('verbose', False),"])
+    diff = replacement_diff(change, options)
+    assert "+        verbose=opts.get('verbose', False),))" in validated_repair_diff(diff, ctx)
+    with pytest.raises(ValueError):
+        validated_repair_diff(diff.replace("+        verbose=opts.get", "+        verbose=other.get"), ctx)
