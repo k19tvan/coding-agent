@@ -1,6 +1,7 @@
 """Validate proposed patches without applying them or weakening the T03 guard."""
 
 import ast
+import difflib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -14,7 +15,7 @@ from agent_system.core.security.policy import SecurityPolicy
 
 from agent_system.subagents.issue_agent.tools.apply_patch import _apply_hunks
 
-from .contracts import LineReplacement, LocatedContext, RangeEditSet, RangeReplacement
+from .contracts import LineReplacement, LocatedContext, NewTestFile, RangeEditSet, RangeReplacement, ReproductionPlan
 
 
 @dataclass(frozen=True)
@@ -160,6 +161,16 @@ def multi_replacement_diff(batch: RangeEditSet, sources: Sequence[ContextSource]
         hunk.target_start += previous.added - previous.removed
         previous.append(hunk)
     return "".join(str(section) for section in sections.values())
+
+
+def new_test_plan(test: NewTestFile, workspace: Path) -> ReproductionPlan:
+    safe_path(workspace, test.path)
+    if any(ord(c) < 32 or ord(c) == 127 for c in test.path):
+        raise ValueError("Control characters in test paths are unsupported")
+    content = test.content.rstrip("\r\n") + "\n"
+    diff = "".join(difflib.unified_diff([], content.splitlines(keepends=True),
+                                        fromfile="/dev/null", tofile=f"b/{test.path}"))
+    return ReproductionPlan(diff=diff, selector=[test.path], size_justification=test.size_justification)
 
 
 def validate_python_edits(diff: str, context: LocatedContext) -> None:

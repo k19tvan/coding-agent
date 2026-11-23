@@ -627,3 +627,15 @@ def test_invalid_python_patch_rejected_before_a_test_collection_failure():
     with pytest.raises(ValueError, match="Patch would cause calc.py"):
         validate_python_edits(DIFF.replace("+    return a + b", "+    if a:"), ctx)
     validate_python_edits(DIFF, ctx)
+
+
+def test_new_repro_module_becomes_a_complete_guarded_patch(request_data):
+    from unidiff import PatchSet
+    from agent_system.subagents.bugfix_agent.contracts import LocatedContext, NewTestFile
+    from agent_system.subagents.bugfix_agent.patches import new_test_plan, validate_python_edits
+
+    source = "from calc import add\n\ndef test_edge():\n    assert add(1, 2) == 3"
+    plan = new_test_plan(NewTestFile(path="tests/test_edge.py", content=source), Path(request_data.issue.repo_path))
+    assert plan.selector == ["tests/test_edge.py"]
+    assert "".join(line.value for line in PatchSet(plan.diff)[0][0]) == source + "\n"
+    validate_python_edits(plan.diff, LocatedContext())

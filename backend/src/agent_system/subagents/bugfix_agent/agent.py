@@ -24,11 +24,11 @@ from agent_system.core.trace import TraceRecorder
 from .context import RepositoryContext, lookup_sources, numbered_excerpts
 from .contracts import (
     BugFixConfig, BugFixReport, BugFixRequest, Hypothesis, Iteration, LineReplacement, LocatedContext,
-    PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
+    NewTestFile, PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
     RangeEditSet, RangeReplacement, SourceLookup, regression_ids, verified_reproduction,
 )
 from .patches import (
-    inspect_diff, is_test_path, multi_replacement_diff, replacement_diff, safe_path,
+    inspect_diff, is_test_path, multi_replacement_diff, new_test_plan, replacement_diff, safe_path,
     validate_python_edits, validate_selector,
 )
 from .ports import ContextProvider, MissingDependency, RepairBackend
@@ -223,6 +223,8 @@ class _Run:
             "context": context.summary,
             "skill": context.skill_prompt if schema is ReproductionPlan else "",
         }
+        if state.get("proposal") and schema is not RepairEdit:
+            payload["previous_patch"] = state["proposal"].diff[:2200]
         sources = context.sources
         if schema is RepairEdit and state.get("hypothesis"):
             suspects = state["hypothesis"].files
@@ -239,12 +241,15 @@ class _Run:
         # accepts older clients' line-anchored and unified-diff responses.
         wire_schema = schema
         if schema is RepairEdit:
-            wire_schema = RangeEditSet if len(state["hypothesis"].files) > 1 else RangeReplacement
-            task = ("Return edits with path, start_line, end_line and replacement lines in after. Use numbered source coordinates before applying any edits."
-                    if wire_schema is RangeEditSet else
-                    "Return a flat object with path, start_line, end_line, and after. Replace only "
-                    "the numbered lines that must change. after holds source lines with their "
-                    "original indentation, without number prefixes. Include all necessary logic.")
+            wire_schema = RangeEditSet
+            task = ("Return an edits array. Use one short range per change, even in the same file. "
+                    "Use path, start_line, end_line and after with original coordinates.")
+            task += (" Make the smallest edit that fixes the reproduced behavior. Preserve unrelated "
+                     "branches and existing return values. To insert a statement, replace one nearby "
+                     "line with itself and the new lines. Copy indentation, omit number prefixes. "
+                     "Omit size_justification for small patches. Return code only in after.")
+        if schema is ReproductionPlan:
+            wire_schema = NewTestFile
         messages = messages_for(task, wire_schema, payload, self.config.max_context_chars)
         for attempt in range(3):
             self.check_budget()
@@ -289,7 +294,10 @@ class _Run:
                    prompt_tokens=self.prompt_tokens, completion_tokens=self.completion_tokens,
                    estimated_tokens=self.estimated_tokens)
         self.check_budget()  # Never apply a response obtained after exhausting the budget.
-        return schema.model_validate(parse_json_object(response.text))
+        data = parse_json_object(response.text)
+        if schema is ReproductionPlan and "diff" not in data:
+            return new_test_plan(NewTestFile.model_validate(data), self.workspace)
+        return schema.model_validate(data)
 
     @staticmethod
     def test_observation(result: TestRun | None) -> dict | None:
@@ -370,8 +378,9 @@ class _Run:
             return state
         state["context"] = self.agent.context.locate(self.request, self.trace)
         plan = self.model(
-            "Add a NEW tests/test_*.py reproduction file as a unified diff. "
-            "Return its pytest selector. Never edit source or existing tests.", ReproductionPlan, state,
+            "Return the path and complete source of ONE new pytest module for the issue, "
+            "with a focused assertion for the expected behavior. The host applies the file "
+            "and runs pytest with a timeout. Keep existing tests and source intact.", ReproductionPlan, state,
         )
         summary = inspect_diff(plan.diff, self.workspace, reproduction=True)
         self.check_frozen(summary.files)

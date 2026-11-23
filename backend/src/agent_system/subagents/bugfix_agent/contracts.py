@@ -114,7 +114,7 @@ class RangeReplacement(Contract):
     start_line: int = Field(ge=1, description="First numbered source line to replace (inclusive)")
     end_line: int = Field(ge=1, description="Last numbered source line to replace (inclusive)")
     after: list[str] = Field(max_length=150, description="New lines with exact indentation and no line-number prefixes")
-    size_justification: str = ""
+    size_justification: str = Field(default="", max_length=3000, description="Omit for small, local fixes")
 
     @field_validator("after", mode="before")
     @classmethod
@@ -126,12 +126,18 @@ class RangeReplacement(Contract):
 
 class RangeEditSet(Contract):
     edits: list[RangeReplacement] = Field(min_length=1, max_length=12)
-    size_justification: str = ""
+    size_justification: str = Field(default="", max_length=3000, description="Omit for small, local fixes")
 
 
 class SourceLookup(Contract):
     inspect_files: list[str] = Field(min_length=1, max_length=3)
     search_terms: list[str] = Field(max_length=6, description="Literal identifiers or words to locate in those files")
+
+
+class NewTestFile(Contract):
+    path: str = Field(description="Path of a new tests/test_*.py module")
+    content: str = Field(min_length=1, max_length=20000, description="Complete Python module, with newlines and indentation")
+    size_justification: str = Field(default="", max_length=3000)
 
 
 class ReproductionPlan(PatchProposal):
