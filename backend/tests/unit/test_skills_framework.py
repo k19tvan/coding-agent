@@ -1,16 +1,18 @@
 """Comprehensive unit tests for the T04 Skills Framework.
 
 Covers all unit verification groups from Section 6 & Section 8 of PROMPT_HOAN_THANH_T04.md
-plus F2 and F3 regression suites:
+plus F2, F3, R1, and R2 regression suites:
 - Group 1: Valid Contracts (all 6 repository skills, hash/version pinning, CRLF normalization)
-- Group 2: Invalid Contracts (missing required fields, duplicate YAML keys, wrong types, floating version)
-- Group 3: Script / Executable / Binary Rejection (direct, nested, shebang, PE/ELF/null-byte headers)
+- Group 2: Invalid Contracts (missing required fields, duplicate YAML keys, wrong types, floating/spoofed version)
+- Group 3: Script / Executable / Binary Rejection (direct, nested, shebang, PE/ELF/null-byte headers >4KB)
 - Group 4: Load-Time Tool Permissions (unknown tools, agent subset, reviewer role restrictions)
-- Group 5: Runtime Tool Permissions (SkillScopedRegistry call/action/build_tool_graph/register/_tools)
+- Group 5: Runtime Tool Permissions (SkillScopedRegistry call/action/build_tool_graph/register/internal attrs)
 - Group 6: Root / Path Traversal & Symlink / Windows Directory Junction Escape
 - Group 7: Prompt Boundary & Untrusted Content Neutralization (tag escaping, secret/canary redaction)
 - Group 8 (F3 Regression): Cyclic YAML aliases, merge-key cycles, deep nesting, cyclic Python dicts/lists
 - Group 9 (F2 Regression): Unimplemented scaffold skills, unlinked custom skills, and conflicting skill args
+- Group 10 (R1 Regression): Early YAML merge-key (`<<` / `!!merge`) rejection before expansion & quoted `"<<"` safety
+- Group 11 (T03–T04 Integration): Full 11-tool `default_registry` presence, role isolation, and runtime `SkillScopedRegistry` isolation
 """
 
 from __future__ import annotations
@@ -27,10 +29,14 @@ import yaml
 from agent_system.core.contracts import (
     IssueRequest,
     ListFilesInput,
+    ListFilesOutput,
     ReadFileInput,
+    ReadFileOutput,
     SearchCodeInput,
+    SearchCodeOutput,
 )
 from agent_system.core.llm.client import FakeLLM
+from agent_system.core.security.audit_logger import AuditLogger
 from agent_system.core.trace import TraceRecorder
 from agent_system.skills import (
     CONTENT_HASH_RE,
@@ -59,11 +65,53 @@ from agent_system.skills import (
 )
 from agent_system.subagents.issue_agent import IssueAgent, create_issue_agent, gather_context
 from agent_system.subagents.issue_agent.prompts import build_initial_messages
+from agent_system.subagents.issue_agent.tools.list_files import list_files as real_list_files
+from agent_system.subagents.issue_agent.tools.read_file import read_file as real_read_file
 from agent_system.subagents.issue_agent.tools.registry import (
     ToolRegistry,
     _build_default_registry,
     default_registry,
 )
+from agent_system.subagents.issue_agent.tools.search_code import search_code as real_search_code
+
+READ_ONLY_TOOLS: frozenset[str] = frozenset({"list_files", "read_file", "search_code"})
+T03_WRITE_EXEC_GIT_TOOLS: tuple[str, ...] = (
+    "apply_patch",
+    "run_tests",
+    "run_command",
+    "git_status",
+    "git_diff",
+    "git_log",
+    "git_commit",
+    "git_push",
+)
+EXPECTED_DEFAULT_REGISTRY_TOOLS: frozenset[str] = READ_ONLY_TOOLS | frozenset(T03_WRITE_EXEC_GIT_TOOLS)
+
+
+def make_read_only_registry(audit_path: Path | None = None) -> ToolRegistry:
+    """Construct an explicit read-only ToolRegistry containing only list_files, read_file, search_code."""
+    registry = ToolRegistry(
+        audit_logger=AuditLogger(audit_path) if audit_path is not None else None
+    )
+    registry.register(
+        "list_files",
+        real_list_files,
+        input_schema=ListFilesInput,
+        output_schema=ListFilesOutput,
+    )
+    registry.register(
+        "read_file",
+        real_read_file,
+        input_schema=ReadFileInput,
+        output_schema=ReadFileOutput,
+    )
+    registry.register(
+        "search_code",
+        real_search_code,
+        input_schema=SearchCodeInput,
+        output_schema=SearchCodeOutput,
+    )
+    return registry
 
 EXPECTED_REPO_SKILLS: tuple[str, ...] = (
     "bug-fix",
@@ -151,7 +199,7 @@ def write_skill_dir(
     return skill_dir
 
 
-def create_directory_junction_or_symlink(link_path: Path, target_dir: Path) -> None:
+def create_directory_junction_or_symlink(link_path: Path, target_dir: Path) -> str:
     """Create a real directory symlink or Windows directory junction (`mklink /J`).
 
     Follows Section 8 protocol:
@@ -166,7 +214,7 @@ def create_directory_junction_or_symlink(link_path: Path, target_dir: Path) -> N
     try:
         os.symlink(str(target_dir), str(link_path), target_is_directory=True)
         if link_path.exists() or os.path.lexists(link_path):
-            return
+            return "symlink"
     except OSError as exc:
         winerr = getattr(exc, "winerror", None)
         symlink_err = f"{type(exc).__name__}(errno={exc.errno}, winerror={winerr}, strerror={exc.strerror or str(exc)})"
@@ -192,11 +240,13 @@ def create_directory_junction_or_symlink(link_path: Path, target_dir: Path) -> N
             check=False,
         )
         if proc.returncode == 0 and (link_path.exists() or os.path.lexists(link_path)):
-            return
+            return "junction"
         pytest.skip(
             f"OS/sandbox blocked both os.symlink ({symlink_err}) and mklink /J "
             f"(rc={proc.returncode}, stderr={proc.stderr.strip()}, stdout={proc.stdout.strip()})"
         )
+
+    pytest.skip(f"Unable to verify symlink creation for {link_path} -> {target_dir}")
 
 
 # ============================================================================
@@ -394,8 +444,11 @@ class TestGroup2InvalidContracts:
             ({"version": "latest"}, "latest"),
             ({"version": "LATEST"}, "LATEST"),
             ({"version": "  latest  "}, "latest"),
+            ({"version": "head"}, "head"),
+            ({"version": "main"}, "main"),
             ({"version": "unverified"}, "unverified"),
             ({"version": "HEAD"}, "HEAD"),
+            ({"version": "sha256:not-a-hex-hash"}, "Invalid sha256 version"),
             ({"version": "1.0.0 beta"}, "whitespace"),
         ],
     )
@@ -405,6 +458,15 @@ class TestGroup2InvalidContracts:
         fm = make_valid_front_matter(name="invalid-skill", **overrides)
         with pytest.raises(SkillContractError, match=expected_match):
             validate_skill_contract(fm)
+
+    def test_spoofed_sha256_version_in_front_matter_is_rejected_on_load(
+        self, tmp_path: Path
+    ) -> None:
+        fm = make_valid_front_matter(name="spoof-ver", version="sha256:000000000000")
+        write_skill_dir(tmp_path, "spoof-ver", front_matter=fm)
+
+        with pytest.raises(SkillContractError, match="does not match actual SKILL.md content hash"):
+            SkillLoader(tmp_path).load("spoof-ver")
 
     def test_mismatched_skill_name_and_directory_name_raises_contract_error(
         self, tmp_path: Path
@@ -511,6 +573,7 @@ class TestGroup3ScriptAndBinaryRejection:
             b"\xca\xfe\xba\xbeJavaClass",
             b"\x00asm\x01\x00\x00\x00WebAssembly",
             b" innocent text prefix with embedded \x00 null byte",
+            b"A" * 5000 + b"\x00null_byte_after_4096_bytes",
         ],
     )
     def test_disguised_binary_or_null_byte_file_is_rejected(
@@ -541,10 +604,16 @@ class TestGroup4LoadTimeToolPermissions:
         with pytest.raises(SkillPermissionError, match="nonexistent_tool"):
             SkillLoader(tmp_path, registry=default_registry).load("unregistered-tool-skill")
 
-    @pytest.mark.parametrize("privileged_tool", ["apply_patch", "run_command", "write_file"])
+    @pytest.mark.parametrize(
+        "privileged_tool",
+        ["apply_patch", "run_command", "run_tests", "git_commit", "git_push", "write_file"],
+    )
     def test_skill_requesting_privileged_tool_fails_against_read_only_registry(
         self, tmp_path: Path, privileged_tool: str
     ) -> None:
+        read_only_registry = make_read_only_registry(tmp_path / "read_only_audit.jsonl")
+        assert {t["name"] for t in read_only_registry.list_tools()} == READ_ONLY_TOOLS
+
         fm = make_valid_front_matter(
             name="priv-skill",
             allowed_tools=["read_file", privileged_tool],
@@ -552,7 +621,7 @@ class TestGroup4LoadTimeToolPermissions:
         write_skill_dir(tmp_path, "priv-skill", front_matter=fm)
 
         with pytest.raises(SkillPermissionError, match=privileged_tool):
-            SkillLoader(tmp_path, registry=default_registry).load("priv-skill")
+            SkillLoader(tmp_path, registry=read_only_registry).load("priv-skill")
 
     def test_skill_exceeding_agent_allowed_tools_subset_is_rejected(
         self, tmp_path: Path
@@ -677,11 +746,21 @@ class TestGroup5RuntimeToolPermissions:
         with pytest.raises(SkillPermissionError, match="not allowed to register tools"):
             scoped.register("run_command", lambda inp: None)
 
-        with pytest.raises(AttributeError, match="blocks direct access to internal attribute '_tools'"):
-            _ = scoped._tools
-
-        with pytest.raises(AttributeError, match="blocks direct access to internal attribute '_tool_graph'"):
-            _ = scoped._tool_graph
+        for blocked_attr in (
+            "_inner",
+            "inner",
+            "registry",
+            "_registry",
+            "_tools",
+            "_tool_graph",
+            "__dict__",
+            "_SkillScopedRegistry__inner",
+        ):
+            with pytest.raises(
+                AttributeError,
+                match=f"blocks direct access to internal attribute '{blocked_attr}'",
+            ):
+                getattr(scoped, blocked_attr)
 
     def test_scoped_registry_list_tools_and_has_tool_filter_to_allowed_subset(
         self, fresh_registry: ToolRegistry, tmp_path: Path
@@ -739,7 +818,8 @@ class TestGroup6PathTraversalAndJunctionEscape:
         write_skill_dir(tmp_path, "outside_secret_skill", front_matter=make_valid_front_matter(name="escaped-skill"))
 
         link_dir = skills_root / "escaped-skill"
-        create_directory_junction_or_symlink(link_dir, outside_dir)
+        mechanism = create_directory_junction_or_symlink(link_dir, outside_dir)
+        assert mechanism in {"symlink", "junction"}
 
         loader = SkillLoader(skills_root, registry=default_registry)
         with pytest.raises(SkillSecurityError, match="symlink or junction"):
@@ -760,7 +840,8 @@ class TestGroup6PathTraversalAndJunctionEscape:
         (outside_target / "secret.md").write_text("outside secret data", encoding="utf-8")
 
         nested_link = skill_dir / "nested_escape"
-        create_directory_junction_or_symlink(nested_link, outside_target)
+        mechanism = create_directory_junction_or_symlink(nested_link, outside_target)
+        assert mechanism in {"symlink", "junction"}
 
         loader = SkillLoader(skills_root, registry=default_registry)
         with pytest.raises(SkillSecurityError, match="symlink or junction directory"):
@@ -771,7 +852,8 @@ class TestGroup6PathTraversalAndJunctionEscape:
         write_skill_dir(real_root, "gather_context")
 
         linked_root = tmp_path / "linked_skills_root"
-        create_directory_junction_or_symlink(linked_root, real_root)
+        mechanism = create_directory_junction_or_symlink(linked_root, real_root)
+        assert mechanism in {"symlink", "junction"}
 
         with pytest.raises(SkillSecurityError, match="cannot be a symlink or junction"):
             SkillLoader(linked_root).load("gather_context")
@@ -1152,3 +1234,323 @@ class TestGroup9F2UnimplementedSkillRejectionUnit:
         with pytest.raises(SkillContractError, match="non-empty string"):
             agent3.run(request, trace3)
         assert llm3.call_count == 0
+
+
+# ============================================================================
+# Group 10 — R1 Regression: Early YAML Merge-Key Rejection Before Expansion
+# ============================================================================
+
+
+def _build_exponential_yaml_merge_payload() -> str:
+    """Build the bounded 15-level exponential YAML merge-key alias payload."""
+    lines = ["inputs:", "  <<:", "    - &n0 {key: value}"]
+    for i in range(1, 15):
+        lines.append(f"    - &n{i} {{<<: [*n{i-1}, *n{i-1}]}}")
+    return "\n".join(lines) + "\n"
+
+
+def _wrap_front_matter_skill_md(skill_name: str, extra_yaml: str) -> str:
+    return (
+        "---\n"
+        f"name: {skill_name}\n"
+        "description: Skill contract used to verify R1 YAML merge-key rejection.\n"
+        "when_to_use:\n"
+        "  - Testing R1 YAML merge-key policy.\n"
+        f"{extra_yaml}"
+        "steps:\n"
+        "  - Step 1 - Inspect files.\n"
+        "constraints:\n"
+        "  - Read-only.\n"
+        "examples:\n"
+        "  - input: a\n"
+        "    output: b\n"
+        "final_check:\n"
+        "  - Verify output.\n"
+        "allowed_tools:\n"
+        "  - list_files\n"
+        "---\n\n"
+        "# R1 Test Skill\n"
+    )
+
+
+class TestGroup10R1YamlMergeKeyEarlyRejection:
+    def test_exponential_yaml_merge_alias_is_rejected_before_expansion(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Structural proof that exponential YAML merge aliases fail closed before any expansion."""
+
+        def _forbid_base_flatten(self: Any, node: Any) -> None:
+            raise AssertionError("SafeLoader.flatten_mapping must not be called")
+
+        monkeypatch.setattr(yaml.SafeLoader, "flatten_mapping", _forbid_base_flatten)
+
+        payload = _build_exponential_yaml_merge_payload()
+        bomb_md = _wrap_front_matter_skill_md(
+            "merge-bomb-skill",
+            f"{payload}outputs:\n  summary: str\n",
+        )
+
+        # 1) parse_skill_markdown raises SkillContractError without invoking SafeLoader.flatten_mapping
+        with pytest.raises(SkillContractError, match="merge"):
+            parse_skill_markdown(bomb_md)
+
+        # 2) SkillLoader.load raises SkillContractError without invoking SafeLoader.flatten_mapping
+        skill_dir = tmp_path / "merge-bomb-skill"
+        skill_dir.mkdir()
+        (skill_dir / "SKILL.md").write_text(bomb_md, encoding="utf-8")
+        with pytest.raises(SkillContractError, match="merge"):
+            SkillLoader(tmp_path).load("merge-bomb-skill")
+
+        # 3) Direct UniqueKeySafeLoader structural proof: zero node expansion & zero constructed nodes
+        loader = UniqueKeySafeLoader(payload)
+        try:
+            root = loader.get_single_node()
+            assert isinstance(root, yaml.MappingNode)
+            inputs_node = root.value[0][1]
+            assert isinstance(inputs_node, yaml.MappingNode)
+            assert len(inputs_node.value) == 1
+            with pytest.raises(SkillContractError, match="merge"):
+                loader.flatten_mapping(inputs_node)
+            assert len(inputs_node.value) == 1
+            assert loader._constructed_node_count == 0
+        finally:
+            loader.dispose()
+
+    @pytest.mark.parametrize(
+        ("case_name", "yaml_fragment"),
+        [
+            (
+                "single-alias-merge",
+                "outputs: &base\n  summary: str\ninputs:\n  <<: *base\n",
+            ),
+            (
+                "merge-list",
+                "outputs:\n  a: &a\n    type: str\n  b: &b\n    description: desc\ninputs:\n  <<: [*a, *b]\n",
+            ),
+            (
+                "nested-merge-in-list",
+                "outputs: &base\n  summary: str\ninputs:\n  nested:\n    - {<<: *base}\n",
+            ),
+            (
+                "explicit-merge-tag-key",
+                'outputs: &base\n  summary: str\ninputs:\n  !!merge "<<": *base\n',
+            ),
+            (
+                "explicit-merge-tag-scalar",
+                'outputs:\n  summary: str\ninputs:\n  marker: !!merge "<<"\n',
+            ),
+        ],
+    )
+    def test_direct_list_nested_and_explicit_yaml_merge_nodes_are_rejected(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        case_name: str,
+        yaml_fragment: str,
+    ) -> None:
+        def _forbid_base_flatten(self: Any, node: Any) -> None:
+            raise AssertionError("SafeLoader.flatten_mapping must not be called")
+
+        monkeypatch.setattr(yaml.SafeLoader, "flatten_mapping", _forbid_base_flatten)
+
+        md = _wrap_front_matter_skill_md(case_name, yaml_fragment)
+        with pytest.raises(SkillContractError, match="merge"):
+            parse_skill_markdown(md)
+
+        skill_dir = tmp_path / case_name
+        skill_dir.mkdir()
+        (skill_dir / "SKILL.md").write_text(md, encoding="utf-8")
+        with pytest.raises(SkillContractError, match="merge"):
+            SkillLoader(tmp_path).load(case_name)
+
+    def test_quoted_shift_key_and_scalar_shift_text_are_not_falsely_blocked(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def _forbid_base_flatten(self: Any, node: Any) -> None:
+            raise AssertionError("SafeLoader.flatten_mapping must not be called")
+
+        monkeypatch.setattr(yaml.SafeLoader, "flatten_mapping", _forbid_base_flatten)
+
+        quoted_md = (
+            "---\n"
+            "name: quoted-shift-skill\n"
+            "description: Explains bitshift a << b expressions safely without YAML merge keys.\n"
+            "when_to_use:\n"
+            "  - When inspecting bitshift a << b code paths.\n"
+            "inputs:\n"
+            '  "<<": "literal shift operator"\n'
+            '  repo_path: "Workspace root path."\n'
+            "outputs:\n"
+            "  '<<': 'single quoted shift operator'\n"
+            '  summary: "Verified bitshift a << b output."\n'
+            "steps:\n"
+            '  - "Step 1 - Search for bitshift a << b in repository files."\n'
+            "constraints:\n"
+            '  - "Only call read-only tools."\n'
+            "examples:\n"
+            '  - title: "Bitshift operator example"\n'
+            "    input:\n"
+            '      expr: "a << b"\n'
+            "    output:\n"
+            '      summary: "Parsed bitshift a << b cleanly."\n'
+            "final_check:\n"
+            '  - "Confirm bitshift a << b documentation matches code."\n'
+            "allowed_tools:\n"
+            "  - list_files\n"
+            "  - read_file\n"
+            "---\n\n"
+            "# Quoted Shift Skill\n\n"
+            "Bitwise shift expression example: bitshift a << b.\n"
+        )
+
+        skill_dir = tmp_path / "quoted-shift-skill"
+        skill_dir.mkdir()
+        (skill_dir / "SKILL.md").write_text(quoted_md, encoding="utf-8")
+
+        loaded = SkillLoader(tmp_path, registry=default_registry).load("quoted-shift-skill")
+        assert loaded.name == "quoted-shift-skill"
+        assert "bitshift a << b" in loaded.description
+        assert "bitshift a << b" in loaded.body
+        assert loaded.inputs["<<"] == "literal shift operator"
+        assert loaded.outputs["<<"] == "single quoted shift operator"
+
+    def test_all_six_repo_skills_and_acyclic_aliases_never_invoke_safeloader_flatten_mapping(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def _forbid_base_flatten(self: Any, node: Any) -> None:
+            raise AssertionError("SafeLoader.flatten_mapping must not be called")
+
+        monkeypatch.setattr(yaml.SafeLoader, "flatten_mapping", _forbid_base_flatten)
+
+        loaded_map = SkillLoader(DEFAULT_SKILLS_ROOT, registry=default_registry).load_all()
+        assert set(loaded_map.keys()) == set(EXPECTED_REPO_SKILLS)
+
+        acyclic_md = (
+            "---\n"
+            "name: acyclic-inline\n"
+            "description: Ordinary shared YAML anchor without merge keys.\n"
+            "when_to_use:\n"
+            "  - &rule Never invoke unauthorized tools.\n"
+            "inputs:\n"
+            "  repo_path: str\n"
+            "outputs:\n"
+            "  summary: str\n"
+            "steps:\n"
+            "  - Step 1\n"
+            "constraints:\n"
+            "  - *rule\n"
+            "examples:\n"
+            "  - input: repo\n"
+            "    output: summary\n"
+            "final_check:\n"
+            "  - *rule\n"
+            "allowed_tools:\n"
+            "  - list_files\n"
+            "---\n"
+        )
+        parsed, _ = parse_skill_markdown(acyclic_md)
+        assert parsed["constraints"] == ["Never invoke unauthorized tools."]
+        assert parsed["final_check"] == ["Never invoke unauthorized tools."]
+
+    def test_ordinary_alias_dag_in_value_and_unhashable_complex_key_is_rejected_without_expansion(
+        self,
+    ) -> None:
+        secret = "sk-secret-canary-token-1234567890abcdef"
+        dag_defs = [
+            f"  a: &a ['{secret}', '{secret}', '{secret}', '{secret}', '{secret}', '{secret}', '{secret}', '{secret}', '{secret}']",
+            "  b: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a]",
+            "  c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b]",
+            "  d: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c]",
+            "  e: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d]",
+            "  f: &f [*e, *e, *e, *e, *e, *e, *e, *e, *e]",
+            "  g: &g [*f, *f, *f, *f, *f, *f, *f, *f, *f]",
+            "  h: &h [*g, *g, *g, *g, *g, *g, *g, *g, *g]",
+            "  i: &i [*h, *h, *h, *h, *h, *h, *h, *h, *h]",
+        ]
+
+        # 1) Value-position ordinary alias DAG is bounded by MAX_CONTRACT_NODES
+        dag_value_md = "---\nname: dag-val\ninputs:\n" + "\n".join(dag_defs) + "\n---\n"
+        with pytest.raises(SkillContractError, match="maximum size") as val_exc:
+            parse_skill_markdown(dag_value_md)
+        assert secret not in str(val_exc.value)
+
+        # 2) Unhashable complex-key position (? *i: val) rejects in O(1) by type name without str(key) expansion
+        dag_key_md = (
+            "---\nname: dag-key\ninputs:\n"
+            + "\n".join(dag_defs)
+            + "\n  ? *i\n  : value\n---\n"
+        )
+        with pytest.raises(SkillContractError, match="Unhashable YAML key of type 'list'") as key_exc:
+            parse_skill_markdown(dag_key_md)
+        assert secret not in str(key_exc.value)
+
+
+# ============================================================================
+# Group 11 — T03–T04 Integration Security Tests (11-Tool Registry & Isolation)
+# ============================================================================
+
+
+class TestGroup11T03ToolRegistryIntegration:
+    def test_default_registry_contains_all_eleven_t03_and_read_only_tools_and_dependencies(
+        self,
+    ) -> None:
+        import unidiff
+
+        assert hasattr(yaml, "safe_load")
+        assert hasattr(unidiff, "PatchSet")
+
+        registered_names = {entry["name"] for entry in default_registry.list_tools()}
+        assert len(registered_names) == 11
+        assert registered_names == EXPECTED_DEFAULT_REGISTRY_TOOLS
+        for tool_name in EXPECTED_DEFAULT_REGISTRY_TOOLS:
+            assert default_registry.has_tool(tool_name) is True
+
+    @pytest.mark.parametrize("agent_role", ["read_only", "reviewer", "issue_agent"])
+    @pytest.mark.parametrize(
+        "privileged_tool",
+        ["apply_patch", "run_tests", "run_command", "git_commit", "git_push"],
+    )
+    def test_role_isolation_blocks_t03_privileged_tools_against_default_registry(
+        self, tmp_path: Path, agent_role: str, privileged_tool: str
+    ) -> None:
+        assert default_registry.has_tool(privileged_tool) is True
+        fm = make_valid_front_matter(
+            name="t03-role-check",
+            allowed_tools=["read_file", privileged_tool],
+        )
+        write_skill_dir(tmp_path, "t03-role-check", front_matter=fm)
+
+        with pytest.raises(SkillPermissionError, match=privileged_tool):
+            SkillLoader(
+                tmp_path,
+                registry=default_registry,
+                agent_role=agent_role,
+            ).load("t03-role-check")
+
+    @pytest.mark.parametrize("skill_name", ["gather_context", "bug-fix"])
+    def test_runtime_skill_scoped_registry_isolates_real_skills_from_all_t03_tools(
+        self, tmp_path: Path, skill_name: str
+    ) -> None:
+        audit_path = tmp_path / "audit.jsonl"
+        bound_registry = default_registry.for_workspace(tmp_path, run_id="t03-t04-runtime-check")
+        bound_registry.audit_logger = AuditLogger(audit_path)
+
+        loaded_skill = SkillLoader(DEFAULT_SKILLS_ROOT, registry=bound_registry).load(skill_name)
+        scoped = SkillScopedRegistry.from_skill(bound_registry, loaded_skill)
+
+        assert {entry["name"] for entry in scoped.list_tools()} == READ_ONLY_TOOLS
+
+        for t03_tool in T03_WRITE_EXEC_GIT_TOOLS:
+            assert bound_registry.has_tool(t03_tool) is True
+            assert scoped.has_tool(t03_tool) is False
+
+            with pytest.raises(SkillPermissionError, match=t03_tool):
+                scoped.call(t03_tool, {})
+
+            with pytest.raises(SkillPermissionError, match=t03_tool):
+                scoped.action(t03_tool, {})
+
+            with pytest.raises(SkillPermissionError, match=t03_tool):
+                scoped.build_tool_graph(t03_tool)
+
+        assert not audit_path.exists(), "Blocked T03 tool calls must fail before touching HITLGate/AuditLogger"
