@@ -448,5 +448,20 @@ def test_citations_inside_observed_range_are_valid_but_invented_lines_are_not():
     context = ContextDouble().locate(None, None)
     _Run.validate_evidence(Hypothesis(**{**HYPOTHESIS, "evidence": ["calc.py:L1-L2"]}), context)
     _Run.validate_evidence(Hypothesis(**{**HYPOTHESIS, "evidence": ["calc.py:2"]}), context)
+    _Run.validate_evidence(Hypothesis(**{**HYPOTHESIS, "evidence": ["calc.py:L1-L2: add subtracts"]}), context)
     with pytest.raises(ValueError, match="observed"):
         _Run.validate_evidence(Hypothesis(**{**HYPOTHESIS, "evidence": ["calc.py:L3"]}), context)
+    with pytest.raises(ValueError, match="observed"):
+        _Run.validate_evidence(Hypothesis(**{**HYPOTHESIS, "evidence": ["calc.py:L3: invented line"]}), context)
+
+
+def test_reproduction_timeout_retains_created_test_evidence(request_data):
+    patch = "--- /dev/null\n+++ b/tests/test_hang.py\n@@ -0,0 +1,3 @@\n+import time\n+def test_hang():\n+    time.sleep(60)\n"
+    agent, _, _ = make_agent(request_data,
+        replies=[{"diff": patch, "selector": ["tests/test_hang.py"]}],
+        outcomes=[PASS, TestRun(status="timeout")],
+    )
+    report = agent.run(request_data)
+    assert report.stop_reason == "test_timeout"
+    assert report.reproduction_tests == ["tests/test_hang.py"]
+    assert "tests/test_hang.py" in report.files_changed

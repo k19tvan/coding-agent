@@ -1,0 +1,11 @@
+case_id,status,stop_reason,resolved,iterations,llm_calls,prompt_tokens,completion_tokens,duration_ms,error_kind
+bug-001,failed,execution_error,False,0,3,0,0,28339,provider_http_429
+bug-002,failed,execution_error,False,1,3,0,0,28991,provider_http_429
+bug-003,failed,execution_error,False,1,3,0,0,40977,provider_http_429
+bug-004,failed,execution_error,False,5,11,24785,1240,186121,provider_http_429
+bug-005,failed,execution_error,False,0,3,0,0,50934,provider_http_429
+bug-006,failed,execution_error,False,1,3,0,0,42899,provider_http_429
+bug-007,failed,execution_error,False,1,3,0,0,30826,provider_http_429
+bug-008,failed,execution_error,False,1,3,0,0,31865,provider_http_429
+bug-009,failed,test_timeout,False,0,2,6120,434,71418,test_timeout
+bug-010,failed,execution_error,False,0,3,0,0,36406,provider_http_429

@@ -76,7 +76,10 @@ class PatchResult(Contract):
 class Hypothesis(Contract):
     root_cause: str = Field(min_length=1, max_length=3000)
     files: list[str] = Field(min_length=1, max_length=20)
-    evidence: list[str] = Field(min_length=1, max_length=20)
+    evidence: list[str] = Field(
+        min_length=1, max_length=20,
+        description="Observed source citations, e.g. module.py:L12 or module.py:L12-L18; put explanations in root_cause",
+    )
 
 
 class PatchProposal(Contract):

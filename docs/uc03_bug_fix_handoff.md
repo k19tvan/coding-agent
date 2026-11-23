@@ -180,3 +180,12 @@ Known baseline issues before this integration: two checkpoint/chat tests fail
 when `turn=None`; a clean checkout without built frontend assets fails the
 favicon endpoint test. Verification evidence records actual integrated results
 separately rather than silently marking these tests passed.
+
+## Recorded evidence
+
+See [integration verification](evidence/t07_t03_verification_2026-11-23.md) and
+[real-tool scripted demo](evidence/t07_t03_demo_2026-11-23.json). The latter is
+explicitly mechanism evidence, not a live model benchmark score.
+
+T04 remains a branch dependency: merge its PR before reviewing the final T07 diff
+against `main`, so T04 implementation files do not obscure the T07 changes.

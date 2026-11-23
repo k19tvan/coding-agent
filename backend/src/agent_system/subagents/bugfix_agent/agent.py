@@ -240,7 +240,10 @@ class _Run:
     @staticmethod
     def validate_evidence(hypothesis: Hypothesis, context: LocatedContext) -> None:
         for reference in hypothesis.evidence:
-            match = re.fullmatch(r"(.+?):L?(\d+)(?:-L?(\d+))?", reference.strip("` "))
+            match = re.fullmatch(
+                r"(.+?):L?(\d+)(?:-L?(\d+))?(?::[ \t]+[^\r\n]+)?",
+                reference.strip("` "),
+            )
             if match is None:
                 raise ValueError(f"Invalid source citation: {reference}")
             path, start, end = match[1], int(match[2]), int(match[3] or match[2])
@@ -283,13 +286,14 @@ class _Run:
         ))
         if not result.applied:
             raise StopRun("reproduction_patch_failed", result.error)
-        target = self.test(plan.selector)
-        if not target.failed_ids:
-            raise StopRun("not_reproduced", "New reproduction tests did not expose the reported failure")
         state.update(
-            reproduction=target, reproduction_tests=summary.files, selector=plan.selector,
+            reproduction_tests=summary.files, selector=plan.selector,
             size_justifications=[plan.size_justification] if plan.size_justification else [],
         )
+        target = self.test(plan.selector)
+        state["reproduction"] = target
+        if not target.failed_ids:
+            raise StopRun("not_reproduced", "New reproduction tests did not expose the reported failure")
         return state
 
     def locate(self, state: RepairState):
