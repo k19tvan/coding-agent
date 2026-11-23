@@ -37,7 +37,17 @@ working adapter does not by itself establish the 40% benchmark threshold.
 timeouts are configurable. Proposed and final diffs exceeding **3 files OR 100
 changed lines** need `size_justification`. Temporary HTTP 429/5xx errors receive at
 most two retries, within the remaining time budget. The built-in HTTP client caps
-each call's timeout to the remaining run budget.
+each call's timeout to the remaining run budget. On HTTP 429 the agent waits
+10 and 20 seconds before its two retries, or longer when the server supplies a
+Retry-After header. If that delay exceeds the remaining budget, or all attempts
+are throttled, the report records blocked / provider_rate_limited. The benchmark
+counts these cases separately and keeps them in the resolution denominator.
+
+A timeout of a newly added reproduction test after a completed baseline is
+recorded as reproduction evidence. The agent can then diagnose and patch the
+source. Verification reruns the same selectors and the full suite. All selected
+test IDs must pass in both runs, with no baseline regression. A baseline or
+post-patch timeout still stops the run.
 
 ## Production adapter
 

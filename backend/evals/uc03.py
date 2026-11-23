@@ -45,6 +45,9 @@ def metrics(rows: list[dict]) -> dict:
     ]
     return {
         "total": len(rows), "attempted": len(attempted), "graded": len(graded),
+        "provider_rate_limited": sum(
+            row["agent"].get("stop_reason") == "provider_rate_limited" for row in attempted
+        ),
         "resolved_rate": len(successes) / len(rows) if attempted and rows else None,
         "reported_success_regression_rate": (
             len(regressions) / len(reported_success) if reported_success else None
@@ -96,7 +99,7 @@ def save_report(path: Path, payload: dict) -> None:
                     + "\n", encoding="utf-8")
     with path.with_suffix(".csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=[
-            "case_id", "status", "resolved", "regressions", "iterations",
+            "case_id", "status", "stop_reason", "resolved", "regressions", "iterations",
             "prompt_tokens", "completion_tokens", "estimated_tokens", "cost_usd", "duration_ms",
         ])
         writer.writeheader()
@@ -104,6 +107,7 @@ def save_report(path: Path, payload: dict) -> None:
             agent, grade = row.get("agent") or {}, row.get("grade") or {}
             writer.writerow({
                 "case_id": row["case_id"], "status": agent.get("status", "blocked"),
+                "stop_reason": agent.get("stop_reason", ""),
                 "resolved": grade.get("resolved", ""),
                 "regressions": len(grade["regressions"]) if "regressions" in grade else "",
                 "iterations": len(agent["iterations"]) if "iterations" in agent else "",

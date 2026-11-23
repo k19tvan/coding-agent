@@ -122,6 +122,20 @@ def test_benchmark_metrics_use_hidden_grade_instead_of_agent_claim():
     assert not summary["acceptance_measured"] and summary["cost_usd"] is None
 
 
+def test_throttled_case_remains_in_benchmark_denominator(tmp_path):
+    import csv
+    agent = {"status": "blocked", "stop_reason": "provider_rate_limited", "iterations": [],
+             "prompt_tokens": 0, "completion_tokens": 0, "estimated_tokens": 0, "cost_usd": None}
+    rows = [{"case_id": "bug-001", "agent": agent, "grade": {"resolved": False, "regressions": []}}]
+    summary = uc03.metrics(rows)
+    assert summary["provider_rate_limited"] == 1 and summary["resolved_rate"] == 0
+    assert summary["reported_success_regression_rate"] is None
+    path = tmp_path / "report.json"
+    uc03.save_report(path, {"cases": rows, "metrics": summary})
+    with path.with_suffix(".csv").open() as report:
+        assert next(csv.DictReader(report))["stop_reason"] == "provider_rate_limited"
+
+
 def test_eval_agent_receives_issue_only_and_grading_is_after_run(tmp_path, monkeypatch):
     issues = tmp_path / "private-issues"
     case = issues / "bug-001"
