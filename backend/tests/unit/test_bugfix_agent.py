@@ -660,3 +660,30 @@ def test_malformed_reproduction_is_retried_before_any_write(request_data):
     assert "invalid syntax" in agent.llm.calls[1][1].content
     assert "```" not in backend.reproduction_diff
     assert sum(event["step"] == "bugfix_reproduction_retry" for event in result.trace) == 1
+
+
+def test_rejected_literal_patch_switches_to_current_numbered_lines(request_data):
+    observed = TestRun(status="completed", outcomes=FAIL, source_locations=["calc.py:L2"])
+    agent, backend, _ = make_agent(
+        request_data, outcomes=[observed, PASS, PASS],
+        replies=[
+            HYPOTHESIS, {"path": "calc.py", "before": ["    return 0"], "after": ["    return a + b"]},
+            HYPOTHESIS, {"edits": [{"path": "calc.py", "start_line": 2, "after": ["    return a + b"]}]},
+        ],
+    )
+    report = agent.run(request_data)
+    assert report.status == "success" and backend.applied == 1
+    prompts = [call[1].content for call in agent.llm.calls]
+    assert '"before":["    original line"]' in prompts[1]
+    assert '"start_line":12' in prompts[3] and "2 |     return a - b" in prompts[3]
+
+
+def test_range_batch_only_inherits_explicit_preceding_path():
+    from agent_system.subagents.bugfix_agent.contracts import RangeEditSet
+
+    change = {"start_line": 2, "after": ["pass"]}
+    batch = RangeEditSet(edits=[{**change, "path": "a.py"}, change, {**change, "path": "b.py"}, change])
+    assert [e.path for e in batch.edits] == ["a.py", "a.py", "b.py", "b.py"]
+    assert "path" not in change
+    with pytest.raises(ValidationError):
+        RangeEditSet(edits=[change])

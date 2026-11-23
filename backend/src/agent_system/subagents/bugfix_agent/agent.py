@@ -227,6 +227,13 @@ class _Run:
             "context": context.summary,
             "skill": context.skill_prompt if schema is ReproductionPlan else "",
         }
+        if schema is not ReproductionPlan:
+            candidates = [f"{s.file_path}:L{s.line_number} | {s.content}\n{s.relevance_note}"
+                          for s in context.option_sources if s.relevance_note.startswith("Check option wiring.")]
+            if candidates:
+                payload = {"issue": payload.pop("issue"), "option_wiring_candidates": "\n".join(candidates)[:1600], **payload}
+                task += (" Check the option_wiring_candidates against the public API and the failing "
+                         "test. Account for both forwarding and behavior inside the receiving component.")
         if schema is ReproductionPlan and state.get("detail"):
             payload["previous_error"] = state["detail"]
         if context.public_tests:
@@ -268,7 +275,8 @@ class _Run:
         if schema is RepairEdit:
             wire_schema = RangeEditSet
             task = ("Return an edits array. Use one short range per change, even in the same file. "
-                    "Use path, start_line and after. Omit end_line to replace just the one line. "
+                    "Specify the file path on the first edit and whenever switching files. Omitted paths continue the preceding file. "
+                    "Use start_line and after. Omit end_line to replace just the one line. "
                     "Set end_line only when additional original lines must actually be removed.")
             task += (" Make the smallest edit that fixes the reproduced behavior. Preserve unrelated "
                      "branches and existing return values. To insert a statement, replace one nearby "
@@ -277,7 +285,11 @@ class _Run:
             suspects = state["hypothesis"].files
             observation = state.get("target") or state.get("reproduction")
             exception_files = {ref.rpartition(":L")[0] for ref in observation.source_locations} if observation else set()
-            if len(suspects) == 1 and (len(state["iterations"]) > 1 or suspects[0] in exception_files):
+            anchor_failed = any(
+                "before must identify exactly one observed block" in item.error
+                for item in state["iterations"][:-1]
+            )
+            if not anchor_failed and len(suspects) == 1 and (len(state["iterations"]) > 1 or suspects[0] in exception_files):
                 wire_schema = LineReplacement
                 payload["context"] = "\n\n".join(
                     f"{s.file_path}:L{s.line_number}\n{s.content}" for s in visible
@@ -292,6 +304,11 @@ class _Run:
             task += (" Trace the reported input from its caller to the failing statement. "
                      "For option-driven behavior, verify the mapping key, forwarded argument and "
                      "receiving implementation against all acceptance criteria.")
+            observation = state.get("target") or state.get("reproduction")
+            if observation and any("IndexError" in failure for failure in observation.failures):
+                task += (" For an out-of-range access, trace the first input through the producer and "
+                         "its caller. Preserve the data required by the expected result. A guard that "
+                         "just skips that input may stop the exception but still return incorrect data.")
         # Put higher-priority observations before repository excerpts in the bounded prompt.
         source_text = payload.pop("context")
         payload["context"] = source_text

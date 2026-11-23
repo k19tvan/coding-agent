@@ -82,6 +82,12 @@ def lookup_sources(context: LocatedContext, lookup: SourceLookup) -> list[Contex
     return excerpts
 
 
+def _replace_expression(line: str, node: ast.expr, replacement: str) -> str:
+    # AST columns are UTF-8 byte offsets, including in source containing non-ASCII.
+    data = line.encode()
+    return (data[:node.col_offset] + replacement.encode() + data[node.end_col_offset:]).decode()
+
+
 def option_references(query: str, indexed_files: dict[str, str]) -> list[ContextSource]:
     """Find option reads and forwarding sites using only code in the guarded index."""
     names = set(re.findall(r"\b([a-zA-Z_]\w*)\s*=(?!=)", query))
@@ -89,17 +95,37 @@ def option_references(query: str, indexed_files: dict[str, str]) -> list[Context
         return []
     found = {}
     for path, content in indexed_files.items():
-        if is_test_path(path) or not path.endswith(".py"):
+        if is_test_path(path) or not path.endswith(".py") or {"benchmarks", "examples", "docs"} & set(Path(path).parts):
             continue
         try:
             tree = ast.parse(content)
         except SyntaxError:
             continue
         lines = content.splitlines()
+        # Infer a mapping name only from exact public option reads in this file.
+        mappings: dict[str, set[str]] = {}
+        for call in ast.walk(tree):
+            if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                    and call.func.attr == "get" and isinstance(call.func.value, ast.Name)
+                    and call.args and isinstance(call.args[0], ast.Constant)
+                    and call.args[0].value in names):
+                mappings.setdefault(call.args[0].value, set()).add(call.func.value.id)
+        functions = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
         for node in ast.walk(tree):
+            candidate = ""
             if isinstance(node, ast.keyword) and node.arg in names:
                 key = node.arg
                 rank = 1 if isinstance(node.value, ast.Constant) else 3
+                if rank == 1 and len(mappings.get(key, ())) == 1 and node.lineno == node.value.end_lineno:
+                    mapping = next(iter(mappings[key]))
+                    enclosing = [f for f in functions if f.lineno <= node.lineno <= f.end_lineno]
+                    if enclosing:
+                        scope = min(enclosing, key=lambda f: f.end_lineno - f.lineno)
+                        params = [*scope.args.posonlyargs, *scope.args.args, *scope.args.kwonlyargs]
+                        if any(arg.arg == mapping for arg in params):
+                            candidate = _replace_expression(
+                                lines[node.lineno - 1], node.value, f"{mapping}.get({key!r}, {node.value.value!r})",
+                            )
             else:
                 if isinstance(node, ast.Subscript):
                     arg = node.slice
@@ -115,12 +141,19 @@ def option_references(query: str, indexed_files: dict[str, str]) -> list[Context
                     rank = 2
                 elif len(key) >= 6 and any(SequenceMatcher(None, key, n).ratio() >= .82 for n in names):
                     rank = 0
+                    matches = [n for n in names if SequenceMatcher(None, key, n).ratio() >= .82]
+                    receiver = node.value if isinstance(node, ast.Subscript) else node.func.value
+                    if (len(matches) == 1 and isinstance(receiver, ast.Name)
+                            and receiver.id in mappings.get(matches[0], ())
+                            and arg.lineno == arg.end_lineno == node.lineno):
+                        candidate = _replace_expression(lines[node.lineno - 1], arg, repr(matches[0]))
                 else:
                     continue
             start = node.lineno
             found.setdefault((path, start), (rank, ContextSource(
                 tool_name="read_file", file_path=path, line_number=start, content=lines[start - 1],
-                relevance_note=f"keyword argument or mapping key {key!r}",
+                relevance_note=(f"Check option wiring. Possible replacement: {candidate}"
+                                if candidate else f"keyword argument or mapping key {key!r}"),
             )))
     return [source for _, source in sorted(found.values(), key=lambda item:
             (item[0], item[1].file_path, item[1].line_number))[:16]]

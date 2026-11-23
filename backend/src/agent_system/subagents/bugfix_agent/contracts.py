@@ -129,6 +129,24 @@ class RangeEditSet(Contract):
     edits: list[RangeReplacement] = Field(min_length=1, max_length=12)
     size_justification: str = Field(default="", max_length=3000, description="Omit for small, local fixes")
 
+    @field_validator("edits", mode="before")
+    @classmethod
+    def expand_continued_paths(cls, edits):
+        """A later range may continue the immediately preceding explicit file."""
+        if not isinstance(edits, list):
+            return edits
+        expanded = []
+        path = None
+        for item in edits:
+            if isinstance(item, dict):
+                if "path" not in item and path is not None:
+                    item = {**item, "path": path}
+                path = item.get("path")
+            else:
+                path = getattr(item, "path", None)
+            expanded.append(item)
+        return expanded
+
 
 class SourceLookup(Contract):
     inspect_files: list[str] = Field(min_length=1, max_length=3)

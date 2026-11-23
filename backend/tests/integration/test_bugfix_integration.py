@@ -250,3 +250,18 @@ def test_option_evidence_finds_mismatch_and_constant_forwarding():
     found = option_references("Calling build(allow_items=True) ignores the setting", indexed)
     assert [(s.file_path, s.line_number) for s in found] == [("builder.py", 2), ("builder.py", 3)]
     assert option_references("No keyword argument mentioned", indexed) == []
+
+
+def test_option_candidates_preserve_surrounding_syntax_and_use_observed_mapping():
+    from agent_system.subagents.bugfix_agent.context import option_references
+
+    indexed = {"config.py": (
+        "def create(flags):\n"
+        "    enabled = flags.get('allow_items', False)\n"
+        "    if flags.get('allow_item', False):\n"
+        "        return wrap(Item(\n"
+        "            allow_items=False,))\n"
+    )}
+    hits = option_references("create(allow_items=True)", indexed)
+    assert "if flags.get('allow_items', False):" in hits[0].relevance_note
+    assert "allow_items=flags.get('allow_items', False),))" in hits[1].relevance_note
