@@ -4,6 +4,7 @@ Do not index the raw filesystem with IncrementalIndexer.index_repo here: all
 content must first pass the repository tools' boundary and redaction checks.
 """
 
+import re
 from pathlib import Path
 
 from langgraph.errors import GraphBubbleUp
@@ -73,15 +74,20 @@ class RepositoryContext:
                 )
                 # Redaction can make Python unparseable. Preserve exact lines in
                 # bounded windows rather than ranking one enormous fallback file.
-                if any(len(chunk.content) > 6000 for chunk in chunks):
-                    lines = read.content.splitlines(keepends=True)
-                    chunks = [CodeChunk(
-                        chunk_id=f"bugfix:{path}:{start}", file_path=path,
-                        symbol_name=Path(path).stem, start_line=start + 1,
-                        end_line=min(start + 70, len(lines)), chunk_type="module",
-                        content="".join(lines[start:start + 70]),
-                    ) for start in range(0, len(lines), 60)]
+                bounded = []
+                lines = read.content.splitlines(keepends=True)
                 for chunk in chunks:
+                    if len(chunk.content) <= 6000 and chunk.chunk_type != "module":
+                        bounded.append(chunk)
+                        continue
+                    for start in range(chunk.start_line - 1, chunk.end_line, 60):
+                        end = min(start + 70, chunk.end_line)
+                        bounded.append(CodeChunk(
+                            chunk_id=f"bugfix:{path}:{start}:{end}", file_path=path,
+                            symbol_name=Path(path).stem, start_line=start + 1, end_line=end,
+                            chunk_type="module", content="".join(lines[start:end]),
+                        ))
+                for chunk in bounded:
                     index.vector_index.add_chunk(chunk)
                     gathered.sources.append(ContextSource(
                         tool_name="read_file", file_path=path, line_number=chunk.start_line,
@@ -96,16 +102,21 @@ class RepositoryContext:
         query = "\n".join(filter(None, (
             request.issue.title, request.issue.description, request.issue.clarified_text,
         )))
-        retrieved = HybridRetriever(index).retrieve(query, top_k=8)
-        trace.add("bugfix_retrieval", citations=[item.citation for item in retrieved])
+        calls = set(re.findall(r"\b([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\(", query))
+        exact = [chunk for chunk in index.all_chunks() if chunk.chunk_type == "function"
+                 and chunk.symbol_name in calls]
+        exact.sort(key=lambda chunk: ("." not in chunk.symbol_name, chunk.file_path, chunk.start_line))
+        ranked = [*exact, *(item.chunk for item in HybridRetriever(index).retrieve(query, top_k=8))]
+        selected = list({c.chunk_id: c for c in ranked}.values())[:6]
+        trace.add("bugfix_retrieval", citations=[c.citation for c in selected])
         return LocatedContext(
             summary="Retrieved evidence:\n" + "\n".join(
-                f"{item.citation}\n{item.chunk.content}" for item in retrieved
+                f"{c.citation}\n{c.content}" for c in selected
             ),
             sources=[ContextSource(
-                tool_name="read_file", file_path=item.chunk.file_path,
-                line_number=item.chunk.start_line, content=item.chunk.content,
-                relevance_note=item.citation,
-            ) for item in retrieved], files=gathered.files_found,
+                tool_name="read_file", file_path=c.file_path,
+                line_number=c.start_line, content=c.content,
+                relevance_note=c.citation,
+            ) for c in selected], files=gathered.files_found,
             skill_prompt=render_skill_prompt_block(skill),
         )

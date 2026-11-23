@@ -12,21 +12,26 @@ from uuid import uuid4
 
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel
+from pydantic import BaseModel, RootModel
 
-from agent_system.core.llm.client import LLMAPIError, LLMClient, OpenAICompatibleClient, parse_json_object
+from agent_system.core.llm.client import (
+    LLMAPIError, LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object,
+)
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 
 from .context import RepositoryContext
 from .contracts import (
-    BugFixConfig, BugFixReport, BugFixRequest, Hypothesis, Iteration, LocatedContext,
+    BugFixConfig, BugFixReport, BugFixRequest, Hypothesis, Iteration, LineReplacement, LocatedContext,
     PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
     regression_ids, verified_reproduction,
 )
-from .patches import inspect_diff, is_test_path, safe_path, validate_selector
+from .patches import inspect_diff, is_test_path, replacement_diff, safe_path, validate_selector
 from .ports import ContextProvider, MissingDependency, RepairBackend
 from .prompts import messages_for, sanitize_data
+
+
+RepairEdit = RootModel[LineReplacement | PatchProposal]
 
 
 class StopRun(Exception):
@@ -189,6 +194,14 @@ class _Run:
             "context": context.summary,
             "skill": context.skill_prompt,
         }
+        if schema is RepairEdit and state.get("hypothesis"):
+            # Keep patch generation grounded in the actual source of the proposed fix.
+            snippets = [source for source in context.sources
+                        if source.file_path in state["hypothesis"].files]
+            if snippets:
+                payload["context"] = "\n\n".join(
+                    f"{source.file_path}:L{source.line_number}\n{source.content}" for source in snippets
+                )
         messages = messages_for(task, schema, payload, self.config.max_context_chars)
         for attempt in range(3):
             self.check_budget()
@@ -200,6 +213,10 @@ class _Run:
             try:
                 response = client.complete(messages, response_schema=schema.model_json_schema())
                 break
+            except LLMTimeoutError:
+                if attempt > 0 or self.remaining() <= 1:
+                    raise
+                self.event("llm_retry", reason="provider_timeout", attempt=attempt + 1)
             except LLMAPIError as exc:
                 if exc.status_code not in {429, 500, 502, 503, 504} or attempt == 2:
                     raise
@@ -355,7 +372,18 @@ class _Run:
             return {}
         iteration = state["iterations"][-1]
         try:
-            proposal = self.model("Propose the minimal repair as a unified diff.", PatchProposal, state)
+            edit = self.model(
+                "Fix the root cause. Prefer path, before and after arrays of exact lines. "
+                "Copy before from the observed definition, retaining indentation. "
+                "Use a unified diff only for a change that needs multiple hunks.",
+                RepairEdit, state,
+            ).root
+            if isinstance(edit, LineReplacement):
+                safe_path(self.workspace, edit.path)
+                proposal = PatchProposal(diff=replacement_diff(edit, state["context"].sources),
+                                         size_justification=edit.size_justification)
+            else:
+                proposal = edit
             summary = inspect_diff(proposal.diff, self.workspace)
             self.check_size(summary, proposal.size_justification)
             iteration.action = "apply_patch: " + ", ".join(summary.files)

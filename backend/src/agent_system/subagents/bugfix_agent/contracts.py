@@ -102,6 +102,13 @@ class PatchProposal(Contract):
     size_justification: str = Field(default="", max_length=3000)
 
 
+class LineReplacement(Contract):
+    path: str
+    before: list[str] = Field(min_length=1, max_length=150, description="Exact contiguous source lines, including indentation, without newline characters")
+    after: list[str] = Field(max_length=150, description="Replacement lines, including indentation, without newline characters")
+    size_justification: str = ""
+
+
 class ReproductionPlan(PatchProposal):
     selector: list[str] = Field(min_length=1, max_length=10)
 

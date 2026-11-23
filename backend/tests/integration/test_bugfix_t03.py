@@ -205,3 +205,15 @@ def test_git_hooks_cannot_be_written_by_repair(setup):
             diff="--- /dev/null\n+++ b/.git/hooks/pre-commit\n@@ -0,0 +1 @@\n+echo unsafe\n", timeout=5,
         ))
     assert not (root / ".git/hooks/pre-commit").exists()
+
+
+def test_agent_applies_exact_line_replacement_with_t03(setup):
+    root, backend = setup
+    model = FakeLLM([hypothesis, {
+        "path": "calc.py", "before": ["    return a - b"],
+        "after": ["    result = a + b", "    return result"],
+    }])
+    report = BugFixAgent(model, backend).run(request(root))
+    assert report.status == "success", report.next_steps
+    assert report.full_suite.passed and report.lines_changed == 3
+    assert "result = a + b" in (root / "calc.py").read_text()

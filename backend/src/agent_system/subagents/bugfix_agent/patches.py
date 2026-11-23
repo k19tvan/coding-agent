@@ -3,10 +3,15 @@
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from collections.abc import Sequence
+
 from unidiff import PatchSet
 from unidiff.errors import UnidiffParseError
 
+from agent_system.core.contracts import ContextSource
 from agent_system.core.security.policy import SecurityPolicy
+
+from .contracts import LineReplacement
 
 
 @dataclass(frozen=True)
@@ -91,3 +96,29 @@ def validate_selector(selector: list[str], workspace: Path) -> None:
         path = safe_path(workspace, file_name)
         if not path.is_file() or path.suffix != ".py":
             raise ValueError("Test selectors must refer to existing Python files")
+
+
+def replacement_diff(edit: LineReplacement, sources: Sequence[ContextSource]) -> str:
+    """Build a unified hunk anchored to a unique block in the observed excerpts."""
+    if any(ord(c) < 32 or ord(c) == 127 for c in edit.path):
+        raise ValueError("Control characters in repair paths are unsupported")
+    if any("\n" in line or "\r" in line for line in [*edit.before, *edit.after]):
+        raise ValueError("Use exactly one source line per array element")
+    if edit.before == edit.after:
+        raise ValueError("The replacement does not change the source")
+    starts = set()
+    for source in sources:
+        if source.file_path != edit.path or not source.line_number:
+            continue
+        lines = source.content.splitlines()
+        for i in range(len(lines) - len(edit.before) + 1):
+            if lines[i:i + len(edit.before)] == edit.before:
+                starts.add(source.line_number + i)
+    if len(starts) != 1:
+        raise ValueError("before must identify exactly one observed block; copy the indentation and include adjacent lines")
+    start = starts.pop()
+    header = (f"--- a/{edit.path}\n+++ b/{edit.path}\n"
+              f"@@ -{start},{len(edit.before)} +{start if edit.after else start - 1},{len(edit.after)} @@\n")
+    return header + "".join("-" + line + "\n" for line in edit.before) + "".join(
+        "+" + line + "\n" for line in edit.after
+    )

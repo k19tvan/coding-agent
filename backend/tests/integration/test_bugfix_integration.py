@@ -193,3 +193,19 @@ def test_localization_propagates_graph_interrupt_without_false_failure(sample_re
     with pytest.raises(GraphBubbleUp):
         RepositoryContext().locate(request(sample_repo_dir), trace)
     assert not any(event["step"] == "skill_end" for event in trace.steps)
+
+
+def test_named_method_is_returned_whole_even_inside_large_file(tmp_path):
+    # A matching definition crosses the boundary of a 70-line fallback window.
+    (tmp_path / "ledger.py").write_text(
+        "class Ledger:\n" + "    # padding for a large class definition...............\n" * 125
+        + "    def total(self):\n" + "        # accumulate\n" * 15 + "        return 42\n"
+    )
+    issue = BugFixRequest(issue=IssueRequest(
+        repo_path=str(tmp_path), title="Ledger.total() returns an incorrect value",
+        description="Calling Ledger.total() should sum all entries.",
+    ))
+    context = RepositoryContext().locate(issue, TraceRecorder("method-lookup"))
+    first = context.sources[0]
+    assert first.file_path == "ledger.py" and first.line_number == 127
+    assert first.content.lstrip().startswith("def total(") and "return 42" in first.content

@@ -497,3 +497,24 @@ def test_timed_out_repro_must_reappear_in_full_suite():
     target = TestRun(status="completed", outcomes={"test_repro::test_hang": "passed"})
     suite = TestRun(status="completed", outcomes={"test_other::test_fast": "passed"})
     assert not verified_reproduction(TestRun(status="timeout"), target, suite, ["test_repro.py"])
+
+
+def test_ambiguous_block_requires_more_context():
+    from agent_system.subagents.bugfix_agent.contracts import LineReplacement
+    from agent_system.subagents.bugfix_agent.patches import replacement_diff
+    source = ContextSource(tool_name="read_file", file_path="calc.py", line_number=10,
+                           content="    n = 0\n    n = 0\n")
+    edit = LineReplacement(path="calc.py", before=["    n = 0"], after=["    n = 1"])
+    with pytest.raises(ValueError, match="exactly one observed block"):
+        replacement_diff(edit, [source])
+    with pytest.raises(ValueError, match="exactly one observed block"):
+        replacement_diff(edit, [])
+
+
+def test_provider_timeout_during_patch_can_recover_without_duplicate_write(request_data):
+    from agent_system.core.llm.client import LLMTimeoutError
+    agent, backend, _ = make_agent(request_data, replies=[
+        HYPOTHESIS, LLMTimeoutError("timed out"), {"diff": DIFF},
+    ])
+    report = agent.run(request_data)
+    assert report.status == "success" and report.llm_calls == 3 and backend.applied == 1
