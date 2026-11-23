@@ -573,9 +573,9 @@ class TestThreeFeatureScenarios:
 class TestValidateBankRunner:
     """Verify the validate_bank.py runner and report contract."""
 
-    def test_discover_case_ids_finds_all_thirteen_cases(self) -> None:
+    def test_discover_case_ids_includes_repairs_and_frozen_control(self) -> None:
         ids = discover_case_ids()
-        assert ids == [f"bug-{i:03d}" for i in range(1, 11)] + [
+        assert ids == [f"bug-{i:03d}" for i in range(1, 12)] + [
             f"feature-{i:03d}" for i in range(1, 4)
         ]
 
