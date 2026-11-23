@@ -199,3 +199,11 @@ explicitly mechanism evidence, not a live model benchmark score.
 
 T04 remains a branch dependency: merge its PR before reviewing the final T07 diff
 against `main`, so T04 implementation files do not obscure the T07 changes.
+
+On 2026-11-23 the live UIT model repaired `bug-004` using the production T03
+adapter. The grader recorded two passing hidden tests and no regressions. The
+retriever now keeps complete methods when splitting oversized chunks and gives
+priority to definitions explicitly named in the issue. A repair can quote exact
+source lines and their replacements. T07 builds the unified diff and applies it
+through the existing policy checks. This run covers one of the ten seeded bugs.
+[Live result and applied diff](evidence/t07_bug004_live_2026-11-23.json)
