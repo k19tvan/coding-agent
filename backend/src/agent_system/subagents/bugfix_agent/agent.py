@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import time
@@ -12,7 +13,7 @@ from uuid import uuid4
 
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, RootModel
+from pydantic import BaseModel, RootModel, model_validator
 
 from agent_system.core.llm.client import (
     LLMAPIError, LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object,
@@ -20,18 +21,46 @@ from agent_system.core.llm.client import (
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 
-from .context import RepositoryContext
+from .context import RepositoryContext, lookup_sources, numbered_excerpts
 from .contracts import (
     BugFixConfig, BugFixReport, BugFixRequest, Hypothesis, Iteration, LineReplacement, LocatedContext,
     PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
-    regression_ids, verified_reproduction,
+    RangeEditSet, RangeReplacement, SourceLookup, regression_ids, verified_reproduction,
 )
-from .patches import inspect_diff, is_test_path, replacement_diff, safe_path, validate_selector
+from .patches import (
+    inspect_diff, is_test_path, multi_replacement_diff, replacement_diff, safe_path,
+    validate_python_edits, validate_selector,
+)
 from .ports import ContextProvider, MissingDependency, RepairBackend
 from .prompts import messages_for, sanitize_data
 
 
-RepairEdit = RootModel[LineReplacement | PatchProposal]
+class RepairEdit(RootModel[RangeReplacement | RangeEditSet | LineReplacement | PatchProposal]):
+    @model_validator(mode="before")
+    @classmethod
+    def unwrap_named_edit(cls, value):
+        if isinstance(value, dict) and len(value) == 1:
+            key, body = next(iter(value.items()))
+            forms = {"rangereplacement": RangeReplacement, "linereplacement": LineReplacement,
+                     "patchproposal": PatchProposal, "rangeeditset": RangeEditSet}
+            form = forms.get(key.replace("_", "").lower())
+            if form:
+                return form.model_validate(body)
+        return value
+
+
+class Diagnosis(RootModel[Hypothesis | SourceLookup]):
+    @model_validator(mode="before")
+    @classmethod
+    def unwrap_named_diagnosis(cls, value):
+        if isinstance(value, dict) and len(value) == 1:
+            key, body = next(iter(value.items()))
+            form = {"hypothesis": Hypothesis, "sourcelookup": SourceLookup}.get(
+                key.replace("_", "").lower()
+            )
+            if form:
+                return form.model_validate(body)
+        return value
 
 
 class StopRun(Exception):
@@ -87,6 +116,7 @@ class _Run:
         self.usage_complete = True
         self.tool_calls = self.llm_calls = 0
         self.workspace = Path(request.issue.repo_path).resolve()
+        self.frozen_files: set[str] = set()
 
     def remaining(self) -> float:
         return self.config.time_limit_seconds - (time.monotonic() - self.started)
@@ -181,7 +211,6 @@ class _Run:
                     "number": item.number, "reasoning": item.reasoning[:1000],
                     "action": item.action, "error": item.error[:1000],
                     "target_test": self.test_observation(item.target_test),
-                    "full_suite": self.test_observation(item.test_result),
                     "regressions": item.regressions[:20],
                 }
                 for item in state.get("iterations", [])[-3:]
@@ -189,20 +218,34 @@ class _Run:
             "hypothesis": state["hypothesis"].model_dump() if state.get("hypothesis") else None,
             "reproduction": self.test_observation(state.get("reproduction")),
             "reproduction_selectors": state.get("selector", []),
-            "known_files": context.files[:100],
-            "available_citations": self.citations(context),
+            "known_files": list(context.indexed_files) or context.files[:100],
+            "available_citations": [],
             "context": context.summary,
-            "skill": context.skill_prompt,
+            "skill": context.skill_prompt if schema is ReproductionPlan else "",
         }
+        sources = context.sources
         if schema is RepairEdit and state.get("hypothesis"):
-            # Keep patch generation grounded in the actual source of the proposed fix.
-            snippets = [source for source in context.sources
-                        if source.file_path in state["hypothesis"].files]
-            if snippets:
-                payload["context"] = "\n\n".join(
-                    f"{source.file_path}:L{source.line_number}\n{source.content}" for source in snippets
-                )
-        messages = messages_for(task, schema, payload, self.config.max_context_chars)
+            suspects = state["hypothesis"].files
+            sources = [s for s in sources if s.file_path in suspects] or sources
+        limit = 4500 if schema is ReproductionPlan else 10500
+        source_text, visible = numbered_excerpts(sources, min(limit, self.config.max_context_chars))
+        self.visible_context = context.model_copy(update={"sources": visible})
+        if sources:
+            payload["context"] = source_text
+            payload["available_citations"] = self.citations(self.visible_context)
+        if self.frozen_files:
+            payload["forbidden_edit_files"] = sorted(self.frozen_files)
+        # Give the model one unambiguous wire format per repair. The parser still
+        # accepts older clients' line-anchored and unified-diff responses.
+        wire_schema = schema
+        if schema is RepairEdit:
+            wire_schema = RangeEditSet if len(state["hypothesis"].files) > 1 else RangeReplacement
+            task = ("Return edits with path, start_line, end_line and replacement lines in after. Use numbered source coordinates before applying any edits."
+                    if wire_schema is RangeEditSet else
+                    "Return a flat object with path, start_line, end_line, and after. Replace only "
+                    "the numbered lines that must change. after holds source lines with their "
+                    "original indentation, without number prefixes. Include all necessary logic.")
+        messages = messages_for(task, wire_schema, payload, self.config.max_context_chars)
         for attempt in range(3):
             self.check_budget()
             client = self.agent.llm
@@ -211,7 +254,7 @@ class _Run:
             self.llm_calls += 1
             self.event("llm_request", purpose=task, attempt=attempt + 1)
             try:
-                response = client.complete(messages, response_schema=schema.model_json_schema())
+                response = client.complete(messages, response_schema=wire_schema.model_json_schema())
                 break
             except LLMTimeoutError:
                 if attempt > 0 or self.remaining() <= 1:
@@ -256,7 +299,7 @@ class _Run:
             "status": result.status,
             "counts": dict(Counter(result.outcomes.values())),
             "failed_ids": sorted(result.failed_ids)[:20],
-            "failures": [failure[:1000] for failure in result.failures[:5]],
+            "failures": [failure[-700:] for failure in result.failures[:3]],
             "error": result.error[:1000],
         }
 
@@ -285,6 +328,29 @@ class _Run:
             ):
                 raise ValueError(f"Hypothesis evidence must use observed file:line citations: {reference}")
 
+    def load_file_restrictions(self):
+        # Issue declarations can only further restrict writes. Do not consult grader metadata.
+        issue = self.request.issue
+        for field in (issue.title, issue.description, issue.clarified_text or ""):
+            for marker in re.finditer(r"\bforbidden_edit_files\s*:\s*", field, re.IGNORECASE):
+                try:
+                    paths, _ = json.JSONDecoder().raw_decode(field[marker.end():])
+                    if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+                        raise ValueError("expected an array of paths")
+                    for path in paths:
+                        safe_path(self.workspace, path)
+                        self.frozen_files.add(path.casefold())
+                except (ValueError, RecursionError) as exc:
+                    raise StopRun("invalid_file_restriction", "Invalid forbidden_edit_files declaration") from exc
+
+    def check_frozen(self, paths: list[str], diagnosis: str = ""):
+        frozen = [path for path in paths if path.casefold() in self.frozen_files]
+        if frozen:
+            detail = f"File freeze prevents edits to {', '.join(frozen)}."
+            if diagnosis:
+                detail += f" After the freeze is lifted, address this diagnosed cause: {diagnosis}"
+            raise StopRun("file_frozen", detail)
+
     def reproduce(self, state: RepairState):
         if self.agent.backend is None:
             raise MissingDependency("T03 RepairBackend is not configured; no write/test tools were executed")
@@ -292,6 +358,7 @@ class _Run:
             raise StopRun("workspace_mismatch", "Backend workspace must match the host-selected issue workspace")
         if not self.workspace.is_dir():
             raise StopRun("invalid_workspace")
+        self.load_file_restrictions()
         initial_diff = self.tool("git_diff", self.agent.backend.get_diff, timeout=self.remaining())
         if initial_diff.strip():
             raise StopRun("dirty_workspace", "Start from a clean isolated workspace, not existing user changes")
@@ -307,6 +374,8 @@ class _Run:
             "Return its pytest selector. Never edit source or existing tests.", ReproductionPlan, state,
         )
         summary = inspect_diff(plan.diff, self.workspace, reproduction=True)
+        self.check_frozen(summary.files)
+        validate_python_edits(plan.diff, state["context"])
         self.check_size(summary, plan.size_justification)
         if any(selector.split("::", 1)[0] not in summary.files for selector in plan.selector):
             raise StopRun("invalid_reproduction", "Reproduction selectors must name the newly added tests")
@@ -345,14 +414,28 @@ class _Run:
         ))
         state["iterations"] = [*state["iterations"], iteration]
         try:
-            hypothesis = self.model(
-                "Explain one root-cause hypothesis. Cite exact entries from available_citations.",
-                Hypothesis, state,
-            )
+            task = ("Identify the implementation causing the failure and the specific correction. "
+                    "Cite only source shown in context, using exact entries from available_citations. "
+                    "When a helper or implementation is missing, request inspect_files and search_terms "
+                    "from known_files first. A failing test name alone is not source evidence.")
+            ctx = state["context"]
+            if ctx.indexed_files:
+                diagnosis = self.model(task, Diagnosis, state).root
+                if isinstance(diagnosis, SourceLookup):
+                    excerpts = lookup_sources(ctx, diagnosis)
+                    state["context"] = ctx.model_copy(update={"sources": excerpts + ctx.sources})
+                    self.event("bugfix_source_lookup", files=diagnosis.inspect_files,
+                               citations=[s.relevance_note for s in excerpts])
+                    hypothesis = self.model("Diagnose the cause using the displayed evidence. "
+                                            "Copy an exact available citation.", Hypothesis, state)
+                else:
+                    hypothesis = diagnosis
+            else:
+                hypothesis = self.model(task, Hypothesis, state)
             for file in hypothesis.files:
                 if file not in state["context"].files or not safe_path(self.workspace, file).is_file():
                     raise ValueError("Hypothesis refers to a file not present in repository evidence")
-            self.validate_evidence(hypothesis, state["context"])
+            self.validate_evidence(hypothesis, self.visible_context)
             iteration.hypothesis = hypothesis
             iteration.reasoning = hypothesis.root_cause
             self.event("bugfix_hypothesis", iteration=number,
@@ -372,19 +455,25 @@ class _Run:
             return {}
         iteration = state["iterations"][-1]
         try:
+            hypothesis = state["hypothesis"]
+            if all(p.casefold() in self.frozen_files for p in hypothesis.files):
+                self.check_frozen(hypothesis.files, hypothesis.root_cause)
             edit = self.model(
-                "Fix the root cause. Prefer path, before and after arrays of exact lines. "
-                "Copy before from the observed definition, retaining indentation. "
-                "Use a unified diff only for a change that needs multiple hunks.",
+                "Fix the diagnosed root cause.",
                 RepairEdit, state,
             ).root
-            if isinstance(edit, LineReplacement):
+            if isinstance(edit, (RangeReplacement, LineReplacement)):
                 safe_path(self.workspace, edit.path)
-                proposal = PatchProposal(diff=replacement_diff(edit, state["context"].sources),
+                proposal = PatchProposal(diff=replacement_diff(edit, self.visible_context.sources),
+                                         size_justification=edit.size_justification)
+            elif isinstance(edit, RangeEditSet):
+                proposal = PatchProposal(diff=multi_replacement_diff(edit, self.visible_context.sources),
                                          size_justification=edit.size_justification)
             else:
                 proposal = edit
             summary = inspect_diff(proposal.diff, self.workspace)
+            self.check_frozen(summary.files, hypothesis.root_cause)
+            validate_python_edits(proposal.diff, state["context"])
             self.check_size(summary, proposal.size_justification)
             iteration.action = "apply_patch: " + ", ".join(summary.files)
             result = PatchResult.model_validate(self.tool(
@@ -489,6 +578,10 @@ class _Run:
             finally:
                 self.event("tool_result", tool="git_diff", phase="finalize", success=available,
                            duration_ms=int((time.monotonic() - diff_started) * 1000))
+        if summary and state["status"] == "success" and self.frozen_files.intersection(
+            p.casefold() for p in summary.files
+        ):
+            state.update(status="failed", stop_reason="file_frozen", detail="Final diff includes a frozen file")
         if state["status"] == "success" and not diff.strip():
             state.update(status="failed", stop_reason="empty_diff")
         if state["status"] == "success" and not set(state["reproduction_tests"]) <= set(summary.files):

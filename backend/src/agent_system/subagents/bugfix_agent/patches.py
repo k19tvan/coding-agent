@@ -1,5 +1,6 @@
 """Validate proposed patches without applying them or weakening the T03 guard."""
 
+import ast
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -11,7 +12,9 @@ from unidiff.errors import UnidiffParseError
 from agent_system.core.contracts import ContextSource
 from agent_system.core.security.policy import SecurityPolicy
 
-from .contracts import LineReplacement
+from agent_system.subagents.issue_agent.tools.apply_patch import _apply_hunks
+
+from .contracts import LineReplacement, LocatedContext, RangeEditSet, RangeReplacement
 
 
 @dataclass(frozen=True)
@@ -98,27 +101,83 @@ def validate_selector(selector: list[str], workspace: Path) -> None:
             raise ValueError("Test selectors must refer to existing Python files")
 
 
-def replacement_diff(edit: LineReplacement, sources: Sequence[ContextSource]) -> str:
+def replacement_diff(edit: LineReplacement | RangeReplacement, sources: Sequence[ContextSource]) -> str:
     """Build a unified hunk anchored to a unique block in the observed excerpts."""
     if any(ord(c) < 32 or ord(c) == 127 for c in edit.path):
         raise ValueError("Control characters in repair paths are unsupported")
-    if any("\n" in line or "\r" in line for line in [*edit.before, *edit.after]):
+    if isinstance(edit, RangeReplacement):
+        count = edit.end_line - edit.start_line + 1
+        if not 1 <= count <= 150:
+            raise ValueError("Choose between 1 and 150 consecutive observed lines")
+        for source in sources:
+            if source.file_path != edit.path or source.line_number is None:
+                continue
+            offset = edit.start_line - source.line_number
+            lines = source.content.splitlines()
+            if 0 <= offset and offset + count <= len(lines):
+                start = edit.start_line
+                before = lines[offset:offset + count]
+                break
+        else:
+            raise ValueError("Range must be contained within one displayed source excerpt")
+    else:
+        before = edit.before
+        starts = set()
+        for source in sources:
+            if source.file_path != edit.path or not source.line_number:
+                continue
+            lines = source.content.splitlines()
+            for i in range(len(lines) - len(before) + 1):
+                if lines[i:i + len(before)] == before:
+                    starts.add(source.line_number + i)
+        if len(starts) != 1:
+            raise ValueError("before must identify exactly one observed block; use its displayed start_line and end_line")
+        start = starts.pop()
+    if any("\n" in line or "\r" in line for line in [*before, *edit.after]):
         raise ValueError("Use exactly one source line per array element")
-    if edit.before == edit.after:
+    if before == edit.after:
         raise ValueError("The replacement does not change the source")
-    starts = set()
-    for source in sources:
-        if source.file_path != edit.path or not source.line_number:
-            continue
-        lines = source.content.splitlines()
-        for i in range(len(lines) - len(edit.before) + 1):
-            if lines[i:i + len(edit.before)] == edit.before:
-                starts.add(source.line_number + i)
-    if len(starts) != 1:
-        raise ValueError("before must identify exactly one observed block; copy the indentation and include adjacent lines")
-    start = starts.pop()
     header = (f"--- a/{edit.path}\n+++ b/{edit.path}\n"
-              f"@@ -{start},{len(edit.before)} +{start if edit.after else start - 1},{len(edit.after)} @@\n")
-    return header + "".join("-" + line + "\n" for line in edit.before) + "".join(
+              f"@@ -{start},{len(before)} +{start if edit.after else start - 1},{len(edit.after)} @@\n")
+    return header + "".join("-" + line + "\n" for line in before) + "".join(
         "+" + line + "\n" for line in edit.after
     )
+
+
+def multi_replacement_diff(batch: RangeEditSet, sources: Sequence[ContextSource]) -> str:
+    """Build one section per file and adjust target coordinates for earlier hunks."""
+    sections = {}
+    for edit in sorted(batch.edits, key=lambda item: (item.path, item.start_line)):
+        section = PatchSet(replacement_diff(edit, sources))[0]
+        if edit.path not in sections:
+            sections[edit.path] = section
+            continue
+        previous = sections[edit.path]
+        last = previous[-1]
+        if edit.start_line < last.source_start + last.source_length:
+            raise ValueError("Line ranges in one repair must not overlap")
+        hunk = section[0]
+        hunk.target_start += previous.added - previous.removed
+        previous.append(hunk)
+    return "".join(str(section) for section in sections.values())
+
+
+def validate_python_edits(diff: str, context: LocatedContext) -> None:
+    """Preview T03 hunks in memory before a syntax error can break test collection."""
+    for section in PatchSet(diff):
+        path = section.path
+        if not path.endswith(".py") or path in context.truncated_files:
+            continue
+        original = "" if section.is_added_file else context.indexed_files.get(path)
+        if original is None:
+            continue
+        try:
+            ast.parse(original)
+        except SyntaxError:
+            continue  # The original module already failed to parse.
+        preview = _apply_hunks(original, section)
+        try:
+            ast.parse(preview)
+        except SyntaxError as exc:
+            raise ValueError(f"Patch would cause {path}:L{exc.lineno}: {exc.msg}. "
+                             "Check indentation and preserve the adjacent statements.") from exc

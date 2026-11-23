@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from agent_system.core.contracts import ContextSource, IssueRequest
 
@@ -109,6 +109,31 @@ class LineReplacement(Contract):
     size_justification: str = ""
 
 
+class RangeReplacement(Contract):
+    path: str
+    start_line: int = Field(ge=1, description="First numbered source line to replace (inclusive)")
+    end_line: int = Field(ge=1, description="Last numbered source line to replace (inclusive)")
+    after: list[str] = Field(max_length=150, description="New lines with exact indentation and no line-number prefixes")
+    size_justification: str = ""
+
+    @field_validator("after", mode="before")
+    @classmethod
+    def expand_multiline_entries(cls, value):
+        if isinstance(value, list) and all(isinstance(item, str) for item in value):
+            return [line for item in value for line in (item.splitlines() or [""])]
+        return value
+
+
+class RangeEditSet(Contract):
+    edits: list[RangeReplacement] = Field(min_length=1, max_length=12)
+    size_justification: str = ""
+
+
+class SourceLookup(Contract):
+    inspect_files: list[str] = Field(min_length=1, max_length=3)
+    search_terms: list[str] = Field(max_length=6, description="Literal identifiers or words to locate in those files")
+
+
 class ReproductionPlan(PatchProposal):
     selector: list[str] = Field(min_length=1, max_length=10)
 
@@ -118,6 +143,9 @@ class LocatedContext(Contract):
     sources: list[ContextSource] = Field(default_factory=list)
     files: list[str] = Field(default_factory=list)
     skill_prompt: str = ""
+    # Bounded, tool-read source buffers for follow-up lookups; never serialized into prompts.
+    indexed_files: dict[str, str] = Field(default_factory=dict, exclude=True, repr=False)
+    truncated_files: set[str] = Field(default_factory=set, exclude=True, repr=False)
 
 
 class Iteration(Contract):

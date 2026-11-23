@@ -19,8 +19,60 @@ from agent_system.subagents.rag_agent.chunking import ASTChunker, CodeChunk
 from agent_system.subagents.rag_agent.indexer import IncrementalIndexer
 from agent_system.subagents.rag_agent.retrieval import HybridRetriever
 
-from .contracts import BugFixRequest, LocatedContext
+from .contracts import BugFixRequest, LocatedContext, SourceLookup
 from .patches import is_test_path
+
+
+def numbered_excerpts(sources: list[ContextSource], limit: int) -> tuple[str, list[ContextSource]]:
+    """Keep model line coordinates and host validation on the same complete lines."""
+    blocks, visible = [], []
+    for source in sources:
+        if not source.line_number or not source.file_path:
+            continue
+        header = f"{source.file_path}:L{source.line_number}"
+        remaining = limit - len(header) - 2
+        lines, numbered = [], []
+        for number, line in enumerate(source.content.splitlines(), source.line_number):
+            entry = f"{number} | {line}"
+            if len(entry) + 1 > remaining:
+                break
+            lines.append(line)
+            numbered.append(entry)
+            remaining -= len(entry) + 1
+        if numbered:
+            blocks.append(header + "\n" + "\n".join(numbered))
+            visible.append(source.model_copy(update={"content": "\n".join(lines)}))
+            limit = remaining
+    return "\n\n".join(blocks), visible
+
+
+def lookup_sources(context: LocatedContext, lookup: SourceLookup) -> list[ContextSource]:
+    """Read bounded windows from the already guarded snapshot only."""
+    excerpts = []
+    for path in dict.fromkeys(lookup.inspect_files):
+        if path not in context.indexed_files:
+            raise ValueError(f"Choose an indexed file from known_files: {path}")
+        lines = context.indexed_files[path].splitlines()
+        terms = [term.casefold() for term in lookup.search_terms if term.strip()]
+        matches = sorted(
+            range(len(lines)),
+            key=lambda i: -sum(term in lines[i].casefold() for term in terms),
+        )
+        ranges = []
+        for i in matches:
+            if ranges and not any(t in lines[i].casefold() for t in terms):
+                break
+            start, end = max(0, i - 10), min(len(lines), i + 22)
+            if any(start < right and left < end for left, right in ranges):
+                continue
+            ranges.append((start, end))
+            excerpts.append(ContextSource(
+                tool_name="read_file", file_path=path, line_number=start + 1,
+                content="\n".join(lines[start:end]), relevance_note=f"{path}:L{start + 1}-L{end}",
+            ))
+            if len(ranges) == 3:
+                break
+    return excerpts
 
 
 class RepositoryContext:
@@ -36,6 +88,8 @@ class RepositoryContext:
         )
         trace.add("skill_start", skill=skill.name, version=skill.version, run_id=trace.run_id)
         index = IncrementalIndexer()
+        indexed_files = {}
+        truncated_files = set()
         try:
             gathered = bug_fix_context(
                 GatherContextInput(**request.issue.model_dump(exclude={"request_id"})), scoped,
@@ -64,6 +118,11 @@ class RepositoryContext:
                 if not read.success or not read.content or read.end_line < 1:
                     continue
                 remaining_chars -= len(read.content)
+                if read.truncated:
+                    truncated_files.add(path)
+                if read.truncated and not read.content.endswith("\n"):
+                    read.content = read.content.rpartition("\n")[0]
+                indexed_files[path] = read.content
                 chunks = (
                     ASTChunker().chunk_python(read.content, path) if path.endswith(".py")
                     else [CodeChunk(
@@ -89,10 +148,6 @@ class RepositoryContext:
                         ))
                 for chunk in bounded:
                     index.vector_index.add_chunk(chunk)
-                    gathered.sources.append(ContextSource(
-                        tool_name="read_file", file_path=path, line_number=chunk.start_line,
-                        content=chunk.content, relevance_note=chunk.citation,
-                    ))
         except GraphBubbleUp:
             raise
         except Exception:
@@ -103,11 +158,34 @@ class RepositoryContext:
             request.issue.title, request.issue.description, request.issue.clarified_text,
         )))
         calls = set(re.findall(r"\b([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\(", query))
+        # Product code gets first choice over test examples, benchmark wrappers,
+        # and larger chunks that repeat definitions we already selected.
+        def auxiliary(chunk):
+            return is_test_path(chunk.file_path) or bool(
+                {"examples", "benchmarks", "docs"} & set(Path(chunk.file_path).parts)
+            )
+
         exact = [chunk for chunk in index.all_chunks() if chunk.chunk_type == "function"
-                 and chunk.symbol_name in calls]
-        exact.sort(key=lambda chunk: ("." not in chunk.symbol_name, chunk.file_path, chunk.start_line))
-        ranked = [*exact, *(item.chunk for item in HybridRetriever(index).retrieve(query, top_k=8))]
-        selected = list({c.chunk_id: c for c in ranked}.values())[:6]
+                 and (chunk.symbol_name in calls or chunk.symbol_name.split(".")[-1] in calls)]
+        exact.sort(key=lambda c: (auxiliary(c), c.symbol_name not in calls, c.file_path, c.start_line))
+        hits = HybridRetriever(index).retrieve(query, top_k=60)
+        # Emphasize distinctive names in the title (options, helpers, literals).
+        title_terms = {t.lower() for t in re.findall(r"\b[A-Za-z_]\w*\b", request.issue.title)
+                       if "_" in t or (t.isupper() and len(t) >= 3)}
+        hits.sort(key=lambda h: (
+            auxiliary(h.chunk),
+            -(h.score + 0.18 * sum(t in h.chunk.content.lower() for t in title_terms)),
+            h.chunk.file_path, h.chunk.start_line,
+        ))
+        selected = []
+        for chunk in [*(c for c in exact if not auxiliary(c)), *(h.chunk for h in hits)]:
+            if any(c.file_path == chunk.file_path
+                   and max(c.start_line, chunk.start_line) <= min(c.end_line, chunk.end_line)
+                   for c in selected):
+                continue
+            selected.append(chunk)
+            if len(selected) == 7:
+                break
         trace.add("bugfix_retrieval", citations=[c.citation for c in selected])
         return LocatedContext(
             summary="Retrieved evidence:\n" + "\n".join(
@@ -118,5 +196,6 @@ class RepositoryContext:
                 line_number=c.start_line, content=c.content,
                 relevance_note=c.citation,
             ) for c in selected], files=gathered.files_found,
-            skill_prompt=render_skill_prompt_block(skill),
+            skill_prompt=render_skill_prompt_block(skill), indexed_files=indexed_files,
+            truncated_files=truncated_files,
         )

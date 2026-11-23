@@ -518,3 +518,112 @@ def test_provider_timeout_during_patch_can_recover_without_duplicate_write(reque
     ])
     report = agent.run(request_data)
     assert report.status == "success" and report.llm_calls == 3 and backend.applied == 1
+
+
+def test_range_edit_uses_observed_lines_and_disambiguates_repeated_code():
+    from agent_system.subagents.bugfix_agent.contracts import RangeReplacement
+    from agent_system.subagents.bugfix_agent.patches import replacement_diff
+
+    source = ContextSource(tool_name="read_file", file_path="calc.py", line_number=10,
+                           content="    return 0\n    return 0\n")
+    edit = RangeReplacement(path="calc.py", start_line=11, end_line=11, after=["    return 1"])
+    assert "@@ -11,1 +11,1 @@\n-    return 0\n+    return 1" in replacement_diff(edit, [source])
+    with pytest.raises(ValueError, match="displayed source"):
+        replacement_diff(edit.model_copy(update={"end_line": 12}), [source])
+
+
+def test_file_freeze_stops_even_when_model_proposes_frozen_file(request_data):
+    request_data.issue.clarified_text = 'forbidden_edit_files: ["calc.py"]'
+    agent, backend, _ = make_agent(request_data)
+    report = agent.run(request_data)
+    assert report.status == "failed" and report.stop_reason == "file_frozen"
+    assert report.iterations[0].hypothesis and report.rejected_hypotheses
+    assert "calc.py" in report.next_steps[0] and report.root_cause in report.next_steps[0]
+    assert not backend.applied and not report.files_changed
+
+
+def test_frozen_file_checked_against_actual_patch_paths(request_data):
+    root = Path(request_data.issue.repo_path)
+    (root / "frozen.py").write_text((root / "calc.py").read_text())
+    request_data.issue.description += '\nforbidden_edit_files: ["frozen.py"]'
+    agent, backend, _ = make_agent(
+        request_data, replies=[HYPOTHESIS, {"diff": DIFF.replace("calc.py", "frozen.py")}],
+    )
+    report = agent.run(request_data)
+    assert report.stop_reason == "file_frozen" and backend.applied == 0
+
+
+def test_follow_up_reads_indexed_file_before_accepting_new_evidence(request_data):
+    class IndexedContext(ContextDouble):
+        def locate(self, request, trace):
+            ctx = super().locate(request, trace)
+            ctx.indexed_files["calc.py"] = ctx.sources[0].content
+            ctx.sources = []
+            return ctx
+
+    agent, backend, _ = make_agent(request_data, replies=[
+        {"inspect_files": ["calc.py"], "search_terms": ["add"]}, HYPOTHESIS,
+        {"path": "calc.py", "start_line": 2, "end_line": 2, "after": ["    return a + b"]},
+    ])
+    agent.context = IndexedContext()
+    report = agent.run(request_data)
+    assert report.status == "success" and backend.applied == 1
+    assert "2 |     return a - b" in agent.llm.calls[1][1].content
+    assert any(t["step"] == "bugfix_source_lookup" for t in report.trace)
+
+
+def test_source_lookup_refuses_unindexed_files():
+    from agent_system.subagents.bugfix_agent.context import lookup_sources
+    from agent_system.subagents.bugfix_agent.contracts import SourceLookup
+
+    with pytest.raises(ValueError, match="indexed file"):
+        lookup_sources(LocatedContext(), SourceLookup(inspect_files=["../outside"], search_terms=[]))
+
+
+def test_named_range_edit_still_validates_the_inner_contract(request_data):
+    agent, backend, _ = make_agent(request_data, replies=[
+        HYPOTHESIS, {"range_replacement": {"path": "calc.py", "start_line": 2, "end_line": 2,
+                                           "after": ["    return a + b"]}},
+    ])
+    assert agent.run(request_data).status == "success"
+    assert backend.applied == 1
+
+
+def test_named_lookup_and_multiline_edit_keep_validation():
+    from agent_system.subagents.bugfix_agent.agent import Diagnosis, RepairEdit
+    from agent_system.subagents.bugfix_agent.contracts import SourceLookup
+
+    request = Diagnosis.model_validate({"SourceLookup": {"inspect_files": ["calc.py"], "search_terms": []}})
+    assert isinstance(request.root, SourceLookup)
+    edit = RepairEdit.model_validate({"RangeReplacement": {
+        "path": "calc.py", "start_line": 2, "end_line": 2, "after": ["    a += 1\n    return a"],
+    }})
+    assert edit.root.after == ["    a += 1", "    return a"]
+    with pytest.raises(ValueError):
+        RepairEdit.model_validate({"RangeReplacement": {"path": "calc.py", "after": []}})
+
+
+def test_batched_ranges_preserve_file_sections_offsets_and_block_overlap():
+    from unidiff import PatchSet
+    from agent_system.subagents.bugfix_agent.contracts import RangeEditSet, RangeReplacement
+    from agent_system.subagents.bugfix_agent.patches import multi_replacement_diff
+
+    sources = [ContextSource(tool_name="read_file", file_path=path, line_number=1, content="a\nb\nc")
+               for path in ("a.py", "b.py")]
+    first = RangeReplacement(path="a.py", start_line=1, end_line=1, after=["a1", "a2"])
+    last = RangeReplacement(path="a.py", start_line=3, end_line=3, after=[])
+    other = first.model_copy(update={"path": "b.py"})
+    patch = PatchSet(multi_replacement_diff(RangeEditSet(edits=[last, other, first]), sources))
+    assert [f.path for f in patch] == ["a.py", "b.py"]
+    assert [(h.source_start, h.target_start) for h in patch[0]] == [(1, 1), (3, 3)]
+    with pytest.raises(ValueError, match="overlap"):
+        multi_replacement_diff(RangeEditSet(edits=[first, first]), sources)
+
+
+def test_invalid_python_patch_rejected_before_a_test_collection_failure():
+    from agent_system.subagents.bugfix_agent.patches import validate_python_edits
+
+    ctx = LocatedContext(indexed_files={"calc.py": "def add(a, b):\n    return a - b\n"})
+    with pytest.raises(ValueError, match="Patch would cause calc.py"):
+        validate_python_edits(DIFF.replace("+    return a + b", "+    if a:"), ctx)
+    validate_python_edits(DIFF, ctx)
