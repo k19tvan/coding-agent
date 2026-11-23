@@ -473,11 +473,12 @@ class TestGradingAndVerificationContract:
         assert res["tests_failed"] == 0
 
 
-class TestTenSeededBugBank:
-    """Verify all 10 seeded bug cases cover required tags and pass full lifecycle checks."""
+class TestSeededBugBank:
+    """Verify all seeded bug cases cover required tags and pass full lifecycle checks."""
 
-    def test_ten_bugs_exist_and_cover_all_required_tags(self) -> None:
-        bug_ids = [f"bug-{i:03d}" for i in range(1, 11)]
+    def test_bugs_exist_and_cover_all_required_tags(self) -> None:
+        bug_ids = sorted(p.parent.name for p in ISSUES_ROOT.glob("bug-*/meta.yaml"))
+        assert {f"bug-{i:03d}" for i in range(1, 12)} <= set(bug_ids)
         collected_tags: set[str] = set()
         for bid in bug_ids:
             meta = load_issue_meta(bid)
@@ -497,7 +498,7 @@ class TestTenSeededBugBank:
         assert required_tags.issubset(collected_tags)
 
     @requires_target_cache
-    @pytest.mark.parametrize("bug_id", [f"bug-{i:03d}" for i in range(1, 11)])
+    @pytest.mark.parametrize("bug_id", sorted(p.parent.name for p in ISSUES_ROOT.glob("bug-*/meta.yaml")))
     def test_each_bug_seeded_fails_and_inverse_seed_passes(
         self, bug_id: str, tmp_path: Path
     ) -> None:
