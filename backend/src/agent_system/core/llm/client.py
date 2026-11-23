@@ -129,6 +129,13 @@ class OpenAICompatibleClient:
         self._timeout = timeout
         self._temperature = temperature
 
+    def with_timeout(self, timeout: float) -> OpenAICompatibleClient:
+        """Per-call deadline cap without mutating a client shared by other runs."""
+        return OpenAICompatibleClient(
+            model=self.model, api_key=self._api_key, base_url=self._base_url,
+            timeout=min(self._timeout, max(0.001, timeout)), temperature=self._temperature,
+        )
+
     def complete(
         self,
         messages: Sequence[LLMMessage],

@@ -1,177 +1,182 @@
-# T07 — Bug-fix loop: implementation and T03 handover
+# T07 — UC-03 bug-fix agent and T03 integration
 
-Owner: Duy. Branch: feature/uc03-bug-fix-loop. PR target: main.
+Owner: Duy. Branch: `feature/uc03-bug-fix-loop`. PR target: `main`.
 
-## Status
+## Integrated dependencies
 
-This increment implements the T07 logic that can be developed with T02 and T04.
-It is **not a completed end-to-end UC-03 submission**: feature/write-exec-tools
-was not available on origin at implementation time.
+- T02/main and T03 merged through `origin/main` at `172de59`.
+- T04 synchronized to `3f4f819`.
+- Both T03 and T07 use locked `unidiff==1.0.1`; T04 retains PyYAML.
 
-The branch incorporates T04 commit 14a0cc2 and main/T02 commit c4fb5c2.
-Merge the T04 dependency first when preparing the final T07 PR.
+T07 now supplies a production `T03RepairBackend`. Mechanism tests, real tool
+integration tests, and live model benchmark results are separate evidence. A
+working adapter does not by itself establish the 40% benchmark threshold.
 
-| Requirement | Implemented here | Remaining acceptance evidence |
-| --- | --- | --- |
-| LangGraph reproduce → locate → hypothesize → patch → test → decide | Yes, via typed backend port | Run against T03 tools |
-| Source-backed context, search + RAG | T04 guarded tools; RAG indexes only guarded read results | Target-repo repair evaluation |
-| New-file reproduction test | Validated proposal and backend call; no edits to old tests | Real pytest reproduction |
-| Maximum 5 rounds, time/token limits, patch retry | Mechanism tests | Real provider/tool latency |
-| BugFixReport, failed attempts, rejected hypotheses, next steps | Yes | Successful live trace |
-| Large diff justification (>3 files or >100 changed lines) | Proposed and final aggregate diffs checked | Real multi-file patches |
-| UC-01 fix dispatch | Explicit opt-in Python entry point | HTTP/UI integration and broader T17 routes |
-| ≥40% seeded bugs resolved, 0 regression | T02 runner wired; no fabricated score | T03 adapter + live model + hidden grades |
-| Tool sandbox, network isolation, test-integrity guard, HITL resume | Execution intentionally not implemented here | T03 (and T10 as applicable) |
+## Workflow
 
-## Modules
+`reproduce → locate → hypothesize → patch → test → decide`
 
-- backend/src/agent_system/subagents/bugfix_agent/contracts.py:
-  request, configuration, hypothesis, iteration, test evidence, report.
-- agent.py: bounded graph and report finalization.
-- context.py: real T04 localization, guarded reads and existing hybrid RAG.
-- patches.py: unified diff validation; never applies a patch or invokes a shell.
-- ports.py: the boundary to the future T03 adapter.
-- prompts.py: structured requests, untrusted context boundary and redaction.
-- backend/src/agent_system/orchestrator/bugfix.py: opt-in routing.
-- backend/evals/uc03.py: T02 preparation/hidden grading and JSON/CSV reporting.
+1. Capture an empty **run-relative** diff and collect full-suite baseline outcomes.
+   A seeded bug is the starting state, not an agent change.
+2. Reproduce with a supplied selector or existing suite. If necessary, propose a
+   **new** `tests/test_*.py` file and require it to fail before changing source.
+3. Use the T04 `bug-fix` localization skill, then bounded guarded reads and hybrid
+   AST/vector retrieval. At most 32 files / 300,000 characters enter the temporary
+   index; only retrieved excerpts reach the model. No raw filesystem indexing.
+4. Validate structured root-cause hypotheses against observed source paths and
+   line ranges. Refresh context between repair attempts.
+5. Validate the unified diff and call the actual T03 `apply_patch` through registry,
+   policy and HITL. Existing test files, deletion/rename, binary changes, unsafe
+   paths and Git metadata edits are rejected.
+6. Run targeted tests and the full suite through T03. Previously passing tests
+   that fail, disappear, skip or xfail count as regressions; new failures count too.
+7. Success requires reproduced failures to pass, target pass, no detected
+   regression, and a complete actual diff including generated reproduction tests.
 
-The shared IssueTicket schema and existing chat/HTTP behavior are unchanged.
-No API key or .env file is needed for mechanism tests.
+`max_iterations` is constrained to 1–5. Patch retries, token/time budgets and test
+timeouts are configurable. Proposed and final diffs exceeding **3 files OR 100
+changed lines** need `size_justification`. Temporary HTTP 429/5xx errors receive at
+most two retries, within the remaining time budget. The built-in HTTP client caps
+each call's timeout to the remaining run budget.
 
-## API
+## Production adapter
 
-~~~python
-from agent_system.core.contracts import IssueRequest
-from agent_system.subagents.bugfix_agent import (
-    BugFixAgent, BugFixConfig, BugFixRequest,
-)
+`backend/src/agent_system/subagents/bugfix_agent/backend.py`
 
-# workspace must already be an isolated T03 workspace, not the developer's checkout.
-request = BugFixRequest(
-    issue=IssueRequest(
-        title="Incorrect result",
-        description="Describe symptoms and expected behavior.",
-        repo_path=str(workspace),
-    ),
-    selector=["tests/test_module.py::test_regression"],  # optional, host supplied
-)
-agent = BugFixAgent(llm, backend=verified_t03_adapter, config=BugFixConfig())
-report = agent.run(request)
-~~~
-
-Omitting backend produces status=blocked, stop_reason=missing_t03 before an LLM,
-patch or test call. It never silently installs an unsafe executor.
-
-For routing, call process_issue_and_fix(..., confirmed=True, backend=adapter)
-from agent_system.orchestrator.bugfix, or dispatch_fix(...) with an already
-validated UC-01 result. Only a completed ticket with route=fix can dispatch.
-Confirmation permits the workflow; it is not approval for every subsequent tool.
-The dispatcher retains the run ID and records route_dispatch to bugfix_agent.
-
-## Contract to agree with An (T03)
-
-These are **T07 port types**, not a claim that T03 already exposes these exact
-Python models. Put schema translation in a dedicated adapter after inspecting T03.
-
-| Port | Required behavior |
+| T07 port | T03 integration |
 | --- | --- |
-| workspace_root | Absolute host-selected isolated workspace; matches request.issue.repo_path |
-| run_tests(TestCommand) → TestRun | selector is a list of relative Python paths/node IDs, not a shell string; empty means full suite; respect timeout |
-| apply_patch(PatchCommand) → PatchResult | Unified diff; atomic apply/rollback; timeout; policy, HITL and test-integrity guard |
-| get_diff(timeout=...) → str | Whole diff since this run's starting snapshot, including newly created reproduction tests and source files |
+| `run_tests(TestCommand)` | Calls registered `run_tests`, preserving per-test JUnit IDs and statuses |
+| `apply_patch(PatchCommand)` | Calls registered `apply_patch` with the assertion-bypass flag disabled |
+| `get_diff(timeout=...)` | Calls registered read-only `git_diff` backed by a guarded host snapshot |
 
-TestRun.outcomes must use consistent **per-test IDs** and statuses passed, failed,
-error, skipped or xfailed. Counts alone cannot detect a passing test that disappears.
-The adapter must normalize pytest/JUnit IDs consistently across runs. T02's
-grader independently verifies the pristine target baseline and hidden tests.
+The snapshot consumer replaces native Git diff **only in the adapter's bound
+registry**, because native Git diff omits untracked files and compares against Git
+history rather than a seeded run's starting state. It does not stage or commit.
+It rejects oversized/unrepresentable diffs instead of silently truncating them.
+Snapshot limits are 5,000 files, 2 MB per file and 32 MB total; sensitive files and
+repository metadata are excluded. Symlink files fail closed.
 
-For a new run get_diff must be empty. A seeded T02 workspace is the run's starting
-state; do not include the seed patch or original upstream differences in get_diff.
-Never reset or clean a developer checkout to satisfy this precondition.
+Small additive T03 contract changes preserve existing callers:
 
-Keep all tool calls in ToolRegistry → SecurityPolicy → HITLGate. Do not supply
-direct subprocess/shell callbacks as the production adapter. T03 must own:
+- `RunTestsInput.selector` accepts a string, list of selectors, or `None`.
+- Test timeout accepts positive fractional seconds.
+- `RunTestsOutput.outcomes` adds per-test `passed`, `failed`, `error`, `skipped`,
+  `xfailed` evidence. Targeted/full-suite IDs use the same explicit pytest root.
+- `require_network_namespace` enables fail-closed OS network isolation;
+  `network_isolated` records whether a namespace was available.
+- Sandbox copies exclude denylisted host credentials before execution.
 
-- Path/symlink boundaries and isolated workspace lifetime.
-- Atomic patch application and protection of existing tests.
-- Network-disabled pytest subprocesses and timeout process-tree cleanup.
-- Correct trusted approvals, audit entries and checkpoint-based resume.
+The production T07 adapter requires a working Linux `unshare -rn` namespace.
+On unsupported hosts it refuses test execution. The socket-only compatibility
+fallback in T03 is not represented as equivalent OS isolation. On Windows, use
+WSL with network namespace support. Timeouts terminate the pytest process group.
+This is T03's workspace/network execution boundary, not a general-purpose
+filesystem/container sandbox against arbitrary hostile native programs.
 
-Standalone ApprovalRequired currently returns needs_user and stops. It does not
-auto-approve or restart a write operation. LangGraph interrupts propagate to the
-host. Persisted repair resume is **pending integration**, not claimed as complete.
+## Approval and routing boundaries
 
-The shared skills/bug-fix contract remains read-only so T04's IssueAgent consumer
-does not gain write permissions. T07 invokes that localization consumer during
-locate; writes/tests belong to the host-injected repair backend. Extending skill
-permissions for production execution requires an explicit T03 integration change.
+`dispatch_fix(...)` and `process_issue_and_fix(...)` remain explicit opt-in Python
+entry points. A completed UC-01 `fix` ticket and confirmation are required. The
+run ID and routing trace are preserved. Confirmation does not approve subsequent
+risky tool operations. Other routes and HTTP/UI integration belong to T17.
 
-## Stopping, evidence and reporting
+The shared `skills/bug-fix/SKILL.md` remains read-only for T04 consumers; the host
+injects repair capabilities separately. Do not widen IssueAgent's permissions.
 
-- Full-suite baseline is collected before repair. A trusted host may also supply
-  known baseline outcomes. Previously passing tests must remain passing; missing
-  and skipped tests count as regressions.
-- Existing target tests must fail before repair. Otherwise the model proposes a
-  NEW tests/test_*.py file that must fail before source editing.
-- Every iteration gathers fresh evidence, proposes an evidence-backed hypothesis,
-  validates/applies a patch, and runs target tests and the full suite.
-- Success requires target pass, original reproduced failures passing in the full
-  suite, no baseline regression and a nonempty actual workspace diff.
-- Unsupported/deleting/renaming patches are rejected in this increment. Existing
-  test files are not editable by T07, a stricter rule than weakening assertions.
-- max_iterations is configurable only within 1–5; max_patch_retries counts retries
-  after the first failed patch attempt. Retry gathers fresh context.
-- Token and wall-clock budgets are checked before/after operations. Each test
-  timeout is capped to the remaining wall-clock budget. The LLM/client and T03
-  adapter MUST enforce their own in-flight timeouts: T07 does not kill Python
-  threads or claim a hard timeout for an arbitrary blocking callback.
-- Provider usage is used where available; missing usage is explicitly estimated
-  and is not presented as billed tokens. Cost stays null unless prices and full
-  usage are available. No model prices are guessed.
-- Failure leaves changes in the isolated workspace for review/discard. There is
-  no implicit commit, push, PR creation or destructive workspace reset.
-- Reproduction timeout/tool failure returns a controlled report. A read-only,
-  separately bounded final diff retrieval is permitted after a budget stop.
+A standalone approval request returns `needs_user` and stops without applying the
+pending change. LangGraph interrupts propagate to a checkpointed host. This T07
+entry point does **not** provide a persisted repair-session resume API. Workflow
+approval/UI coordination belongs to T10/T17; restarting a run is not approval or
+resume. Do not auto-approve operations in the benchmark adapter.
+
+## Run locally
+
+From `backend/`:
+
+```bash
+uv sync --frozen
+# Deterministic model, REAL T03 patches/pytest in a fresh copy; no API key:
+LLM_PROVIDER=fake uv run --frozen python -m examples.demo_bugfix
+```
+
+The demo prints the preserved isolated workspace and JSON report locations.
+
+For a real issue, configure `LLM_PROVIDER`, `LLM_MODEL`, `LLM_BASE_URL`, and
+`LLM_API_KEY` locally; never commit credentials. Then:
+
+```bash
+uv run --frozen python -m examples.demo_bugfix \
+  --repo /absolute/path/to/source-repo \
+  --title 'Describe the defect' \
+  --description 'Reproduction steps and expected behavior' \
+  --out /tmp/bugfix-report.json
+```
+
+The source checkout is copied with T03 `Workspace.create`; only the copy is
+modified. Failed runs preserve their isolated result for inspection. There is no
+implicit reset, commit, push or PR creation.
+
+For direct Python use, the host must prepare the isolated workspace first:
+
+```python
+from agent_system.subagents.bugfix_agent.backend import T03RepairBackend
+from agent_system.subagents.bugfix_agent import BugFixAgent, BugFixRequest
+
+backend = T03RepairBackend(workspace, run_id)
+report = BugFixAgent(llm, backend).run(BugFixRequest(issue=issue_request))
+```
+
+`issue_request.repo_path` must equal the backend root. The constructor snapshots
+that root as the initial state; it must never be reconstructed midway through a
+repair to hide prior changes.
+
+## Live benchmark
+
+Prepare the pinned T02 target using `scripts/fetch_target.py` if not already
+cached. Configure the real model, then run:
+
+```bash
+uv run --frozen python -m evals.uc03 --list
+uv run --frozen python -m evals.uc03 --t03 --out /tmp/uc03-live.json
+```
+
+Optional arguments: `--case bug-001`, `--test-timeout 30`, `--time-limit 600`,
+`--max-tokens 60000`. `--adapter module:function` remains available for trusted
+host adapters. With neither `--t03` nor `--adapter`, the runner explicitly reports
+blocked and exits 2.
+
+Each case uses a fresh T02 workspace. Only the user-facing issue and repository
+source reach the agent; no seed patch, hidden test or answer metadata is passed.
+Grading runs after the agent returns, in T02's separate grader workspace.
+JSON/CSV reports are saved incrementally, including API/execution failures.
+
+Resolution is determined by hidden grading, not self-reported agent success.
+Metrics include resolution rate, regression rate among reported successes,
+average iterations, tokens, estimated tokens and cost. Cost remains `null` when
+provider pricing/usage is unavailable; it is not presented as zero-cost usage.
+The runner's exit 0 means selected cases were graded, **not** that acceptance was
+met. Inspect all ten cases: at least four must resolve and reported successful
+repairs must have zero regressions. A subset run cannot establish acceptance.
 
 ## Verification
 
-Run from backend/:
+```bash
+LLM_PROVIDER=fake uv run --frozen pytest \
+  tests/unit/test_bugfix_agent.py \
+  tests/integration/test_bugfix_integration.py \
+  tests/integration/test_bugfix_t03.py \
+  tests/unit/test_run_tests.py tests/unit/test_workspace.py
+LLM_PROVIDER=fake uv run --frozen pytest -q -o addopts=''
+LLM_PROVIDER=fake uv run --frozen python -m evals.runner --output-dir /tmp/uc01-eval
+```
 
-~~~bash
-uv sync --frozen
-LLM_PROVIDER=fake uv run --frozen pytest tests/unit/test_bugfix_agent.py tests/integration/test_bugfix_integration.py
-LLM_PROVIDER=fake uv run --frozen pytest tests/unit/test_skills_framework.py tests/integration/test_skills_consumer_e2e.py
-uv run --frozen python -m evals.uc03 --list
-uv run --frozen python -m evals.uc03 --out /tmp/uc03-blocked.json
-~~~
+The new integration suite executes real T03 tools for successful repair, generated
+reproduction, regression prevention, controlled failure, hanging tests, assertion
+protection, symlink boundaries, Git metadata protection, HITL, per-test evidence,
+network-isolation failure and complete diff reporting. Scripted model tests are
+mechanism evidence, never live benchmark scores.
 
-The last command intentionally exits 2 without an adapter. JSON/CSV show blocked
-cases and null resolved_rate; this is not evidence of the ≥40% criterion.
-Mechanism tests use explicit fakes, not production executors or benchmark oracles.
-
-After T03 arrives, download the pinned T02 target using scripts/fetch_target.py,
-implement/test the adapter and configure the real LLM through local environment
-variables. Then:
-
-~~~bash
-uv run --frozen python -m evals.uc03 \
-  --adapter your_module:create_backend \
-  --out evals/reports/uc03_live.json
-~~~
-
-The trusted factory receives (workspace_path, run_id). Every bug gets a fresh
-workspace. Only issue.md reaches the agent: no seed.patch, hidden_tests, metadata
-answer paths or expected outcomes. grade_workspace runs after the agent returns,
-in T02's separate grading directory. Reports include each agent trace and hidden
-grade, resolved/regression rates, iterations, tokens and costs.
-
-This runner's exit 0 means all selected cases were graded, not that ≥40% succeeded.
-Inspect the metrics and distinguish a subset run from the full ten-bug benchmark.
-T18 can reuse these metrics when its unified runner is available.
-
-## Known pre-existing baseline failures
-
-Before T07, the T04 + main checkout already failed two checkpoint-resume tests
-because run_chat_turn dereferences turn.user_text when turn=None. A clean checkout
-without a built frontend also fails the favicon endpoint test. These are tracked
-separately from T07 and were not silently changed by this increment.
+Known baseline issues before this integration: two checkpoint/chat tests fail
+when `turn=None`; a clean checkout without built frontend assets fails the
+favicon endpoint test. Verification evidence records actual integrated results
+separately rather than silently marking these tests passed.

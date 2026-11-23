@@ -419,3 +419,34 @@ def test_new_failing_test_in_full_suite_is_a_regression(request_data):
     result = agent.run(request_data)
     assert result.status == "failed"
     assert result.regressions == [new_failure]
+
+
+def test_transient_provider_errors_retry_without_duplicate_patch(request_data, monkeypatch):
+    from agent_system.core.llm.client import LLMAPIError
+    monkeypatch.setattr("agent_system.subagents.bugfix_agent.agent.time.sleep", lambda _: None)
+    agent, backend, _ = make_agent(request_data, replies=[
+        LLMAPIError("busy", status_code=429), LLMAPIError("unavailable", status_code=503),
+        HYPOTHESIS, {"diff": DIFF},
+    ])
+    report = agent.run(request_data)
+    assert report.status == "success" and report.llm_calls == 4
+    assert backend.applied == 1
+    assert sum(e["step"] == "llm_retry" for e in report.trace) == 2
+
+
+def test_persistent_rate_limit_is_bounded(request_data, monkeypatch):
+    from agent_system.core.llm.client import LLMAPIError
+    monkeypatch.setattr("agent_system.subagents.bugfix_agent.agent.time.sleep", lambda _: None)
+    agent, backend, _ = make_agent(request_data, replies=[LLMAPIError("busy", status_code=429)])
+    report = agent.run(request_data)
+    assert report.status == "failed" and report.llm_calls == 3 and backend.applied == 0
+
+
+def test_citations_inside_observed_range_are_valid_but_invented_lines_are_not():
+    from agent_system.subagents.bugfix_agent.agent import _Run
+    from agent_system.subagents.bugfix_agent.contracts import Hypothesis
+    context = ContextDouble().locate(None, None)
+    _Run.validate_evidence(Hypothesis(**{**HYPOTHESIS, "evidence": ["calc.py:L1-L2"]}), context)
+    _Run.validate_evidence(Hypothesis(**{**HYPOTHESIS, "evidence": ["calc.py:2"]}), context)
+    with pytest.raises(ValueError, match="observed"):
+        _Run.validate_evidence(Hypothesis(**{**HYPOTHESIS, "evidence": ["calc.py:L3"]}), context)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import time
 from collections import Counter
 from pathlib import Path
@@ -13,7 +14,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
-from agent_system.core.llm.client import LLMClient, parse_json_object
+from agent_system.core.llm.client import LLMAPIError, LLMClient, OpenAICompatibleClient, parse_json_object
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 
@@ -66,7 +67,9 @@ class BugFixAgent:
         self.config = config or BugFixConfig()
 
     def run(self, request: BugFixRequest, trace: TraceRecorder | None = None) -> BugFixReport:
-        return _Run(self, request, trace or TraceRecorder(uuid4().hex[:12])).execute()
+        return _Run(self, request, trace or TraceRecorder(
+            getattr(self.backend, "run_id", None) or uuid4().hex[:12],
+        )).execute()
 
 
 class _Run:
@@ -179,9 +182,21 @@ class _Run:
             "skill": context.skill_prompt,
         }
         messages = messages_for(task, schema, payload, self.config.max_context_chars)
-        self.llm_calls += 1
-        self.event("llm_request", purpose=task)
-        response = self.agent.llm.complete(messages, response_schema=schema.model_json_schema())
+        for attempt in range(3):
+            self.check_budget()
+            client = self.agent.llm
+            if isinstance(client, OpenAICompatibleClient):
+                client = client.with_timeout(self.remaining())
+            self.llm_calls += 1
+            self.event("llm_request", purpose=task, attempt=attempt + 1)
+            try:
+                response = client.complete(messages, response_schema=schema.model_json_schema())
+                break
+            except LLMAPIError as exc:
+                if exc.status_code not in {429, 500, 502, 503, 504} or attempt == 2:
+                    raise
+                self.event("llm_retry", status_code=exc.status_code, attempt=attempt + 1)
+                time.sleep(min(2 ** attempt, max(0, self.remaining())))
         usage = response.usage
         incoming = usage.get("prompt_tokens", usage.get("input_tokens"))
         outgoing = usage.get("completion_tokens", usage.get("output_tokens"))
@@ -221,6 +236,21 @@ class _Run:
             f"{s.file_path}:L{s.line_number}" for s in context.sources
             if s.file_path and s.line_number
         })
+
+    @staticmethod
+    def validate_evidence(hypothesis: Hypothesis, context: LocatedContext) -> None:
+        for reference in hypothesis.evidence:
+            match = re.fullmatch(r"(.+?):L?(\d+)(?:-L?(\d+))?", reference.strip("` "))
+            if match is None:
+                raise ValueError(f"Invalid source citation: {reference}")
+            path, start, end = match[1], int(match[2]), int(match[3] or match[2])
+            if not any(
+                source.file_path == path and source.line_number is not None
+                and source.line_number <= start <= end
+                < source.line_number + len(source.content.splitlines())
+                for source in context.sources
+            ):
+                raise ValueError(f"Hypothesis evidence must use observed file:line citations: {reference}")
 
     def reproduce(self, state: RepairState):
         if self.agent.backend is None:
@@ -283,9 +313,7 @@ class _Run:
             for file in hypothesis.files:
                 if file not in state["context"].files or not safe_path(self.workspace, file).is_file():
                     raise ValueError("Hypothesis refers to a file not present in repository evidence")
-            citations = set(self.citations(state["context"]))
-            if not set(hypothesis.evidence) <= citations:
-                raise ValueError("Hypothesis evidence must use observed file:line citations")
+            self.validate_evidence(hypothesis, state["context"])
             iteration.hypothesis = hypothesis
             iteration.reasoning = hypothesis.root_cause
             self.event("bugfix_hypothesis", iteration=number,
@@ -441,6 +469,14 @@ class _Run:
              if state["stop_reason"] == "missing_t03"
              else "Inspect the recorded attempts and test failures; review/discard workspace changes."),
         ]
+        if state["status"] == "failed":
+            for item in state["iterations"]:
+                prefix = f"Round {item.number}:"
+                if item.hypothesis and not any(r.startswith(prefix) for r in state["rejected"]):
+                    state["rejected"].append(
+                        f"{prefix} {item.hypothesis.root_cause}; not verified: "
+                        f"{item.error or state['stop_reason']}"
+                    )
         for iteration in state["iterations"]:
             self.event("bugfix_iteration", **iteration.model_dump(mode="json"))
         self.event("bugfix_finish", status=state["status"], stop_reason=state["stop_reason"],

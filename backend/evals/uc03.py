@@ -117,9 +117,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--case", action="append", dest="case_ids")
-    parser.add_argument("--adapter", help="Trusted host factory module:function(workspace, run_id)")
+    adapters = parser.add_mutually_exclusive_group()
+    adapters.add_argument("--adapter", help="Trusted host factory module:function(workspace, run_id)")
+    adapters.add_argument("--t03", action="store_true", help="Use the built-in T03 production adapter")
+    parser.add_argument("--test-timeout", type=float, default=30)
+    parser.add_argument("--time-limit", type=float, default=600)
+    parser.add_argument("--max-tokens", type=int, default=60000)
     parser.add_argument("--out", type=Path, default=Path("evals/reports/uc03.json"))
     args = parser.parse_args(argv)
+    if args.t03:
+        args.adapter = "agent_system.subagents.bugfix_agent.backend:create_backend"
+    config = BugFixConfig(test_timeout_seconds=args.test_timeout,
+                         time_limit_seconds=args.time_limit, max_tokens=args.max_tokens)
     ids = args.case_ids or bug_cases()
     if any(case not in bug_cases() for case in ids):
         parser.error("Unknown bug case ID")
@@ -147,13 +156,21 @@ def main(argv: list[str] | None = None) -> int:
     except (ImportError, AttributeError, ValueError, RuntimeError, LLMError) as exc:
         parser.error(neutralize_skill_delimiters(str(exc)))
     for index, case in enumerate(ids):
+        print(f"[{index + 1}/{len(ids)}] {case}: running", flush=True)
         try:
-            rows[index] = run_case(case, factory, llm)
+            rows[index] = run_case(case, factory, llm, config=config)
         except Exception as exc:
             rows[index]["error"] = neutralize_skill_delimiters(f"{type(exc).__name__}: {exc}")
+        row = rows[index]
+        print(f"{case}: {(row.get('agent') or {}).get('status', 'error')}; "
+              f"resolved={(row.get('grade') or {}).get('resolved', False)}", flush=True)
+        save_report(args.out, {"status": "running", "cases": rows, "metrics": metrics(rows)})
     summary = metrics(rows)
     payload = {"status": "completed" if summary["acceptance_measured"] else "incomplete",
-               "cases": rows, "metrics": summary}
+               "cases": rows, "metrics": summary,
+               "model": llm.model, "provider": llm.name,
+               "config": config.model_dump(),
+               "full_benchmark": set(ids) == set(bug_cases())}
     save_report(args.out, payload)
     return 0 if summary["acceptance_measured"] else 1
 
