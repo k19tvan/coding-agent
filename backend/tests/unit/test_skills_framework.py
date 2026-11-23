@@ -12,6 +12,7 @@ plus F2, F3, R1, and R2 regression suites:
 - Group 8 (F3 Regression): Cyclic YAML aliases, merge-key cycles, deep nesting, cyclic Python dicts/lists
 - Group 9 (F2 Regression): Unimplemented scaffold skills, unlinked custom skills, and conflicting skill args
 - Group 10 (R1 Regression): Early YAML merge-key (`<<` / `!!merge`) rejection before expansion & quoted `"<<"` safety
+- Group 11 (T03–T04 Integration): Full 11-tool `default_registry` presence, role isolation, and runtime `SkillScopedRegistry` isolation
 """
 
 from __future__ import annotations
@@ -28,10 +29,14 @@ import yaml
 from agent_system.core.contracts import (
     IssueRequest,
     ListFilesInput,
+    ListFilesOutput,
     ReadFileInput,
+    ReadFileOutput,
     SearchCodeInput,
+    SearchCodeOutput,
 )
 from agent_system.core.llm.client import FakeLLM
+from agent_system.core.security.audit_logger import AuditLogger
 from agent_system.core.trace import TraceRecorder
 from agent_system.skills import (
     CONTENT_HASH_RE,
@@ -60,11 +65,53 @@ from agent_system.skills import (
 )
 from agent_system.subagents.issue_agent import IssueAgent, create_issue_agent, gather_context
 from agent_system.subagents.issue_agent.prompts import build_initial_messages
+from agent_system.subagents.issue_agent.tools.list_files import list_files as real_list_files
+from agent_system.subagents.issue_agent.tools.read_file import read_file as real_read_file
 from agent_system.subagents.issue_agent.tools.registry import (
     ToolRegistry,
     _build_default_registry,
     default_registry,
 )
+from agent_system.subagents.issue_agent.tools.search_code import search_code as real_search_code
+
+READ_ONLY_TOOLS: frozenset[str] = frozenset({"list_files", "read_file", "search_code"})
+T03_WRITE_EXEC_GIT_TOOLS: tuple[str, ...] = (
+    "apply_patch",
+    "run_tests",
+    "run_command",
+    "git_status",
+    "git_diff",
+    "git_log",
+    "git_commit",
+    "git_push",
+)
+EXPECTED_DEFAULT_REGISTRY_TOOLS: frozenset[str] = READ_ONLY_TOOLS | frozenset(T03_WRITE_EXEC_GIT_TOOLS)
+
+
+def make_read_only_registry(audit_path: Path | None = None) -> ToolRegistry:
+    """Construct an explicit read-only ToolRegistry containing only list_files, read_file, search_code."""
+    registry = ToolRegistry(
+        audit_logger=AuditLogger(audit_path) if audit_path is not None else None
+    )
+    registry.register(
+        "list_files",
+        real_list_files,
+        input_schema=ListFilesInput,
+        output_schema=ListFilesOutput,
+    )
+    registry.register(
+        "read_file",
+        real_read_file,
+        input_schema=ReadFileInput,
+        output_schema=ReadFileOutput,
+    )
+    registry.register(
+        "search_code",
+        real_search_code,
+        input_schema=SearchCodeInput,
+        output_schema=SearchCodeOutput,
+    )
+    return registry
 
 EXPECTED_REPO_SKILLS: tuple[str, ...] = (
     "bug-fix",
@@ -557,10 +604,16 @@ class TestGroup4LoadTimeToolPermissions:
         with pytest.raises(SkillPermissionError, match="nonexistent_tool"):
             SkillLoader(tmp_path, registry=default_registry).load("unregistered-tool-skill")
 
-    @pytest.mark.parametrize("privileged_tool", ["apply_patch", "run_command", "write_file"])
+    @pytest.mark.parametrize(
+        "privileged_tool",
+        ["apply_patch", "run_command", "run_tests", "git_commit", "git_push", "write_file"],
+    )
     def test_skill_requesting_privileged_tool_fails_against_read_only_registry(
         self, tmp_path: Path, privileged_tool: str
     ) -> None:
+        read_only_registry = make_read_only_registry(tmp_path / "read_only_audit.jsonl")
+        assert {t["name"] for t in read_only_registry.list_tools()} == READ_ONLY_TOOLS
+
         fm = make_valid_front_matter(
             name="priv-skill",
             allowed_tools=["read_file", privileged_tool],
@@ -568,7 +621,7 @@ class TestGroup4LoadTimeToolPermissions:
         write_skill_dir(tmp_path, "priv-skill", front_matter=fm)
 
         with pytest.raises(SkillPermissionError, match=privileged_tool):
-            SkillLoader(tmp_path, registry=default_registry).load("priv-skill")
+            SkillLoader(tmp_path, registry=read_only_registry).load("priv-skill")
 
     def test_skill_exceeding_agent_allowed_tools_subset_is_rejected(
         self, tmp_path: Path
@@ -1430,3 +1483,74 @@ class TestGroup10R1YamlMergeKeyEarlyRejection:
         with pytest.raises(SkillContractError, match="Unhashable YAML key of type 'list'") as key_exc:
             parse_skill_markdown(dag_key_md)
         assert secret not in str(key_exc.value)
+
+
+# ============================================================================
+# Group 11 — T03–T04 Integration Security Tests (11-Tool Registry & Isolation)
+# ============================================================================
+
+
+class TestGroup11T03ToolRegistryIntegration:
+    def test_default_registry_contains_all_eleven_t03_and_read_only_tools_and_dependencies(
+        self,
+    ) -> None:
+        import unidiff
+
+        assert hasattr(yaml, "safe_load")
+        assert hasattr(unidiff, "PatchSet")
+
+        registered_names = {entry["name"] for entry in default_registry.list_tools()}
+        assert len(registered_names) == 11
+        assert registered_names == EXPECTED_DEFAULT_REGISTRY_TOOLS
+        for tool_name in EXPECTED_DEFAULT_REGISTRY_TOOLS:
+            assert default_registry.has_tool(tool_name) is True
+
+    @pytest.mark.parametrize("agent_role", ["read_only", "reviewer", "issue_agent"])
+    @pytest.mark.parametrize(
+        "privileged_tool",
+        ["apply_patch", "run_tests", "run_command", "git_commit", "git_push"],
+    )
+    def test_role_isolation_blocks_t03_privileged_tools_against_default_registry(
+        self, tmp_path: Path, agent_role: str, privileged_tool: str
+    ) -> None:
+        assert default_registry.has_tool(privileged_tool) is True
+        fm = make_valid_front_matter(
+            name="t03-role-check",
+            allowed_tools=["read_file", privileged_tool],
+        )
+        write_skill_dir(tmp_path, "t03-role-check", front_matter=fm)
+
+        with pytest.raises(SkillPermissionError, match=privileged_tool):
+            SkillLoader(
+                tmp_path,
+                registry=default_registry,
+                agent_role=agent_role,
+            ).load("t03-role-check")
+
+    @pytest.mark.parametrize("skill_name", ["gather_context", "bug-fix"])
+    def test_runtime_skill_scoped_registry_isolates_real_skills_from_all_t03_tools(
+        self, tmp_path: Path, skill_name: str
+    ) -> None:
+        audit_path = tmp_path / "audit.jsonl"
+        bound_registry = default_registry.for_workspace(tmp_path, run_id="t03-t04-runtime-check")
+        bound_registry.audit_logger = AuditLogger(audit_path)
+
+        loaded_skill = SkillLoader(DEFAULT_SKILLS_ROOT, registry=bound_registry).load(skill_name)
+        scoped = SkillScopedRegistry.from_skill(bound_registry, loaded_skill)
+
+        assert {entry["name"] for entry in scoped.list_tools()} == READ_ONLY_TOOLS
+
+        for t03_tool in T03_WRITE_EXEC_GIT_TOOLS:
+            assert bound_registry.has_tool(t03_tool) is True
+            assert scoped.has_tool(t03_tool) is False
+
+            with pytest.raises(SkillPermissionError, match=t03_tool):
+                scoped.call(t03_tool, {})
+
+            with pytest.raises(SkillPermissionError, match=t03_tool):
+                scoped.action(t03_tool, {})
+
+            with pytest.raises(SkillPermissionError, match=t03_tool):
+                scoped.build_tool_graph(t03_tool)
+
+        assert not audit_path.exists(), "Blocked T03 tool calls must fail before touching HITLGate/AuditLogger"

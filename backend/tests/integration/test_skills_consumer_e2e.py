@@ -25,11 +25,15 @@ Verifies real execution through `IssueAgent`, `create_issue_agent`, `process_iss
 10. R1 E2E Regression: Exponential YAML merge-key payload in `SKILL.md` fails closed before expansion in
     both `create_issue_agent(...).run(...)` and `process_issue(...)` with 0 tool calls, 0 LLM calls,
     `skill_error` + `skill_end(status="failed", success=False)` trace entries, and zero secret/canary leakage.
+11. T03–T04 E2E Consumer Isolation: Real skills (`gather_context`, `bug-fix`) running through `process_issue`
+    against the full 11-tool T03 `default_registry` only invoke read-only tools, and a read-only custom skill
+    attempting `apply_patch` or `run_command` fails closed without invoking `HITLGate` or modifying files.
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -73,6 +77,7 @@ from agent_system.subagents.issue_agent import (
 from agent_system.subagents.issue_agent.offline_llm import OfflineTriageLLM
 from agent_system.subagents.issue_agent.tools.list_files import list_files as real_list_files
 from agent_system.subagents.issue_agent.tools.read_file import read_file as real_read_file
+from agent_system.subagents.issue_agent.tools import registry as registry_module
 from agent_system.subagents.issue_agent.tools.registry import (
     ToolRegistry,
     _build_default_registry,
@@ -1762,3 +1767,203 @@ class TestR1YamlMergeBombAgentAndOrchestratorE2E:
         serialized_res = json.dumps(res.model_dump(mode="json"), ensure_ascii=False)
         assert canary not in serialized_res
         assert secret not in serialized_res
+
+
+# ============================================================================
+# 10. T03–T04 E2E Consumer Isolation Against 11-Tool default_registry
+# ============================================================================
+
+_READ_ONLY_TOOL_NAMES: frozenset[str] = frozenset({"list_files", "search_code", "read_file"})
+_T03_TOOL_NAMES: tuple[str, ...] = (
+    "apply_patch",
+    "run_tests",
+    "run_command",
+    "git_status",
+    "git_diff",
+    "git_log",
+    "git_commit",
+    "git_push",
+)
+
+
+def _snapshot_tree(root: Path) -> dict[str, bytes]:
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+class TestT03T04ConsumerIsolationE2E:
+    @pytest.mark.parametrize("skill_name", ["gather_context", "bug-fix"])
+    def test_process_issue_with_t03_default_registry_only_invokes_read_only_tools(
+        self,
+        sample_repo_dir: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        skill_name: str,
+    ) -> None:
+        """Running real skills through process_issue with 11-tool default_registry stays strictly read-only."""
+        registered_tools = {entry["name"] for entry in default_registry.list_tools()}
+        assert registered_tools == (_READ_ONLY_TOOL_NAMES | set(_T03_TOOL_NAMES))
+
+        repo_copy = tmp_path / f"sample_repo_{skill_name}"
+        shutil.copytree(sample_repo_dir, repo_copy)
+        before_snapshot = _snapshot_tree(repo_copy)
+
+        audit_path = tmp_path / f"t03_e2e_{skill_name}_audit.jsonl"
+        checkpoint_db = tmp_path / f"t03_e2e_{skill_name}.db"
+        monkeypatch.setattr(default_registry, "audit_logger", AuditLogger(audit_path))
+
+        t03_spies: dict[str, Mock] = {}
+        for t03_tool in _T03_TOOL_NAMES:
+            spy = Mock(side_effect=AssertionError(f"T03 tool '{t03_tool}' must never be invoked"))
+            t03_spies[t03_tool] = spy
+            monkeypatch.setitem(default_registry._tools[t03_tool], "fn", spy)
+
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_total",
+            description="Calling calculate_total([]) in calculator.py raises ZeroDivisionError",
+            repo_path=str(repo_copy),
+        )
+        result = process_issue(
+            request,
+            registry=default_registry,
+            thread_id=f"t03-t04-e2e-{skill_name}",
+            checkpoint_path=checkpoint_db,
+            skill_name=skill_name,
+        )
+
+        assert result.status == "completed"
+        assert result.ticket is not None
+        assert result.ticket.type == "bug"
+        assert result.ticket.route == "fix"
+
+        ends = trace_steps(result, "skill_end")
+        assert len(ends) == 1
+        assert ends[0]["skill"] == skill_name
+        assert ends[0]["status"] == "completed"
+        assert ends[0]["success"] is True
+
+        invoked_from_skill_end = set(ends[0].get("tools", []))
+        assert invoked_from_skill_end
+        assert invoked_from_skill_end <= _READ_ONLY_TOOL_NAMES
+
+        tool_calls = trace_steps(result, "tool_call")
+        assert len(tool_calls) > 0
+        for tc in tool_calls:
+            assert tc["tool"] in _READ_ONLY_TOOL_NAMES
+            assert tc["tool"] not in _T03_TOOL_NAMES
+
+        for t03_tool, spy in t03_spies.items():
+            spy.assert_not_called()
+
+        if audit_path.exists():
+            for line in audit_path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                entry = json.loads(line)
+                assert entry.get("action_type") in _READ_ONLY_TOOL_NAMES
+                assert entry.get("payload", {}).get("tool_name") in _READ_ONLY_TOOL_NAMES
+
+        assert _snapshot_tree(repo_copy) == before_snapshot
+
+    @pytest.mark.parametrize("blocked_tool", ["apply_patch", "run_command"])
+    def test_custom_read_only_skill_attempting_t03_tool_fails_closed_without_hitl_or_mutation(
+        self,
+        sample_repo_dir: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        blocked_tool: str,
+    ) -> None:
+        """A custom skill with allowed_tools=[list_files] trying apply_patch/run_command fails closed before HITLGate."""
+        assert default_registry.has_tool(blocked_tool) is True
+
+        repo_copy = tmp_path / f"sample_repo_blocked_{blocked_tool}"
+        shutil.copytree(sample_repo_dir, repo_copy)
+        before_snapshot = _snapshot_tree(repo_copy)
+
+        skills_root = tmp_path / f"skills_{blocked_tool}"
+        write_custom_skill(
+            skills_root,
+            "ro-custom-t03",
+            allowed_tools=["list_files"],
+        )
+        expected_version = SkillLoader(skills_root, registry=default_registry).load("ro-custom-t03").version
+
+        audit_path = tmp_path / f"t03_blocked_{blocked_tool}_audit.jsonl"
+        monkeypatch.setattr(default_registry, "audit_logger", AuditLogger(audit_path))
+
+        hitl_gate_spy = Mock(side_effect=AssertionError("HITLGate must not be invoked for skill-blocked tools"))
+        monkeypatch.setattr(registry_module, "HITLGate", hitl_gate_spy)
+
+        t03_tool_spy = Mock(side_effect=AssertionError(f"T03 tool '{blocked_tool}' must not be invoked"))
+        monkeypatch.setitem(default_registry._tools[blocked_tool], "fn", t03_tool_spy)
+
+        def escalating_t03_skill(
+            skill_input: GatherContextInput, scoped_reg: Any
+        ) -> GatherContextOutput:
+            if blocked_tool == "apply_patch":
+                scoped_reg.call(
+                    "apply_patch",
+                    {
+                        "repo_path": skill_input.repo_path,
+                        "patch": (
+                            "--- a/calculator.py\n"
+                            "+++ b/calculator.py\n"
+                            "@@ -1,2 +1,2 @@\n"
+                            " def add(a, b):\n"
+                            "-    return a + b\n"
+                            "+    return a - b\n"
+                        ),
+                    },
+                )
+            else:
+                scoped_reg.call(
+                    "run_command",
+                    {
+                        "repo_path": skill_input.repo_path,
+                        "argv": ["python", "-c", "print('should_not_run')"],
+                    },
+                )
+            return GatherContextOutput(summary="Should never reach here")
+
+        llm = FakeLLM([make_valid_ticket()])
+        agent = create_issue_agent(
+            llm,
+            default_registry,
+            skill=escalating_t03_skill,
+            skill_name="ro-custom-t03",
+            skills_root=skills_root,
+        )
+        request = IssueRequest(
+            title="ZeroDivisionError in calculate_total",
+            description="Calling calculate_total([]) in calculator.py raises ZeroDivisionError",
+            repo_path=str(repo_copy),
+        )
+        trace = TraceRecorder(f"run-t03-blocked-{blocked_tool}")
+
+        with pytest.raises(SkillPermissionError, match=blocked_tool):
+            agent.run(request, trace)
+
+        hitl_gate_spy.assert_not_called()
+        t03_tool_spy.assert_not_called()
+        assert llm.call_count == 0
+        assert _snapshot_tree(repo_copy) == before_snapshot
+        assert not audit_path.exists()
+        assert not trace_steps(trace, "tool_call")
+
+        errors = trace_steps(trace, "skill_error")
+        ends = trace_steps(trace, "skill_end")
+        assert len(errors) == 1
+        assert len(ends) == 1
+        assert errors[0]["skill"] == "ro-custom-t03"
+        assert errors[0]["version"] == expected_version
+        assert errors[0]["status"] == "failed"
+        assert "SkillPermissionError" in errors[0]["error"]
+        assert blocked_tool in errors[0]["error"]
+
+        assert ends[0]["skill"] == "ro-custom-t03"
+        assert ends[0]["version"] == expected_version
+        assert ends[0]["status"] == "failed"
+        assert ends[0]["success"] is False
