@@ -63,3 +63,20 @@ def test_socket_guard_blocks_network_without_unshare(repo: Path, monkeypatch: py
 def test_selector_cannot_be_an_option_or_escape(repo: Path) -> None:
     assert run(repo, "--co").status == "error"
     assert run(repo, "../outside.py").status == "error"
+
+
+def test_junit_keeps_separate_relative_locations_for_each_failure(tmp_path: Path) -> None:
+    from agent_system.subagents.issue_agent.tools.run_tests import _parse_junit
+
+    report = tmp_path / "report.xml"
+    report.write_text(
+        '<testsuite tests="2" failures="1" errors="1">'
+        '<testcase name="test_first"><failure message="first">tests/test_a.py:8:\n'
+        'lib/one.py:15: ValueError\n../other.py:1: ignored</failure></testcase>'
+        '<testcase name="test_second"><error message="second">lib/two.py:21: OSError\n'
+        '/outside.py:3: ignored</error></testcase></testsuite>'
+    )
+    *_, failures = _parse_junit(report)
+    assert [(f.name, f.location) for f in failures] == [
+        ("test_first", "lib/one.py:L15"), ("test_second", "lib/two.py:L21"),
+    ]

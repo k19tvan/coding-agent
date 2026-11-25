@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
@@ -26,6 +27,8 @@ from agent_system.subagents.conversation_agent import ConversationAgent
 from agent_system.subagents.conversation_agent.agent import MAX_HISTORY_MESSAGES
 from agent_system.subagents.issue_agent import create_issue_agent
 
+_DEFAULT_CREATE_ISSUE_AGENT = create_issue_agent
+
 TITLE_MAX_CHARS = 80
 MISSING_REPO_REPLY = (
     "This looks like a task for the issue agent, but no repository is set for this chat. "
@@ -39,6 +42,9 @@ class OrchestratorContext:
     trace: TraceRecorder
     registry: Any = None
     compaction: CompactionPolicy = field(default_factory=CompactionPolicy)
+    skill_name: str | None = None
+    skills_root: str | None = None
+    pinned_skill: dict[str, Any] | None = None
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -55,6 +61,7 @@ class OrchestratorState(TypedDict, total=False):
     result: IssueResult | None
     reply: str
     chat: bool
+    pinned_skill: dict[str, Any] | None
 
 
 def build_orchestrator(checkpointer: BaseCheckpointSaver):
@@ -107,6 +114,7 @@ def _prepare_context(state: OrchestratorState, runtime: Runtime[OrchestratorCont
         "context_summary": summary if summary is not None else previous_summary,
         "repo_conventions": conventions,
         "trace_steps": list(trace.steps),
+        "pinned_skill": state.get("pinned_skill") or context.pinned_skill,
     }
 
 
@@ -150,10 +158,50 @@ def _run_issue(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) 
     if state.get("repo_conventions"):
         supplemental_context["Repository conventions"] = state["repo_conventions"]
     reference = json.dumps(supplemental_context, ensure_ascii=False) if supplemental_context else ""
-    result = create_issue_agent(context.llm, context.registry, inherit_checkpointer=True).run(
+    pinned_skill = state.get("pinned_skill") or context.pinned_skill
+    effective_skill_name = (
+        (pinned_skill.get("skill_name") if isinstance(pinned_skill, dict) else None)
+        or context.skill_name
+    )
+    effective_skills_root = (
+        (pinned_skill.get("skills_root") if isinstance(pinned_skill, dict) else None)
+        or context.skills_root
+    )
+    effective_allowed_tools = (
+        pinned_skill.get("allowed_tools") if isinstance(pinned_skill, dict) else None
+    )
+    effective_role = (
+        pinned_skill.get("agent_role") if isinstance(pinned_skill, dict) else None
+    )
+    agent_kwargs: dict[str, Any] = {
+        "skill_name": effective_skill_name,
+        "skills_root": effective_skills_root,
+        "agent_allowed_tools": effective_allowed_tools,
+        "agent_role": effective_role,
+        "inherit_checkpointer": True,
+    }
+    try:
+        sig = inspect.signature(create_issue_agent)
+        if "pinned_skill" in sig.parameters or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        ):
+            agent_kwargs["pinned_skill"] = pinned_skill
+    except (TypeError, ValueError):
+        pass
+    result = create_issue_agent(
+        context.llm,
+        context.registry,
+        **agent_kwargs,
+    ).run(
         request, trace, supplemental_context=reference,
     )
-    return {"request": request, "result": result, "reply": _issue_reply(result), "trace_steps": list(trace.steps)}
+    return {
+        "request": request,
+        "result": result,
+        "reply": _issue_reply(result),
+        "trace_steps": list(trace.steps),
+        "pinned_skill": pinned_skill,
+    }
 
 
 def _after_issue(state: OrchestratorState) -> str:

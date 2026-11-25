@@ -22,6 +22,7 @@ from agent_system.core.contracts import (
     SearchCodeInput,
 )
 from agent_system.core.redaction import redact_secrets
+from agent_system.skills.contracts import SkillError
 
 logger = logging.getLogger(__name__)
 
@@ -202,7 +203,7 @@ def gather_context(
             )
             all_files = []
 
-    except GraphBubbleUp:
+    except (GraphBubbleUp, SkillError):
         raise
     except Exception as exc:
         logger.error("gather_context: error calling list_files: %s", exc, exc_info=True)
@@ -270,7 +271,7 @@ def gather_context(
                     "gather_context: search_code '%s' -> no matches", keyword
                 )
 
-        except GraphBubbleUp:
+        except (GraphBubbleUp, SkillError):
             raise
         except Exception as exc:
             logger.error(
@@ -338,7 +339,7 @@ def gather_context(
                         read_result.error,
                     )
 
-            except GraphBubbleUp:
+            except (GraphBubbleUp, SkillError):
                 raise
             except Exception as exc:
                 logger.error(
@@ -370,6 +371,9 @@ def gather_context(
         tools_called=list(dict.fromkeys(tools_called)),  # de-duplicate, keep order
         summary=summary,
     )
+
+
+gather_context.skill_name = "gather_context"  # type: ignore[attr-defined]
 
 
 def _find_relevant_files(files: list[str], keywords: list[str]) -> list[str]:
