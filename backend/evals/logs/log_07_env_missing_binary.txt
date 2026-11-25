@@ -1,0 +1,26 @@
+============================= test session starts =============================
+platform linux -- Python 3.11.0, pytest-7.4.0, pluggy-1.3.0
+rootdir: /workspace/sample_repo
+collected 4 items
+
+tests/test_media_processor.py ...F                                        [100%]
+
+=================================== FAILURES ===================================
+___________________________ test_transcode_video_clip ___________________________
+
+    def test_transcode_video_clip():
+>       proc = MediaProcessor()
+>       proc.transcode("clip.mp4", "out.webm")
+
+media/transcoder.py:33: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def transcode(self, src, dst):
+>       return subprocess.run(["ffmpeg", "-i", src, dst], check=True)
+E       FileNotFoundError: [Errno 2] No such file or directory: 'ffmpeg'
+E       missing required dependency in environment: ffmpeg binary not installed on host PATH
+
+media/transcoder.py:37: FileNotFoundError
+=========================== short test summary info ===========================
+FAILED tests/test_media_processor.py::test_transcode_video_clip - FileNotFoundError: [Errno 2] No such file or directory: 'ffmpeg'
+========================= 1 failed, 3 passed in 0.20s ==========================
