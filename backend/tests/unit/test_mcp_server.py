@@ -148,3 +148,28 @@ def test_executor_client_can_run_tests_and_logs_audit(repo_workspace):
         assert test_records[0]["user_decision"] == "authorized"
 
     asyncio.run(_test())
+
+
+def test_tool_registry_routes_through_mcp_when_enabled(repo_workspace, tmp_path, monkeypatch):
+    """TOOLS_TRANSPORT=mcp routes ToolRegistry.for_workspace calls through MCPClientAdapter."""
+    from agent_system.core.config import config
+    from agent_system.core.contracts import ListFilesInput, ReadFileInput, SearchCodeInput
+    from agent_system.core.security.audit_logger import AuditLogger
+    from agent_system.subagents.issue_agent.tools.registry import default_registry
+
+    repo, _, _ = repo_workspace
+    monkeypatch.setattr(config, "TOOLS_TRANSPORT", "mcp")
+    monkeypatch.setattr(default_registry, "audit_logger", AuditLogger(tmp_path / "test_audit.jsonl"))
+    bound = default_registry.for_workspace(repo, run_id="mcp-wire-test")
+
+    listed = bound.call("list_files", ListFilesInput(repo_path=str(repo)))
+    assert listed.success is True
+    assert "calc.py" in listed.files
+
+    searched = bound.call("search_code", SearchCodeInput(query="add", repo_path=str(repo)))
+    assert searched.success is True
+    assert searched.total_matches >= 1
+
+    read = bound.call("read_file", ReadFileInput(file_path="calc.py", repo_path=str(repo)))
+    assert read.success is True
+    assert "def add" in read.content

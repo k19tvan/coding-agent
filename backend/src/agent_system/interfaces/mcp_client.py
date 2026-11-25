@@ -56,3 +56,22 @@ class MCPClientAdapter:
     def call_sync(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
         """Synchronously execute an MCP tool."""
         return asyncio.run(self.call_tool(name, arguments))
+
+
+MCP_SUPPORTED_TOOLS = frozenset({"list_files", "search_code", "read_file", "run_tests"})
+
+
+def create_mcp_tool_fn(
+    tool_name: str,
+    adapter: MCPClientAdapter,
+    output_schema: type[Any],
+):
+    """Wrap an MCPClientAdapter tool call into a synchronous ToolFn returning output_schema."""
+
+    def _mcp_tool(tool_input: Any) -> Any:
+        payload = tool_input.model_dump(mode="json") if hasattr(tool_input, "model_dump") else dict(tool_input)
+        payload["repo_path"] = "."
+        raw_result = adapter.call_sync(tool_name, payload)
+        return output_schema.model_validate(raw_result)
+
+    return _mcp_tool

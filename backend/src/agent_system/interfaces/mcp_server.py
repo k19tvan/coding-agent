@@ -21,10 +21,11 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from agent_system.core.contracts import ReadFileInput, RunTestsInput, SearchCodeInput
+from agent_system.core.contracts import ListFilesInput, ReadFileInput, RunTestsInput, SearchCodeInput
 from agent_system.core.security.audit_logger import AuditLogger, redact_payload
 from agent_system.core.security.policy import SecurityPolicy
 from agent_system.core.trace import TraceRecorder
+from agent_system.subagents.issue_agent.tools.list_files import list_files as tool_list_files
 from agent_system.subagents.issue_agent.tools.read_file import read_file as tool_read_file
 from agent_system.subagents.issue_agent.tools.run_tests import run_tests as tool_run_tests
 from agent_system.subagents.issue_agent.tools.search_code import search_code as tool_search_code
@@ -157,6 +158,44 @@ def create_mcp_server(
         return res
 
     @server.tool(
+        name="list_files",
+        description="List repository files with optional subdirectory and extension filters.",
+    )
+    def list_files(
+        repo_path: str = ".",
+        subdirectory: str = "",
+        extensions: list[str] | None = None,
+        max_results: int = 50,
+        client_token: str | None = None,
+    ) -> dict[str, Any]:
+        client_id, scopes = resolve_client_auth(client_token, token_scopes)
+        args_dict = {
+            "repo_path": repo_path,
+            "subdirectory": subdirectory,
+            "extensions": extensions,
+            "max_results": max_results,
+        }
+        check_scope("read", client_id, scopes, "list_files")
+
+        if subdirectory:
+            denial = policy.check_path(subdirectory)
+            if denial:
+                _record_audit(client_id, scopes, "list_files", args_dict, "denied", decision="prohibited")
+                raise MCPSecurityError(f"Security policy denial: {denial}")
+
+        resolved_repo = (root if repo_path in (".", "") else (root / repo_path).resolve())
+        inp = ListFilesInput(
+            repo_path=str(resolved_repo),
+            subdirectory=subdirectory,
+            extensions=extensions,
+            max_results=max_results,
+        )
+        out = tool_list_files(inp)
+        res = out.model_dump(mode="json")
+        _record_audit(client_id, scopes, "list_files", args_dict, "succeeded" if res.get("success") else "failed")
+        return res
+
+    @server.tool(
         name="read_file",
         description="Read file contents from the repository with path traversal protection.",
     )
@@ -202,13 +241,16 @@ def create_mcp_server(
         description="Run pytest suite in offline isolated sandbox with timeout.",
     )
     def run_tests(
-        selector: str | None = None,
+        selector: str | list[str] | None = None,
         timeout: int = 120,
         repo_path: str = ".",
         client_token: str | None = None,
     ) -> dict[str, Any]:
         client_id, scopes = resolve_client_auth(client_token, token_scopes)
-        args_dict = {"selector": selector, "timeout": timeout, "repo_path": repo_path}
+        normalized_selector = (
+            None if selector in (None, "", []) else (selector if isinstance(selector, list) else [selector])
+        )
+        args_dict = {"selector": normalized_selector, "timeout": timeout, "repo_path": repo_path}
         # Scope requirement: execute
         if "execute" not in scopes:
             _record_audit(client_id, scopes, "run_tests", args_dict, "denied", decision="rejected")
@@ -218,7 +260,7 @@ def create_mcp_server(
 
         resolved_repo = (root if repo_path in (".", "") else (root / repo_path).resolve())
         inp = RunTestsInput(
-            selector=selector,
+            selector=normalized_selector,
             timeout=timeout,
             repo_path=str(resolved_repo),
         )
