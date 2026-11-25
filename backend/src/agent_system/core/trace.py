@@ -6,12 +6,29 @@ logged so a run can be followed by run_id.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import logging
 import time
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+_trace_listener: contextvars.ContextVar[Callable[[dict[str, Any]], None] | None] = contextvars.ContextVar(
+    "_trace_listener", default=None
+)
+
+
+@contextlib.contextmanager
+def subscribe_trace(callback: Callable[[dict[str, Any]], None]) -> Iterator[None]:
+    """Temporarily subscribe a callback to receive every TraceRecorder.add() event in the current context."""
+    token = _trace_listener.set(callback)
+    try:
+        yield
+    finally:
+        _trace_listener.reset(token)
 
 
 class TraceRecorder:
@@ -37,6 +54,12 @@ class TraceRecorder:
         logger.info(
             "run=%s step=%s", self.run_id, step, extra={"run_id": self.run_id, "trace": entry}
         )
+        listener = _trace_listener.get()
+        if listener is not None:
+            try:
+                listener(entry)
+            except Exception:
+                logger.debug("Trace listener failed on step=%s", step, exc_info=True)
         return entry
 
 

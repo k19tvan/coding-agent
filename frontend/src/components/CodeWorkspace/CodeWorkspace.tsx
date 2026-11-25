@@ -2,14 +2,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../../api";
 import type { FileNode, LineRange, OpenFileTab } from "../../types";
 import { CodeViewer } from "./CodeViewer";
+import { DiffViewer } from "../DiffViewer";
 import { FileExplorer } from "./FileExplorer";
+import { OpenFolderModal, saveRecentRepo } from "./OpenFolderModal";
 
 export interface CodeWorkspaceProps {
   repoPath: string;
+  sessionId?: string | null;
   activeFilePath: string | null;
   highlightRange?: LineRange | null;
+  pendingDiff?: { title: string; diff: string } | null;
+  isFullscreen?: boolean;
+  hasActiveChat?: boolean;
   onSelectFile: (path: string | null) => void;
+  onCloseDiff?: () => void;
+  onToggleFullscreen?: () => void;
   onCloseWorkspace?: () => void;
+  onRepoChange?: (newRepoPath: string, openInNewChat?: boolean) => void;
+  onClearFolder?: () => void;
 }
 
 const normalizeRepoFilePath = (rawPath: string): string =>
@@ -17,10 +27,18 @@ const normalizeRepoFilePath = (rawPath: string): string =>
 
 export function CodeWorkspace({
   repoPath,
+  sessionId = null,
   activeFilePath,
   highlightRange = null,
+  pendingDiff = null,
+  isFullscreen = false,
+  hasActiveChat = false,
   onSelectFile,
+  onCloseDiff,
+  onToggleFullscreen,
   onCloseWorkspace,
+  onRepoChange,
+  onClearFolder,
 }: CodeWorkspaceProps) {
   const [tree, setTree] = useState<FileNode[]>([]);
   const [rootName, setRootName] = useState("");
@@ -30,6 +48,9 @@ export function CodeWorkspace({
   const [tabs, setTabs] = useState<OpenFileTab[]>([]);
   const [activeTabPath, setActiveTabPath] = useState<string | null>(null);
   const [showExplorerSidebar, setShowExplorerSidebar] = useState(true);
+  const [explorerWidth, setExplorerWidth] = useState(224);
+  const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
+  const [isDraggingFolder, setIsDraggingFolder] = useState(false);
 
   const tabsRef = useRef<OpenFileTab[]>(tabs);
   tabsRef.current = tabs;
@@ -47,12 +68,20 @@ export function CodeWorkspace({
     }
   }, [repoPath, onSelectFile]);
 
-  // Load tree
+  // Load tree (when repoPath is empty, keep explorer empty instead of falling back to sample_repo)
   const loadTree = useCallback(async () => {
+    const trimmed = repoPath.trim();
+    if (!trimmed) {
+      setTree([]);
+      setRootName("");
+      setTreeError(null);
+      setTreeLoading(false);
+      return;
+    }
     setTreeLoading(true);
     setTreeError(null);
     try {
-      const res = await api.getRepoTree(repoPath);
+      const res = await api.getRepoTree(trimmed, sessionId ?? undefined);
       setTree(res.tree);
       setRootName(res.root_name);
     } catch (e) {
@@ -98,7 +127,7 @@ export function CodeWorkspace({
       });
 
       try {
-        const res = await api.getRepoFile(path, repoPath);
+        const res = await api.getRepoFile(path, repoPath, sessionId ?? undefined);
         setTabs((prev) =>
           prev.map((t) =>
             t.path === path
@@ -164,8 +193,100 @@ export function CodeWorkspace({
       ? highlightRange
       : null;
 
+  const startExplorerResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = explorerWidth;
+    document.body.classList.add("is-resizing");
+
+    const onMove = (ev: PointerEvent) => {
+      const next = Math.min(380, Math.max(160, startWidth + (ev.clientX - startX)));
+      setExplorerWidth(next);
+    };
+
+    const onUp = () => {
+      document.body.classList.remove("is-resizing");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const handleDragOverWorkspace = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (!isDraggingFolder) {
+      setIsDraggingFolder(true);
+    }
+  };
+
+  const handleDragLeaveWorkspace = (e: React.DragEvent) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+    setIsDraggingFolder(false);
+  };
+
+  const handleDropWorkspace = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingFolder(false);
+
+    const items = e.dataTransfer.items;
+    let droppedName = "";
+
+    if (items && items.length > 0) {
+      const item = items[0];
+      const entry = (item as unknown as { webkitGetAsEntry?: () => { isDirectory: boolean; name: string } | null }).webkitGetAsEntry?.();
+      if (entry) {
+        droppedName = entry.name;
+      }
+    }
+
+    if (!droppedName && e.dataTransfer.files.length > 0) {
+      const file = e.dataTransfer.files[0];
+      const rawPath = (file as unknown as { path?: string }).path;
+      if (rawPath) {
+        if (onRepoChange) onRepoChange(rawPath);
+        saveRecentRepo(rawPath);
+        return;
+      }
+      droppedName = file.name;
+    }
+
+    if (droppedName) {
+      try {
+        const res = await api.resolveRepoFolder({ name: droppedName });
+        if (res.path) {
+          if (onRepoChange) onRepoChange(res.path);
+          saveRecentRepo(res.path);
+          return;
+        }
+      } catch {
+        // Fallback
+      }
+      setIsFolderModalOpen(true);
+    }
+  };
+
   return (
-    <div className="code-workspace" aria-label="Code Workspace">
+    <div
+      className={`code-workspace ${isFullscreen ? "fullscreen" : ""} ${isDraggingFolder ? "drag-over-active" : ""}`}
+      aria-label="Code Workspace"
+      onDragOver={handleDragOverWorkspace}
+      onDragLeave={handleDragLeaveWorkspace}
+      onDrop={handleDropWorkspace}
+    >
+      {isDraggingFolder && (
+        <div className="workspace-drag-overlay" aria-hidden="true">
+          <div className="drag-overlay-inner">
+            <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+            </svg>
+            <h3>Drop folder to open</h3>
+            <p>Release to open this repository in Code Workspace</p>
+          </div>
+        </div>
+      )}
+
       <div className="workspace-top-bar">
         <div className="workspace-top-left">
           <button
@@ -175,15 +296,72 @@ export function CodeWorkspace({
             title={showExplorerSidebar ? "Hide File Explorer" : "Show File Explorer"}
             aria-label="Toggle File Explorer"
           >
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
-              <line x1="9" y1="3" x2="9" y2="21" stroke="currentColor" strokeWidth="2" />
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <line x1="9" y1="3" x2="9" y2="21" stroke="currentColor" strokeWidth="1.8" />
             </svg>
           </button>
-          <span className="workspace-heading">Code Workspace</span>
+          <div className="workspace-heading">
+            <span className="workspace-brand-pill">
+              <span className="workspace-heading-dot" aria-hidden="true" />
+              Code Workspace
+            </span>
+            {rootName && (
+              <>
+                <span className="workspace-title-sep" aria-hidden="true">/</span>
+                <span className="workspace-repo-title" title={rootName}>
+                  {rootName}
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="workspace-top-right">
+          <button
+            type="button"
+            className="top-icon-btn open-folder-top-btn"
+            onClick={() => setIsFolderModalOpen(true)}
+            title="Open Folder (Browse local project / Drop folder)"
+            aria-label="Open Folder"
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+          </button>
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              className={`top-icon-btn ${isFullscreen ? "active" : ""}`}
+              onClick={onToggleFullscreen}
+              title={isFullscreen ? "Exit Fullscreen (Esc)" : "Fullscreen"}
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            >
+              {isFullscreen ? (
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <path
+                    d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <path
+                    d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+            </button>
+          )}
           {onCloseWorkspace && (
             <button
               type="button"
@@ -192,9 +370,9 @@ export function CodeWorkspace({
               title="Close Workspace"
               aria-label="Close Workspace"
             >
-              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-                <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+                <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
               </svg>
             </button>
           )}
@@ -203,30 +381,72 @@ export function CodeWorkspace({
 
       <div className={`workspace-split ${showExplorerSidebar ? "has-explorer" : "no-explorer"}`}>
         {showExplorerSidebar && (
-          <FileExplorer
-            rootName={rootName}
-            repoPath={repoPath}
-            tree={tree}
-            activeFilePath={activeTabPath}
-            loading={treeLoading}
-            error={treeError}
-            onSelectFile={openFile}
-            onRefresh={loadTree}
-          />
+          <>
+            <div className="explorer-pane" style={{ width: explorerWidth }}>
+              <FileExplorer
+                rootName={rootName}
+                repoPath={repoPath}
+                tree={tree}
+                activeFilePath={activeTabPath}
+                loading={treeLoading}
+                error={treeError}
+                onSelectFile={openFile}
+                onRefresh={loadTree}
+                onOpenFolder={() => setIsFolderModalOpen(true)}
+                onClearFolder={onClearFolder}
+              />
+            </div>
+            <div
+              className="explorer-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize File Explorer"
+              onPointerDown={startExplorerResize}
+              onDoubleClick={() => setExplorerWidth(224)}
+            />
+          </>
         )}
 
-        <CodeViewer
-          tabs={tabs}
-          activeTabPath={activeTabPath}
-          repoName={rootName}
-          highlightRange={activeHighlightRange}
-          onSelectTab={(path) => {
-            setActiveTabPath(path);
-            onSelectFile(path);
-          }}
-          onCloseTab={handleCloseTab}
-        />
+        {pendingDiff ? (
+          <div className="workspace-diff-pane">
+            <div className="workspace-diff-header">
+              <span className="workspace-diff-title">{pendingDiff.title}</span>
+              {onCloseDiff && (
+                <button type="button" className="agy-action-btn" onClick={onCloseDiff}>
+                  Quay lại Code Viewer
+                </button>
+              )}
+            </div>
+            <div className="workspace-diff-body">
+              <DiffViewer diff={pendingDiff.diff} defaultMode="split" allowSplitToggle />
+            </div>
+          </div>
+        ) : (
+          <CodeViewer
+            tabs={tabs}
+            activeTabPath={activeTabPath}
+            repoName={rootName}
+            highlightRange={activeHighlightRange}
+            onSelectTab={(path) => {
+              setActiveTabPath(path);
+              onSelectFile(path);
+            }}
+            onCloseTab={handleCloseTab}
+            onOpenFolder={() => setIsFolderModalOpen(true)}
+          />
+        )}
       </div>
+
+      <OpenFolderModal
+        isOpen={isFolderModalOpen}
+        currentRepoPath={repoPath}
+        hasActiveChat={hasActiveChat}
+        onSelectRepo={(newPath, openInNewChat) => {
+          if (onRepoChange) onRepoChange(newPath, openInNewChat);
+          saveRecentRepo(newPath);
+        }}
+        onClose={() => setIsFolderModalOpen(false)}
+      />
     </div>
   );
 }

@@ -208,7 +208,11 @@ def validate_citations_against_repo(
     except ImportError:
         _citation_guard = None
 
-    has_repo = repo_path is not None and str(repo_path).strip() != ""
+    has_repo = (
+        repo_path is not None
+        and str(repo_path).strip() != ""
+        and not str(repo_path).strip().startswith("bridge://")
+    )
     repo_root = Path(str(repo_path)).resolve() if has_repo else None
 
     valid_citations: list[dict[str, Any]] = []
