@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import * as api from "../api";
 import type { AppInfo, ChatMessage, IssueResult, SessionDetail, SessionSummary } from "../types";
 import { buildDisplaySteps, formatDuration, totalDuration, type DisplayStep, type InspectedLogEntry } from "./AgentTrace";
 
@@ -125,6 +126,7 @@ export function Sidebar({
   const [editingTitle, setEditingTitle] = useState("");
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
   const [linkedMenuOpen, setLinkedMenuOpen] = useState(false);
+  const [clearedCiMemory, setClearedCiMemory] = useState(false);
 
   const startRename = (id: string, currentTitle: string) => {
     setEditingId(id);
@@ -345,6 +347,26 @@ export function Sidebar({
                   </span>
                 </div>
               )}
+              <button
+                type="button"
+                className={`sidebar-clear-memory-btn ${clearedCiMemory ? "done" : ""}`}
+                disabled={locked}
+                onClick={async () => {
+                  try {
+                    await api.clearCiMemory(activeSession.repo_path ?? undefined);
+                    setClearedCiMemory(true);
+                    window.setTimeout(() => setClearedCiMemory(false), 2000);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                title="Xóa toàn bộ lịch sử lỗi đã lưu (.agent_memory/ci_error_memory.json) của thư mục này"
+              >
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span>{clearedCiMemory ? "Đã xóa bộ nhớ lỗi" : "Xóa bộ nhớ lỗi"}</span>
+              </button>
             </div>
             <div className="sidebar-log-filters segmented" role="tablist" aria-label="Filter session logs">
               {(["all", "tools", "skills"] as const).map((f) => (
@@ -488,9 +510,6 @@ export function Sidebar({
                                 ? s.repo_path.replace(/\\/g, "/").split("/").filter(Boolean).pop()
                                 : ""}
                             </span>
-                            {s.message_count > 0 && (
-                              <span className="session-meta-count">{s.message_count}m</span>
-                            )}
                             <span className="session-meta-time">{formatTime(s.updated_at)}</span>
                           </span>
                         </button>

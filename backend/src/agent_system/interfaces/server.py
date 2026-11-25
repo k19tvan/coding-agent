@@ -1036,12 +1036,15 @@ def handle_run_fix(
 
     report_dict = report.model_dump(mode="json")
     diff_text = str(report_dict.get("diff") or "").strip()
-    status_label = "thành công" if report.status == "success" else f"kết thúc ({report.status})"
-    reply_lines = [f"Đã chạy xong **BugFixAgent** trong bản sao cô lập — trạng thái **{status_label}**."]
+    reply_lines: list[str] = []
+    if report.status == "success" and diff_text:
+        reply_lines.append("Đã tìm ra nguyên nhân và tạo bản vá trong bản sao cô lập (thư mục gốc chưa bị thay đổi).")
+    else:
+        reply_lines.append("Đã chạy kiểm tra và thử sửa lỗi trong bản sao cô lập nhưng chưa tạo được bản vá đạt yêu cầu.")
     if report.root_cause:
-        reply_lines.append(f"- **Nguyên nhân:** {report.root_cause}")
-    if report.stop_reason:
-        reply_lines.append(f"- **Kết luận:** {report.stop_reason}")
+        reply_lines.append(f"**Nguyên nhân:** {report.root_cause}")
+    if report.stop_reason and report.status != "success":
+        reply_lines.append(f"**Lý do dừng:** {report.stop_reason}")
     if report.next_steps:
         for ns in report.next_steps[:2]:
             hint = (
@@ -1049,20 +1052,54 @@ def handle_run_fix(
                 if ns.strip() == "pytest exit code 5"
                 else ns
             )
-            reply_lines.append(f"- **Chi tiết:** {hint}")
-    if report.status == "success" and diff_text:
-        reply_lines.append("- Bản vá đã sẵn sàng bên dưới (thư mục gốc chưa bị thay đổi).")
+            reply_lines.append(f"**Chi tiết:** {hint}")
+    elif report.status != "success":
+        # Run T13 CIAgent automatically on recorded pytest/error logs from the failed run
+        log_chunks: list[str] = []
+        for it in report.iterations or []:
+            if getattr(it, "error", ""):
+                log_chunks.append(str(it.error))
+            tt = getattr(it, "target_test", None)
+            if tt is not None:
+                if getattr(tt, "error", ""):
+                    log_chunks.append(str(tt.error))
+                if getattr(tt, "output", ""):
+                    log_chunks.append(str(tt.output))
+        if log_chunks:
+            try:
+                from agent_system.subagents.ci_agent import CIAgent
+                from agent_system.subagents.ci_agent.error_memory import get_ci_error_memory
 
+                ci_diag = CIAgent(memory=get_ci_error_memory(resolved_root)).diagnose(
+                    "\n".join(log_chunks),
+                    repo_path=str(resolved_root),
+                )
+                report_dict["ci_diagnosis"] = ci_diag.model_dump(mode="json")
+                reply_lines.append(
+                    f"**Chẩn đoán lỗi:** `{ci_diag.category}`: {ci_diag.fix_suggestion}"
+                )
+                if ci_diag.evidence_lines:
+                    reply_lines.append(
+                        "**Log lỗi rút gọn:** `" + " | ".join(ci_diag.evidence_lines[:3]) + "`"
+                    )
+                if ci_diag.similar_past_failures:
+                    reply_lines.append(
+                        f"**Lỗi lặp lại:** Đã gặp **{len(ci_diag.similar_past_failures)}** lần trước đó (`{ci_diag.error_signature}`)."
+                    )
+            except Exception:
+                pass
+
+    joined_reply = "\n\n".join(reply_lines)
     result_payload: dict[str, Any] = {
         "status": "completed" if report.status == "success" else "failed",
         "run_id": run_id,
-        "message": "\n".join(reply_lines),
+        "message": joined_reply,
         "bugfix_report": report_dict,
         "trace": trace.steps,
     }
     assistant_message = _new_message(
         "assistant",
-        "\n".join(reply_lines),
+        joined_reply,
         route="bugfix",
         result=result_payload,
     )
@@ -1214,7 +1251,11 @@ def handle_send_message(
 ) -> dict[str, Any]:
     """Endpoint POST /api/sessions/<id>/messages: send a message and return the orchestrator's reply."""
     active_store = store or _default_store
-    content = _required_text(body, "content", MAX_MESSAGE_CHARS)
+    raw_content = body.get("content")
+    if isinstance(raw_content, str) and raw_content.lstrip().startswith("/ci "):
+        content = _required_text(body, "content", 400_000)
+    else:
+        content = _required_text(body, "content", MAX_MESSAGE_CHARS)
     requested_repo = _optional_repo_path(body)
 
     with active_store._lock:
@@ -1902,7 +1943,20 @@ class Handler(BaseHTTPRequestHandler):
         self._run(lambda: handle_update_session(session_id, body, self.store))
 
     def do_DELETE(self) -> None:  # noqa: N802
-        path = urllib.parse.urlparse(self.path).path
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        if path == "/api/ci-memory":
+            query = urllib.parse.parse_qs(parsed.query)
+            repo_param = query.get("repo_path", [None])[0]
+
+            def _clear_mem() -> dict[str, Any]:
+                from agent_system.subagents.ci_agent.error_memory import get_ci_error_memory
+
+                get_ci_error_memory(repo_param).clear()
+                return {"ok": True}
+
+            self._run(_clear_mem)
+            return
         if not path.startswith(SESSION_PREFIX):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
             return

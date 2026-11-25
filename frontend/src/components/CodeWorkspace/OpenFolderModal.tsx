@@ -104,51 +104,49 @@ export function OpenFolderModal({
   const handleBrowse = async () => {
     setIsBrowsing(true);
     setBrowseError(null);
+    setBridgeCmd(null);
+    const isLocalHost =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
     try {
-      const res = await api.browseRepoFolder(folderPath || currentRepoPath);
-      if (res.path) {
-        setFolderPath(res.path);
-        commitSelection(res.path);
-      }
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // Fallback to browser's File System Access API if backend route isn't loaded yet
-      const win = window as unknown as {
-        showDirectoryPicker?: () => Promise<{ name: string }>;
-      };
-      if (msg.includes("404") || msg.includes("Endpoint not found")) {
-        if (typeof win.showDirectoryPicker === "function") {
-          try {
-            const dirHandle = await win.showDirectoryPicker();
-            if (dirHandle?.name) {
-              try {
-                const resolved = await api.resolveRepoFolder({ name: dirHandle.name });
-                if (resolved.path) {
-                  setFolderPath(resolved.path);
-                  commitSelection(resolved.path);
-                  return;
-                }
-              } catch {
-                // Fall back to folder name in input
-              }
-              setFolderPath(dirHandle.name);
-              setBrowseError(
-                `Selected "${dirHandle.name}". Restart backend to auto-resolve full OS path, or enter the full path above.`,
-              );
-              return;
-            }
-          } catch (pickerErr) {
-            if (pickerErr instanceof Error && pickerErr.name === "AbortError") {
-              return;
-            }
+      if (isLocalHost) {
+        try {
+          const res = await api.browseRepoFolder(folderPath || currentRepoPath);
+          if (res.path) {
+            setFolderPath(res.path);
+            commitSelection(res.path);
+            return;
+          }
+        } catch (localErr) {
+          if (!onOpenBrowserFolder && !onCreateLocalBridge) {
+            throw localErr;
           }
         }
-        setBrowseError(
-          "Backend server chưa được khởi động lại nên chưa có /api/repo/browse. Hãy tắt và chạy lại backend trên cổng 8000.",
-        );
-      } else {
-        setBrowseError(msg);
       }
+
+      if (onOpenBrowserFolder) {
+        try {
+          await onOpenBrowserFolder(hasActiveChat ? targetMode === "new" : false);
+          onClose();
+          return;
+        } catch (pickerErr) {
+          if (pickerErr instanceof Error && pickerErr.name === "AbortError") {
+            return;
+          }
+          if (!onCreateLocalBridge) throw pickerErr;
+        }
+      }
+
+      if (onCreateLocalBridge) {
+        const info = await onCreateLocalBridge();
+        if (info) {
+          setBridgeCmd(info.command);
+          return;
+        }
+      }
+    } catch (e) {
+      setBrowseError(e instanceof Error ? e.message : String(e));
     } finally {
       setIsBrowsing(false);
     }
@@ -257,44 +255,6 @@ export function OpenFolderModal({
               </svg>
               <span>{isBrowsing ? "Opening Folder Picker…" : "Browse Folder"}</span>
             </button>
-            {onOpenBrowserFolder && (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={async () => {
-                  setBrowseError(null);
-                  try {
-                    await onOpenBrowserFolder(hasActiveChat ? targetMode === "new" : false);
-                    onClose();
-                  } catch (err) {
-                    if (err instanceof Error && err.name === "AbortError") return;
-                    setBrowseError(err instanceof Error ? err.message : String(err));
-                  }
-                }}
-                title="Mở thư mục trực tiếp qua trình duyệt (Hybrid Web Mode)"
-              >
-                Browser Folder (Hybrid)
-              </button>
-            )}
-            {onCreateLocalBridge && (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={async () => {
-                  setBrowseError(null);
-                  setBridgeCopied(false);
-                  try {
-                    const info = await onCreateLocalBridge();
-                    if (info) setBridgeCmd(info.command);
-                  } catch (err) {
-                    setBrowseError(err instanceof Error ? err.message : String(err));
-                  }
-                }}
-                title="Tạo lệnh Local Bridge 1 dòng để chạy pytest / BugFixAgent từ xa"
-              >
-                Local Bridge CLI
-              </button>
-            )}
           </div>
 
           {bridgeCmd && (

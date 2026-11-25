@@ -75,3 +75,13 @@ class CIErrorMemory:
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.storage_path, "w", encoding="utf-8") as f:
             json.dump(self._memory, f, ensure_ascii=False, indent=2)
+
+
+def get_ci_error_memory(repo_path: str | Path | None = None) -> CIErrorMemory:
+    """Return a persistent CIErrorMemory scoped to the repo (or backend data fallback)."""
+    if repo_path and not str(repo_path).strip().startswith("bridge://"):
+        candidate = Path(repo_path).expanduser().resolve()
+        if candidate.is_dir():
+            return CIErrorMemory(storage_path=candidate / ".agent_memory" / "ci_error_memory.json")
+    fallback = Path(__file__).resolve().parents[4] / "data" / "ci_error_memory.json"
+    return CIErrorMemory(storage_path=fallback)

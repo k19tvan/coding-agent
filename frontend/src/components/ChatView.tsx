@@ -7,6 +7,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import * as api from "../api";
 import type { ApprovalRequest, ApprovalStatus, ChatMessage, Citation, SessionDetail } from "../types";
 import { AgentTrace, LiveActivity, formatDuration, type InspectedLogEntry } from "./AgentTrace";
 import { Markdown } from "./Markdown";
@@ -32,7 +33,7 @@ export const USECASE_SUGGESTIONS: UsecaseSuggestion[] = [
     command: "/option",
     name: "All Options & Commands",
     usecaseCode: "MENU",
-    description: "Hiển thị tổng quát tất cả các chế độ và lệnh khả dụng (/ask, /qa, /issue, /triage)",
+    description: "Hiển thị tổng quát tất cả các chế độ và lệnh khả dụng (/ask, /qa, /issue, /triage, /ci)",
     example: "/option",
     mode: "triage",
   },
@@ -77,6 +78,16 @@ export const USECASE_SUGGESTIONS: UsecaseSuggestion[] = [
     mode: "triage",
   },
   {
+    id: "ci-log-diagnosis",
+    prefix: "/ci",
+    command: "/ci ",
+    name: "CI Log Diagnosis",
+    usecaseCode: "UC-08",
+    description: "Rút gọn và chẩn đoán log lỗi pytest/CI (code_bug, wrong_test, flaky, env)",
+    example: "/ci FAILED tests/test_calc.py::test_div - ZeroDivisionError",
+    mode: "triage",
+  },
+  {
     id: "clear-chat",
     prefix: "/clear",
     command: "/clear",
@@ -92,6 +103,8 @@ const ROUTE_LABEL: Record<string, string> = {
   conversation_agent: "Chat",
   issue_agent: "Issue analysis",
   rag_qa: "Codebase Q&A",
+  ci_agent: "CI Log Diagnosis",
+  bugfix: "Bugfix",
 };
 
 const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
@@ -229,6 +242,7 @@ export function ChatView({
   const [showOptionsView, setShowOptionsView] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = pendingText !== null;
   const messages = session?.messages ?? [];
@@ -252,6 +266,16 @@ export function ChatView({
     : [];
 
   const showSuggestions = !suggestionsDismissed && isTypingPrefix && filteredSuggestions.length > 0;
+
+  useEffect(() => {
+    if (!showSuggestions) return;
+    if (selectedSuggestionIndex >= filteredSuggestions.length) {
+      setSelectedSuggestionIndex(0);
+      return;
+    }
+    const el = suggestionsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    el?.scrollIntoView({ block: "nearest" });
+  }, [showSuggestions, selectedSuggestionIndex, filteredSuggestions.length]);
 
   const applySuggestion = (item: UsecaseSuggestion) => {
     if (item.id === "all-options") {
@@ -427,7 +451,12 @@ export function ChatView({
       }}
     >
       {showSuggestions && (
-        <div className="usecase-suggestions-popover" role="listbox" aria-label="Usecase suggestions">
+        <div
+          ref={suggestionsRef}
+          className="usecase-suggestions-popover"
+          role="listbox"
+          aria-label="Usecase suggestions"
+        >
           <div className="suggestions-header">
             <span>Gợi ý Usecase &amp; Commands (Tab / Enter để chọn)</span>
             <span className="suggestions-esc-hint">Esc để đóng</span>
@@ -804,6 +833,11 @@ export function ChatView({
           }}
           onOpenFile={onOpenFile}
           onOpenAgentCode={onOpenAgentCode}
+          onSendErrorToCi={(logText) => {
+            onCloseInspectedLog?.();
+            setDraft(`/ci ${logText}`);
+          }}
+          repoPath={repoPath}
         />
       </main>
     );
@@ -832,8 +866,26 @@ export function ChatView({
             <span className="hint-item"><kbd>/</kbd> or <kbd>/option</kbd> for commands</span>
           </div>
           {error && (
-            <div className="error-banner" role="alert">
-              {error}
+            <div className="error-banner error-banner-with-actions" role="alert">
+              <span className="error-banner-text">{error}</span>
+              <div className="error-banner-actions">
+                <button
+                  type="button"
+                  className="error-action-btn"
+                  onClick={() => void navigator.clipboard?.writeText(error)}
+                  title="Copy nội dung lỗi"
+                >
+                  Copy lỗi
+                </button>
+                <button
+                  type="button"
+                  className="error-action-btn"
+                  onClick={() => setDraft(`/ci ${error}`)}
+                  title="Đưa lỗi này vào /ci để phân tích"
+                >
+                  Dán vào /ci
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -957,8 +1009,26 @@ export function ChatView({
             </>
           )}
           {error && (
-            <div className="error-banner" role="alert">
-              {error}
+            <div className="error-banner error-banner-with-actions" role="alert">
+              <span className="error-banner-text">{error}</span>
+              <div className="error-banner-actions">
+                <button
+                  type="button"
+                  className="error-action-btn"
+                  onClick={() => void navigator.clipboard?.writeText(error)}
+                  title="Copy nội dung lỗi"
+                >
+                  Copy lỗi
+                </button>
+                <button
+                  type="button"
+                  className="error-action-btn"
+                  onClick={() => setDraft(`/ci ${error}`)}
+                  title="Đưa lỗi này vào /ci để phân tích"
+                >
+                  Dán vào /ci
+                </button>
+              </div>
             </div>
           )}
           <div ref={endRef} />
@@ -1136,14 +1206,36 @@ export function MessageBubble({
   const inlineCitations = useMemo(() => parseInlineCitations(message.content || ""), [message.content]);
 
   const allCitations = useMemo(() => {
+    const affected = (message.result?.ticket?.affected_files ?? []).map((f) => ({
+      file_path: f,
+      start_line: 1,
+      end_line: 1,
+    }));
+    const bugfixFiles = (
+      (message.result?.bugfix_report as { files_changed?: string[] } | undefined)?.files_changed ?? []
+    ).map((f) => ({
+      file_path: f,
+      start_line: 1,
+      end_line: 1,
+    }));
     const structured = [
       ...(message.citations ?? []),
       ...(message.outcome?.citations ?? []),
       ...(message.result?.citations ?? []),
       ...(message.result?.ticket?.citations ?? []),
+      ...affected,
+      ...bugfixFiles,
     ];
     return deduplicateCitations([...structured, ...inlineCitations]);
-  }, [message.citations, message.outcome?.citations, message.result?.citations, message.result?.ticket?.citations, inlineCitations]);
+  }, [
+    message.citations,
+    message.outcome?.citations,
+    message.result?.citations,
+    message.result?.ticket?.citations,
+    message.result?.ticket?.affected_files,
+    message.result?.bugfix_report,
+    inlineCitations,
+  ]);
 
   const messageApprovals = useMemo(() => {
     return [
@@ -1155,11 +1247,75 @@ export function MessageBubble({
 
   const trace = message.result?.trace ?? message.outcome?.result?.trace ?? [];
   const resultStatus = message.result?.status ?? message.outcome?.status;
+  const isCiRoute = message.route === "ci_agent";
+  const bugfixReport = message.result?.bugfix_report as
+    | {
+        status?: string;
+        stop_reason?: string;
+        diff?: string;
+        files_changed?: string[];
+        ci_diagnosis?: { category?: string };
+      }
+    | undefined;
+  const hasBugfixDiff = Boolean(bugfixReport?.diff?.trim());
   const showTicket =
+    !isCiRoute &&
     !!message.result &&
-    (!!message.result.ticket ||
+    (hasBugfixDiff ||
       (message.result.warnings?.length ?? 0) > 0 ||
       (message.result.evidence?.length ?? 0) > 0);
+  const metaPills = useMemo(() => {
+    if (bugfixReport) {
+      const pills: Array<{ label: string; cls: string }> = [];
+      const stLabel =
+        bugfixReport.status === "success"
+          ? "Trạng thái: thành công"
+          : `Kết quả: ${bugfixReport.stop_reason || bugfixReport.status || "failed"}`;
+      pills.push({ label: stLabel, cls: "meta-pill-type" });
+      if (bugfixReport.files_changed?.length) {
+        pills.push({ label: `Sửa ${bugfixReport.files_changed.length} file`, cls: "meta-pill-route" });
+      } else if (bugfixReport.ci_diagnosis?.category) {
+        pills.push({ label: `Phân loại: ${bugfixReport.ci_diagnosis.category}`, cls: "meta-pill-route" });
+      }
+      return pills;
+    }
+    const t = message.result?.ticket;
+    if (!t) return [] as Array<{ label: string; cls: string }>;
+    if (isCiRoute) {
+      return t.priority_reason ? [{ label: t.priority_reason, cls: "meta-pill-type" }] : [];
+    }
+    const pills: Array<{ label: string; cls: string }> = [];
+    if (t.type) pills.push({ label: `Loại: ${t.type}`, cls: "meta-pill-type" });
+    if (t.route) pills.push({ label: `Đề xuất: ${t.route}`, cls: "meta-pill-route" });
+    return pills;
+  }, [message.result?.ticket, bugfixReport, isCiRoute]);
+  const displayReplyText = useMemo(() => {
+    const raw = message.content || "";
+    const t = message.result?.ticket;
+    const isBoilerplateTriage =
+      !raw.trim() || raw.trim().startsWith("Đã phân tích xong và phân loại");
+    if (!isCiRoute && !bugfixReport && t && isBoilerplateTriage) {
+      const blocks: string[] = [];
+      if (t.summary) {
+        blocks.push(t.summary);
+      }
+      const reproSteps = (t as { reproduction_steps?: string[] }).reproduction_steps;
+      if (reproSteps?.length) {
+        blocks.push(`**Cách tái hiện:** ${reproSteps.join(" -> ")}`);
+      }
+      if (t.clarification_questions?.length) {
+        blocks.push(`**Cần làm rõ:** ${t.clarification_questions.join(", ")}`);
+      }
+      if (blocks.length > 0) {
+        return blocks.join("\n\n");
+      }
+    }
+    const cleaned = cleanAssistantReply(raw, showTicket);
+    if (allCitations.length > 0) {
+      return cleaned.replace(/\n*Nguồn:\s*[^\n]+$/m, "").trim();
+    }
+    return cleaned;
+  }, [message.content, message.result?.ticket, isCiRoute, bugfixReport, showTicket, allCitations.length]);
 
   if (message.role === "user") {
 
@@ -1178,11 +1334,14 @@ export function MessageBubble({
     <div className="msg assistant" data-message-id={message.id}>
       <div className="avatar" aria-hidden="true" />
       <div className="assistant-body">
-        {(message.route || message.grounded || message.insufficient_evidence) && (
+        {(message.route || message.grounded || message.insufficient_evidence || metaPills.length > 0) && (
           <div className="assistant-meta-row">
             {message.route && (
               <span className="route-tag">{ROUTE_LABEL[message.route] ?? message.route}</span>
             )}
+            {metaPills.map((p, idx) => (
+              <span key={idx} className={`grounded-badge ${p.cls}`}>{p.label}</span>
+            ))}
             {message.grounded && <span className="grounded-badge ok">Grounded in repo</span>}
             {message.insufficient_evidence && (
               <span className="grounded-badge warn">Insufficient evidence</span>
@@ -1200,7 +1359,7 @@ export function MessageBubble({
         )}
 
         <div className="reply">
-          <Markdown text={cleanAssistantReply(message.content || "", showTicket)} onOpenFile={onOpenFile} />
+          <Markdown text={displayReplyText} onOpenFile={onOpenFile} />
         </div>
 
         {showTicket && message.result && (
@@ -2131,13 +2290,19 @@ function LogInspectorStandaloneView({
   onSelectStep,
   onOpenFile,
   onOpenAgentCode,
+  onSendErrorToCi,
+  repoPath,
 }: {
   entry: InspectedLogEntry;
   onSelectStep: (step: InspectedLogEntry["step"]) => void;
   onOpenFile?: (path: string) => void;
   onOpenAgentCode?: (path: string, startLine?: number, endLine?: number) => void;
+  onSendErrorToCi?: (logText: string) => void;
+  repoPath?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const [copiedTurnErrors, setCopiedTurnErrors] = useState(false);
+  const [clearedCiMem, setClearedCiMem] = useState(false);
   const [showRawJson, setShowRawJson] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -2237,10 +2402,57 @@ function LogInspectorStandaloneView({
         if (!a || !b) return;
         const x1 = a.cx + sourceOffsetX;
         const y1 = a.bottom;
-        const x2 = b.cx + targetOffsetX;
+        let x2 = b.cx + targetOffsetX;
         const y2 = b.top;
-        const dx = x2 - x1;
         const dy = y2 - y1;
+
+        // Measure stage headers and title spans dynamically so neither horizontal nor vertical segments cross stage titles.
+        const stageTitles = Array.from(
+          diagramRef.current?.querySelectorAll<HTMLElement>(".log-arch-stage-title") ?? [],
+        ).map((el) => {
+          const er = el.getBoundingClientRect();
+          return {
+            left: er.left - cRect.left,
+            right: er.right - cRect.left,
+            top: er.top - cRect.top,
+            bottom: er.bottom - cRect.top,
+          };
+        });
+        const stageHeads = Array.from(
+          diagramRef.current?.querySelectorAll<HTMLElement>(".log-arch-stage-head") ?? [],
+        ).map((el) => {
+          const er = el.getBoundingClientRect();
+          return {
+            top: er.top - cRect.top,
+            bottom: er.bottom - cRect.top,
+          };
+        });
+
+        let midY = id.startsWith("stage-") ? Math.max(y1 + 12, y2 - 18) : y1 + dy * 0.52;
+        if (id.startsWith("stage-")) {
+          const hitHead = stageHeads.find(
+            (h) => midY >= h.top - 6 && midY <= h.bottom + 6 && h.top - 10 >= y1 + 8,
+          );
+          if (hitHead) {
+            midY = Math.max(y1 + 10, hitHead.top - 10);
+          }
+          // Shift landing x2 to the right of any stage title text that sits between midY and y2.
+          const hitTitle = stageTitles.find(
+            (t) =>
+              x2 >= t.left - 8 &&
+              x2 <= t.right + 8 &&
+              midY < t.bottom + 4 &&
+              y2 > t.top - 4,
+          );
+          if (hitTitle) {
+            const shifted = hitTitle.right + 12;
+            if (shifted <= b.right - 10) {
+              x2 = shifted;
+            }
+          }
+        }
+
+        const dx = x2 - x1;
 
         // Observe relative geometry first to pick the cleanest non-overlapping path
         if (Math.abs(dx) < 8 || Math.abs(dy) < 16) {
@@ -2249,9 +2461,6 @@ function LogInspectorStandaloneView({
           return;
         }
 
-        // For stage-to-stage transitions, bend just above the target node (below the stage title)
-        // while keeping a straight vertical final segment so the arrowhead always points straight down.
-        const midY = id.startsWith("stage-") ? Math.max(y1 + 12, y2 - 18) : y1 + dy * 0.52;
         const r = Math.min(8, Math.abs(dx) / 2, Math.max(3, Math.min(midY - y1, y2 - midY) - 8));
         const dirX = dx > 0 ? 1 : -1;
         nextArrows.push({
@@ -2790,6 +2999,15 @@ function LogInspectorStandaloneView({
   }
 
 
+  const turnErrors = useMemo(
+    () =>
+      turnSteps
+        .map((s, idx) => ({ step: s, index: idx + 1 }))
+        .filter(({ step: s }) => s.tone === "error"),
+    [turnSteps],
+  );
+  const ciDiag = (entry.turnResult?.bugfix_report as { ci_diagnosis?: { category?: string; fix_suggestion?: string; evidence_lines?: string[] } } | undefined)?.ci_diagnosis;
+
   return (
     <div className="log-screen log-screen-stacked">
       <div className="log-screen-header-bar">
@@ -2801,6 +3019,104 @@ function LogInspectorStandaloneView({
         </div>
         {formattedTime && <span className="log-screen-time">{formattedTime}</span>}
       </div>
+
+      {(turnErrors.length > 0 || ciDiag) && (
+        <section className="log-turn-errors-card" aria-label="Lỗi trong câu hỏi này">
+          <div className="log-turn-errors-head">
+            <span className="log-turn-errors-title">
+              Lỗi phát sinh ({turnErrors.length})
+            </span>
+            <div className="log-turn-errors-actions">
+              {ciDiag?.category && (
+                <span className="agy-kind-badge kind-err">{ciDiag.category}</span>
+              )}
+              <button
+                type="button"
+                className="error-action-btn"
+                onClick={() => {
+                  const combined = [
+                    ...(ciDiag?.fix_suggestion ? [`${ciDiag.category ?? "error"}: ${ciDiag.fix_suggestion}`] : []),
+                    ...turnErrors.map(({ step: errStep, index }) => {
+                      const rawErr = errStep.raw.find((r) => typeof r.error === "string" && r.error)?.error;
+                      const msgText = (typeof rawErr === "string" && rawErr) || errStep.detail || errStep.title;
+                      return `#${index} [${errStep.kind}] ${errStep.title}: ${msgText}`;
+                    }),
+                  ].join("\n");
+                  void navigator.clipboard?.writeText(combined);
+                  setCopiedTurnErrors(true);
+                  window.setTimeout(() => setCopiedTurnErrors(false), 1800);
+                }}
+              >
+                {copiedTurnErrors ? "Đã copy!" : "Copy log lỗi"}
+              </button>
+              {onSendErrorToCi && (
+                <button
+                  type="button"
+                  className="error-action-btn"
+                  onClick={() => {
+                    const combined = turnErrors
+                      .map(({ step: errStep }) => {
+                        const rawErr = errStep.raw.find((r) => typeof r.error === "string" && r.error)?.error;
+                        return (typeof rawErr === "string" && rawErr) || errStep.detail || errStep.title;
+                      })
+                      .join("\n");
+                    onSendErrorToCi(combined || ciDiag?.fix_suggestion || "");
+                  }}
+                >
+                  Hỏi /ci
+                </button>
+              )}
+              <button
+                type="button"
+                className="error-action-btn"
+                onClick={async () => {
+                  try {
+                    await api.clearCiMemory(repoPath);
+                    setClearedCiMem(true);
+                    window.setTimeout(() => setClearedCiMem(false), 2000);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                title="Xóa lịch sử lỗi đã lưu cho repo này (.agent_memory/ci_error_memory.json)"
+              >
+                {clearedCiMem ? "Đã xóa lưu lỗi!" : "Xóa lưu lỗi"}
+              </button>
+            </div>
+          </div>
+          {ciDiag?.fix_suggestion && (
+            <div className="log-turn-errors-ci-hint">
+              <strong>Chẩn đoán:</strong> {ciDiag.fix_suggestion}
+            </div>
+          )}
+          {turnErrors.length > 0 && (
+            <ul className="log-turn-errors-list">
+              {turnErrors.map(({ step: errStep, index }) => {
+                const rawErr = errStep.raw.find((r) => typeof r.error === "string" && r.error)?.error;
+                const msgText =
+                  (typeof rawErr === "string" && rawErr) ||
+                  errStep.detail ||
+                  errStep.title;
+                return (
+                  <li key={errStep.key} className="log-turn-error-item">
+                    <button
+                      type="button"
+                      className="log-turn-error-btn"
+                      onClick={() => onSelectStep(errStep)}
+                      title="Bấm để xem chi tiết bước lỗi"
+                    >
+                      <span className="log-screen-flow-idx">#{index}</span>
+                      <span className={`agy-kind-badge kind-${errStep.kind.toLowerCase()}`}>{errStep.kind}</span>
+                      <span className="log-turn-error-title">{errStep.title}</span>
+                      <span className="log-turn-error-msg">{msgText}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="log-flow-canvas-card" aria-label="Sơ đồ luồng thực thi">
         <div className="log-pane-title-row">

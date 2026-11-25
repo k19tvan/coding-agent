@@ -228,6 +228,11 @@ export const disconnectBridge = (sessionId: string) =>
     body: "{}",
   });
 
+export const clearCiMemory = (repoPath?: string) => {
+  const qs = repoPath && repoPath.trim() ? `?repo_path=${encodeURIComponent(repoPath.trim())}` : "";
+  return request<{ ok: boolean }>(`/api/ci-memory${qs}`, { method: "DELETE" });
+};
+
 export const browseRepoFolder = (initialDir?: string) =>
   request<BrowseRepoResponse>(
     "/api/repo/browse",
