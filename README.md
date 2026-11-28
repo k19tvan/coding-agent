@@ -228,8 +228,8 @@ The implementation is verified through unit tests, integration tests, and an eva
 
 | Test Suite | Scope | Result |
 |---|---|:---:|
-| **UC-09 Release Notes Unit, Adversarial & E2E Tests** | `test_public_api_diff.py`, `test_release_notes_collector.py`, `test_release_notes_validator.py`, `test_uc09_evals.py`, `test_release_notes_e2e.py` | **100 / 100 passed (0 skipped)** |
-| **UC-09 Mandatory Release-Note Evaluations** | 5 real-Git scenarios in `backend/evals/cases_uc09_release_notes.jsonl` *(offline deterministic double)* | **5 / 5 passed (100% schema & ref validity, 0 out-of-diff)** |
+| **UC-09 Release Notes Unit, Adversarial & E2E Tests** | `test_public_api_diff.py`, `test_release_notes_collector.py`, `test_release_notes_validator.py`, `test_uc09_evals.py`, `test_release_notes_e2e.py` | **139 / 139 passed (0 skipped)** |
+| **UC-09 Mandatory Release-Note Evaluations** | 5 real-Git scenarios in `backend/evals/cases_uc09_release_notes.jsonl` *(offline deterministic double + rule validator)* | **5 / 5 passed (100% schema & ref validity, 0 out-of-diff, 0 rule-checked ungrounded claims)** |
 | **Skills Framework & Git Tools Regressions** | `test_skills_framework.py`, `test_skills_consumer_e2e.py`, `test_git_tools.py` | **196 / 196 passed (0 skipped)** |
 | **Core Unit & Integration Tests** | Core contracts, guards, tools, CLI, server, and end-to-end flows | **Passed (0 new regressions vs dependency base)** |
 | **Offline Evaluation Suite (UC-01)** | 14 test scenarios in `backend/evals/cases.jsonl` | **14 / 14 passed (100%)** |
