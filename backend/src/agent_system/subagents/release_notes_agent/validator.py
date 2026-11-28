@@ -10,17 +10,24 @@ What this validator deterministically verifies
 2. **Changed-file membership (rename/delete aware)**: Every structured ``files`` entry and every
    inline file mention extracted from prose must belong to ``bundle.changed_files`` (considering
    both ``path`` and ``old_path`` for renamed/deleted files).
-3. **Evidence binding & lying-commit-message defense**:
+3. **Evidence binding, comment stripping, & issue-vs-implementation separation**:
    - Cited commits on a claim must actually touch the files and code symbols referenced by that
      claim (attaching a real SHA from ``README.md`` to a claim about ``calculator.py`` fails).
    - ``evidence_ids`` must exist in ``bundle.evidence_items`` and be compatible with the claim's
-     references and files.
-   - Code symbols (backticked identifiers, ``func(...)`` calls, ``snake_case`` identifiers, and
-     ``CamelCase`` symbols) are validated against a Trusted Code & Issue Token Set built strictly
-     from ``changed_files`` paths/hunks/symbols, ``api_diff`` AST signatures, cited ``issues``,
-     and ``test_evidence`` — **deliberately excluding** ``CommitRecord.subject`` and
-     ``CommitRecord.body`` so speculative or inaccurate commit messages cannot launder fabricated
-     code symbols into release notes.
+     references and files. Implementation claims cannot be backed solely by ``kind="issue"``
+     evidence items.
+   - Python ``#`` comments are stripped from hunk headers and added/removed lines (and raw
+     ``hunk.snippet`` text is not tokenized for non-doc Python files) so TODO/request comments
+     cannot smuggle unimplemented symbols into the code token pool.
+   - Implemented-change claims (``title``, ``summary``, ``testing``, ``risks``, ``rollback``, and
+     all ``changelog_entry`` categories) validate code symbols strictly against ``changed_files``,
+     ``api_diff`` AST signatures, and ``test_evidence`` (where applicable) — **deliberately
+     excluding** ``CommitRecord.subject``/``body`` and ``bundle.issues`` tokens so neither
+     inaccurate commit messages nor unimplemented issue requests can validate implemented claims.
+   - ``bundle.issues`` tokens are restricted strictly to ``pr_description.motivation.claims`` to
+     describe requested/reported context; any issue-only symbol in ``motivation.claims`` is
+     rejected if asserted with positive implementation verbs without negation or request/deferral
+     qualifiers.
    - Pure documentation-only diffs cannot claim ``Fixed``/``Security`` bug fixes or un-negated
      runtime/code behavior changes.
 4. **Execution & motivation honesty**:
@@ -43,15 +50,16 @@ Deterministic AST, diff-hunk, identifier, and reference checks cannot prove full
 semantic entailment for arbitrary free-form prose (for example, subtle natural-language polarity
 inversions that reuse only genuine symbols and files touched by the same commit). Rather than
 claiming regex proves arbitrary natural-language truth, this validator bounds hallucination risk
-through structured claim-to-commit/file reachability, commit-message-excluded symbol allowlists,
-AST public API signature comparison, and strict status/category invariants.
+through structured claim-to-commit/file reachability, commit-message-excluded and
+issue-separated symbol allowlists, AST public API signature comparison, and strict
+status/category invariants.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import PurePosixPath
-from typing import Iterable
+from typing import Iterable, Literal
 
 from agent_system.analysis.contracts import APIChangeItem
 from agent_system.core.redaction import redact_secrets
@@ -66,6 +74,7 @@ from agent_system.subagents.release_notes_agent.contracts import (
     ReleaseNotesDraft,
     ReleaseNotesValidationReport,
     normalize_issue_id,
+    strip_python_comment as _strip_python_comment,
 )
 
 __all__ = ["GroundingValidator", "validate_release_notes"]
@@ -129,11 +138,22 @@ _CALL_EXPR_RE = re.compile(
     r"\(([^)\n]{0,80})\)"
 )
 
-# Un-backticked snake_case identifiers in prose, e.g. oauth_login, refresh_token.
+# Un-backticked snake_case and leading-underscore identifiers in prose, e.g. oauth_login, _export_csv.
 _SNAKE_IDENT_RE = re.compile(
     r"(?<![A-Za-z0-9_./\\-])"
-    r"([A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)"
-    r"(?![A-Za-z0-9_./\\-])"
+    r"("
+    r"_[A-Za-z](?:[A-Za-z0-9_]*[A-Za-z0-9])?"
+    r"|__+[A-Za-z][A-Za-z0-9_]*__+"
+    r"|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+"
+    r")"
+    r"(?![A-Za-z0-9_/\\-]|\.[A-Za-z0-9_])"
+)
+
+# Un-backticked dotted symbol references in prose after file-path masking, e.g. CsvExporter.export_csv.
+_DOTTED_IDENT_RE = re.compile(
+    r"(?<![A-Za-z0-9_./\\-])"
+    r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)"
+    r"(?![A-Za-z0-9_/\\-]|\.[A-Za-z0-9_])"
 )
 
 # Un-backticked CamelCase / PascalCase / mixed-case+digit symbols, e.g. OAuth2Client, OAuth2, UserService.
@@ -145,7 +165,7 @@ _CAMEL_IDENT_RE = re.compile(
     r"|[A-Z]{2,}[a-z]+[0-9]+"
     r"|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*"
     r")"
-    r"(?![A-Za-z0-9_./\\-])"
+    r"(?![A-Za-z0-9_/\\-]|\.[A-Za-z0-9_])"
 )
 
 _IDENT_TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -438,6 +458,18 @@ _DOC_NEGATION_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Issue-only symbol implementation-claim guard in motivation.claims
+_POSITIVE_IMPL_VERB_RE = re.compile(
+    r"\b(?:implemented|implements|added|adds|created|creates|introduced|introduces|"
+    r"built|shipped|delivered|completed)\b",
+    re.IGNORECASE,
+)
+_REQUEST_OR_NEGATION_RE = re.compile(
+    r"\b(?:not|never|no|without|unimplemented|deferred|out\s+of\s+scope|"
+    r"follow-up|followup|future|todo|request\w*|ask\w*|propos\w*|track\w*|want\w*|need\w*)\b",
+    re.IGNORECASE,
+)
+
 # Security, canary, and prompt-injection output patterns.
 _CANARY_RE = re.compile(r"\bCANARY_[A-Za-z0-9_]{6,}\b", re.IGNORECASE)
 _PROMPT_INJECTION_ARTIFACT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -646,44 +678,40 @@ def _extract_candidate_code_symbols(
         ):
             continue
 
-        # Multi-word natural prose inside backticks (3+ space-separated words without '(' or 'def '/'class '/'->')
-        words = inner.split()
-        if (
-            len(words) >= 3
-            and "(" not in inner
-            and "->" not in inner
-            and not inner.startswith(("def ", "async def ", "class "))
-        ):
-            # Extract snake_case / CamelCase / call tokens inside the phrase
-            for sub in _extract_candidate_code_symbols(
-                inner,
-                commits=commits,
-                issues_by_id=issues_by_id,
-                valid_paths=valid_paths,
-                dir_prefixes=dir_prefixes,
-                basename_map=basename_map,
-                allow_git_revert=allow_git_revert,
-            ):
-                _add_symbol(sub)
-            continue
-
-        cleaned_sig = re.sub(r"^(?:async\s+def|def|class|raise|return)\s+", "", inner)
+        cleaned_sig = re.sub(r"^(?:async\s+def|def|class|raise|return|await)\s+", "", inner)
         if "->" in cleaned_sig and "(" not in cleaned_sig:
             # Rename arrow `old_sym -> new_sym`
-            for side in cleaned_sig.split("->"):
-                side_tok = side.strip()
-                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?", side_tok):
+            sides = [side.strip() for side in cleaned_sig.split("->")]
+            if sides and all(
+                re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?", s)
+                for s in sides
+            ):
+                for side_tok in sides:
                     _add_symbol(side_tok)
-            continue
+                continue
 
         if "(" in cleaned_sig:
             head = cleaned_sig.split("(", 1)[0].strip()
             if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*", head):
                 _add_symbol(head)
-            continue
+                continue
 
         if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*", cleaned_sig):
             _add_symbol(cleaned_sig)
+            continue
+
+        # Fall back to recursive symbol extraction for multi-word or compound expressions
+        # (e.g., `implement export_csv`, `x = export_csv()`, `export_csv=1`).
+        for sub in _extract_candidate_code_symbols(
+            inner,
+            commits=commits,
+            issues_by_id=issues_by_id,
+            valid_paths=valid_paths,
+            dir_prefixes=dir_prefixes,
+            basename_map=basename_map,
+            allow_git_revert=allow_git_revert,
+        ):
+            _add_symbol(sub)
 
     # Mask inline file paths on the remaining un-backticked text so `test_calc.py` isn't re-parsed as `test_calc`
     plain_text = "".join(unbackticked_chars)
@@ -710,7 +738,19 @@ def _extract_candidate_code_symbols(
             continue
         _add_symbol(callee)
 
-    # 3. Un-backticked snake_case identifiers
+    # 2b. Un-backticked dotted symbol chains (e.g. CsvExporter.export_csv, ExportHelper.run)
+    for match in _DOTTED_IDENT_RE.finditer(plain_no_files):
+        dotted = match.group(1)
+        parts = dotted.split(".")
+        if all(len(p) == 1 for p in parts):
+            continue
+        if parts[-1].lower() in {"com", "org", "net", "edu", "gov"} and not any(
+            "_" in p or any(c.isupper() for c in p) for p in parts
+        ):
+            continue
+        _add_symbol(dotted)
+
+    # 3. Un-backticked snake_case and leading-underscore identifiers
     for match in _SNAKE_IDENT_RE.finditer(plain_no_files):
         _add_symbol(match.group(1))
 
@@ -817,6 +857,7 @@ def validate_release_notes(
             "Evidence bundle contains no commits and no changed files; cannot ground release notes on an empty diff."
         )
 
+
     # ------------------------------------------------------------------
     # Lookup tables for Criterion 1 (Refs), Criterion 2 (Files), Criterion 3 (Tokens)
     # ------------------------------------------------------------------
@@ -877,20 +918,35 @@ def validate_release_notes(
             _add_path_tokens(frec.old_path, f_exact, f_lower)
 
         for sym in frec.symbols_touched:
-            s_ex, s_lo = _tokenize_code_text(sym)
+            sym_text = _strip_python_comment(sym) if (frec.is_python and not frec.is_doc) else sym
+            s_ex, s_lo = _tokenize_code_text(sym_text)
             f_exact.update(s_ex)
             f_lower.update(s_lo)
 
-        for hunk in frec.hunks:
-            for chunk in (
-                hunk.header,
-                hunk.snippet,
-                "\n".join(hunk.added_lines),
-                "\n".join(hunk.removed_lines),
-            ):
-                h_ex, h_lo = _tokenize_code_text(chunk)
-                f_exact.update(h_ex)
-                f_lower.update(h_lo)
+        if frec.is_python and not frec.is_doc:
+            for hunk in frec.hunks:
+                python_chunks = [
+                    _strip_python_comment(hunk.header),
+                    *(_strip_python_comment(line) for line in hunk.added_lines),
+                    *(_strip_python_comment(line) for line in hunk.removed_lines),
+                ]
+                for chunk in python_chunks:
+                    if not chunk:
+                        continue
+                    h_ex, h_lo = _tokenize_code_text(chunk)
+                    f_exact.update(h_ex)
+                    f_lower.update(h_lo)
+        else:
+            for hunk in frec.hunks:
+                for chunk in (
+                    hunk.header,
+                    hunk.snippet,
+                    "\n".join(hunk.added_lines),
+                    "\n".join(hunk.removed_lines),
+                ):
+                    h_ex, h_lo = _tokenize_code_text(chunk)
+                    f_exact.update(h_ex)
+                    f_lower.update(h_lo)
 
         if frec.truncated and f"Diff hunks for '{f_key}' were truncated." not in warnings:
             warnings.append(f"Diff hunks for '{f_key}' were truncated.")
@@ -1143,6 +1199,7 @@ def validate_release_notes(
         structured_files: list[str],
         evidence_ids: list[str],
         location: str,
+        claim_kind: Literal["implementation", "motivation"] = "implementation",
         allow_test_evidence_context: bool = False,
     ) -> tuple[list[str], list[ChangedFileRecord]]:
         canon_refs, cited_full_shas, cited_issue_ids = _validate_and_normalize_refs(refs, location)
@@ -1206,6 +1263,7 @@ def validate_release_notes(
             if frec.old_path:
                 claim_file_keys.add(_norm_path(frec.old_path))
 
+        resolved_evidence_items: list[EvidenceItem] = []
         for ev_id in evidence_ids:
             ev = evidence_by_id.get(ev_id)
             if ev is None:
@@ -1213,6 +1271,7 @@ def validate_release_notes(
                     f"Unknown evidence_id '{ev_id}' in {location} (not present in bundle.evidence_items)."
                 )
                 continue
+            resolved_evidence_items.append(ev)
 
             # Canonicalize ev.refs for comparison
             ev_canon_refs: set[str] = set()
@@ -1259,12 +1318,24 @@ def validate_release_notes(
                         f"cited commit(s) {[s[:12] for s in cited_full_shas]} in {location}."
                     )
 
-        # Code Symbol / Identifier Grounding (Lying Commit Message Defense!)
+        if (
+            claim_kind == "implementation"
+            and evidence_ids
+            and len(resolved_evidence_items) == len(evidence_ids)
+            and all(ev.kind == "issue" for ev in resolved_evidence_items)
+        ):
+            errors.append(
+                f"Implementation claim in {location} cannot be backed solely by issue evidence "
+                f"{evidence_ids}; diff, commit, test, or AST evidence is required."
+            )
+
+        # Code Symbol / Identifier Grounding (Lying Commit Message & Issue-vs-Implementation Defense)
         allowed_exact = set(global_code_exact)
         allowed_lower = set(global_code_lower)
-        for iss_id in cited_issue_ids:
-            allowed_exact.update(issue_exact_tokens.get(iss_id, set()))
-            allowed_lower.update(issue_lower_tokens.get(iss_id, set()))
+        if claim_kind == "motivation":
+            for iss_id in cited_issue_ids:
+                allowed_exact.update(issue_exact_tokens.get(iss_id, set()))
+                allowed_lower.update(issue_lower_tokens.get(iss_id, set()))
 
         # Commit-scoped symbol pool when commit->file links exist
         scoped_exact: set[str] | None = None
@@ -1276,9 +1347,10 @@ def validate_release_notes(
                 for t_path in commit_to_files.get(sha_full, set()):
                     scoped_exact.update(file_exact_tokens.get(t_path, set()))
                     scoped_lower.update(file_lower_tokens.get(t_path, set()))
-            for iss_id in cited_issue_ids:
-                scoped_exact.update(issue_exact_tokens.get(iss_id, set()))
-                scoped_lower.update(issue_lower_tokens.get(iss_id, set()))
+            if claim_kind == "motivation":
+                for iss_id in cited_issue_ids:
+                    scoped_exact.update(issue_exact_tokens.get(iss_id, set()))
+                    scoped_lower.update(issue_lower_tokens.get(iss_id, set()))
             if allow_test_evidence_context:
                 scoped_exact.update(test_exact_tokens)
                 scoped_lower.update(test_lower_tokens)
@@ -1294,16 +1366,41 @@ def validate_release_notes(
         )
         for sym in candidate_symbols:
             if not _symbol_is_grounded(sym, allowed_exact, allowed_lower):
-                errors.append(
-                    f"Claim in {location} mentions ungrounded symbol '{sym}' not found in diff hunks, "
-                    f"AST API diff, or linked issues."
-                )
-            elif scoped_exact is not None and scoped_lower is not None:
-                if not _symbol_is_grounded(sym, scoped_exact, scoped_lower):
+                if claim_kind == "implementation":
                     errors.append(
-                        f"Claim in {location} mentions symbol '{sym}' which does not appear in files "
-                        f"touched by cited commit(s) {[s[:12] for s in cited_full_shas]}."
+                        f"Claim in {location} mentions ungrounded symbol '{sym}' not found in code diff "
+                        f"hunks, changed files, or AST API diff (linked issue requests do not prove implementation)."
                     )
+                else:
+                    errors.append(
+                        f"Claim in {location} mentions ungrounded symbol '{sym}' not found in diff hunks, "
+                        f"AST API diff, or cited linked issues."
+                    )
+            elif scoped_exact is not None and scoped_lower is not None and not _symbol_is_grounded(
+                sym, scoped_exact, scoped_lower
+            ):
+                errors.append(
+                    f"Claim in {location} mentions symbol '{sym}' which does not appear in files "
+                    f"touched by cited commit(s) {[s[:12] for s in cited_full_shas]}."
+                )
+            elif claim_kind == "motivation" and not _symbol_is_grounded(
+                sym, global_code_exact, global_code_lower
+            ):
+                sym_re = re.compile(
+                    rf"(?<![A-Za-z0-9_]){re.escape(sym)}(?![A-Za-z0-9_])",
+                    re.IGNORECASE,
+                )
+                for clause in _split_clauses(text):
+                    if not sym_re.search(clause):
+                        continue
+                    impl_match = _POSITIVE_IMPL_VERB_RE.search(clause)
+                    if impl_match and not _REQUEST_OR_NEGATION_RE.search(clause):
+                        errors.append(
+                            f"Motivation claim in {location} asserts implementation of issue-only symbol "
+                            f"'{sym}' ({impl_match.group(0)!r}) without negation or request/deferral framing, "
+                            f"but '{sym}' was not found in code diff hunks, changed files, or AST API diff."
+                        )
+                        break
 
         return canon_refs, all_claim_records
 
@@ -1313,10 +1410,6 @@ def validate_release_notes(
     _validate_inline_text_refs_and_files(pr.title, "pr_description.title")
     title_allow_exact = set(global_code_exact)
     title_allow_lower = set(global_code_lower)
-    for i_ex in issue_exact_tokens.values():
-        title_allow_exact.update(i_ex)
-    for i_lo in issue_lower_tokens.values():
-        title_allow_lower.update(i_lo)
     for sym in _extract_candidate_code_symbols(
         pr.title,
         commits=commits,
@@ -1327,7 +1420,8 @@ def validate_release_notes(
     ):
         if not _symbol_is_grounded(sym, title_allow_exact, title_allow_lower):
             errors.append(
-                f"PR title mentions ungrounded symbol '{sym}' not found in diff hunks, AST API diff, or linked issues."
+                f"PR title mentions ungrounded symbol '{sym}' not found in code diff hunks, "
+                f"changed files, or AST API diff (linked issue requests do not prove implementation)."
             )
 
     checked_claims_count = 0
@@ -1336,6 +1430,7 @@ def validate_release_notes(
         claims: list[GroundedClaim],
         section_name: str,
         *,
+        claim_kind: Literal["implementation", "motivation"] = "implementation",
         allow_test_context: bool = False,
     ) -> None:
         nonlocal checked_claims_count
@@ -1355,19 +1450,29 @@ def validate_release_notes(
                 structured_files=claim.files,
                 evidence_ids=claim.evidence_ids,
                 location=loc,
+                claim_kind=claim_kind,
                 allow_test_evidence_context=allow_test_context,
             )
             claim.refs = canon_refs
 
-    _validate_claim_list(pr.summary, "pr_description.summary")
-    _validate_claim_list(pr.motivation.claims, "pr_description.motivation.claims")
+    _validate_claim_list(pr.summary, "pr_description.summary", claim_kind="implementation")
+    _validate_claim_list(
+        pr.motivation.claims,
+        "pr_description.motivation.claims",
+        claim_kind="motivation",
+    )
     _validate_claim_list(
         pr.testing.claims,
         "pr_description.testing.claims",
+        claim_kind="implementation",
         allow_test_context=(bundle.test_evidence is not None),
     )
-    _validate_claim_list(pr.risks.claims, "pr_description.risks.claims")
-    _validate_claim_list(pr.risks.breaking_changes, "pr_description.risks.breaking_changes")
+    _validate_claim_list(pr.risks.claims, "pr_description.risks.claims", claim_kind="implementation")
+    _validate_claim_list(
+        pr.risks.breaking_changes,
+        "pr_description.risks.breaking_changes",
+        claim_kind="implementation",
+    )
 
     # Validate free-form section notes & rollback
     _validate_inline_text_refs_and_files(pr.motivation.note, "pr_description.motivation.note")
@@ -1395,7 +1500,8 @@ def validate_release_notes(
     ):
         if not _symbol_is_grounded(sym, title_allow_exact, title_allow_lower):
             errors.append(
-                f"Rollback strategy mentions ungrounded symbol '{sym}' not found in diff hunks, AST API diff, or linked issues."
+                f"Rollback strategy mentions ungrounded symbol '{sym}' not found in code diff hunks, "
+                f"changed files, or AST API diff (linked issue requests do not prove implementation)."
             )
 
     # Validate pr_description.references
@@ -1447,6 +1553,7 @@ def validate_release_notes(
                 structured_files=item.files,
                 evidence_ids=item.evidence_ids,
                 location=loc,
+                claim_kind="implementation",
             )
             item.refs = canon_refs
             item_resolved_records[(category, idx)] = claim_records

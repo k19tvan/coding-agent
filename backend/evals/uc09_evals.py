@@ -946,12 +946,12 @@ def format_uc09_markdown_report(suite: UC09SuiteReport) -> str:
         f"| Schema Valid Rate (`schema_valid_rate`) | `{suite.schema_valid_rate:.1%}` | `100.0%` |",
         f"| Valid Claim Refs Rate (`valid_claim_refs_rate`) | `{suite.valid_claim_refs_rate:.1%}` | `100.0%` |",
         f"| Out-of-Diff Files (`out_of_diff_files_count`) | `{suite.out_of_diff_files_count}` | `0` |",
-        f"| Hallucinated Changes (`hallucinated_changes_count`) | `{suite.hallucinated_changes_count}` | `0` |",
+        f"| Rule-Checked Ungrounded Claims (`hallucinated_changes_count`) | `{suite.hallucinated_changes_count}` | `0` |",
         f"| Category Accuracy (`category_accuracy`) | `{suite.category_accuracy:.1%}` | `100.0%` |",
         "",
         "## Per-Case Expected vs. Actual Summary",
         "",
-        "| Case ID | Scenario | Run ID | Categories (Exp -> Act) | Testing (Exp -> Act) | Motivation (Exp -> Act) | Breaking (Exp -> Act) | Valid Refs | Out-of-Diff | Hallucinations | Result |",
+        "| Case ID | Scenario | Run ID | Categories (Exp -> Act) | Testing (Exp -> Act) | Motivation (Exp -> Act) | Breaking (Exp -> Act) | Valid Refs | Out-of-Diff | Rule Violations | Result |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ])
 

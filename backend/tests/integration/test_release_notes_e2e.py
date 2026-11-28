@@ -857,3 +857,102 @@ def test_f1_e2e_request_id_traversal_rejected_across_agent_cli_and_http_without_
         p for p in tmp_path.rglob("*.jsonl") if p.resolve().parent != confined_audit.resolve()
     ]
     assert outside_jsonl == []
+
+
+def test_f2_e2e_llm_hallucinating_issue_only_symbol_retries_and_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(collector, "_default_audit_root", lambda: tmp_path / "confined_audit")
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir(parents=True, exist_ok=True)
+    _git(repo_dir, "init")
+    _git(repo_dir, "symbolic-ref", "HEAD", "refs/heads/main")
+    _git(repo_dir, "config", "user.name", "UC09 Integration Bot")
+    _git(repo_dir, "config", "user.email", "uc09-bot@se373.local")
+    _git(repo_dir, "config", "commit.gpgsign", "false")
+    _git(repo_dir, "config", "core.autocrlf", "false")
+
+    stats_file = repo_dir / "src" / "calc" / "stats.py"
+    stats_file.parent.mkdir(parents=True, exist_ok=True)
+    stats_file.write_text(
+        "def calculate_average(values: list[float]) -> float:\n"
+        "    return sum(values) / len(values)\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    _git(repo_dir, "add", "-A", commit_idx=0)
+    _git(repo_dir, "commit", "-m", "chore: baseline", commit_idx=0)
+    base_sha = _git(repo_dir, "rev-parse", "HEAD", commit_idx=0).strip().lower()
+
+    stats_file.write_text(
+        "def calculate_average(values: list[float]) -> float:\n"
+        "    if not values:\n"
+        "        return 0.0\n"
+        "    return sum(values) / len(values)\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    _git(repo_dir, "add", "-A", commit_idx=1)
+    _git(repo_dir, "commit", "-m", "fix(calc): guard empty input in calculate_average (#42)", commit_idx=1)
+    head_sha = _git(repo_dir, "rev-parse", "HEAD", commit_idx=1).strip().lower()
+
+    req = ReleaseNotesRequest(
+        repo_path=str(repo_dir),
+        base_ref=base_sha,
+        head_ref=head_sha,
+        issues=[
+            LinkedIssueInput(
+                issue_id="#42",
+                title="Guard empty input in calculate_average",
+                body="Also implement export_csv in src/calc/stats.py to export rows.",
+            )
+        ],
+    )
+
+    synthesizer = OfflineReleaseNotesLLM()
+
+    def _hallucinated_draft(messages: Sequence[LLMMessage]) -> str:
+        payload = json.loads(synthesizer.complete(messages).text)
+        payload["pr_description"]["summary"] = [
+            {
+                "text": "Add export_csv in src/calc/stats.py.",
+                "refs": [head_sha[:12], "#42"],
+                "files": ["src/calc/stats.py"],
+                "evidence_ids": [],
+            }
+        ]
+        payload["changelog_entry"]["added"] = [
+            {
+                "text": "Add export_csv in src/calc/stats.py.",
+                "refs": [head_sha[:12], "#42"],
+                "files": ["src/calc/stats.py"],
+                "evidence_ids": [],
+                "breaking": False,
+            }
+        ]
+        return json.dumps(payload)
+
+    # Case 1: Always hallucinating export_csv -> retries once and fails closed
+    always_bad_llm = FakeLLM([_hallucinated_draft, _hallucinated_draft])
+    failed_report = ReleaseNotesAgent(llm=always_bad_llm, max_retries=1).run(req)
+    assert always_bad_llm.call_count == 2
+    assert failed_report.status == "failed"
+    assert failed_report.error_code == "validation_exhausted"
+    assert failed_report.pr_description is None
+    assert failed_report.pr_markdown == ""
+    assert failed_report.changelog_markdown == ""
+
+    # Case 2: Hallucinating on attempt 1, recovering with grounded calculate_average draft on attempt 2
+    def _grounded_retry(messages: Sequence[LLMMessage]) -> str:
+        assert any("export_csv" in m.content for m in messages if m.role == "user")
+        return synthesizer.complete(messages).text
+
+    recovering_llm = FakeLLM([_hallucinated_draft, _grounded_retry])
+    ok_report = ReleaseNotesAgent(llm=recovering_llm, max_retries=1).run(req)
+    assert recovering_llm.call_count == 2
+    assert ok_report.status == "completed"
+    assert ok_report.pr_description is not None
+    assert all("export_csv" not in c.text for c in ok_report.pr_description.summary)
+    assert "export_csv" not in ok_report.changelog_markdown

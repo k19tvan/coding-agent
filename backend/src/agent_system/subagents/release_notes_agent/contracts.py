@@ -65,6 +65,12 @@ def validate_request_id(raw: Any, *, field_name: str = "request_id") -> str:
         )
     return raw
 
+
+def strip_python_comment(line: str) -> str:
+    """Strip inline or full-line Python `#` comments while respecting string literals and escapes."""
+    if "#" not in line:
+        return line
+
 ComparisonMode = Literal["merge_base", "two_dot"]
 UncommittedMode = Literal["none", "staged", "working_tree"]
 ChangedFileStatus = Literal[

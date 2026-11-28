@@ -55,6 +55,7 @@ from agent_system.subagents.release_notes_agent.contracts import (
     ReleaseNotesError,
     ReleaseNotesRequest,
     TestExecutionEvidence,
+    strip_python_comment,
     validate_request_id,
 )
 
@@ -556,7 +557,7 @@ def _extract_symbols_from_hunks(rec: ChangedFileRecord) -> list[str]:
 
     for hunk in rec.hunks:
         if rec.is_python:
-            for match in _PY_DEF_OR_CLASS_RE.finditer(hunk.header):
+            for match in _PY_DEF_OR_CLASS_RE.finditer(strip_python_comment(hunk.header)):
                 _add(match.group(1))
             # Also inspect enclosing `def`/`class` context lines preceding or between +/- edits
             snip_lines = hunk.snippet.splitlines()
@@ -565,12 +566,13 @@ def _extract_symbols_from_hunks(rec: ChangedFileRecord) -> list[str]:
                 if raw_ln.startswith(("+", "-")) and not raw_ln.startswith(("+++", "---")):
                     last_change_idx = idx
             for raw_ln in snip_lines[: last_change_idx + 1] if last_change_idx >= 0 else ():
-                if raw_ln.startswith(" ") and (m_ctx := _PY_LINE_DEF_RE.match(raw_ln[1:])):
+                if raw_ln.startswith(" ") and (m_ctx := _PY_LINE_DEF_RE.match(strip_python_comment(raw_ln[1:]))):
                     _add(m_ctx.group(1))
             for line in (*hunk.added_lines, *hunk.removed_lines):
-                if m_def := _PY_LINE_DEF_RE.match(line):
+                code_line = strip_python_comment(line)
+                if m_def := _PY_LINE_DEF_RE.match(code_line):
                     _add(m_def.group(1))
-                elif m_const := _PY_CONST_ASSIGN_RE.match(line):
+                elif m_const := _PY_CONST_ASSIGN_RE.match(code_line):
                     _add(m_const.group(1))
         elif rec.is_doc:
             for line in (*hunk.added_lines, *hunk.removed_lines):

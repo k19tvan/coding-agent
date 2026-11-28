@@ -816,3 +816,379 @@ class TestDeterministicMarkdownRenderer:
         # Empty categories are omitted rather than rendered empty
         assert "### Deprecated" not in cl_md
         assert "### Security" not in cl_md
+
+
+class TestF2IssueRequestsSeparatedFromImplementedEvidence:
+    """Verify F2 issue-vs-implementation separation, comment stripping, and all bypass vectors."""
+
+    def test_f2_exact_repro_issue_requested_symbol_rejected_in_summary_and_changelog(self) -> None:
+        bundle, draft = _make_valid_bundle_and_draft()
+        bundle.issues[0].body += "\nAdditional request: implement export_csv in src/calc.py."
+
+        draft.pr_description.summary[0] = GroundedClaim(
+            text="Add export_csv to src/calc.py.",
+            refs=[COMMIT_A_SHA[:12], "#42"],
+            files=["src/calc.py"],
+        )
+        draft.changelog_entry.added = [
+            ChangelogItem(
+                text="Add export_csv to src/calc.py.",
+                refs=[COMMIT_A_SHA[:12], "#42"],
+                files=["src/calc.py"],
+            )
+        ]
+
+        _, report = validate_release_notes(draft, bundle)
+        assert report.is_valid is False
+        assert any("pr_description.summary[0]" in e and "export_csv" in e for e in report.errors)
+        assert any("changelog_entry.added[0]" in e and "export_csv" in e for e in report.errors)
+
+    def test_f2_bypass_vectors_all_rejected(self) -> None:
+        # 1. refs=["#42"] alone on summary
+        b1, d1 = _make_valid_bundle_and_draft()
+        b1.issues[0].body += "\nAdditional request: implement export_csv in src/calc.py."
+        d1.pr_description.summary[0] = GroundedClaim(
+            text="Add export_csv to src/calc.py.",
+            refs=["#42"],
+            files=["src/calc.py"],
+        )
+        _, r1 = validate_release_notes(d1, b1)
+        assert r1.is_valid is False
+        assert any("export_csv" in e for e in r1.errors)
+
+        # 2. refs=[COMMIT_A_SHA[:12], "#42"] + files=["src/calc.py"] on summary
+        b2, d2 = _make_valid_bundle_and_draft()
+        b2.issues[0].body += "\nAdditional request: implement export_csv in src/calc.py."
+        d2.pr_description.summary[0] = GroundedClaim(
+            text="Add export_csv to src/calc.py.",
+            refs=[COMMIT_A_SHA[:12], "#42"],
+            files=["src/calc.py"],
+        )
+        _, r2 = validate_release_notes(d2, b2)
+        assert r2.is_valid is False
+        assert any("pr_description.summary[0]" in e and "export_csv" in e for e in r2.errors)
+
+        # 3a. evidence_ids=["EV-ISSUE-1"] with unimplemented symbol on summary and changelog
+        b3a, d3a = _make_valid_bundle_and_draft()
+        b3a.issues[0].body += "\nAdditional request: implement export_csv."
+        d3a.pr_description.summary[0] = GroundedClaim(
+            text="Add export_csv to src/calc.py.",
+            refs=["#42"],
+            evidence_ids=["EV-ISSUE-1"],
+        )
+        d3a.changelog_entry.added = [
+            ChangelogItem(
+                text="Add export_csv to src/calc.py.",
+                refs=["#42"],
+                evidence_ids=["EV-ISSUE-1"],
+            )
+        ]
+        _, r3a = validate_release_notes(d3a, b3a)
+        assert r3a.is_valid is False
+        assert any("EV-ISSUE-1" in e and "cannot be backed solely by issue evidence" in e for e in r3a.errors)
+
+        # 3b. evidence_ids=["EV-ISSUE-1"] even when claiming genuine implemented symbol `divide`
+        b3b, d3b = _make_valid_bundle_and_draft()
+        d3b.pr_description.summary[0] = GroundedClaim(
+            text="Raise ValueError in `divide` when `denominator` equals zero.",
+            refs=["#42"],
+            evidence_ids=["EV-ISSUE-1"],
+        )
+        d3b.changelog_entry.fixed[0] = ChangelogItem(
+            text="Raise ValueError when `denominator` is zero in `divide`.",
+            refs=["#42"],
+            evidence_ids=["EV-ISSUE-1"],
+        )
+        _, r3b = validate_release_notes(d3b, b3b)
+        assert r3b.is_valid is False
+        assert any("pr_description.summary[0]" in e and "EV-ISSUE-1" in e for e in r3b.errors)
+        assert any("changelog_entry.fixed[0]" in e and "EV-ISSUE-1" in e for e in r3b.errors)
+
+        # 4. Mentioning export_csv in title, risks.claims, and rollback.strategy
+        b4, d4 = _make_valid_bundle_and_draft()
+        b4.issues[0].body += "\nAdditional request: implement export_csv."
+        d4.pr_description.title = "Guard divide and add export_csv in src/calc.py"
+        d4.pr_description.risks.status = "identified"
+        d4.pr_description.risks.claims = [
+            GroundedClaim(
+                text="Calling `export_csv` on empty rows returns headers only.",
+                refs=[COMMIT_A_SHA[:12]],
+                files=["src/calc.py"],
+            )
+        ]
+        d4.pr_description.rollback.strategy = (
+            f"Plan only (not executed): run `git revert {COMMIT_A_SHA[:12]}` to remove export_csv from src/calc.py."
+        )
+        _, r4 = validate_release_notes(d4, b4)
+        assert r4.is_valid is False
+        assert any("PR title" in e and "export_csv" in e for e in r4.errors)
+        assert any("pr_description.risks.claims[0]" in e and "export_csv" in e for e in r4.errors)
+        assert any("Rollback strategy" in e and "export_csv" in e for e in r4.errors)
+
+        # 5. Mentioning export_csv inside CommitRecord.subject and body
+        b5, d5 = _make_valid_bundle_and_draft()
+        b5.commits[0].subject = "fix(calc): guard divide and implement export_csv"
+        b5.commits[0].body = "Includes export_csv helper for CSV reporting."
+        d5.pr_description.summary[0] = GroundedClaim(
+            text="Add export_csv to src/calc.py.",
+            refs=[COMMIT_A_SHA[:12]],
+            files=["src/calc.py"],
+        )
+        _, r5 = validate_release_notes(d5, b5)
+        assert r5.is_valid is False
+        assert any("export_csv" in e for e in r5.errors)
+
+        # 6. Python # comment smuggling inside hunk.added_lines AND hunk.snippet
+        b6, d6 = _make_valid_bundle_and_draft()
+        b6.changed_files[0].hunks[0].added_lines.append("    # TODO: implement export_csv")
+        b6.changed_files[0].hunks[0].snippet += "\n+    # TODO: implement export_csv"
+        d6.pr_description.summary[0] = GroundedClaim(
+            text="Add export_csv to src/calc.py.",
+            refs=[COMMIT_A_SHA[:12]],
+            files=["src/calc.py"],
+        )
+        _, r6 = validate_release_notes(d6, b6)
+        assert r6.is_valid is False
+        assert any("export_csv" in e for e in r6.errors)
+
+        # 7. Positive implementation verb on issue-only symbol inside motivation.claims
+        b7, d7 = _make_valid_bundle_and_draft()
+        b7.issues[0].body += "\nAdditional request: implement export_csv in src/calc.py."
+        d7.pr_description.motivation.claims[0] = GroundedClaim(
+            text="Implemented export_csv in src/calc.py for #42.",
+            refs=["#42", COMMIT_A_SHA[:12]],
+            files=["src/calc.py"],
+        )
+        _, r7 = validate_release_notes(d7, b7)
+        assert r7.is_valid is False
+        assert any("Motivation claim" in e and "export_csv" in e for e in r7.errors)
+
+        # 8. Unbackticked sentence-ending period after issue-only symbol must still be caught
+        b8, d8 = _make_valid_bundle_and_draft()
+        b8.issues[0].body += "\nAdditional request: implement export_csv and ExportHelper."
+        d8.pr_description.summary[0] = GroundedClaim(
+            text="Implement export_csv.",
+            refs=[COMMIT_A_SHA[:12]],
+            files=["src/calc.py"],
+        )
+        d8.pr_description.motivation.claims[0] = GroundedClaim(
+            text="Implemented ExportHelper.",
+            refs=["#42", COMMIT_A_SHA[:12]],
+            files=["src/calc.py"],
+        )
+        _, r8 = validate_release_notes(d8, b8)
+        assert r8.is_valid is False
+        assert any("pr_description.summary[0]" in e and "export_csv" in e for e in r8.errors)
+        assert any("Motivation claim" in e and "ExportHelper" in e for e in r8.errors)
+
+        # 9. Unbackticked dotted symbols and leading-underscore symbols must be caught
+        for dotted_text in (
+            "Add CsvExporter.export_csv to src/calc.py.",
+            "Add calc.export_csv to src/calc.py.",
+            "Add ExportHelper.run to src/calc.py.",
+            "Add _export_csv to src/calc.py.",
+        ):
+            b9, d9 = _make_valid_bundle_and_draft()
+            b9.issues[0].body += (
+                "\nAdditional request: implement CsvExporter.export_csv, "
+                "calc.export_csv, ExportHelper.run, and _export_csv."
+            )
+            d9.pr_description.summary[0] = GroundedClaim(
+                text=dotted_text,
+                refs=[COMMIT_A_SHA[:12]],
+                files=["src/calc.py"],
+            )
+            d9.changelog_entry.added = [
+                ChangelogItem(
+                    text=dotted_text,
+                    refs=[COMMIT_A_SHA[:12]],
+                    files=["src/calc.py"],
+                )
+            ]
+            _, r9 = validate_release_notes(d9, b9)
+            assert r9.is_valid is False, f"Expected failure for {dotted_text!r}"
+            assert any("pr_description.summary[0]" in e for e in r9.errors), dotted_text
+            assert any("changelog_entry.added[0]" in e for e in r9.errors), dotted_text
+
+        # 10. Two-word backticked spans, `await`, assignments, and `sym=1` must be caught
+        for bt_text in (
+            "Add `implement export_csv` to src/calc.py.",
+            "Add `await export_csv()` to src/calc.py.",
+            "Add `x = export_csv()` to src/calc.py.",
+            "Add `export_csv=1` to src/calc.py.",
+        ):
+            b10, d10 = _make_valid_bundle_and_draft()
+            b10.issues[0].body += "\nAdditional request: implement export_csv."
+            d10.pr_description.summary[0] = GroundedClaim(
+                text=bt_text,
+                refs=[COMMIT_A_SHA[:12]],
+                files=["src/calc.py"],
+            )
+            d10.changelog_entry.added = [
+                ChangelogItem(
+                    text=bt_text,
+                    refs=[COMMIT_A_SHA[:12]],
+                    files=["src/calc.py"],
+                )
+            ]
+            _, r10 = validate_release_notes(d10, b10)
+            assert r10.is_valid is False, f"Expected failure for {bt_text!r}"
+            assert any("pr_description.summary[0]" in e and "export_csv" in e for e in r10.errors), bt_text
+            assert any("changelog_entry.added[0]" in e and "export_csv" in e for e in r10.errors), bt_text
+
+        # 11. Comment inside Python hunk.header cannot leak into symbols_touched/validator pool
+        b11, d11 = _make_valid_bundle_and_draft()
+        b11.changed_files[0].hunks[0].header = "@@ -1,3 +1,5 @@ def divide(a, b): # def export_csv()"
+        b11.changed_files[0].symbols_touched = ["divide # def export_csv()"]
+        d11.pr_description.summary[0] = GroundedClaim(
+            text="Add export_csv to src/calc.py.",
+            refs=[COMMIT_A_SHA[:12]],
+            files=["src/calc.py"],
+        )
+        _, r11 = validate_release_notes(d11, b11)
+        assert r11.is_valid is False
+        assert any("export_csv" in e for e in r11.errors)
+
+    def test_f2_valid_motivation_deferral_actual_ast_implementation_and_doc_diff_pass(self) -> None:
+        # 1. Motivation claim describing follow-up request with negation/deferral passes
+        b1, d1 = _make_valid_bundle_and_draft()
+        b1.issues[0].body += "\nAdditional request: implement export_csv in src/calc.py."
+        d1.pr_description.motivation.claims[0] = GroundedClaim(
+            text=(
+                "Issue #42 requested zero-denominator guard in divide and noted export_csv "
+                "as a follow-up request not implemented here."
+            ),
+            refs=["#42", COMMIT_A_SHA[:12]],
+            files=["src/calc.py"],
+        )
+        _, r1 = validate_release_notes(d1, b1)
+        assert r1.is_valid is True, r1.errors
+
+        # 2. When diff/AST actually defines `def export_csv(rows):`, claiming it passes
+        b2, d2 = _make_valid_bundle_and_draft()
+        b2.issues[0].body += "\nAdditional request: implement export_csv in src/calc.py."
+        b2.changed_files[0].symbols_touched.append("export_csv")
+        b2.changed_files[0].hunks[0].added_lines.extend(
+            ["def export_csv(rows):", "    return ','.join(rows)"]
+        )
+        b2.api_diff.non_breaking_changes.append(
+            APIChangeItem(
+                change_type="added_symbol",
+                classification="non_breaking",
+                symbol="export_csv",
+                symbol_kind="function",
+                file_path="src/calc.py",
+                after_signature="def export_csv(rows)",
+                reason="Added public helper export_csv.",
+                evidence_refs=[COMMIT_A_SHA[:12]],
+            )
+        )
+        d2.pr_description.summary[0] = GroundedClaim(
+            text="Add export_csv to src/calc.py.",
+            refs=[COMMIT_A_SHA[:12], "#42"],
+            files=["src/calc.py"],
+        )
+        d2.changelog_entry.added = [
+            ChangelogItem(
+                text="Add export_csv to src/calc.py.",
+                refs=[COMMIT_A_SHA[:12], "#42"],
+                files=["src/calc.py"],
+            )
+        ]
+        _, r2 = validate_release_notes(d2, b2)
+        assert r2.is_valid is True, r2.errors
+
+        # 3. Docs-only change mentioning feature words present in .md diff passes cleanly
+        doc_bundle = ReleaseEvidenceBundle(
+            repo_path="/tmp/demo-repo",
+            requested_base_ref="main",
+            requested_head_ref="HEAD",
+            resolved_base_sha=BASE_SHA,
+            effective_base_sha=BASE_SHA,
+            resolved_head_sha=COMMIT_A_SHA,
+            commits=[
+                CommitRecord(
+                    sha=COMMIT_A_SHA,
+                    short_sha=COMMIT_A_SHA[:7],
+                    subject="docs: document export_csv workflow",
+                    files_touched=["README.md"],
+                )
+            ],
+            changed_files=[
+                ChangedFileRecord(
+                    path="README.md",
+                    status="modified",
+                    is_doc=True,
+                    is_python=False,
+                    lines_added=2,
+                    lines_removed=0,
+                    commit_shas=[COMMIT_A_SHA],
+                    hunks=[
+                        DiffHunkEvidence(
+                            header="@@ -1,1 +1,3 @@",
+                            old_start=1,
+                            old_count=1,
+                            new_start=1,
+                            new_count=3,
+                            added_lines=[
+                                "## Export Guide",
+                                "Use export_csv to format tabular output.",
+                            ],
+                            snippet="+## Export Guide\n+Use export_csv to format tabular output.",
+                        )
+                    ],
+                )
+            ],
+            api_diff=PublicAPIDiff(summary="No non-test Python files modified."),
+        )
+        doc_draft = ReleaseNotesDraft(
+            pr_description=PRDescription(
+                title="Document export_csv guide in README.md",
+                summary=[
+                    GroundedClaim(
+                        text="Document `export_csv` usage in README.md.",
+                        refs=[COMMIT_A_SHA[:12]],
+                        files=["README.md"],
+                    )
+                ],
+                motivation=MotivationSection(
+                    status="inferred_from_diff",
+                    claims=[
+                        GroundedClaim(
+                            text="Add documentation for `export_csv` in README.md.",
+                            refs=[COMMIT_A_SHA[:12]],
+                            files=["README.md"],
+                        )
+                    ],
+                ),
+                testing=PRTestingSection(
+                    status="not_verified",
+                    claims=[],
+                    verification_note="Documentation-only change; tests were not executed.",
+                ),
+                risks=RisksSection(
+                    status="none_identified_in_diff",
+                    claims=[],
+                    breaking_changes=[],
+                    note="Documentation-only update in README.md.",
+                ),
+                rollback=RollbackSection(
+                    status="not_executed_plan_only",
+                    strategy=f"Plan only (not executed): run `git revert {COMMIT_A_SHA[:12]}` to revert README.md.",
+                    refs=[COMMIT_A_SHA[:12]],
+                ),
+                references=[COMMIT_A_SHA[:12]],
+            ),
+            changelog_entry=ChangelogEntry(
+                version="Unreleased",
+                added=[
+                    ChangelogItem(
+                        text="Document `export_csv` usage in README.md.",
+                        refs=[COMMIT_A_SHA[:12]],
+                        files=["README.md"],
+                    )
+                ],
+            ),
+        )
+        _, r3 = validate_release_notes(doc_draft, doc_bundle)
+        assert r3.is_valid is True, r3.errors
