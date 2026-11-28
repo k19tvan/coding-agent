@@ -92,7 +92,7 @@ Each skill is a specification-only directory `skills/<name>/SKILL.md` loaded and
 | `code-review` | UC-06 (T11 Reviewer Agent) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T11 `reviewer_agent` (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` |
 | `unit-test-generation` | UC-07 (T12 Test Generation) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T12 test generator (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T12 extends with `apply_patch`, `run_tests`)* |
 | `bug-triage` | UC-08 (T13 CI/Test Log Analysis) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T13 CI log triage subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` |
-| `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T14 release notes subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T14 extends with `git_log`, `git_diff`)* |
+| `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Full Contract + Active Consumer** | `ReleaseNotesAgent` / `generate_release_notes(request)` (`run_release_note_skill`) — *dedicated UC-09 subagent; still rejected with `SkillContractError` if passed directly to `IssueAgent`* | `list_files`, `read_file`, `search_code`, `git_log`, `git_diff` |
 
 #### Skill Contract Schema (`SkillContract` — 11 Fields: 10 Required + 1 Optional `version`)
 Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via `UniqueKeySafeLoader` (subclass of `yaml.SafeLoader` that prohibits all YAML merge keys `<<` / `!!merge` before flattening, rejects duplicate keys, direct/indirect cyclic YAML aliases, unhashable keys in $O(1)$, and structures exceeding `MAX_YAML_DEPTH = 32` or `MAX_YAML_NODES = 1_000`, while treating quoted `"<<"` / `'<<'` as ordinary strings and allowing bounded non-cyclic shared anchors) and validated by Pydantic (`SkillContract`, `extra="forbid"`, bounded by `MAX_CONTRACT_DEPTH = 32` and `MAX_CONTRACT_NODES = 2_000`). All **10 required fields** must be non-empty, plus **1 optional `version` field** (11 fields total on `SkillContract`):
@@ -115,7 +115,7 @@ Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via
   1. **Load-Time (`validate_skill_permissions`)**: Verifies `allowed_tools` is a strict subset of the agent's registered tools and role policy (`ROLE_TOOL_POLICIES`, e.g., `reviewer` is restricted to read-only tools and cannot load a skill requesting `run_command`).
   2. **Runtime (`SkillScopedRegistry`)**: Wraps `ToolRegistry` / `TracingRegistry` during skill execution and blocks any tool call outside `skill.allowed_tools` with `SkillPermissionError` before the tool or `HITLGate` can run, even if the host registry has that tool registered. Both `gather_context` and `bug_fix_context` re-raise `SkillError` immediately so any unauthorized runtime tool call aborts the skill and records `skill_error` and `skill_end(status="failed", success=False)`.
   3. **Pinned Skill Metadata Across HITL Approval Pause/Resume**: `process_issue` and `IssueAgent` persist `pinned_skill` (`skill_name`, `skills_root`, `version`, `content_hash`, `allowed_tools`, `agent_role`) in the LangGraph checkpoint state. On `resume_approval(...)` or `IssueAgent.resume(...)`, the framework restores the pinned skill, verifies that the on-disk contract `version`/`content_hash` has not changed while paused, fails closed if a required tool was revoked or if `pinned_skill` is missing from the checkpoint, and caps effective tool permissions to `pinned_skill["allowed_tools"]` even if new tools were registered on the host registry after pause.
-- **Fail-Closed Executor Resolution**: `create_issue_agent` and `IssueAgent` default to `gather_context` **only** when neither `skill` nor `skill_name` is specified (`skill=None, skill_name=None`). Passing a contract scaffold (`code-review`, `unit-test-generation`, `bug-triage`, `release-note-generation`), a custom contract name without a registered executor callable, or conflicting `skill` and `skill_name` fails closed with `SkillContractError` before any tool or LLM runs.
+- **Fail-Closed Executor Resolution**: `create_issue_agent` and `IssueAgent` default to `gather_context` **only** when neither `skill` nor `skill_name` is specified (`skill=None, skill_name=None`). Passing an `IssueAgent`-unlinked contract (`code-review`, `unit-test-generation`, `bug-triage`, `release-note-generation`), a custom contract name without a registered executor callable, or conflicting `skill` and `skill_name` fails closed with `SkillContractError` before any tool or LLM runs (`release-note-generation` is executed exclusively by `ReleaseNotesAgent`).
 - **Untrusted Prompt Boundary (`<skill_contract>`)**: Skill metadata and notes are rendered via `render_skill_prompt_block(loaded_skill)` into an untrusted `<skill_contract name="..." version="..." source="..." trust="untrusted_data">...</skill_contract>` block in the `user` message (never concatenated into the privileged `system` prompt). Closing tags (`</skill_contract>`, `</repo_context>`, `</issue_data>`, `</evidence_files>`) and secrets/canaries are neutralized and redacted.
 
 #### How to Add a New Skill & Invoke the Framework
@@ -202,6 +202,24 @@ The agent can run against any local Python repository.
 - `backend/tests/fixtures/sample_repo`: A Python repo with `calculator.py`, `user_service.py`, and `pytest` tests.
 - `backend/examples/sample_project`: A mini e-commerce order/payment service with models and services.
 
+### 7. Grounded PR Description & Keep-a-Changelog Subagent (`release_notes_agent` — Phase 3 / UC-09)
+- **Scoped Read-Only Git Evidence Collection (`collector.py`)**: Snapshots `base_ref`, `effective_base_sha` (`merge_base` or `two_dot`), and `head_ref` into immutable 40-hex SHAs, paginates commit metadata (`MAX_COMMITS = 500`), inspects file statuses/renames/hunks and historical Python blobs (`git_show_file`) without checking out or executing target repository code, and scrubs secret-like tokens and denylisted paths (`.env`, `*.pem`, `.git/config`).
+- **Reusable Pure-AST Python Public API Diff (`agent_system.analysis`)**: Shared helper for T14 & T15 (`public_api_snapshot`, `public_api_diff`, `snapshot_python_source`) detecting removed/renamed APIs, incompatible vs compatible signature changes, `@staticmethod`/`@classmethod`/`@property`, `async`/`sync` transitions, static `__all__`, and indeterminate `unknown` states (`dynamic_all`, `syntax_error`, `missing_blob`, `unsupported_language`).
+- **Deterministic Traceability & Anti-Hallucination (`validator.py` & `renderer.py`)**: Enforces valid in-range commit SHAs / input issue IDs on every claim, commit-to-file binding, commit-message-excluded code symbol grounding, honest test execution status (`not_verified` / `tests_modified_not_executed` unless verified `test_evidence` is supplied), Keep-a-Changelog category & AST breaking-change consistency, and separated Markdown rendering.
+- **Quick Demo Commands** (run from `backend/`):
+  ```bash
+  # Generate grounded PR description + Keep-a-Changelog entry for a commit range
+  LLM_PROVIDER=fake uv run python -m agent_system.subagents.release_notes_agent \
+    --repo-path .. --base HEAD~1 --head HEAD --version-tag v0.4.0 --release-date 2026-11-27 --trace
+
+  # Or via unified CLI (--json for machine-readable ReleaseNotesReport)
+  LLM_PROVIDER=fake uv run issue-agent --release-notes -r .. --base HEAD~1 --head HEAD --json
+
+  # Run the 5 mandatory UC-09 end-to-end evaluations (exports JSON + Markdown reports)
+  LLM_PROVIDER=fake uv run python -m evals.runner --uc09 --output-dir evals/reports
+  ```
+- Architecture, security boundaries, semantic verification limits, and verification evidence: [`docs/uc09_release_notes.md`](docs/uc09_release_notes.md).
+
 ---
 
 ## Verification & Evaluation
@@ -210,9 +228,11 @@ The implementation is verified through unit tests, integration tests, and an eva
 
 | Test Suite | Scope | Result |
 |---|---|:---:|
-| **Skills Framework Unit & E2E Tests** | `tests/unit/test_skills_framework.py` & `tests/integration/test_skills_consumer_e2e.py` | **163 / 163 passed (0 skipped)** |
-| **Core Unit & Integration Tests** | Core contracts, guards, tools, CLI, server, and end-to-end flows | **Passed (0 new regressions vs `origin/main`)** |
-| **Offline Evaluation Suite** | 14 test scenarios in `backend/evals/cases.jsonl` | **14 / 14 passed (100%)** |
+| **UC-09 Release Notes Unit, Adversarial & E2E Tests** | `test_public_api_diff.py`, `test_release_notes_collector.py`, `test_release_notes_validator.py`, `test_uc09_evals.py`, `test_release_notes_e2e.py` | **100 / 100 passed (0 skipped)** |
+| **UC-09 Mandatory Release-Note Evaluations** | 5 real-Git scenarios in `backend/evals/cases_uc09_release_notes.jsonl` *(offline deterministic double)* | **5 / 5 passed (100% schema & ref validity, 0 out-of-diff)** |
+| **Skills Framework & Git Tools Regressions** | `test_skills_framework.py`, `test_skills_consumer_e2e.py`, `test_git_tools.py` | **196 / 196 passed (0 skipped)** |
+| **Core Unit & Integration Tests** | Core contracts, guards, tools, CLI, server, and end-to-end flows | **Passed (0 new regressions vs dependency base)** |
+| **Offline Evaluation Suite (UC-01)** | 14 test scenarios in `backend/evals/cases.jsonl` | **14 / 14 passed (100%)** |
 | **Benchmark Type Accuracy** | 11 benchmark cases (clear bugs, features, questions, injections, etc.) | **11 / 11 (100%)** |
 
 ---
@@ -269,14 +289,16 @@ npm run build
 ├── skills/                               # Validated SKILL.md contracts (gather_context, bug-fix, scaffolds)
 ├── backend/                              # Python agent system, CLI, and REST API
 │   ├── src/agent_system/
-│   │   ├── core/                         # Contracts, config, logging, LLM client, tracing
+│   │   ├── analysis/                     # Reusable pure-AST Python public API snapshot & diff (T14/T15)
+│   │   ├── core/                         # Contracts, config, logging, LLM client, tracing, security
 │   │   ├── skills/                       # SkillContract, SkillLoader, SkillScopedRegistry, prompt boundary
 │   │   ├── orchestrator/                 # LangGraph orchestrator & subagent dispatcher
 │   │   ├── subagents/
-│   │   │   └── issue_agent/              # Intake & triage graph, prompt, tools, validation
-│   │   │       ├── skills/               # gather_context & bug_fix_context skill consumers
-│   │   │       ├── tools/                # list_files, read_file, search_code
-│   │   │       └── validation/           # SchemaGuard, PathGuard, RouteGuard
+│   │   │   ├── issue_agent/              # Intake & triage graph, prompt, tools, validation
+│   │   │   │   ├── skills/               # gather_context & bug_fix_context skill consumers
+│   │   │   │   ├── tools/                # list_files, read_file, search_code, git_* tools
+│   │   │   │   └── validation/           # SchemaGuard, PathGuard, RouteGuard
+│   │   │   └── release_notes_agent/      # UC-09 grounded PR description & Keep-a-Changelog subagent (T14)
 │   │   └── interfaces/                   # CLI, HTTP REST server, adapter
 │   ├── evals/                            # 14 evaluation cases, fault injection, runner
 │   ├── examples/                         # sample_project & demo scripts
