@@ -402,3 +402,72 @@ def test_post_generation_no_tests_collected_is_rejected(tmp_path: Path) -> None:
         )
     assert exc_info.value.code == "no_generated_tests_collected"
     assert exc_info.value.status == "invalid_tests"
+
+
+def test_triage_or_repair_sets_repair_trigger_on_zero_collected() -> None:
+    from types import SimpleNamespace
+    from agent_system.subagents.test_generation_agent.agent import TestGenerationAgent
+    from agent_system.subagents.test_generation_agent.contracts import (
+        CoverageComparison,
+        TestGenerationRequest,
+        TestRunSummary,
+    )
+
+    dummy_cov = CoverageSnapshot(
+        measured_file="src/pkg/calc.py",
+        source_sha256="a" * 64,
+        num_statements=2,
+        covered_statements=1,
+        missing_lines=[2],
+        excluded_lines=[],
+        percent_covered=50.0,
+        measurement_mode="pytest_cov_json",
+        pytest_exit_code=0,
+        command=["pytest"],
+        report_sha256="b" * 64,
+    )
+    cmp_cov = CoverageComparison(
+        before=dummy_cov,
+        after=dummy_cov,
+        delta_percentage_points=0.0,
+        min_required_delta=20.0,
+        threshold_attainable=True,
+        threshold_met=False,
+    )
+    gen_summary = TestRunSummary(
+        status="error",
+        exit_code=5,
+        collected=0,
+        passed=0,
+        failed=0,
+        errors=0,
+    )
+    traces: list[tuple[str, dict]] = []
+    rt = SimpleNamespace(
+        request=TestGenerationRequest(repo_path=".", target_file="src/pkg/calc.py", max_retries=2),
+        trace=SimpleNamespace(add=lambda step, **kw: traces.append((step, kw))),
+    )
+    agent = TestGenerationAgent.__new__(TestGenerationAgent)
+    out = agent._node_triage_or_repair(
+        {
+            "runtime": rt,
+            "analysis": ModuleASTAnalysis(
+                target_file="src/pkg/calc.py",
+                import_module="pkg.calc",
+                cov_target="pkg.calc",
+                pythonpath_entries=["src"],
+                generated_test_path="tests/test_calc_generated.py",
+                source_sha256="a" * 64,
+                total_lines=2,
+                statement_lines=2,
+            ),
+            "generated_tests_run": gen_summary,
+            "coverage": cmp_cov,
+            "retries_used": 0,
+            "repair_history": [],
+        }
+    )
+    assert out["next_action"] == "generate_tests"
+    assert out["repair_trigger"] == "test_failure"
+    assert out["repair_errors"]
+    assert "repair_feedback" not in out

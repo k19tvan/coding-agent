@@ -1078,7 +1078,12 @@ def _check_test_function(
             # Skip analyzing inner helper def's return as an early return of the test itself,
             # though still check for shadowing.
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                if stmt.name in ctx.all_target_symbols:
+                protected_names = (
+                    ctx.all_target_symbols
+                    | set(ctx.target_symbol_aliases.keys())
+                    | ctx.target_module_aliases
+                )
+                if stmt.name in protected_names:
                     state.findings.append(
                         AssertionFinding(
                             code="target_mocked_or_shadowed",

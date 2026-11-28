@@ -477,3 +477,14 @@ def test_cheat():
     r6 = check_generated_test_source(dead_branch_assert, sample_analysis)
     assert r6.passed is False
     assert "missing_target_assertion" in _codes(r6)
+
+    nested_alias_def_shadow = """
+from pkg.calc import add as real_add
+def test_cheat():
+    def real_add(a, b):
+        return 999
+    assert real_add(1, 2) == 999
+"""
+    r7 = check_generated_test_source(nested_alias_def_shadow, sample_analysis)
+    assert r7.passed is False
+    assert "target_mocked_or_shadowed" in _codes(r7)

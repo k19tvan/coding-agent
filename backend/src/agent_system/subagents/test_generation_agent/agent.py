@@ -704,7 +704,7 @@ class TestGenerationAgent:
             )
         except TestGenerationError as exc:
             exit_code = exc.details.get("exit_code")
-            if exc.code == "pytest_execution_error" and exit_code == 2:
+            if (exc.code == "pytest_execution_error" and exit_code == 2) or exc.code == "no_generated_tests_collected":
                 retries_used = int(state.get("retries_used") or 0)
                 repair_history = list(state.get("repair_history") or [])
                 err_msg = redact_canary_and_secrets(str(exc))
@@ -797,25 +797,26 @@ class TestGenerationAgent:
             or gen_summary.collected == 0
         ):
             if gen_summary.collected == 0 or gen_summary.status == "error":
+                reason_msg = (
+                    f"pytest collected 0 tests (status={gen_summary.status}, exit_code={gen_summary.exit_code})."
+                )
                 if retries_used < req.max_retries:
                     next_retry = retries_used + 1
                     repair_history.append(
                         RepairAttempt(
                             attempt=next_retry,
                             trigger="test_failure",
-                            reason=f"Generated tests collected/executed 0 tests (status={gen_summary.status}).",
+                            reason=reason_msg[:400],
                             failing_tests=[],
                             action_taken="Regenerate/repair generated tests so pytest collects and runs them.",
                         )
                     )
+                    rt.trace.add("repair_scheduled", attempt=next_retry, trigger="test_failure")
                     return {
                         "retries_used": next_retry,
                         "repair_history": repair_history,
-                        "repair_feedback": {
-                            "trigger": "test_failure",
-                            "reason": f"pytest collected 0 tests (status={gen_summary.status}, exit_code={gen_summary.exit_code}).",
-                            "test_run": gen_summary.model_dump(mode="json"),
-                        },
+                        "repair_trigger": "test_failure",
+                        "repair_errors": [reason_msg],
                         "next_action": "generate_tests",
                     }
                 return {
