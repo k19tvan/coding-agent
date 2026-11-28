@@ -1353,6 +1353,17 @@ def _build_parser() -> argparse.ArgumentParser:
         default="all",
         help="chat: user cases (text -> router -> issue_agent); mechanism: fault_injection cases; all: both",
     )
+    parser.add_argument(
+        "--uc09",
+        action="store_true",
+        help="Run the 5 mandatory Phase 3 UC-09 release notes & PR description evaluations (T14)",
+    )
+    parser.add_argument(
+        "--uc09-cases",
+        type=str,
+        default=None,
+        help="Path to the UC-09 cases_uc09_release_notes.jsonl file",
+    )
     return parser
 
 
@@ -1366,6 +1377,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     cases_file = Path(parsed.cases) if parsed.cases else None
     reports_dir = Path(parsed.output_dir) if parsed.output_dir else None
+
+    if parsed.uc09:
+        from evals.uc09_evals import run_uc09_evals_cli
+
+        return run_uc09_evals_cli(
+            cases_path=Path(parsed.uc09_cases) if parsed.uc09_cases else None,
+            output_dir=reports_dir,
+        )
 
     if parsed.phase == 2:
         try:
