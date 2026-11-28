@@ -34,6 +34,7 @@ from agent_system.interfaces.adapter import (
     call_llm_info,
     call_rag_query,
     call_resume_run,
+    call_test_generation,
     extract_citations_from_text,
     get_approval_requests,
     normalize_approval_request,
@@ -176,6 +177,68 @@ Examples:
         "--info",
         action="store_true",
         help="Show configured LLM provider and model information",
+    )
+    parser.add_argument(
+        "--generate-tests",
+        action="store_true",
+        dest="generate_tests",
+        help="Run UC-07 safe unit test generation with AST assertion checks and pytest-cov",
+    )
+    parser.add_argument(
+        "--target",
+        dest="target_file",
+        type=str,
+        default=None,
+        help="UC-07: workspace-relative target Python module path",
+    )
+    parser.add_argument(
+        "--dotted-module",
+        dest="dotted_module",
+        type=str,
+        default=None,
+        help="UC-07: dotted Python module name (e.g. pkg.mod)",
+    )
+    parser.add_argument(
+        "--symbol",
+        dest="target_symbols",
+        action="append",
+        default=None,
+        help="UC-07: target public symbol name (repeatable)",
+    )
+    parser.add_argument(
+        "--spec",
+        dest="specification",
+        type=str,
+        default=None,
+        help="UC-07: inline specification text or workspace-relative spec path",
+    )
+    parser.add_argument(
+        "--min-coverage-delta",
+        dest="min_coverage_delta",
+        type=float,
+        default=20.0,
+        help="UC-07: minimum coverage delta in percentage points (default: 20.0)",
+    )
+    parser.add_argument(
+        "--max-retries",
+        dest="max_retries",
+        type=int,
+        default=2,
+        help="UC-07: maximum bounded repair retries (default: 2)",
+    )
+    parser.add_argument(
+        "--timeout",
+        dest="timeout",
+        type=int,
+        default=120,
+        help="UC-07: timeout in seconds per pytest execution (default: 120)",
+    )
+    parser.add_argument(
+        "--out-dir",
+        dest="out_dir",
+        type=str,
+        default=None,
+        help="UC-07: optional directory for report JSON/Markdown and generated test output",
     )
 
     return parser
@@ -544,6 +607,63 @@ def run_cli(
         return EXIT_SUCCESS
 
     repo_path = parsed.repo_path
+
+    # Handle Phase-3 UC-07 Unit Test Generation (--generate-tests)
+    if parsed.generate_tests:
+        repo_dir = Path(repo_path)
+        if not repo_dir.exists() or not repo_dir.is_dir():
+            sys.stderr.write(
+                f"Input error: the target repository path does not exist or is not a directory: '{repo_path}'.\n"
+            )
+            return EXIT_INPUT_ERROR
+        try:
+            report = call_test_generation(
+                {
+                    "repo_path": str(repo_path),
+                    "target_file": parsed.target_file,
+                    "dotted_module": parsed.dotted_module,
+                    "target_symbols": parsed.target_symbols,
+                    "specification": parsed.specification,
+                    "min_coverage_delta": parsed.min_coverage_delta,
+                    "max_retries": parsed.max_retries,
+                    "timeout": parsed.timeout,
+                }
+            )
+        except InvalidInputError as e:
+            sys.stderr.write(f"Input error: {e}\n")
+            return EXIT_INPUT_ERROR
+        except BackendMissingError as e:
+            sys.stderr.write(f"\n❌ BACKEND ERROR: {e}\n\n")
+            return EXIT_BACKEND_MISSING
+        except BackendExecutionError as e:
+            sys.stderr.write(f"\n❌ PIPELINE EXECUTION ERROR: {e}\n\n")
+            return EXIT_FAILED
+
+        if parsed.out_dir:
+            out_dir = Path(parsed.out_dir).resolve()
+            out_dir.mkdir(parents=True, exist_ok=True)
+            run_id_str = str(report.get("run_id") or "uc07")
+            (out_dir / f"report_{run_id_str}.json").write_text(
+                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            if report.get("summary_markdown"):
+                (out_dir / f"summary_{run_id_str}.md").write_text(
+                    str(report["summary_markdown"]), encoding="utf-8"
+                )
+            if report.get("generated_test_source") and report.get("generated_test_path"):
+                (out_dir / Path(str(report["generated_test_path"])).name).write_text(
+                    str(report["generated_test_source"]), encoding="utf-8"
+                )
+
+        if parsed.json_mode:
+            sys.stdout.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+            sys.stdout.flush()
+        else:
+            print(report.get("summary_markdown") or json.dumps(report, ensure_ascii=False, indent=2))
+            if parsed.trace:
+                print(json.dumps(report.get("trace") or [], ensure_ascii=False, indent=2))
+
+        return EXIT_SUCCESS if report.get("status") in ("completed", "bug_detected") else EXIT_FAILED
 
     # Handle Phase-2 RAG Codebase Q&A (--query / -q)
     if parsed.query is not None:

@@ -852,3 +852,51 @@ def call_rag_query(
         "insufficient_evidence": insufficient_evidence,
         "trace": normalize_trace(raw_dict.get("trace")),
     }
+
+
+def call_test_generation(
+    request: Mapping[str, Any] | Any,
+    *,
+    generator: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Invoke UC-07 TestGenerationAgent and return a normalized JSON-serializable report dict."""
+    try:
+        from agent_system.subagents.test_generation_agent import (
+            TestGenerationError,
+            TestGenerationRequest,
+            generate_unit_tests,
+        )
+    except ImportError as exc:
+        raise BackendMissingError(f"UC-07 test generation backend is not available: {exc}") from exc
+
+    from pydantic import ValidationError
+
+    try:
+        if isinstance(request, TestGenerationRequest):
+            validated = request
+        elif isinstance(request, Mapping):
+            validated = TestGenerationRequest.model_validate(dict(request))
+        else:
+            raise InvalidInputError("Test generation request must be a mapping or TestGenerationRequest.")
+    except ValidationError as exc:
+        raise InvalidInputError(f"Invalid UC-07 test generation request: {exc}") from exc
+
+    target_fn = generator if generator is not None else generate_unit_tests
+    try:
+        raw = target_fn(validated)
+    except TestGenerationError as exc:
+        raise InvalidInputError(str(exc)) from exc
+    except (BackendMissingError, BackendExecutionError, InvalidInputError):
+        raise
+    except Exception as exc:
+        raise BackendExecutionError(f"Error while running UC-07 test generation: {exc}") from exc
+
+    converted = to_dict(raw)
+    if not isinstance(converted, Mapping):
+        raise BackendExecutionError(
+            f"UC-07 backend returned unexpected type: {type(raw).__name__}"
+        )
+    out = dict(converted)
+    if "trace" in out:
+        out["trace"] = normalize_trace(out["trace"])
+    return out

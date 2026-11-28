@@ -64,6 +64,7 @@ from agent_system.interfaces.adapter import (
     call_agent,
     call_rag_query,
     call_resume_run,
+    call_test_generation,
     extract_citations_from_text,
     get_approval_requests,
     normalize_approval_request,
@@ -929,6 +930,20 @@ def handle_rag_query(
     )
 
 
+def handle_test_generation(
+    body: dict[str, Any],
+    *,
+    generator: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/test-generation: run UC-07 safe unit test generation."""
+    if not isinstance(body, dict):
+        raise InvalidInputError("Request body must be a JSON object.")
+
+    payload = dict(body)
+    payload["repo_path"] = resolve_repo_path(body.get("repo_path"))
+    return call_test_generation(payload, generator=generator)
+
+
 def handle_issue(
     body: dict[str, Any],
     processor: Callable[[IssueRequest], IssueResult] | None = None,
@@ -1066,7 +1081,7 @@ class Handler(BaseHTTPRequestHandler):
         is_approval_respond_route = path.startswith(APPROVAL_PREFIX) and path.endswith("/respond")
 
         if (
-            path not in ("/api/sessions", "/api/issues", "/api/rag/query")
+            path not in ("/api/sessions", "/api/issues", "/api/rag/query", "/api/test-generation")
             and not is_message_route
             and not is_resume_route
             and not is_approval_respond_route
@@ -1086,6 +1101,8 @@ class Handler(BaseHTTPRequestHandler):
             self._run(lambda: handle_issue(body, store=self.store))
         elif path == "/api/rag/query":
             self._run(lambda: handle_rag_query(body, store=self.store))
+        elif path == "/api/test-generation":
+            self._run(lambda: handle_test_generation(body))
         elif is_message_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/messages")])
             self._run(lambda: handle_send_message(session_id, body, self.store))
