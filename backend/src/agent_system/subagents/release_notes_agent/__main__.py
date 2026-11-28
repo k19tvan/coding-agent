@@ -140,6 +140,13 @@ def build_release_notes_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional directory to write PR_DESCRIPTION.md, CHANGELOG_ENTRY.md, and report.json",
     )
+    parser.add_argument(
+        "--request-id",
+        dest="request_id",
+        type=str,
+        default=None,
+        help="Optional safe correlation ID (letters, digits, '.', '_', '-')",
+    )
     return parser
 
 
@@ -254,6 +261,7 @@ def run_release_notes_cli(argv: Sequence[str] | None = None) -> int:
             version_tag=parsed.version_tag,
             release_date=parsed.release_date,
             test_evidence=test_ev,
+            request_id=parsed.request_id,
         )
     except Exception as exc:
         safe_msg = _scrub_cli_error(str(exc))

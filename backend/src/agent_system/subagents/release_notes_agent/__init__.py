@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from agent_system.subagents.release_notes_agent.contracts import (
+    MAX_REQUEST_ID_LEN,
     ChangedFileRecord,
     ChangedFileStatus,
     ChangelogEntry,
@@ -33,6 +34,7 @@ from agent_system.subagents.release_notes_agent.contracts import (
     TestingStatus,
     UncommittedMode,
     normalize_issue_id,
+    validate_request_id,
 )
 
 __all__ = [
@@ -47,6 +49,7 @@ __all__ = [
     "EvidenceKind",
     "GroundedClaim",
     "LinkedIssueInput",
+    "MAX_REQUEST_ID_LEN",
     "MotivationSection",
     "MotivationStatus",
     "OfflineReleaseNotesLLM",
@@ -79,6 +82,7 @@ __all__ = [
     "render_pr_description_markdown",
     "run_release_note_skill",
     "validate_release_notes",
+    "validate_request_id",
 ]
 
 _LAZY_EXPORTS: dict[str, str] = {

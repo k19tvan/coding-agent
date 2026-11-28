@@ -61,6 +61,7 @@ from agent_system.subagents.release_notes_agent.contracts import (
     ReleaseNotesReport,
     ReleaseNotesRequest,
     ReleaseNotesValidationReport,
+    validate_request_id,
 )
 from agent_system.subagents.release_notes_agent.offline_llm import OfflineReleaseNotesLLM
 from agent_system.subagents.release_notes_agent.prompts import (
@@ -200,16 +201,23 @@ class ReleaseNotesAgent:
         request: ReleaseNotesRequest | dict[str, Any],
         trace: TraceRecorder | None = None,
     ) -> ReleaseNotesReport:
-        req_id = (
+        fallback_run_id = f"uc09-{uuid4().hex[:12]}"
+        raw_req_id = (
             request.request_id
             if isinstance(request, ReleaseNotesRequest) and request.request_id
             else (
-                str(request.get("request_id"))
-                if isinstance(request, dict) and request.get("request_id")
+                request.get("request_id")
+                if isinstance(request, dict) and request.get("request_id") is not None
                 else None
             )
         )
-        recorder = trace if trace is not None else TraceRecorder(run_id=req_id or f"uc09-{uuid4().hex[:12]}")
+        safe_req_id: str | None = None
+        if raw_req_id is not None:
+            try:
+                safe_req_id = validate_request_id(raw_req_id, field_name="request_id")
+            except ValueError:
+                safe_req_id = None
+        recorder = trace if trace is not None else TraceRecorder(run_id=safe_req_id or fallback_run_id)
 
         try:
             llm_client, is_offline, provider_name, model_name = _resolve_llm_client(self._explicit_llm)
@@ -289,6 +297,7 @@ class ReleaseNotesAgent:
                         f"Repository path does not exist or is not a directory: '{validated.repo_path}'.",
                         code="invalid_request",
                     )
+                validate_request_id(trace.run_id, field_name="run_id")
             except ReleaseNotesError as exc:
                 msg = _scrub_error_text(str(exc))
                 trace.add(
@@ -331,10 +340,21 @@ class ReleaseNotesAgent:
             repo_root = Path(req.repo_path).expanduser().resolve()
             base_registry = active_registry_holder["registry"]
             if base_registry is None:
-                base_registry = build_release_notes_registry(
-                    workspace_root=repo_root,
-                    run_id=trace.run_id,
-                )
+                try:
+                    base_registry = build_release_notes_registry(
+                        workspace_root=repo_root,
+                        run_id=trace.run_id,
+                    )
+                except ReleaseNotesError as exc:
+                    msg = _scrub_error_text(str(exc))
+                    trace.add(
+                        "collect_evidence",
+                        status="failed",
+                        error_code=exc.code,
+                        error=msg,
+                        duration_ms=ms_since(t0),
+                    )
+                    return {"error_code": exc.code, "error_message": msg}
                 active_registry_holder["registry"] = base_registry
 
             tracing_reg = TracingRegistry(base_registry, trace)

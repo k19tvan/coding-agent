@@ -24,6 +24,46 @@ _MEANINGLESS_VALUES = frozenset({
 
 _HEX_REF_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 _ISSUE_REF_RE = re.compile(r"^(?:#[A-Za-z0-9_.-]+|[A-Za-z][A-Za-z0-9_-]*-\d+|\d+)$")
+MAX_REQUEST_ID_LEN = 128
+_SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_WINDOWS_RESERVED_DEVICES = frozenset(
+    {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+)
+
+
+def validate_request_id(raw: Any, *, field_name: str = "request_id") -> str:
+    """Validate an external correlation ID without allowing path separators, traversal, or control chars."""
+    if not isinstance(raw, str) or isinstance(raw, bool):
+        raise ValueError(f"'{field_name}' must be a string")
+    if not raw:
+        raise ValueError(f"'{field_name}' cannot be empty")
+    if raw != raw.strip():
+        raise ValueError(f"'{field_name}' cannot contain leading or trailing whitespace")
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        raise ValueError(f"'{field_name}' cannot contain whitespace or control characters")
+    if len(raw) > MAX_REQUEST_ID_LEN:
+        raise ValueError(f"'{field_name}' exceeds maximum length of {MAX_REQUEST_ID_LEN} characters")
+    if "/" in raw or "\\" in raw or ":" in raw or ".." in raw:
+        raise ValueError(
+            f"'{field_name}' cannot contain path separators, ':', or '..' traversal sequences"
+        )
+    if raw.startswith((".", "-")) or raw.endswith((".", "-")):
+        raise ValueError(f"'{field_name}' cannot start or end with '.' or '-'")
+    stem = raw.split(".", 1)[0].upper()
+    if stem in _WINDOWS_RESERVED_DEVICES:
+        raise ValueError(f"'{field_name}' cannot use reserved device identifier {stem!r}")
+    if not _SAFE_REQUEST_ID_RE.fullmatch(raw):
+        raise ValueError(
+            f"'{field_name}' may only contain ASCII letters, digits, '.', '_', and '-' (1-{MAX_REQUEST_ID_LEN} chars)"
+        )
+    return raw
 
 ComparisonMode = Literal["merge_base", "two_dot"]
 UncommittedMode = Literal["none", "staged", "working_tree"]
@@ -253,6 +293,13 @@ class ReleaseNotesRequest(BaseModel):
         except ValueError as exc:
             raise ValueError(f"'release_date' must be a valid calendar date YYYY-MM-DD: {exc}") from exc
         return cleaned
+
+    @field_validator("request_id", mode="before")
+    @classmethod
+    def _check_request_id(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        return validate_request_id(value, field_name="request_id")
 
 
 class CommitRecord(BaseModel):

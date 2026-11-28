@@ -29,6 +29,7 @@ import urllib.request
 import pytest
 
 from agent_system.core.llm.client import FakeLLM, LLMMessage, LLMTimeoutError
+from agent_system.core.trace import TraceRecorder
 from agent_system.interfaces.adapter import InvalidInputError, call_release_notes
 from agent_system.interfaces.cli import run_cli
 from agent_system.interfaces.server import create_server
@@ -40,6 +41,7 @@ from agent_system.subagents.release_notes_agent import (
     ReleaseNotesReport,
     ReleaseNotesRequest,
     build_release_notes_registry,
+    collector,
     generate_release_notes,
 )
 from agent_system.subagents.release_notes_agent.__main__ import (
@@ -759,3 +761,99 @@ def test_http_server_post_api_release_notes_200_and_400(
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+# ---------------------------------------------------------------------------
+# 6. Post-Review F1, F2, & F3 End-to-End Verification Tests
+# ---------------------------------------------------------------------------
+
+
+def test_f1_e2e_request_id_traversal_rejected_across_agent_cli_and_http_without_500(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+    confined_audit = tmp_path / "confined_audit"
+    monkeypatch.setattr(collector, "_default_audit_root", lambda: confined_audit)
+
+    repo_dir = tmp_path / "repo"
+    base_sha, head_sha = _create_sample_git_repo(repo_dir)
+    bad_req_id = "x/../../escaped"
+
+    # 1. Agent dict request with malicious request_id
+    rep_dict = ReleaseNotesAgent().run(
+        {
+            "repo_path": str(repo_dir),
+            "base_ref": base_sha,
+            "head_ref": head_sha,
+            "request_id": bad_req_id,
+        }
+    )
+    assert rep_dict.status == "failed"
+    assert rep_dict.error_code == "invalid_request"
+    assert rep_dict.pr_markdown == ""
+
+    # 2. Agent with malicious TraceRecorder(run_id=...)
+    rep_trace = ReleaseNotesAgent().run(
+        ReleaseNotesRequest(repo_path=str(repo_dir), base_ref=base_sha, head_ref=head_sha),
+        trace=TraceRecorder(run_id=bad_req_id),
+    )
+    assert rep_trace.status == "failed"
+    assert rep_trace.error_code == "invalid_request"
+    assert rep_trace.pr_markdown == ""
+
+    # 3. CLI with --request-id traversal payload -> EXIT_INPUT_ERROR + schema-valid failed JSON
+    rc_cli = run_release_notes_cli(
+        [
+            "--repo-path",
+            str(repo_dir),
+            "--base",
+            base_sha,
+            "--head",
+            head_sha,
+            "--request-id",
+            bad_req_id,
+            "--json",
+        ]
+    )
+    assert rc_cli == EXIT_INPUT_ERROR
+    cli_report = ReleaseNotesReport.model_validate_json(capsys.readouterr().out)
+    assert cli_report.status == "failed"
+    assert cli_report.error_code == "invalid_request"
+
+    # 4. HTTP POST /api/release-notes -> 400 Bad Request (never 500)
+    server = create_server("127.0.0.1", 0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base_url = f"http://127.0.0.1:{server.server_port}"
+        bad_body = json.dumps(
+            {
+                "repo_path": str(repo_dir),
+                "base_ref": base_sha,
+                "head_ref": head_sha,
+                "request_id": bad_req_id,
+            }
+        ).encode("utf-8")
+        req_http = urllib.request.Request(
+            f"{base_url}/api/release-notes",
+            data=bad_body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(req_http, timeout=10)
+        assert exc_info.value.code == 400
+        err_payload = json.loads(exc_info.value.read().decode("utf-8"))
+        assert "error" in err_payload
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+    # Zero audit files created outside confined_audit
+    outside_jsonl = [
+        p for p in tmp_path.rglob("*.jsonl") if p.resolve().parent != confined_audit.resolve()
+    ]
+    assert outside_jsonl == []

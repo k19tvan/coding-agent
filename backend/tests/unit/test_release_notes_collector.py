@@ -5,8 +5,10 @@ Uses genuine temporary Git repositories created in `tmp_path` via `subprocess.ru
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -17,6 +19,7 @@ from agent_system.core.contracts import (
     GitReadInput,
     GitResolveRefsInput,
     GitShowFileInput,
+    ListFilesInput,
 )
 from agent_system.core.security.audit_logger import AuditLogger
 from agent_system.subagents.issue_agent.tools import git_tools
@@ -458,7 +461,7 @@ class TestSecurityDenylistSecretRedactionAndInjectionBlocking:
     """Verify .env exclusion, secret scrubbing across commits/diffs/issues, and option/path attack blocking."""
 
     def test_denylisted_dotenv_excluded_and_secrets_redacted_everywhere(
-        self, tmp_path: Path
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         repo = _init_repo(tmp_path)
         (repo / "app.py").write_text("def start() -> str:\n    return 'v1'\n", encoding="utf-8")
@@ -495,31 +498,40 @@ class TestSecurityDenylistSecretRedactionAndInjectionBlocking:
             f"Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9 and OPENAI_API_KEY={raw_openai_secret}",
         )
 
-        # Also exercise default `registry=None` path and clean up its temp audit file
+        # Exercise default `registry=None` path confined to tmp_path default audit root
         req_id = "unit-collector-sec-redaction"
-        default_audit_file = (
-            Path(tempfile.gettempdir()).resolve()
-            / "se373-uc09-audit"
-            / f"audit-{req_id}.jsonl"
-        )
-        try:
-            bundle = collect_release_evidence(
-                ReleaseNotesRequest(
-                    repo_path=str(repo),
-                    base_ref=base_sha,
-                    head_ref="HEAD",
-                    request_id=req_id,
-                    issues=[
-                        LinkedIssueInput(
-                            issue_id="#77",
-                            title=f"Key leak with {raw_issue_secret}",
-                            body=f"Customer pasted token={raw_openai_secret} in bug report",
-                        )
-                    ],
-                )
+        default_audit_dir = tmp_path / "default_audit"
+        monkeypatch.setattr(collector, "_default_audit_root", lambda: default_audit_dir)
+
+        bundle = collect_release_evidence(
+            ReleaseNotesRequest(
+                repo_path=str(repo),
+                base_ref=base_sha,
+                head_ref="HEAD",
+                request_id=req_id,
+                issues=[
+                    LinkedIssueInput(
+                        issue_id="#77",
+                        title=f"Key leak with {raw_issue_secret}",
+                        body=f"Customer pasted token={raw_openai_secret} in bug report",
+                    )
+                ],
             )
-        finally:
-            default_audit_file.unlink(missing_ok=True)
+        )
+
+        audit_files = list(default_audit_dir.glob("*.jsonl"))
+        assert len(audit_files) == 1
+        audit_file = audit_files[0]
+        assert audit_file.resolve().parent == default_audit_dir.resolve()
+        assert re.fullmatch(r"audit-[0-9a-f]{32}\.jsonl", audit_file.name)
+        assert req_id not in audit_file.name
+        audit_records = [
+            json.loads(line)
+            for line in audit_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        assert audit_records
+        assert all(rec["run_id"] == req_id for rec in audit_records)
 
         # 1. `.env` and `secrets/server.pem` are completely excluded from changed_files & files_touched
         changed_paths = {f.path for f in bundle.changed_files}
@@ -606,3 +618,226 @@ class TestSecurityDenylistSecretRedactionAndInjectionBlocking:
         assert diff_out.success is False
         log_out = git_tools.git_log(GitReadInput(repo_path=str(repo), ref="HEAD:.env"))
         assert log_out.success is False
+
+
+class TestF1AuditPathConfinementAndRequestIdSecurity:
+    """Verify F1 audit path confinement, UUID filenames, request_id/run_id validation, and symlink guards."""
+
+    @pytest.mark.parametrize(
+        "valid_id",
+        [None, "req-2026_11.28-01", "a" * 128, "run.1_a-b"],
+    )
+    def test_valid_and_default_ids_confine_audit_jsonl_with_uuid_basename(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        valid_id: str | None,
+    ) -> None:
+        repo = _init_repo(tmp_path, name="repo")
+        (repo / "app.py").write_text("X = 1\n", encoding="utf-8")
+        _git(repo, "add", "app.py")
+        _git(repo, "commit", "-m", "init")
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        (repo / "app.py").write_text("X = 2\n", encoding="utf-8")
+        _git(repo, "add", "app.py")
+        _git(repo, "commit", "-m", "feat: update X")
+
+        # 1. Direct build_release_notes_registry + real list_files audit write
+        audit_root = tmp_path / "direct_audit"
+        reg = build_release_notes_registry(
+            workspace_root=repo,
+            run_id=valid_id,
+            audit_root=audit_root,
+        )
+        list_out = reg.call("list_files", ListFilesInput(repo_path=str(repo)))
+        assert list_out.success is True
+
+        direct_files = list(audit_root.glob("*.jsonl"))
+        assert len(direct_files) == 1
+        direct_file = direct_files[0]
+        assert direct_file.resolve().parent == audit_root.resolve()
+        assert re.fullmatch(r"audit-[0-9a-f]{32}\.jsonl", direct_file.name)
+        if valid_id is not None:
+            assert valid_id not in direct_file.name
+        direct_records = [
+            json.loads(line)
+            for line in direct_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        assert direct_records
+        for rec in direct_records:
+            if valid_id is not None:
+                assert rec["run_id"] == valid_id
+            else:
+                assert re.fullmatch(r"uc09-[0-9a-f]{12}", rec["run_id"])
+
+        # 2. Full collect_release_evidence with default audit root confined inside tmp_path
+        default_audit = tmp_path / "default_audit"
+        monkeypatch.setattr(collector, "_default_audit_root", lambda: default_audit)
+        bundle = collect_release_evidence(
+            ReleaseNotesRequest(
+                repo_path=str(repo),
+                base_ref=base_sha,
+                head_ref="HEAD",
+                request_id=valid_id,
+            )
+        )
+        assert len(bundle.changed_files) == 1
+
+        collect_files = list(default_audit.glob("*.jsonl"))
+        assert len(collect_files) == 1
+        collect_file = collect_files[0]
+        assert collect_file.resolve().parent == default_audit.resolve()
+        assert re.fullmatch(r"audit-[0-9a-f]{32}\.jsonl", collect_file.name)
+        if valid_id is not None:
+            assert valid_id not in collect_file.name
+        collect_records = [
+            json.loads(line)
+            for line in collect_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        assert collect_records
+        for rec in collect_records:
+            if valid_id is not None:
+                assert rec["run_id"] == valid_id
+            else:
+                assert re.fullmatch(r"uc09-[0-9a-f]{12}", rec["run_id"])
+
+    @pytest.mark.parametrize(
+        "malicious_id",
+        [
+            "sub/../../escaped-audit",
+            "..\\..\\escaped",
+            "/abs/path/evil",
+            "C:\\Windows\\Temp\\evil",
+            "\\\\server\\share\\evil",
+            "id\x00null",
+            "id\nline",
+            " id",
+            "id ",
+            ".",
+            "..",
+            ".hidden",
+            "CON",
+            "NUL.jsonl",
+            "COM1",
+            "a" * 129,
+            "",
+        ],
+    )
+    def test_malicious_request_id_and_run_id_rejected_with_zero_jsonl_files(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        malicious_id: str,
+    ) -> None:
+        repo = _init_repo(tmp_path)
+        (repo / "app.py").write_text("X = 1\n", encoding="utf-8")
+        _git(repo, "add", "app.py")
+        _git(repo, "commit", "-m", "init")
+
+        audit_root = tmp_path / "confined_audit"
+        monkeypatch.setattr(collector, "_default_audit_root", lambda: tmp_path / "default_audit")
+
+        with pytest.raises(ValidationError):
+            ReleaseNotesRequest(
+                repo_path=str(repo),
+                base_ref="HEAD",
+                head_ref="HEAD",
+                request_id=malicious_id,
+            )
+
+        with pytest.raises(ReleaseNotesError) as exc_info:
+            build_release_notes_registry(
+                workspace_root=repo,
+                run_id=malicious_id,
+                audit_root=audit_root,
+            )
+        assert exc_info.value.code == "invalid_request"
+        assert list(tmp_path.rglob("*.jsonl")) == []
+
+    def test_audit_root_symlink_and_non_directory_guards_fail_closed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init_repo(tmp_path)
+        (repo / "app.py").write_text("X = 1\n", encoding="utf-8")
+        _git(repo, "add", "app.py")
+        _git(repo, "commit", "-m", "init")
+
+        # 1. Existing regular file passed as audit_root
+        file_as_root = tmp_path / "not_a_dir.txt"
+        file_as_root.write_text("occupied", encoding="utf-8")
+        with pytest.raises(ReleaseNotesError) as exc_file:
+            build_release_notes_registry(
+                workspace_root=repo,
+                run_id="safe-run-1",
+                audit_root=file_as_root,
+            )
+        assert exc_file.value.code == "invalid_request"
+
+        # 2. Empty / null-byte audit_root strings
+        for bad_root in ("", "   ", "audit\x00dir"):
+            with pytest.raises(ReleaseNotesError) as exc_bad:
+                build_release_notes_registry(
+                    workspace_root=repo,
+                    run_id="safe-run-2",
+                    audit_root=bad_root,
+                )
+            assert exc_bad.value.code == "invalid_request"
+
+        # 3. Deterministic symlink guards via Path.is_symlink (no OS privilege skip)
+        orig_is_symlink = Path.is_symlink
+
+        symlink_root = tmp_path / "symlink_audit_root"
+        symlink_root.mkdir()
+        monkeypatch.setattr(
+            Path,
+            "is_symlink",
+            lambda self: True if self == symlink_root else orig_is_symlink(self),
+        )
+        with pytest.raises(ReleaseNotesError) as exc_sym_root:
+            build_release_notes_registry(
+                workspace_root=repo,
+                run_id="safe-run-3",
+                audit_root=symlink_root,
+            )
+        assert exc_sym_root.value.code == "invalid_request"
+
+        # 4. Ancestor symlink guard
+        ancestor_dir = tmp_path / "symlink_parent"
+        nested_root = ancestor_dir / "nested_audit"
+        nested_root.mkdir(parents=True)
+        monkeypatch.setattr(
+            Path,
+            "is_symlink",
+            lambda self: True if self == ancestor_dir else orig_is_symlink(self),
+        )
+        with pytest.raises(ReleaseNotesError) as exc_sym_parent:
+            build_release_notes_registry(
+                workspace_root=repo,
+                run_id="safe-run-4",
+                audit_root=nested_root,
+            )
+        assert exc_sym_parent.value.code == "invalid_request"
+
+        # 5. Candidate file symlink guard
+        clean_root = tmp_path / "clean_root"
+        clean_root.mkdir()
+        monkeypatch.setattr(
+            Path,
+            "is_symlink",
+            lambda self: (
+                True
+                if (self.name.startswith("audit-") and self.suffix == ".jsonl")
+                else orig_is_symlink(self)
+            ),
+        )
+        with pytest.raises(ReleaseNotesError) as exc_sym_file:
+            build_release_notes_registry(
+                workspace_root=repo,
+                run_id="safe-run-5",
+                audit_root=clean_root,
+            )
+        assert exc_sym_file.value.code == "invalid_request"
+        assert list(tmp_path.rglob("*.jsonl")) == []

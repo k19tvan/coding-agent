@@ -55,7 +55,10 @@ from agent_system.subagents.release_notes_agent.contracts import (
     ReleaseNotesError,
     ReleaseNotesRequest,
     TestExecutionEvidence,
+    validate_request_id,
 )
+
+DEFAULT_AUDIT_SUBDIR = "se373-uc09-audit"
 
 RELEASE_NOTES_SKILL_TOOLS: frozenset[str] = frozenset({
     "list_files",
@@ -137,6 +140,7 @@ _DOC_STEM_PREFIXES = (
 _TEST_DIRS = frozenset({"tests", "test", "__tests__"})
 
 __all__ = [
+    "DEFAULT_AUDIT_SUBDIR",
     "COMMIT_PAGE_SIZE",
     "MAX_BLOB_BYTES",
     "MAX_COMMITS",
@@ -208,17 +212,78 @@ def _is_doc_path(posix_path: str) -> bool:
     return suffix in {".md", ".rst", ".txt", ".adoc"}
 
 
+def _default_audit_root() -> Path:
+    """Return the default OS temporary subdirectory for UC-09 audit journals."""
+    return Path(tempfile.gettempdir()) / DEFAULT_AUDIT_SUBDIR
+
+
+def _resolve_confined_audit_path(*, audit_root: str | Path | None = None) -> Path:
+    """Resolve a symlink-free audit JSONL file path with a server-side UUID basename."""
+    if isinstance(audit_root, str) and (not audit_root.strip() or "\x00" in audit_root):
+        raise ReleaseNotesError(
+            "Audit root must be a non-empty directory path without null bytes.",
+            code="invalid_request",
+        )
+    try:
+        raw_root = (
+            Path(audit_root).expanduser()
+            if audit_root is not None
+            else _default_audit_root().expanduser()
+        )
+        if any(p.is_symlink() for p in (raw_root, *raw_root.parents)):
+            raise ReleaseNotesError(
+                "Audit root must not contain or traverse symlinks.",
+                code="invalid_request",
+            )
+        resolved_root = raw_root.resolve()
+        if resolved_root.exists() and not resolved_root.is_dir():
+            raise ReleaseNotesError(
+                "Audit root must be a directory.",
+                code="invalid_request",
+            )
+        # Never embed caller-controlled run_id or request_id characters in the audit path.
+        basename = f"audit-{uuid4().hex}.jsonl"
+        candidate = resolved_root / basename
+        if candidate.is_symlink():
+            raise ReleaseNotesError(
+                "Audit log file path must not be a symlink.",
+                code="invalid_request",
+            )
+        resolved_file = candidate.resolve()
+        if resolved_file.parent != resolved_root or not resolved_file.is_relative_to(resolved_root):
+            raise ReleaseNotesError(
+                "Audit log path escaped resolved audit root.",
+                code="invalid_request",
+            )
+    except ReleaseNotesError:
+        raise
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ReleaseNotesError(
+            f"Invalid audit root '{audit_root}': {exc}",
+            code="invalid_request",
+        ) from exc
+    return resolved_file
+
+
 def build_release_notes_registry(
     *,
     workspace_root: str | Path | None = None,
     run_id: str | None = None,
     audit_logger: AuditLogger | None = None,
+    audit_root: str | Path | None = None,
 ) -> ToolRegistry:
     """Create a read-only `ToolRegistry` containing strictly UC-09 inspection tools."""
-    effective_run_id = run_id or str(uuid4())
+    if run_id is not None:
+        try:
+            effective_run_id = validate_request_id(run_id, field_name="run_id")
+        except ValueError as exc:
+            raise ReleaseNotesError(str(exc), code="invalid_request") from exc
+    else:
+        effective_run_id = f"uc09-{uuid4().hex[:12]}"
+
     if audit_logger is None:
-        audit_dir = Path(tempfile.gettempdir()).resolve() / "se373-uc09-audit"
-        audit_logger = AuditLogger(audit_dir / f"audit-{effective_run_id}.jsonl")
+        audit_path = _resolve_confined_audit_path(audit_root=audit_root)
+        audit_logger = AuditLogger(audit_path)
 
     registry = ToolRegistry(
         workspace_root=workspace_root,
