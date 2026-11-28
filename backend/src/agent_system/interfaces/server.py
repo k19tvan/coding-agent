@@ -63,6 +63,7 @@ from agent_system.interfaces.adapter import (
     _ensure_issue_agent_hook,
     call_agent,
     call_rag_query,
+    call_release_notes,
     call_resume_run,
     extract_citations_from_text,
     get_approval_requests,
@@ -1003,6 +1004,22 @@ def handle_issue(
     return out
 
 
+def handle_release_notes(
+    body: dict[str, Any],
+    *,
+    release_notes_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/release-notes: generate grounded PR description and Keep-a-Changelog entry."""
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    repo_path = resolve_repo_path(body.get("repo_path"))
+    payload = {**body, "repo_path": repo_path}
+    out = call_release_notes(payload, release_notes_fn=release_notes_fn)
+    if out.get("status") == "failed" and out.get("error_code") in ("invalid_request", "invalid_git_ref", "empty_diff"):
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(out.get("message") or "Invalid UC-09 request"), str(out.get("error_code")))
+    return out
+
+
 class Handler(BaseHTTPRequestHandler):
     """HTTP request handler for the Issue Agent web app."""
 
@@ -1066,7 +1083,7 @@ class Handler(BaseHTTPRequestHandler):
         is_approval_respond_route = path.startswith(APPROVAL_PREFIX) and path.endswith("/respond")
 
         if (
-            path not in ("/api/sessions", "/api/issues", "/api/rag/query")
+            path not in ("/api/sessions", "/api/issues", "/api/rag/query", "/api/release-notes")
             and not is_message_route
             and not is_resume_route
             and not is_approval_respond_route
@@ -1086,6 +1103,8 @@ class Handler(BaseHTTPRequestHandler):
             self._run(lambda: handle_issue(body, store=self.store))
         elif path == "/api/rag/query":
             self._run(lambda: handle_rag_query(body, store=self.store))
+        elif path == "/api/release-notes":
+            self._run(lambda: handle_release_notes(body))
         elif is_message_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/messages")])
             self._run(lambda: handle_send_message(session_id, body, self.store))

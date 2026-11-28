@@ -177,6 +177,54 @@ Examples:
         action="store_true",
         help="Show configured LLM provider and model information",
     )
+    parser.add_argument(
+        "--release-notes",
+        action="store_true",
+        dest="release_notes",
+        help="Run UC-09 grounded PR description and Keep-a-Changelog generator",
+    )
+    parser.add_argument(
+        "--base",
+        dest="base_ref",
+        type=str,
+        default="HEAD~1",
+        help="UC-09: base commit/tag/branch reference (default: HEAD~1)",
+    )
+    parser.add_argument(
+        "--head",
+        dest="head_ref",
+        type=str,
+        default="HEAD",
+        help="UC-09: head commit/tag/branch reference (default: HEAD)",
+    )
+    parser.add_argument(
+        "--issue",
+        dest="linked_issues",
+        action="append",
+        default=[],
+        help="UC-09: linked issue as '<id>|<title>[|<body>]' or JSON object (repeatable)",
+    )
+    parser.add_argument(
+        "--version-tag",
+        dest="version_tag",
+        type=str,
+        default="Unreleased",
+        help="UC-09: Keep-a-Changelog version heading (default: Unreleased)",
+    )
+    parser.add_argument(
+        "--release-date",
+        dest="release_date",
+        type=str,
+        default=None,
+        help="UC-09: optional release date YYYY-MM-DD",
+    )
+    parser.add_argument(
+        "--out-dir",
+        dest="out_dir",
+        type=str,
+        default=None,
+        help="UC-09: optional output directory for PR_DESCRIPTION.md, CHANGELOG_ENTRY.md, and report.json",
+    )
 
     return parser
 
@@ -544,6 +592,32 @@ def run_cli(
         return EXIT_SUCCESS
 
     repo_path = parsed.repo_path
+
+    # Handle UC-09 grounded PR description & Keep-a-Changelog generation (--release-notes)
+    if parsed.release_notes:
+        from agent_system.subagents.release_notes_agent.__main__ import run_release_notes_cli
+
+        rn_argv: list[str] = [
+            "--repo-path",
+            str(repo_path),
+            "--base",
+            str(parsed.base_ref),
+            "--head",
+            str(parsed.head_ref),
+            "--version-tag",
+            str(parsed.version_tag),
+        ]
+        if parsed.release_date:
+            rn_argv.extend(["--release-date", str(parsed.release_date)])
+        for raw_iss in parsed.linked_issues or []:
+            rn_argv.extend(["--issue", str(raw_iss)])
+        if parsed.out_dir:
+            rn_argv.extend(["--out-dir", str(parsed.out_dir)])
+        if parsed.json_mode:
+            rn_argv.append("--json")
+        if parsed.trace:
+            rn_argv.append("--trace")
+        return run_release_notes_cli(rn_argv)
 
     # Handle Phase-2 RAG Codebase Q&A (--query / -q)
     if parsed.query is not None:

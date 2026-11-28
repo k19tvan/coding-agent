@@ -852,3 +852,53 @@ def call_rag_query(
         "insufficient_evidence": insufficient_evidence,
         "trace": normalize_trace(raw_dict.get("trace")),
     }
+
+
+def call_release_notes(
+    payload: Mapping[str, Any],
+    *,
+    release_notes_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Execute UC-09 grounded PR description and Keep-a-Changelog generation through the adapter."""
+    if not isinstance(payload, Mapping):
+        raise InvalidInputError("Release notes request must be a JSON object.")
+
+    try:
+        from pydantic import ValidationError as PydanticValidationError
+        from agent_system.subagents.release_notes_agent import (
+            ReleaseNotesRequest,
+            generate_release_notes,
+        )
+    except ImportError as exc:
+        raise BackendMissingError("UC-09 release notes backend (T14) is not available.") from exc
+
+    raw_repo = payload.get("repo_path", ".")
+    if not isinstance(raw_repo, str) or not raw_repo.strip():
+        raise InvalidInputError("Field 'repo_path' must be a non-empty string.")
+    repo_dir = Path(raw_repo.strip())
+    if not repo_dir.exists() or not repo_dir.is_dir():
+        raise InvalidInputError(
+            f"Repository path does not exist or is not a directory: '{raw_repo}'."
+        )
+
+    request_data = dict(payload)
+    request_data["repo_path"] = str(repo_dir.resolve())
+    try:
+        req = ReleaseNotesRequest.model_validate(request_data)
+    except (PydanticValidationError, ValueError, TypeError) as exc:
+        raise InvalidInputError(f"Invalid UC-09 request: {exc}") from exc
+
+    target_fn = release_notes_fn if release_notes_fn is not None else generate_release_notes
+    try:
+        report = target_fn(req)
+    except (InvalidInputError, BackendMissingError, BackendExecutionError):
+        raise
+    except Exception as exc:
+        raise BackendExecutionError(f"Error while running UC-09 release notes pipeline: {exc}") from exc
+
+    out = to_dict(report)
+    if not isinstance(out, dict):
+        raise BackendExecutionError("UC-09 backend returned an invalid report structure.")
+    if "trace" in out:
+        out["trace"] = normalize_trace(out["trace"])
+    return out

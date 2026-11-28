@@ -25,6 +25,17 @@ ROLE_TOOL_POLICIES: dict[str, frozenset[str]] = {
     "reviewer": frozenset({"list_files", "read_file", "search_code", "git_diff"}),
     "read_only": frozenset({"list_files", "read_file", "search_code"}),
     "issue_agent": frozenset({"list_files", "read_file", "search_code"}),
+    "release_notes_agent": frozenset(
+        {
+            "list_files",
+            "read_file",
+            "search_code",
+            "git_log",
+            "git_diff",
+            "git_resolve_refs",
+            "git_show_file",
+        }
+    ),
 }
 
 

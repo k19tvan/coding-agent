@@ -75,6 +75,7 @@ from agent_system.subagents.issue_agent import (
     gather_context,
 )
 from agent_system.subagents.issue_agent.offline_llm import OfflineTriageLLM
+from agent_system.subagents.issue_agent.tools import git_tools as real_git_tools
 from agent_system.subagents.issue_agent.tools.list_files import list_files as real_list_files
 from agent_system.subagents.issue_agent.tools.read_file import read_file as real_read_file
 from agent_system.subagents.issue_agent.tools import registry as registry_module
@@ -860,7 +861,13 @@ class TestF2UnimplementedAndConflictingSkillRejectionE2E:
     def test_scaffold_skills_are_rejected_in_create_issue_agent_and_process_issue(
         self, sample_repo_dir: Path, tmp_path: Path, scaffold_name: str
     ) -> None:
-        registry, counts = build_instrumented_registry(tmp_path / f"audit_{scaffold_name}.jsonl")
+        registry, counts = build_instrumented_registry(
+            tmp_path / f"audit_{scaffold_name}.jsonl",
+            extra_tools={
+                "git_log": real_git_tools.git_log,
+                "git_diff": real_git_tools.git_diff,
+            },
+        )
         llm = FakeLLM([make_valid_ticket()])
         request = IssueRequest(
             title="Test scaffold rejection",
