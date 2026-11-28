@@ -1192,3 +1192,36 @@ class TestF2IssueRequestsSeparatedFromImplementedEvidence:
         )
         _, r3 = validate_release_notes(doc_draft, doc_bundle)
         assert r3.is_valid is True, r3.errors
+
+
+class TestF3ValidatorRejectsTruncatedEvidenceAndAllowsPreviewTruncation:
+    """Verify F3 fail-closed validator behavior for `truncated=True` vs non-blocking `preview_truncated=True`."""
+
+    def test_bundle_truncated_or_file_truncated_fails_validation(self) -> None:
+        b1, d1 = _make_valid_bundle_and_draft()
+        b1.truncated = True
+        b1.truncation_notes = ["Diff exceeded _MAX_HUNKS_PER_FILE (61 vs 60)."]
+        _, r1 = validate_release_notes(d1, b1)
+        assert r1.is_valid is False
+        assert any("incomplete" in e.lower() for e in r1.errors)
+
+        b2, d2 = _make_valid_bundle_and_draft()
+        b2.truncated = False
+        b2.changed_files[0].truncated = True
+        _, r2 = validate_release_notes(d2, b2)
+        assert r2.is_valid is False
+        assert any("incomplete" in e.lower() and "src/calc.py" in e for e in r2.errors)
+
+    def test_preview_truncated_alone_passes_with_warning(self) -> None:
+        bundle, draft = _make_valid_bundle_and_draft()
+        bundle.truncated = False
+        bundle.changed_files[0].truncated = False
+        bundle.preview_truncated = True
+        bundle.changed_files[0].preview_truncated = True
+        bundle.preview_truncation_notes = [
+            "Preview snippet(s) for 'src/calc.py' (1/1 chunk(s)) exceeded 1500 characters and were truncated."
+        ]
+
+        _, report = validate_release_notes(draft, bundle)
+        assert report.is_valid is True, report.errors
+        assert any("preview" in w.lower() for w in report.warnings)

@@ -956,3 +956,84 @@ def test_f2_e2e_llm_hallucinating_issue_only_symbol_retries_and_fails_closed(
     assert ok_report.pr_description is not None
     assert all("export_csv" not in c.text for c in ok_report.pr_description.summary)
     assert "export_csv" not in ok_report.changelog_markdown
+
+
+def test_f3_e2e_250_line_doc_succeeds_and_tail_past_hunk_limit_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+    monkeypatch.setattr(collector, "_default_audit_root", lambda: tmp_path / "confined_audit")
+
+    # Case 1: 250-line doc addition completes with preview-truncation warning
+    repo_doc = tmp_path / "repo_doc"
+    repo_doc.mkdir(parents=True, exist_ok=True)
+    _git(repo_doc, "init")
+    _git(repo_doc, "symbolic-ref", "HEAD", "refs/heads/main")
+    _git(repo_doc, "config", "user.name", "UC09 Integration Bot")
+    _git(repo_doc, "config", "user.email", "uc09-bot@se373.local")
+    _git(repo_doc, "config", "commit.gpgsign", "false")
+    _git(repo_doc, "config", "core.autocrlf", "false")
+
+    (repo_doc / "README.md").write_text("# Demo\n", encoding="utf-8", newline="\n")
+    _git(repo_doc, "add", "-A", commit_idx=0)
+    _git(repo_doc, "commit", "-m", "chore: init", commit_idx=0)
+    base_doc = _git(repo_doc, "rev-parse", "HEAD", commit_idx=0).strip().lower()
+
+    notes_lines = [f"Line {i:03d}: detail_{i}" for i in range(1, 251)]
+    (repo_doc / "NOTES.md").write_text("\n".join(notes_lines) + "\n", encoding="utf-8", newline="\n")
+    _git(repo_doc, "add", "-A", commit_idx=1)
+    _git(repo_doc, "commit", "-m", "docs: add 250-line NOTES.md", commit_idx=1)
+    head_doc = _git(repo_doc, "rev-parse", "HEAD", commit_idx=1).strip().lower()
+
+    doc_report = generate_release_notes(
+        ReleaseNotesRequest(repo_path=str(repo_doc), base_ref=base_doc, head_ref=head_doc)
+    )
+    assert doc_report.status == "completed"
+    assert any("preview" in w.lower() for w in doc_report.warnings)
+    assert "## Summary" in doc_report.pr_markdown
+    assert "## [Unreleased]" in doc_report.changelog_markdown
+
+    # Case 2: 62 disjoint hunks with tail function critical_tail_api at hunk #62 -> fails closed
+    repo_over = tmp_path / "repo_over"
+    repo_over.mkdir(parents=True, exist_ok=True)
+    _git(repo_over, "init")
+    _git(repo_over, "symbolic-ref", "HEAD", "refs/heads/main")
+    _git(repo_over, "config", "user.name", "UC09 Integration Bot")
+    _git(repo_over, "config", "user.email", "uc09-bot@se373.local")
+    _git(repo_over, "config", "commit.gpgsign", "false")
+    _git(repo_over, "config", "core.autocrlf", "false")
+
+    base_code: list[str] = []
+    mod_code: list[str] = []
+    for idx in range(61):
+        base_code.append(f"val_{idx} = 0")
+        mod_code.append(f"val_{idx} = 1")
+        for s in range(10):
+            base_code.append(f"# sep_{idx}_{s}")
+            mod_code.append(f"# sep_{idx}_{s}")
+    base_code.extend(["def placeholder_tail():", "    return 0"])
+    mod_code.extend(["def critical_tail_api():", "    return 62"])
+
+    (repo_over / "mod.py").write_text("\n".join(base_code) + "\n", encoding="utf-8", newline="\n")
+    _git(repo_over, "add", "-A", commit_idx=0)
+    _git(repo_over, "commit", "-m", "chore: baseline 62 sections", commit_idx=0)
+    base_over = _git(repo_over, "rev-parse", "HEAD", commit_idx=0).strip().lower()
+
+    (repo_over / "mod.py").write_text("\n".join(mod_code) + "\n", encoding="utf-8", newline="\n")
+    _git(repo_over, "add", "-A", commit_idx=1)
+    _git(repo_over, "commit", "-m", "feat: update 62 hunks including critical_tail_api", commit_idx=1)
+    head_over = _git(repo_over, "rev-parse", "HEAD", commit_idx=1).strip().lower()
+
+    over_report = generate_release_notes(
+        ReleaseNotesRequest(repo_path=str(repo_over), base_ref=base_over, head_ref=head_over)
+    )
+    assert over_report.status == "failed"
+    assert over_report.error_code == "evidence_limit_exceeded"
+    assert over_report.pr_markdown == ""
+    assert over_report.changelog_markdown == ""
+
+    collect_steps = [s for s in over_report.trace if s.get("step") == "collect_evidence"]
+    assert len(collect_steps) == 1
+    assert collect_steps[0]["status"] == "failed"
+    assert collect_steps[0]["truncated"] is True

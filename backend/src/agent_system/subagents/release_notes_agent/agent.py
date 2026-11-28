@@ -368,9 +368,18 @@ class ReleaseNotesAgent:
                     "collect_evidence",
                     status="failed",
                     error_code=exc.code,
+                    truncated=bool(exc.bundle.truncated) if exc.bundle is not None else False,
+                    truncation_notes=list(exc.bundle.truncation_notes[:10]) if exc.bundle is not None else [],
                     error=msg,
                     duration_ms=ms_since(t0),
                 )
+                if exc.bundle is not None:
+                    return {
+                        "bundle": exc.bundle,
+                        "warnings": list(dict.fromkeys([*exc.bundle.warnings, *exc.bundle.truncation_notes])),
+                        "error_code": exc.code,
+                        "error_message": msg,
+                    }
                 return {"error_code": exc.code, "error_message": msg}
             except Exception as exc:
                 msg = _scrub_error_text(f"{type(exc).__name__}: {exc}")
@@ -393,11 +402,12 @@ class ReleaseNotesAgent:
                 breaking_api_count=len(bundle.api_diff.breaking_changes),
                 unknown_api_count=len(bundle.api_diff.unknown_changes),
                 truncated=bundle.truncated,
+                preview_truncated=bundle.preview_truncated,
                 duration_ms=ms_since(t0),
             )
             return {
                 "bundle": bundle,
-                "warnings": list(bundle.warnings),
+                "warnings": list(dict.fromkeys([*bundle.warnings, *bundle.preview_truncation_notes])),
             }
 
         def run_skill_node(state: ReleaseNotesState) -> ReleaseNotesState:

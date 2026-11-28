@@ -273,6 +273,7 @@ def _file_metadata_entry(record: ChangedFileRecord) -> dict[str, Any]:
         "commit_shas": [sha[:12] for sha in record.commit_shas],
         "symbols_touched": list(record.symbols_touched[:30]),
         "truncated": record.truncated,
+        "preview_truncated": record.preview_truncated,
         "hunks": [],
     }
 
@@ -293,8 +294,12 @@ def _build_bounded_diff_json(bundle: ReleaseEvidenceBundle) -> str:
     payload: dict[str, Any] = {
         "changed_files_count": len(bundle.changed_files),
         "bundle_truncated": bundle.truncated,
+        "preview_truncated": bundle.preview_truncated,
         "prompt_diff_truncated": False,
         "truncation_notes": [_truncate_str(n, 240) for n in bundle.truncation_notes[:10]],
+        "preview_truncation_notes": [
+            _truncate_str(n, 240) for n in bundle.preview_truncation_notes[:10]
+        ],
         "changed_files": file_entries,
         "evidence_items": evidence_items_raw,
     }

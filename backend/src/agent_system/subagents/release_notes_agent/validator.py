@@ -2,15 +2,19 @@
 
 What this validator deterministically verifies
 ----------------------------------------------
-1. **Reference resolution & canonicalization**: Every reference in ``PRDescription`` and
+1. **Fail-closed completeness check**: Rejects truncated evidence bundles (`bundle.truncated` or any
+   `ChangedFileRecord.truncated`) so release notes are never certified from partial diff/blob
+   evidence. Emits a non-blocking warning when only snippet previews (`bundle.preview_truncated`)
+   were shortened while full added/removed diff lines remain intact.
+2. **Reference resolution & canonicalization**: Every reference in ``PRDescription`` and
    ``ChangelogEntry`` must either resolve uniquely to a single commit SHA inside
    ``bundle.commits`` (canonicalized to 12-char lowercase ``sha[:12]``) or match an explicit
    issue provided in ``bundle.issues`` (canonicalized via ``normalize_issue_id``). Issue numbers
    mentioned only inside commit messages without being supplied in ``bundle.issues`` are rejected.
-2. **Changed-file membership (rename/delete aware)**: Every structured ``files`` entry and every
+3. **Changed-file membership (rename/delete aware)**: Every structured ``files`` entry and every
    inline file mention extracted from prose must belong to ``bundle.changed_files`` (considering
    both ``path`` and ``old_path`` for renamed/deleted files).
-3. **Evidence binding, comment stripping, & issue-vs-implementation separation**:
+4. **Evidence binding, comment stripping, & issue-vs-implementation separation**:
    - Cited commits on a claim must actually touch the files and code symbols referenced by that
      claim (attaching a real SHA from ``README.md`` to a claim about ``calculator.py`` fails).
    - ``evidence_ids`` must exist in ``bundle.evidence_items`` and be compatible with the claim's
@@ -30,17 +34,17 @@ What this validator deterministically verifies
      qualifiers.
    - Pure documentation-only diffs cannot claim ``Fixed``/``Security`` bug fixes or un-negated
      runtime/code behavior changes.
-4. **Execution & motivation honesty**:
+5. **Execution & motivation honesty**:
    - ``testing.status`` and prose test assertions must match ``bundle.test_evidence`` (adding a
      test file is never treated as having executed tests).
    - ``motivation.status`` cannot claim ``"grounded"`` when ``bundle.issues`` is empty.
    - ``rollback`` must remain an unexecuted plan and never claim rollback already ran.
-5. **Keep-a-Changelog & AST breaking-change consistency**:
+6. **Keep-a-Changelog & AST breaking-change consistency**:
    - Rejects duplicate changelog bullets across or within categories.
    - Verifies ``Added`` / ``Removed`` items against actual file/line/AST additions or removals.
    - Enforces bidirectional consistency with ``bundle.api_diff`` (``has_breaking_changes`` and
      ``has_unknown_changes``).
-6. **Secret, canary, and prompt-injection output blocking**:
+7. **Secret, canary, and prompt-injection output blocking**:
    - Rejects outputs containing raw secrets (``redact_secrets``), ``CANARY_`` tokens, prompt
      boundary tags, or prompt-injection override/exfiltration payloads.
 
@@ -850,13 +854,29 @@ def validate_release_notes(
             verified_files_ordered.append(path)
 
     # ------------------------------------------------------------------
-    # 0. Non-empty evidence bundle sanity check
+    # 0. Non-empty evidence bundle sanity check & fail-closed completeness check
     # ------------------------------------------------------------------
     if not bundle.commits and not bundle.changed_files:
         errors.append(
             "Evidence bundle contains no commits and no changed files; cannot ground release notes on an empty diff."
         )
 
+    incomplete_files = [_norm_path(f.path) for f in bundle.changed_files if f.truncated]
+    if bundle.truncated or incomplete_files:
+        errors.append(
+            f"Evidence bundle is incomplete (truncated={bundle.truncated}, truncated_files={incomplete_files}): "
+            f"{'; '.join(bundle.truncation_notes[:3]) or 'diff or blob completeness limits exceeded'}. "
+            "Cannot certify release notes from partial evidence."
+        )
+    elif getattr(bundle, "preview_truncated", False):
+        preview_notes = getattr(bundle, "preview_truncation_notes", ()) or ()
+        preview_msg = (
+            "Diff snippet previews were truncated while full added/removed line evidence was preserved."
+        )
+        if preview_notes:
+            preview_msg = f"{preview_msg} ({'; '.join(preview_notes[:3])})"
+        if preview_msg not in warnings:
+            warnings.append(preview_msg)
 
     # ------------------------------------------------------------------
     # Lookup tables for Criterion 1 (Refs), Criterion 2 (Files), Criterion 3 (Tokens)

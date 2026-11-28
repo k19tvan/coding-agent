@@ -841,3 +841,319 @@ class TestF1AuditPathConfinementAndRequestIdSecurity:
             )
         assert exc_sym_file.value.code == "invalid_request"
         assert list(tmp_path.rglob("*.jsonl")) == []
+
+
+class TestF3DiffEvidenceCompletenessAndTruncationPolicy:
+    """Verify lossless >200-line hunk chunking, preview_truncated vs truncated, boundaries, and fail-closed overflow."""
+
+    def test_250_line_doc_addition_chunked_losslessly_with_preview_truncated_only(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _init_repo(tmp_path)
+        (repo / "README.md").write_text("# Init\n", encoding="utf-8")
+        _git(repo, "add", "README.md")
+        _git(repo, "commit", "-m", "chore: init")
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        lines = [f"Line {i:03d}: detail_{i}" for i in range(1, 251)]
+        (repo / "NOTES.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        _git(repo, "add", "NOTES.md")
+        _git(repo, "commit", "-m", "docs: add 250-line NOTES.md")
+
+        reg = _make_registry(tmp_path, repo)
+        bundle = collect_release_evidence(
+            ReleaseNotesRequest(repo_path=str(repo), base_ref=base_sha, head_ref="HEAD"),
+            registry=reg,
+        )
+
+        rec = next(f for f in bundle.changed_files if f.path == "NOTES.md")
+        assert rec.lines_added == 250
+        assert len(rec.hunks) == 2
+        assert len(rec.hunks[0].added_lines) == 200
+        assert len(rec.hunks[1].added_lines) == 50
+        assert "[chunk 1/2]" in rec.hunks[0].header
+        assert "[chunk 2/2]" in rec.hunks[1].header
+        assert sum(len(h.added_lines) for h in rec.hunks) == 250
+        assert "Line 250: detail_250" in rec.hunks[-1].added_lines
+        assert rec.truncated is False
+        assert bundle.truncated is False
+        assert rec.preview_truncated is True
+        assert bundle.preview_truncated is True
+        assert bundle.truncation_notes == []
+        assert bundle.preview_truncation_notes
+        assert any("NOTES.md" in note for note in bundle.preview_truncation_notes)
+
+    def test_245_line_deletion_chunked_losslessly_without_truncation(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _init_repo(tmp_path)
+        lines = [f"Removed line {i:03d}: payload_{i}" for i in range(1, 246)]
+        (repo / "NOTES.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        _git(repo, "add", "NOTES.md")
+        _git(repo, "commit", "-m", "docs: add 245-line NOTES.md")
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        _git(repo, "rm", "NOTES.md")
+        _git(repo, "commit", "-m", "docs: remove 245-line NOTES.md")
+
+        reg = _make_registry(tmp_path, repo)
+        bundle = collect_release_evidence(
+            ReleaseNotesRequest(repo_path=str(repo), base_ref=base_sha, head_ref="HEAD"),
+            registry=reg,
+        )
+
+        rec = next(f for f in bundle.changed_files if f.path == "NOTES.md")
+        assert rec.lines_removed == 245
+        assert len(rec.hunks) == 2
+        assert sum(len(h.removed_lines) for h in rec.hunks) == 245
+        assert "Removed line 245: payload_245" in rec.hunks[-1].removed_lines
+        assert rec.truncated is False
+        assert bundle.truncated is False
+
+    @pytest.mark.parametrize(
+        ("line_count", "expected_chunks"),
+        [(199, 1), (200, 1), (201, 2)],
+    )
+    def test_max_hunk_lines_exact_boundaries(
+        self, tmp_path: Path, line_count: int, expected_chunks: int
+    ) -> None:
+        assert collector._MAX_HUNK_LINES == 200
+        repo = _init_repo(tmp_path)
+        (repo / "README.md").write_text("# Init\n", encoding="utf-8")
+        _git(repo, "add", "README.md")
+        _git(repo, "commit", "-m", "init")
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        (repo / "DATA.md").write_text(
+            "\n".join(f"item_{i}" for i in range(1, line_count + 1)) + "\n",
+            encoding="utf-8",
+        )
+        _git(repo, "add", "DATA.md")
+        _git(repo, "commit", "-m", f"docs: add {line_count} lines")
+
+        reg = _make_registry(tmp_path, repo)
+        bundle = collect_release_evidence(
+            ReleaseNotesRequest(repo_path=str(repo), base_ref=base_sha, head_ref="HEAD"),
+            registry=reg,
+        )
+        rec = next(f for f in bundle.changed_files if f.path == "DATA.md")
+        assert len(rec.hunks) == expected_chunks
+        assert sum(len(h.added_lines) for h in rec.hunks) == line_count
+        assert rec.truncated is False
+        assert bundle.truncated is False
+
+    def test_max_hunks_per_file_exact_boundaries_59_60_and_61(
+        self, tmp_path: Path
+    ) -> None:
+        assert collector._MAX_HUNKS_PER_FILE == 60
+        repo = _init_repo(tmp_path)
+
+        def _build_file(modified_count: int) -> str:
+            out_lines: list[str] = []
+            for idx in range(61):
+                val = 1 if idx < modified_count else 0
+                out_lines.append(f"val_{idx} = {val}")
+                for s in range(10):
+                    out_lines.append(f"# sep_{idx}_{s}")
+            return "\n".join(out_lines) + "\n"
+
+        (repo / "many.py").write_text(_build_file(0), encoding="utf-8")
+        _git(repo, "add", "many.py")
+        _git(repo, "commit", "-m", "chore: baseline 61 sections")
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        # 59 disjoint hunks -> succeeds
+        (repo / "many.py").write_text(_build_file(59), encoding="utf-8")
+        _git(repo, "add", "many.py")
+        _git(repo, "commit", "-m", "feat: modify 59 hunks")
+        sha_59 = _git(repo, "rev-parse", "HEAD")
+
+        reg = _make_registry(tmp_path, repo)
+        bundle_59 = collect_release_evidence(
+            ReleaseNotesRequest(repo_path=str(repo), base_ref=base_sha, head_ref=sha_59),
+            registry=reg,
+        )
+        assert len(bundle_59.changed_files[0].hunks) == 59
+        assert bundle_59.changed_files[0].truncated is False
+        assert bundle_59.truncated is False
+
+        # 60 disjoint hunks (exact limit) -> succeeds with hunk #60 preserved
+        (repo / "many.py").write_text(_build_file(60), encoding="utf-8")
+        _git(repo, "add", "many.py")
+        _git(repo, "commit", "-m", "feat: modify 60th hunk")
+        sha_60 = _git(repo, "rev-parse", "HEAD")
+
+        bundle_60 = collect_release_evidence(
+            ReleaseNotesRequest(repo_path=str(repo), base_ref=base_sha, head_ref=sha_60),
+            registry=reg,
+        )
+        rec_60 = bundle_60.changed_files[0]
+        assert len(rec_60.hunks) == 60
+        assert rec_60.truncated is False
+        assert bundle_60.truncated is False
+        assert "val_59 = 1" in rec_60.hunks[-1].added_lines
+
+        # 61 disjoint hunks (1 past limit) -> fails closed by default, preserves flags with allow_incomplete=True
+        (repo / "many.py").write_text(_build_file(61), encoding="utf-8")
+        _git(repo, "add", "many.py")
+        _git(repo, "commit", "-m", "feat: modify 61st hunk")
+        sha_61 = _git(repo, "rev-parse", "HEAD")
+
+        req_61 = ReleaseNotesRequest(repo_path=str(repo), base_ref=base_sha, head_ref=sha_61)
+        with pytest.raises(ReleaseNotesError) as exc_info:
+            collect_release_evidence(req_61, registry=reg)
+        assert exc_info.value.code == "evidence_limit_exceeded"
+        assert exc_info.value.bundle is not None
+        assert exc_info.value.bundle.truncated is True
+        assert exc_info.value.bundle.changed_files[0].truncated is True
+
+        incomplete_61 = collect_release_evidence(req_61, registry=reg, allow_incomplete=True)
+        assert incomplete_61.truncated is True
+        assert incomplete_61.changed_files[0].truncated is True
+        assert any("61" in note and "60" in note for note in incomplete_61.truncation_notes)
+
+    def test_snippet_over_1500_chars_extracts_enclosing_python_symbol(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _init_repo(tmp_path)
+        pad = "a" * 70
+        base_lines = ["def target_func():"]
+        for i in range(25):
+            base_lines.append(f'    line_{i:02d} = "{pad}"')
+        base_lines.append("    return 0")
+        (repo / "mod.py").write_text("\n".join(base_lines) + "\n", encoding="utf-8")
+        _git(repo, "add", "mod.py")
+        _git(repo, "commit", "-m", "chore: init mod")
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        # Edits every 4 lines keep the entire 25-line function in 1 single hunk (>1500 chars, <=200 lines)
+        mod_lines = ["def target_func():"]
+        for i in range(25):
+            val = f"{pad}_v2" if i % 4 == 0 else pad
+            mod_lines.append(f'    line_{i:02d} = "{val}"')
+        mod_lines.append("    return 1")
+        (repo / "mod.py").write_text("\n".join(mod_lines) + "\n", encoding="utf-8")
+        _git(repo, "add", "mod.py")
+        _git(repo, "commit", "-m", "feat: update target_func")
+
+        reg = _make_registry(tmp_path, repo)
+        bundle = collect_release_evidence(
+            ReleaseNotesRequest(repo_path=str(repo), base_ref=base_sha, head_ref="HEAD"),
+            registry=reg,
+        )
+        rec = next(f for f in bundle.changed_files if f.path == "mod.py")
+        assert len(rec.hunks) == 1
+        assert rec.hunks[0].snippet_truncated is True
+        assert rec.preview_truncated is True
+        assert rec.truncated is False
+        assert bundle.truncated is False
+        assert "target_func" in rec.symbols_touched
+
+    def test_combined_diff_overflow_recovers_via_per_file_fallback(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(collector, "MAX_DIFF_CHARS", 2_500)
+        repo = _init_repo(tmp_path)
+        for name in ("a.py", "b.py", "c.py"):
+            (repo / name).write_text("BASE = 0\n", encoding="utf-8")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-m", "init 3 files")
+        base_sha = _git(repo, "rev-parse", "HEAD")
+
+        # Each file diff ~1,200 chars (< 2,500), combined ~3,600 chars (> 2,500)
+        for name in ("a.py", "b.py", "c.py"):
+            body = "\n".join(f"V_{i} = '{'x' * 50}'" for i in range(20))
+            (repo / name).write_text(f"BASE = 0\n{body}\n", encoding="utf-8")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-m", "feat: expand 3 files")
+
+        reg = _make_registry(tmp_path, repo)
+        bundle = collect_release_evidence(
+            ReleaseNotesRequest(repo_path=str(repo), base_ref=base_sha, head_ref="HEAD"),
+            registry=reg,
+        )
+        assert bundle.truncated is False
+        assert {f.path for f in bundle.changed_files} == {"a.py", "b.py", "c.py"}
+        assert all(f.truncated is False and len(f.hunks) == 1 and f.lines_added == 20 for f in bundle.changed_files)
+        assert any("fetching per-file diffs individually" in w for w in bundle.warnings)
+
+    def test_single_file_diff_overflow_blob_overflow_fallback_patch_and_mixed_commit_fail_closed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # 1. Single file > MAX_DIFF_CHARS
+        repo1 = _init_repo(tmp_path, name="repo_diff_overflow")
+        (repo1 / "big.txt").write_text("seed\n", encoding="utf-8")
+        _git(repo1, "add", "big.txt")
+        _git(repo1, "commit", "-m", "init")
+        base1 = _git(repo1, "rev-parse", "HEAD")
+        (repo1 / "big.txt").write_text("\n".join("z" * 60 for _ in range(45)) + "\n", encoding="utf-8")
+        _git(repo1, "add", "big.txt")
+        _git(repo1, "commit", "-m", "docs: huge text")
+        reg1 = _make_registry(tmp_path, repo1, run_id="diff-overflow")
+
+        monkeypatch.setattr(collector, "MAX_DIFF_CHARS", 1_200)
+        req1 = ReleaseNotesRequest(repo_path=str(repo1), base_ref=base1, head_ref="HEAD")
+        with pytest.raises(ReleaseNotesError) as exc_diff:
+            collect_release_evidence(req1, registry=reg1)
+        assert exc_diff.value.code == "evidence_limit_exceeded"
+        b1 = collect_release_evidence(req1, registry=reg1, allow_incomplete=True)
+        assert b1.truncated is True
+        assert b1.changed_files[0].truncated is True
+
+        # Restore MAX_DIFF_CHARS for remaining checks
+        monkeypatch.setattr(collector, "MAX_DIFF_CHARS", 200_000)
+
+        # 2. Python file > MAX_BLOB_BYTES + multi-file commit (1 ok, 1 oversized)
+        repo2 = _init_repo(tmp_path, name="repo_blob_overflow")
+        (repo2 / "ok.py").write_text("def ok() -> int:\n    return 1\n", encoding="utf-8")
+        (repo2 / "huge.py").write_text("DATA = '" + ("a" * 2_000) + "'\n", encoding="utf-8")
+        _git(repo2, "add", "ok.py", "huge.py")
+        _git(repo2, "commit", "-m", "init")
+        base2 = _git(repo2, "rev-parse", "HEAD")
+
+        (repo2 / "ok.py").write_text("def ok() -> int:\n    return 2\n", encoding="utf-8")
+        (repo2 / "huge.py").write_text("DATA = '" + ("b" * 2_000) + "'\n", encoding="utf-8")
+        _git(repo2, "add", "ok.py", "huge.py")
+        _git(repo2, "commit", "-m", "feat: update ok and huge")
+        reg2 = _make_registry(tmp_path, repo2, run_id="blob-overflow")
+
+        monkeypatch.setattr(collector, "MAX_BLOB_BYTES", 1_200)
+        req2 = ReleaseNotesRequest(repo_path=str(repo2), base_ref=base2, head_ref="HEAD")
+        with pytest.raises(ReleaseNotesError) as exc_blob:
+            collect_release_evidence(req2, registry=reg2)
+        assert exc_blob.value.code == "evidence_limit_exceeded"
+        assert exc_blob.value.bundle is not None
+        assert exc_blob.value.bundle.truncated is True
+
+        b2 = collect_release_evidence(req2, registry=reg2, allow_incomplete=True)
+        assert b2.truncated is True
+        ok_rec = next(f for f in b2.changed_files if f.path == "ok.py")
+        huge_rec = next(f for f in b2.changed_files if f.path == "huge.py")
+        assert ok_rec.truncated is False
+        assert huge_rec.truncated is True
+
+        monkeypatch.setattr(collector, "MAX_BLOB_BYTES", 200_000)
+
+        # 3. Malformed fallback patch marks truncated=True and fails closed by default
+        repo3 = _init_repo(tmp_path, name="repo_fallback")
+        (repo3 / "f.py").write_text("def f() -> int:\n    return 1\n", encoding="utf-8")
+        _git(repo3, "add", "f.py")
+        _git(repo3, "commit", "-m", "init")
+        base3 = _git(repo3, "rev-parse", "HEAD")
+        (repo3 / "f.py").write_text("def f() -> int:\n    return 2\n", encoding="utf-8")
+        _git(repo3, "add", "f.py")
+        _git(repo3, "commit", "-m", "fix: f")
+        reg3 = _make_registry(tmp_path, repo3, run_id="fallback-patch")
+
+        def _broken_patchset(_text: str):
+            raise ValueError("malformed unified diff")
+
+        monkeypatch.setattr(collector, "PatchSet", _broken_patchset)
+        req3 = ReleaseNotesRequest(repo_path=str(repo3), base_ref=base3, head_ref="HEAD")
+        with pytest.raises(ReleaseNotesError) as exc_fb:
+            collect_release_evidence(req3, registry=reg3)
+        assert exc_fb.value.code == "evidence_limit_exceeded"
+        b3 = collect_release_evidence(req3, registry=reg3, allow_incomplete=True)
+        assert b3.truncated is True
+        assert b3.changed_files[0].truncated is True
+        assert any("Fallback parser was used" in n for n in b3.truncation_notes)

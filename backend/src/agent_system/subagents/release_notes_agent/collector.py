@@ -55,11 +55,10 @@ from agent_system.subagents.release_notes_agent.contracts import (
     ReleaseNotesError,
     ReleaseNotesRequest,
     TestExecutionEvidence,
+    UncommittedMode,
     strip_python_comment,
     validate_request_id,
 )
-
-DEFAULT_AUDIT_SUBDIR = "se373-uc09-audit"
 
 RELEASE_NOTES_SKILL_TOOLS: frozenset[str] = frozenset({
     "list_files",
@@ -79,6 +78,7 @@ RELEASE_NOTES_COLLECTOR_TOOLS: frozenset[str] = frozenset({
     "git_show_file",
 })
 
+DEFAULT_AUDIT_SUBDIR = "se373-uc09-audit"
 MAX_COMMITS = 500
 COMMIT_PAGE_SIZE = 100
 MAX_DIFF_CHARS = 200_000
@@ -141,8 +141,8 @@ _DOC_STEM_PREFIXES = (
 _TEST_DIRS = frozenset({"tests", "test", "__tests__"})
 
 __all__ = [
-    "DEFAULT_AUDIT_SUBDIR",
     "COMMIT_PAGE_SIZE",
+    "DEFAULT_AUDIT_SUBDIR",
     "MAX_BLOB_BYTES",
     "MAX_COMMITS",
     "MAX_DIFF_CHARS",
@@ -547,6 +547,170 @@ def _parse_name_status_output(
     return changed
 
 
+def _extract_python_context_from_raw_hunk(
+    *,
+    section_header: str,
+    ordered_lines: list[tuple[str, str]],
+) -> list[str]:
+    """Extract enclosing Python `def`/`class` context headers before snippet truncation."""
+    symbols: list[str] = []
+
+    def _add(sym: str) -> None:
+        cleaned = _redact_evidence_text(sym).strip()
+        if cleaned and cleaned not in symbols:
+            symbols.append(cleaned)
+
+    redacted_header = strip_python_comment(_redact_evidence_text(section_header))
+    for match in _PY_DEF_OR_CLASS_RE.finditer(redacted_header):
+        _add(match.group(1))
+
+    last_change_idx = -1
+    for idx, (kind, _) in enumerate(ordered_lines):
+        if kind in {"+", "-"}:
+            last_change_idx = idx
+
+    if last_change_idx >= 0:
+        for kind, text in ordered_lines[: last_change_idx + 1]:
+            if kind == " ":
+                redacted_line = strip_python_comment(_redact_evidence_text(text))
+                if m_ctx := _PY_LINE_DEF_RE.match(redacted_line):
+                    _add(m_ctx.group(1))
+
+    return symbols
+
+
+def _build_chunked_hunks(
+    *,
+    section_header: str,
+    old_start: int,
+    new_start: int,
+    ordered_lines: list[tuple[str, str]],
+) -> list[DiffHunkEvidence]:
+    """Split a hunk into lossless chunks of at most `_MAX_HUNK_LINES` added/removed lines."""
+    clean_old_start = max(0, int(old_start))
+    clean_new_start = max(0, int(new_start))
+    sec_clean = section_header.strip() if section_header else ""
+    sec = f" {sec_clean}" if sec_clean else ""
+
+    if not ordered_lines:
+        return [
+            DiffHunkEvidence(
+                header=_redact_evidence_text(f"@@ -{clean_old_start},0 +{clean_new_start},0 @@{sec}"),
+                old_start=clean_old_start,
+                old_count=0,
+                new_start=clean_new_start,
+                new_count=0,
+            )
+        ]
+
+    raw_chunks: list[tuple[int, int, int, int, list[tuple[str, str]]]] = []
+    cur_old_start = clean_old_start
+    cur_new_start = clean_new_start
+    chunk_lines: list[tuple[str, str]] = []
+    chunk_added = 0
+    chunk_removed = 0
+    chunk_old_count = 0
+    chunk_new_count = 0
+
+    def _flush() -> None:
+        nonlocal cur_old_start, cur_new_start, chunk_lines
+        nonlocal chunk_added, chunk_removed, chunk_old_count, chunk_new_count
+        if not chunk_lines:
+            return
+        raw_chunks.append(
+            (cur_old_start, chunk_old_count, cur_new_start, chunk_new_count, chunk_lines)
+        )
+        cur_old_start += chunk_old_count
+        cur_new_start += chunk_new_count
+        chunk_lines = []
+        chunk_added = 0
+        chunk_removed = 0
+        chunk_old_count = 0
+        chunk_new_count = 0
+
+    for kind, text in ordered_lines:
+        if kind == "+" and chunk_added >= _MAX_HUNK_LINES:
+            _flush()
+        elif kind == "-" and chunk_removed >= _MAX_HUNK_LINES:
+            _flush()
+
+        chunk_lines.append((kind, text))
+        if kind == "+":
+            chunk_added += 1
+            chunk_new_count += 1
+        elif kind == "-":
+            chunk_removed += 1
+            chunk_old_count += 1
+        elif kind == " ":
+            chunk_old_count += 1
+            chunk_new_count += 1
+
+    _flush()
+
+    total_chunks = len(raw_chunks)
+    built: list[DiffHunkEvidence] = []
+    for idx, (os_, oc_, ns_, nc_, c_lines) in enumerate(raw_chunks, start=1):
+        chunk_suffix = f" [chunk {idx}/{total_chunks}]" if total_chunks > 1 else ""
+        header = _redact_evidence_text(f"@@ -{os_},{oc_} +{ns_},{nc_} @@{sec}{chunk_suffix}")
+        added_lines = [_redact_evidence_text(text) for kind, text in c_lines if kind == "+"]
+        removed_lines = [_redact_evidence_text(text) for kind, text in c_lines if kind == "-"]
+        raw_snippet = "\n".join(f"{kind}{text}" for kind, text in c_lines)
+        redacted_snippet = _redact_evidence_text(raw_snippet)
+        snippet_truncated = (
+            len(raw_snippet) > _MAX_SNIPPET_CHARS
+            or len(redacted_snippet) > _MAX_SNIPPET_CHARS
+        )
+        snippet = redacted_snippet[:_MAX_SNIPPET_CHARS].rstrip("\r\n")
+        built.append(
+            DiffHunkEvidence(
+                header=header,
+                old_start=os_,
+                old_count=oc_,
+                new_start=ns_,
+                new_count=nc_,
+                added_lines=added_lines,
+                removed_lines=removed_lines,
+                snippet=snippet,
+                snippet_truncated=snippet_truncated,
+            )
+        )
+    return built
+
+
+def _apply_hunk_chunks_to_record(
+    rec: ChangedFileRecord,
+    all_chunks: list[DiffHunkEvidence],
+    *,
+    truncation_notes: list[str],
+    preview_truncation_notes: list[str],
+) -> bool:
+    """Attach chunked hunks to `rec`, enforcing `_MAX_HUNKS_PER_FILE` and preview-truncation notes."""
+    truncated = False
+    if len(all_chunks) > _MAX_HUNKS_PER_FILE:
+        rec.hunks = all_chunks[:_MAX_HUNKS_PER_FILE]
+        rec.truncated |= True
+        truncated = True
+        dropped_count = len(all_chunks) - _MAX_HUNKS_PER_FILE
+        truncation_notes.append(
+            f"Diff for '{rec.path}' produced {len(all_chunks)} hunk chunks, exceeding "
+            f"limit of {_MAX_HUNKS_PER_FILE} ({dropped_count} chunk(s) dropped)."
+        )
+    else:
+        rec.hunks = all_chunks
+
+    has_preview_truncation = any(c.snippet_truncated for c in rec.hunks)
+    rec.preview_truncated = rec.preview_truncated or has_preview_truncation
+    if has_preview_truncation:
+        truncated_count = sum(1 for c in rec.hunks if c.snippet_truncated)
+        note = (
+            f"Preview snippet(s) for '{rec.path}' ({truncated_count}/{len(rec.hunks)} chunk(s)) "
+            f"exceeded {_MAX_SNIPPET_CHARS} characters and were truncated; full added/removed lines preserved."
+        )
+        if note not in preview_truncation_notes:
+            preview_truncation_notes.append(note)
+    return truncated
+
+
 def _extract_symbols_from_hunks(rec: ChangedFileRecord) -> list[str]:
     symbols: list[str] = []
 
@@ -554,6 +718,9 @@ def _extract_symbols_from_hunks(rec: ChangedFileRecord) -> list[str]:
         cleaned = sym.strip()
         if cleaned and cleaned not in symbols:
             symbols.append(cleaned)
+
+    for existing in rec.symbols_touched:
+        _add(existing)
 
     for hunk in rec.hunks:
         if rec.is_python:
@@ -586,17 +753,25 @@ def _extract_symbols_from_hunks(rec: ChangedFileRecord) -> list[str]:
 def _populate_from_patch_text(
     patch_text: str,
     records_by_path: dict[str, ChangedFileRecord],
-) -> None:
-    """Populate diff line stats and hunks using `unidiff.PatchSet`, with resilient fallback for partial patches."""
+    *,
+    truncation_notes: list[str],
+    preview_truncation_notes: list[str],
+) -> bool:
+    """Populate diff line stats and lossless hunk chunks using `unidiff.PatchSet`, with fail-closed fallback."""
     if not patch_text.strip():
-        return
+        return False
 
     try:
         patch_set = PatchSet(patch_text)
     except Exception:
-        _populate_from_patch_fallback(patch_text, records_by_path)
-        return
+        return _populate_from_patch_fallback(
+            patch_text,
+            records_by_path,
+            truncation_notes=truncation_notes,
+            preview_truncation_notes=preview_truncation_notes,
+        )
 
+    any_truncated = False
     for pf in patch_set:
         norm_target = _unquote_git_path(pf.path)
         rec = records_by_path.get(norm_target)
@@ -610,56 +785,105 @@ def _populate_from_patch_text(
         rec.lines_added = max(0, int(pf.added))
         rec.lines_removed = max(0, int(pf.removed))
 
-        parsed_hunks: list[DiffHunkEvidence] = []
-        for hunk in list(pf)[:_MAX_HUNKS_PER_FILE]:
-            sec = f" {hunk.section_header.strip()}" if hunk.section_header and hunk.section_header.strip() else ""
-            header = f"@@ -{hunk.source_start},{hunk.source_length} +{hunk.target_start},{hunk.target_length} @@{sec}"
-            added_lines = [
-                _redact_evidence_text(line.value.rstrip("\r\n"))
-                for line in hunk
-                if line.is_added
-            ][:_MAX_HUNK_LINES]
-            removed_lines = [
-                _redact_evidence_text(line.value.rstrip("\r\n"))
-                for line in hunk
-                if line.is_removed
-            ][:_MAX_HUNK_LINES]
-            raw_snippet = "".join(str(line) for line in hunk)
-            snippet = _redact_evidence_text(raw_snippet[:_MAX_SNIPPET_CHARS]).rstrip("\r\n")
-            parsed_hunks.append(
-                DiffHunkEvidence(
-                    header=_redact_evidence_text(header),
-                    old_start=max(0, int(hunk.source_start)),
-                    old_count=max(0, int(hunk.source_length)),
-                    new_start=max(0, int(hunk.target_start)),
-                    new_count=max(0, int(hunk.target_length)),
-                    added_lines=added_lines,
-                    removed_lines=removed_lines,
-                    snippet=snippet,
+        all_chunks: list[DiffHunkEvidence] = []
+        for hunk in pf:
+            ordered_lines: list[tuple[str, str]] = []
+            for line in hunk:
+                val = line.value.rstrip("\r\n")
+                if line.is_added:
+                    ordered_lines.append(("+", val))
+                elif line.is_removed:
+                    ordered_lines.append(("-", val))
+                elif line.is_context:
+                    ordered_lines.append((" ", val))
+
+            sec_header = hunk.section_header or ""
+            if rec.is_python:
+                for sym in _extract_python_context_from_raw_hunk(
+                    section_header=sec_header,
+                    ordered_lines=ordered_lines,
+                ):
+                    if sym not in rec.symbols_touched:
+                        rec.symbols_touched.append(sym)
+
+            all_chunks.extend(
+                _build_chunked_hunks(
+                    section_header=sec_header,
+                    old_start=hunk.source_start,
+                    new_start=hunk.target_start,
+                    ordered_lines=ordered_lines,
                 )
             )
-        rec.hunks = parsed_hunks
+
+        if _apply_hunk_chunks_to_record(
+            rec,
+            all_chunks,
+            truncation_notes=truncation_notes,
+            preview_truncation_notes=preview_truncation_notes,
+        ):
+            any_truncated = True
+
+        if not rec.is_binary and not rec.truncated:
+            kept_added = sum(len(c.added_lines) for c in rec.hunks)
+            kept_removed = sum(len(c.removed_lines) for c in rec.hunks)
+            if kept_added != rec.lines_added or kept_removed != rec.lines_removed:
+                rec.truncated |= True
+                any_truncated = True
+                truncation_notes.append(
+                    f"Parsed hunk lines for '{rec.path}' (+{kept_added}/-{kept_removed}) "
+                    f"did not match diff stats (+{rec.lines_added}/-{rec.lines_removed})."
+                )
+    return any_truncated
 
 
 def _populate_from_patch_fallback(
     patch_text: str,
     records_by_path: dict[str, ChangedFileRecord],
-) -> None:
-    """Line-by-line fallback parser when a single huge file diff was truncated mid-hunk."""
+    *,
+    truncation_notes: list[str],
+    preview_truncation_notes: list[str],
+) -> bool:
+    """Line-by-line fallback parser for malformed or mid-hunk truncated patches (always marks incomplete)."""
+    if not patch_text.strip():
+        return False
+
     current_rec: ChangedFileRecord | None = None
-    current_hunk: DiffHunkEvidence | None = None
-    snippet_lines: list[str] = []
+    affected_records: list[ChangedFileRecord] = []
+    chunks_by_path: dict[str, list[DiffHunkEvidence]] = defaultdict(list)
+
+    in_hunk = False
+    cur_old_start = 0
+    cur_new_start = 0
+    cur_section_header = ""
+    cur_ordered_lines: list[tuple[str, str]] = []
+
+    def _mark_affected(rec: ChangedFileRecord) -> None:
+        if rec not in affected_records:
+            affected_records.append(rec)
 
     def _flush_hunk() -> None:
-        nonlocal current_hunk, snippet_lines
-        if current_rec is not None and current_hunk is not None:
-            current_hunk.snippet = _redact_evidence_text(
-                "\n".join(snippet_lines)[:_MAX_SNIPPET_CHARS]
+        nonlocal in_hunk, cur_old_start, cur_new_start, cur_section_header, cur_ordered_lines
+        if current_rec is not None and in_hunk:
+            if current_rec.is_python:
+                for sym in _extract_python_context_from_raw_hunk(
+                    section_header=cur_section_header,
+                    ordered_lines=cur_ordered_lines,
+                ):
+                    if sym not in current_rec.symbols_touched:
+                        current_rec.symbols_touched.append(sym)
+            chunks_by_path[current_rec.path].extend(
+                _build_chunked_hunks(
+                    section_header=cur_section_header,
+                    old_start=cur_old_start,
+                    new_start=cur_new_start,
+                    ordered_lines=cur_ordered_lines,
+                )
             )
-            if len(current_rec.hunks) < _MAX_HUNKS_PER_FILE:
-                current_rec.hunks.append(current_hunk)
-        current_hunk = None
-        snippet_lines = []
+        in_hunk = False
+        cur_old_start = 0
+        cur_new_start = 0
+        cur_section_header = ""
+        cur_ordered_lines = []
 
     for raw_line in patch_text.splitlines():
         if raw_line.startswith("diff --git "):
@@ -670,42 +894,61 @@ def _populate_from_patch_fallback(
                 b_raw = parts[-1]
                 cand = b_raw[2:] if b_raw.startswith("b/") else b_raw
                 current_rec = records_by_path.get(_unquote_git_path(cand))
+                if current_rec is not None:
+                    _mark_affected(current_rec)
         elif raw_line.startswith("Binary files ") and current_rec is not None:
             current_rec.is_binary = True
+            _mark_affected(current_rec)
         elif raw_line.startswith("+++ ") and current_rec is None:
             cand_raw = raw_line[4:].split("\t", 1)[0].strip()
             if cand_raw != "/dev/null":
                 cand = cand_raw[2:] if cand_raw.startswith("b/") else cand_raw
                 current_rec = records_by_path.get(_unquote_git_path(cand))
+                if current_rec is not None:
+                    _mark_affected(current_rec)
         elif raw_line.startswith("@@ ") and current_rec is not None:
             _flush_hunk()
             m = _HUNK_HEADER_RE.match(raw_line)
             if m:
-                old_s = int(m.group(1))
-                old_c = int(m.group(2)) if m.group(2) is not None else 1
-                new_s = int(m.group(3))
-                new_c = int(m.group(4)) if m.group(4) is not None else 1
+                cur_old_start = int(m.group(1))
+                cur_new_start = int(m.group(3))
+                cur_section_header = (m.group(5) or "").strip()
             else:
-                old_s = old_c = new_s = new_c = 0
-            current_hunk = DiffHunkEvidence(
-                header=_redact_evidence_text(raw_line),
-                old_start=old_s,
-                old_count=old_c,
-                new_start=new_s,
-                new_count=new_c,
-            )
-        elif current_hunk is not None and current_rec is not None:
-            snippet_lines.append(raw_line)
+                cur_old_start = 0
+                cur_new_start = 0
+                cur_section_header = ""
+            in_hunk = True
+            cur_ordered_lines = []
+        elif in_hunk and current_rec is not None:
             if raw_line.startswith("+") and not raw_line.startswith("+++"):
                 current_rec.lines_added += 1
-                if len(current_hunk.added_lines) < _MAX_HUNK_LINES:
-                    current_hunk.added_lines.append(_redact_evidence_text(raw_line[1:]))
+                cur_ordered_lines.append(("+", raw_line[1:]))
             elif raw_line.startswith("-") and not raw_line.startswith("---"):
                 current_rec.lines_removed += 1
-                if len(current_hunk.removed_lines) < _MAX_HUNK_LINES:
-                    current_hunk.removed_lines.append(_redact_evidence_text(raw_line[1:]))
+                cur_ordered_lines.append(("-", raw_line[1:]))
+            elif raw_line.startswith(" "):
+                cur_ordered_lines.append((" ", raw_line[1:]))
 
     _flush_hunk()
+
+    for rec in affected_records:
+        rec.truncated |= True
+        _apply_hunk_chunks_to_record(
+            rec,
+            chunks_by_path.get(rec.path, []),
+            truncation_notes=truncation_notes,
+            preview_truncation_notes=preview_truncation_notes,
+        )
+
+    affected_desc = ", ".join(r.path for r in affected_records[:5])
+    if len(affected_records) > 5:
+        affected_desc += f", ... ({len(affected_records)} file(s) total)"
+    suffix = f" (affected: {affected_desc})" if affected_desc else ""
+    truncation_notes.append(
+        f"Fallback parser was used for a malformed or partial unified patch{suffix}; "
+        "diff evidence completeness cannot be guaranteed."
+    )
+    return True
 
 
 def _collect_python_api_diff(
@@ -774,13 +1017,15 @@ def _collect_python_api_diff(
             )
             if not b_out.success:
                 before_blobs[before_path] = None
-                warnings.append(
-                    f"Could not read base blob '{effective_base_sha[:7]}:{before_path}': {b_out.error}"
-                )
+                any_blob_truncated = True
+                rec.truncated |= True
+                msg = f"Could not read base blob '{effective_base_sha[:7]}:{before_path}': {b_out.error}"
+                warnings.append(msg)
+                truncation_notes.append(msg)
             elif b_out.too_large:
                 before_blobs[before_path] = None
                 any_blob_truncated = True
-                rec.truncated = True
+                rec.truncated |= True
                 truncation_notes.append(
                     f"Base blob '{effective_base_sha[:7]}:{before_path}' ({b_out.size_bytes} bytes) "
                     f"exceeded {MAX_BLOB_BYTES} bytes."
@@ -803,7 +1048,7 @@ def _collect_python_api_diff(
                 if disk_size > max_read_chars:
                     after_blobs[rec.path] = None
                     any_blob_truncated = True
-                    rec.truncated = True
+                    rec.truncated |= True
                     truncation_notes.append(
                         f"Working-tree file '{rec.path}' ({disk_size} bytes) exceeded {max_read_chars} bytes."
                     )
@@ -818,9 +1063,16 @@ def _collect_python_api_diff(
                     )
                     if not rf_out.success or rf_out.truncated:
                         after_blobs[rec.path] = None
+                        any_blob_truncated = True
+                        rec.truncated |= True
                         if rf_out.truncated:
-                            any_blob_truncated = True
-                            rec.truncated = True
+                            truncation_notes.append(
+                                f"Working-tree file '{rec.path}' exceeded {max_read_chars} characters."
+                            )
+                        else:
+                            msg = f"Could not read working-tree file '{rec.path}': {rf_out.error}"
+                            warnings.append(msg)
+                            truncation_notes.append(msg)
                     else:
                         after_blobs[rec.path] = rf_out.content
             else:
@@ -836,13 +1088,15 @@ def _collect_python_api_diff(
                 )
                 if not a_out.success:
                     after_blobs[rec.path] = None
-                    warnings.append(
-                        f"Could not read head blob '{resolved_head_sha[:7]}:{rec.path}': {a_out.error}"
-                    )
+                    any_blob_truncated = True
+                    rec.truncated |= True
+                    msg = f"Could not read head blob '{resolved_head_sha[:7]}:{rec.path}': {a_out.error}"
+                    warnings.append(msg)
+                    truncation_notes.append(msg)
                 elif a_out.too_large:
                     after_blobs[rec.path] = None
                     any_blob_truncated = True
-                    rec.truncated = True
+                    rec.truncated |= True
                     truncation_notes.append(
                         f"Head blob '{resolved_head_sha[:7]}:{rec.path}' ({a_out.size_bytes} bytes) "
                         f"exceeded {MAX_BLOB_BYTES} bytes."
@@ -999,6 +1253,8 @@ def _build_evidence_items(
 def collect_release_evidence(
     request: ReleaseNotesRequest,
     registry: Any | None = None,
+    *,
+    allow_incomplete: bool = False,
 ) -> ReleaseEvidenceBundle:
     """Collect an immutable, secret-redacted `ReleaseEvidenceBundle` for `request` via read-only tools."""
     if not isinstance(request, ReleaseNotesRequest):
@@ -1032,12 +1288,13 @@ def collect_release_evidence(
     ):
         registry = registry.for_workspace(
             repo_root,
-            run_id=request.request_id or getattr(registry, "run_id", None) or str(uuid4()),
+            run_id=request.request_id or getattr(registry, "run_id", None) or f"uc09-{uuid4().hex[:12]}",
         )
 
     policy = SecurityPolicy(repo_root)
     warnings: list[str] = []
     truncation_notes: list[str] = []
+    preview_truncation_notes: list[str] = []
     bundle_truncated = False
 
     # 1. Resolve and snapshot refs into immutable 40-char SHAs
@@ -1208,15 +1465,25 @@ def collect_release_evidence(
                     code="invalid_git_ref",
                 )
             if not full_diff_out.truncated:
-                _populate_from_patch_text(full_diff_out.output, records_by_path)
+                if _populate_from_patch_text(
+                    full_diff_out.output,
+                    records_by_path,
+                    truncation_notes=truncation_notes,
+                    preview_truncation_notes=preview_truncation_notes,
+                ):
+                    bundle_truncated = True
             else:
                 full_diff_truncated = True
-                truncation_notes.append(
+                warnings.append(
                     f"Combined unified diff ({full_diff_out.total_chars} chars) exceeded "
-                    f"{MAX_DIFF_CHARS} characters; fetched per-file diffs individually."
+                    f"{MAX_DIFF_CHARS} characters; fetching per-file diffs individually."
                 )
         else:
             full_diff_truncated = True
+            warnings.append(
+                f"Changed file path count ({len(safe_diff_paths)}) exceeded combined diff batch "
+                "threshold (80); fetching per-file diffs individually."
+            )
 
         if full_diff_truncated:
             for rec in changed_files:
@@ -1235,16 +1502,26 @@ def collect_release_evidence(
                     ),
                 )
                 if not per_file_out.success:
-                    warnings.append(f"Could not read per-file diff for '{rec.path}': {per_file_out.error}")
+                    rec.truncated |= True
+                    bundle_truncated = True
+                    msg = f"Could not read per-file diff for '{rec.path}': {per_file_out.error}"
+                    warnings.append(msg)
+                    truncation_notes.append(msg)
                     continue
                 if per_file_out.truncated:
-                    rec.truncated = True
+                    rec.truncated |= True
                     bundle_truncated = True
                     truncation_notes.append(
                         f"Unified diff for '{rec.path}' ({per_file_out.total_chars} chars) "
                         f"exceeded {MAX_DIFF_CHARS} characters and was truncated."
                     )
-                _populate_from_patch_text(per_file_out.output, {rec.path: rec})
+                if _populate_from_patch_text(
+                    per_file_out.output,
+                    {rec.path: rec},
+                    truncation_notes=truncation_notes,
+                    preview_truncation_notes=preview_truncation_notes,
+                ):
+                    bundle_truncated = True
 
         for rec in changed_files:
             rec.symbols_touched = _extract_symbols_from_hunks(rec)
@@ -1265,6 +1542,9 @@ def collect_release_evidence(
         bundle_truncated = True
 
     _merge_api_symbols_into_files(changed_files, api_diff)
+
+    bundle_truncated = bundle_truncated or any(rec.truncated for rec in changed_files)
+    bundle_preview_truncated = any(rec.preview_truncated for rec in changed_files)
 
     # 8. Redact untrusted issue & test evidence fields before bundling
     sanitized_issues = [
@@ -1293,7 +1573,7 @@ def collect_release_evidence(
         test_evidence=sanitized_test_evidence,
     )
 
-    return ReleaseEvidenceBundle(
+    bundle = ReleaseEvidenceBundle(
         repo_path=repo_str,
         requested_base_ref=request.base_ref,
         requested_head_ref=request.head_ref,
@@ -1312,5 +1592,22 @@ def collect_release_evidence(
         evidence_items=evidence_items,
         truncated=bundle_truncated,
         truncation_notes=truncation_notes,
+        preview_truncated=bundle_preview_truncated,
+        preview_truncation_notes=preview_truncation_notes,
         warnings=warnings,
     )
+
+    if bundle.truncated and not allow_incomplete:
+        detail = (
+            "; ".join(truncation_notes[:3])
+            if truncation_notes
+            else "Evidence collection was truncated."
+        )
+        raise ReleaseNotesError(
+            f"Release evidence collection was incomplete/truncated ({detail}). "
+            "Pass allow_incomplete=True to proceed with partial evidence.",
+            code="evidence_limit_exceeded",
+            bundle=bundle,
+        )
+
+    return bundle

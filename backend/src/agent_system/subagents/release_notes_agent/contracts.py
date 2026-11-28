@@ -70,6 +70,38 @@ def strip_python_comment(line: str) -> str:
     """Strip inline or full-line Python `#` comments while respecting string literals and escapes."""
     if "#" not in line:
         return line
+    idx = 0
+    n = len(line)
+    quote: str | None = None
+    while idx < n:
+        ch = line[idx]
+        if quote is not None:
+            if ch == "\\":
+                idx += 2
+                continue
+            if len(quote) == 3:
+                if line.startswith(quote, idx):
+                    quote = None
+                    idx += 3
+                    continue
+            elif ch == quote:
+                quote = None
+            idx += 1
+            continue
+
+        if ch in ("'", '"'):
+            if line.startswith(ch * 3, idx):
+                quote = ch * 3
+                idx += 3
+            else:
+                quote = ch
+                idx += 1
+            continue
+        if ch == "#":
+            return line[:idx]
+        idx += 1
+    return line
+
 
 ComparisonMode = Literal["merge_base", "two_dot"]
 UncommittedMode = Literal["none", "staged", "working_tree"]
@@ -107,9 +139,16 @@ ReleaseErrorCode = Literal[
 class ReleaseNotesError(ValueError):
     """Typed domain exception for UC-09 evidence collection and request validation."""
 
-    def __init__(self, message: str, *, code: ReleaseErrorCode = "invalid_request") -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: ReleaseErrorCode = "invalid_request",
+        bundle: ReleaseEvidenceBundle | None = None,
+    ) -> None:
         super().__init__(message)
         self.code: ReleaseErrorCode = code
+        self.bundle: ReleaseEvidenceBundle | None = bundle
 
 
 def normalize_issue_id(raw: str) -> str:
@@ -335,6 +374,7 @@ class DiffHunkEvidence(BaseModel):
     added_lines: list[str] = Field(default_factory=list)
     removed_lines: list[str] = Field(default_factory=list)
     snippet: str = ""
+    snippet_truncated: bool = False
 
 
 class ChangedFileRecord(BaseModel):
@@ -355,6 +395,7 @@ class ChangedFileRecord(BaseModel):
     commit_shas: list[str] = Field(default_factory=list)
     symbols_touched: list[str] = Field(default_factory=list)
     truncated: bool = False
+    preview_truncated: bool = False
 
 
 class EvidenceItem(BaseModel):
@@ -393,6 +434,8 @@ class ReleaseEvidenceBundle(BaseModel):
     repo_conventions_excerpt: str = ""
     truncated: bool = False
     truncation_notes: list[str] = Field(default_factory=list)
+    preview_truncated: bool = False
+    preview_truncation_notes: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 
