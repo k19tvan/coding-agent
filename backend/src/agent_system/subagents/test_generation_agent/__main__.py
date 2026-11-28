@@ -72,7 +72,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         (out_dir / f"summary_{report.run_id}.md").write_text(
             report.summary_markdown, encoding="utf-8"
         )
-        if report.generated_test_source and report.generated_test_path:
+        if (
+            report.status in {"completed", "bug_detected"}
+            and report.invariance is not None
+            and report.invariance.run_created_test_file
+            and report.generated_test_source
+            and report.generated_test_path
+        ):
             test_filename = Path(report.generated_test_path).name
             (out_dir / test_filename).write_text(report.generated_test_source, encoding="utf-8")
 

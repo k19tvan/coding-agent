@@ -247,7 +247,9 @@ def _is_patch_call(node: ast.Call, ctx: _ImportContext) -> bool:
         return True
     if any(dotted == f"{m}.patch" or dotted == f"{m}.patch.object" for m in ctx.mock_module_aliases):
         return True
-    if dotted == "monkeypatch.setattr" or dotted.endswith(".setattr"):
+    if dotted in {"setattr", "delattr", "builtins.setattr", "builtins.delattr"}:
+        return True
+    if dotted == "monkeypatch.setattr" or dotted.endswith(".setattr") or dotted.endswith(".delattr"):
         return True
     return False
 
@@ -263,7 +265,12 @@ def _check_patch_or_monkeypatch_call(
         return None
 
     is_patch_object = dotted.endswith(".patch.object") or dotted == "patch.object"
-    is_setattr = dotted == "monkeypatch.setattr" or dotted.endswith(".setattr")
+    is_setattr = (
+        dotted in {"setattr", "delattr", "builtins.setattr", "builtins.delattr"}
+        or dotted == "monkeypatch.setattr"
+        or dotted.endswith(".setattr")
+        or dotted.endswith(".delattr")
+    )
 
     if is_patch_object or is_setattr:
         if len(node.args) >= 1 and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
@@ -274,16 +281,18 @@ def _check_patch_or_monkeypatch_call(
                     lineno=node.lineno,
                     message=f"Mocking/monkeypatching target symbol '{node.args[0].value}' is prohibited.",
                 )
-        if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
+        if len(node.args) >= 2:
             obj_node = node.args[0]
-            attr_name = node.args[1].value
-            if _resolves_to_target_module(obj_node, ctx) and attr_name in ctx.all_target_symbols:
-                return AssertionFinding(
-                    code="target_mocked_or_shadowed",
-                    severity="error",
-                    lineno=node.lineno,
-                    message=f"Mocking/monkeypatching target symbol '{attr_name}' on target module is prohibited.",
-                )
+            attr_node = node.args[1]
+            attr_name = attr_node.value if (isinstance(attr_node, ast.Constant) and isinstance(attr_node.value, str)) else None
+            if _resolves_to_target_module(obj_node, ctx):
+                if attr_name is None or attr_name in ctx.all_target_symbols:
+                    return AssertionFinding(
+                        code="target_mocked_or_shadowed",
+                        severity="error",
+                        lineno=node.lineno,
+                        message=f"Mocking/monkeypatching target symbol '{attr_name or '<dynamic>'}' on target module is prohibited.",
+                    )
             if isinstance(obj_node, ast.Name):
                 sym = ctx.target_symbol_aliases.get(obj_node.id)
                 if sym in ctx.target_public_classes:
@@ -291,14 +300,14 @@ def _check_patch_or_monkeypatch_call(
                         code="target_mocked_or_shadowed",
                         severity="error",
                         lineno=node.lineno,
-                        message=f"Mocking/monkeypatching target class '{sym}.{attr_name}' is prohibited.",
+                        message=f"Mocking/monkeypatching target class '{sym}.{attr_name or '<dynamic>'}' is prohibited.",
                     )
                 if obj_node.id in target_instances:
                     return AssertionFinding(
                         code="target_mocked_or_shadowed",
                         severity="error",
                         lineno=node.lineno,
-                        message=f"Mocking/monkeypatching target instance method '{attr_name}' is prohibited.",
+                        message=f"Mocking/monkeypatching target instance method '{attr_name or '<dynamic>'}' is prohibited.",
                     )
     else:
         target_arg = node.args[0] if node.args else None
@@ -315,6 +324,13 @@ def _check_patch_or_monkeypatch_call(
                     lineno=node.lineno,
                     message=f"Patching target module or symbol '{target_arg.value}' is prohibited.",
                 )
+        elif target_arg is not None:
+            return AssertionFinding(
+                code="target_mocked_or_shadowed",
+                severity="error",
+                lineno=node.lineno,
+                message="Dynamic patch target expression is prohibited in generated tests.",
+            )
     return None
 
 
@@ -336,10 +352,13 @@ def _check_unsafe_and_skip_nodes(
     findings: list[AssertionFinding],
 ) -> None:
     """Scan the entire AST for unsafe imports/calls, denylisted paths, skip/xfail/exit, and shadowing."""
-    # 1. Module-level checks: unsafe imports, local shadowing defs, top-level side effects
+    # 1. Module-level checks: unsafe imports, local shadowing defs/assigns, top-level side effects
+    protected_module_names = (
+        ctx.all_target_symbols | set(ctx.target_symbol_aliases.keys()) | ctx.target_module_aliases
+    )
     for stmt in tree.body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            if not stmt.name.startswith("test_") and not stmt.name.startswith("Test") and stmt.name in ctx.all_target_symbols:
+            if not stmt.name.startswith("test_") and not stmt.name.startswith("Test") and stmt.name in protected_module_names:
                 ctx.shadowed_symbols.add(stmt.name)
                 findings.append(
                     AssertionFinding(
@@ -359,8 +378,21 @@ def _check_unsafe_and_skip_nodes(
                         message="Top-level executable side-effect call is prohibited in generated test files.",
                     )
                 )
-        elif isinstance(stmt, (ast.Assign, ast.AnnAssign)):
-            val = stmt.value
+        elif isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+            for tgt in targets:
+                for assigned_name in _assigned_target_names(tgt):
+                    if assigned_name in protected_module_names:
+                        ctx.shadowed_symbols.add(assigned_name)
+                        findings.append(
+                            AssertionFinding(
+                                code="target_mocked_or_shadowed",
+                                severity="error",
+                                lineno=stmt.lineno,
+                                message=f"Module-level assignment to '{assigned_name}' shadows target symbol or module.",
+                            )
+                        )
+            val = getattr(stmt, "value", None)
             if val is not None and _contains_top_level_side_effect_call(val, ctx):
                 findings.append(
                     AssertionFinding(
@@ -718,7 +750,27 @@ def _is_broad_exception_type(exc_type: ast.AST | None) -> bool:
     if isinstance(exc_type, ast.Tuple):
         return any(_is_broad_exception_type(elt) for elt in exc_type.elts)
     dotted = _dotted_name(exc_type)
-    return dotted in {"Exception", "BaseException", "builtins.Exception", "builtins.BaseException"}
+    return dotted in {
+        "Exception",
+        "BaseException",
+        "AssertionError",
+        "builtins.Exception",
+        "builtins.BaseException",
+        "builtins.AssertionError",
+    }
+
+
+def _static_const_truthiness(node: ast.AST) -> bool | None:
+    """Return True/False if `node` is a constant literal/unary expression, else None."""
+    try:
+        val = ast.literal_eval(node)
+        return bool(val)
+    except (ValueError, SyntaxError):
+        pass
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        inner = _static_const_truthiness(node.operand)
+        return (not inner) if inner is not None else None
+    return None
 
 
 def _handler_reraises_or_asserts_exc(handler: ast.ExceptHandler, ctx: _ImportContext) -> bool:
@@ -929,6 +981,31 @@ def _check_test_function(
                 )
             )
             return
+
+        # 1b. Disjunctive/conjunctive constant tautology (`assert res == 999 or True`, `assert res == 1 and False`)
+        if isinstance(test_expr, ast.BoolOp):
+            if isinstance(test_expr.op, ast.Or) and any(_static_const_truthiness(v) is True for v in test_expr.values):
+                state.findings.append(
+                    AssertionFinding(
+                        code="constant_assertion",
+                        severity="error",
+                        test_name=test_display_name,
+                        lineno=stmt.lineno,
+                        message=f"Disjunctive tautology '{ast.unparse(test_expr)}' short-circuits to True.",
+                    )
+                )
+                return
+            if isinstance(test_expr.op, ast.And) and any(_static_const_truthiness(v) is False for v in test_expr.values):
+                state.findings.append(
+                    AssertionFinding(
+                        code="constant_assertion",
+                        severity="error",
+                        test_name=test_display_name,
+                        lineno=stmt.lineno,
+                        message=f"Conjunctive falsy constant '{ast.unparse(test_expr)}' always evaluates to False.",
+                    )
+                )
+                return
 
         # 2. Comparisons: reflexive / identical call tautology / self-assigned expected
         if isinstance(test_expr, ast.Compare) and len(test_expr.comparators) >= 1:
@@ -1230,14 +1307,23 @@ def _check_test_function(
 
             if isinstance(stmt, ast.If):
                 inspect_expr_calls(stmt.test)
-                walk_statements(stmt.body, in_inner_fn=in_inner_fn)
-                walk_statements(stmt.orelse, in_inner_fn=in_inner_fn)
+                cond_truth = _static_const_truthiness(stmt.test)
+                if cond_truth is False:
+                    walk_statements(stmt.orelse, in_inner_fn=in_inner_fn)
+                elif cond_truth is True:
+                    walk_statements(stmt.body, in_inner_fn=in_inner_fn)
+                else:
+                    walk_statements(stmt.body, in_inner_fn=in_inner_fn)
+                    walk_statements(stmt.orelse, in_inner_fn=in_inner_fn)
                 continue
 
             if isinstance(stmt, ast.While):
                 inspect_expr_calls(stmt.test)
-                walk_statements(stmt.body, in_inner_fn=in_inner_fn)
-                walk_statements(stmt.orelse, in_inner_fn=in_inner_fn)
+                if _static_const_truthiness(stmt.test) is False:
+                    walk_statements(stmt.orelse, in_inner_fn=in_inner_fn)
+                else:
+                    walk_statements(stmt.body, in_inner_fn=in_inner_fn)
+                    walk_statements(stmt.orelse, in_inner_fn=in_inner_fn)
                 continue
 
             if isinstance(stmt, ast.Try) or (hasattr(ast, "TryStar") and isinstance(stmt, ast.TryStar)):

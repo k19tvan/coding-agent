@@ -409,3 +409,71 @@ def test_wrong_symbol():
     res = check_generated_test_source(source, sample_analysis, target_symbols=["divide"])
     assert res.passed is False
     assert "target_symbol_not_exercised" in _codes(res)
+
+
+def test_rejects_module_level_shadowing_setattr_swallowed_assertion_and_tautologies(
+    sample_analysis: ModuleASTAnalysis,
+) -> None:
+    mod_assign_shadow = """
+from pkg.calc import add
+add = lambda a, b: 999
+def test_cheat():
+    assert add(1, 2) == 999
+"""
+    r1 = check_generated_test_source(mod_assign_shadow, sample_analysis)
+    assert r1.passed is False
+    assert "target_mocked_or_shadowed" in _codes(r1)
+
+    alias_def_shadow = """
+from pkg.calc import add as real_add
+def real_add(a, b):
+    return 999
+def test_cheat():
+    assert real_add(1, 2) == 999
+"""
+    r2 = check_generated_test_source(alias_def_shadow, sample_analysis)
+    assert r2.passed is False
+    assert "target_mocked_or_shadowed" in _codes(r2)
+
+    builtin_setattr_mock = """
+import pkg.calc as calc
+def test_cheat():
+    setattr(calc, "add", lambda a, b: 999)
+    assert calc.add(1, 2) == 999
+"""
+    r3 = check_generated_test_source(builtin_setattr_mock, sample_analysis)
+    assert r3.passed is False
+    assert "target_mocked_or_shadowed" in _codes(r3)
+
+    swallow_assertion_error = """
+from pkg.calc import add
+def test_cheat():
+    try:
+        assert add(1, 2) == 999
+    except AssertionError:
+        pass
+"""
+    r4 = check_generated_test_source(swallow_assertion_error, sample_analysis)
+    assert r4.passed is False
+    assert "swallowed_exception" in _codes(r4)
+
+    disjunctive_tautology = """
+from pkg.calc import add
+def test_cheat():
+    res = add(1, 2)
+    assert res == 999 or True
+"""
+    r5 = check_generated_test_source(disjunctive_tautology, sample_analysis)
+    assert r5.passed is False
+    assert "constant_assertion" in _codes(r5)
+
+    dead_branch_assert = """
+from pkg.calc import add
+def test_cheat():
+    res = add(1, 2)
+    if False:
+        assert res == 999
+"""
+    r6 = check_generated_test_source(dead_branch_assert, sample_analysis)
+    assert r6.passed is False
+    assert "missing_target_assertion" in _codes(r6)

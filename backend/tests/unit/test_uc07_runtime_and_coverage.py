@@ -245,7 +245,7 @@ def test_run_coverage_measurement_rejects_invalid_reports_and_errors(tmp_path: P
             ws,
             analysis,
             registry=StubRegistry(
-                RunTestsOutput(success=True, status="passed", exit_code=0, coverage_json=wrong_json)
+                RunTestsOutput(success=True, status="passed", exit_code=0, collected=1, passed=1, coverage_json=wrong_json)
             ),
         )
     assert exc_wrong.value.code == "wrong_coverage_target"
@@ -265,7 +265,7 @@ def test_run_coverage_measurement_rejects_invalid_reports_and_errors(tmp_path: P
             ws,
             analysis,
             registry=StubRegistry(
-                RunTestsOutput(success=True, status="passed", exit_code=0, coverage_json=zero_stmt_json)
+                RunTestsOutput(success=True, status="passed", exit_code=0, collected=1, passed=1, coverage_json=zero_stmt_json)
             ),
         )
     assert exc_zero.value.code == "zero_statements"
@@ -344,3 +344,61 @@ def test_timeout_kills_child_process_tree(tmp_path: Path) -> None:
         else:
             with pytest.raises(ProcessLookupError):
                 os.kill(child_pid, 0)
+
+
+def test_post_generation_no_tests_collected_is_rejected(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src" / "pkg").mkdir(parents=True)
+    (repo / "src" / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+    target = repo / "src" / "pkg" / "calc.py"
+    target.write_text("def add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_calc_generated.py").write_text(
+        "class TestNoCollect:\n    def __init__(self):\n        pass\n    def test_ok(self):\n        assert 1 == 1\n",
+        encoding="utf-8",
+    )
+
+    ws = Workspace(repo)
+    analysis = ModuleASTAnalysis(
+        target_file="src/pkg/calc.py",
+        import_module="pkg.calc",
+        cov_target="pkg.calc",
+        pythonpath_entries=["src"],
+        generated_test_path="tests/test_calc_generated.py",
+        source_sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
+        total_lines=2,
+        statement_lines=2,
+    )
+
+    class StubExit5Registry:
+        def call(self, name: str, inp: RunTestsInput) -> RunTestsOutput:
+            return RunTestsOutput(
+                success=False,
+                status="error",
+                exit_code=5,
+                collected=0,
+                passed=0,
+                failed=0,
+                errors=0,
+                no_tests_collected=True,
+                coverage_json={
+                    "files": {
+                        "src/pkg/calc.py": {
+                            "summary": {"num_statements": 2, "covered_lines": 1, "percent_covered": 50.0},
+                            "missing_lines": [2],
+                            "excluded_lines": [],
+                        }
+                    }
+                },
+            )
+
+    with pytest.raises(TestGenerationError) as exc_info:
+        run_coverage_measurement(
+            ws,
+            analysis,
+            registry=StubExit5Registry(),
+            selector="tests/test_calc_generated.py",
+            is_baseline=False,
+        )
+    assert exc_info.value.code == "no_generated_tests_collected"
+    assert exc_info.value.status == "invalid_tests"

@@ -990,6 +990,20 @@ def _infer_mock_payload_from_ast(fn_node: ast.FunctionDef | None) -> dict[str, A
     return payload
 
 
+def _build_structural_result_assertion(fn_info: dict[str, Any], var_name: str = "result") -> str:
+    """Return a non-vacuous structural assertion derived from return annotation when exact value is unknown."""
+    ann = str(fn_info.get("return_annotation") or "").strip()
+    ann_lower = ann.lower()
+    if ann == "None":
+        return f"    assert {var_name} is None"
+    for py_type in ("bool", "int", "float", "str", "list", "dict", "set", "tuple"):
+        if ann_lower == py_type or ann_lower.startswith(f"{py_type}["):
+            return f"    assert isinstance({var_name}, {py_type})"
+    if ann and "none" not in ann_lower:
+        return f"    assert {var_name} is not None"
+    return f"    assert {var_name} is None or isinstance({var_name}, (bool, int, float, str, list, dict, tuple, set))"
+
+
 def _build_io_mock_test(
     fn_info: dict[str, Any],
     call_expr: str,
@@ -1013,6 +1027,7 @@ def _build_io_mock_test(
     lines = [f"def {test_name}():"]
     inferred_payload = _infer_mock_payload_from_ast(fn_node)
     inferred_json = json.dumps(inferred_payload)
+    result_assert = _build_structural_result_assertion(fn_info, "result")
 
     if kind == "filesystem" and target.endswith(".open"):
         lines.extend(
@@ -1020,7 +1035,7 @@ def _build_io_mock_test(
                 f"    with patch({repr(target)}, mock_open(read_data={repr(inferred_json)})) as mock_dep:",
                 f"        result = {invoked}",
                 "    assert mock_dep.call_count >= 1",
-                "    assert isinstance(result, object)",
+                result_assert,
             ]
         )
     elif kind == "filesystem" and any(target.endswith(sfx) for sfx in (".read_text", ".read_bytes")):
@@ -1030,7 +1045,7 @@ def _build_io_mock_test(
                 f"    with patch({repr(target)}, return_value={mock_val}) as mock_dep:",
                 f"        result = {invoked}",
                 "    assert mock_dep.call_count >= 1",
-                "    assert isinstance(result, object)",
+                result_assert,
             ]
         )
     elif kind == "network":
@@ -1043,7 +1058,7 @@ def _build_io_mock_test(
                 f"    with patch({repr(target)}, return_value=mock_resp) as mock_dep:",
                 f"        result = {invoked}",
                 "    assert mock_dep.call_count >= 1",
-                "    assert isinstance(result, object)",
+                result_assert,
             ]
         )
     elif kind == "env" and "environ" in target:
@@ -1051,7 +1066,7 @@ def _build_io_mock_test(
             [
                 "    with patch.dict('os.environ', {'TEST_KEY': 'test_value'}):",
                 f"        result = {invoked}",
-                "    assert isinstance(result, object)",
+                result_assert,
             ]
         )
     elif kind == "time":
@@ -1060,7 +1075,7 @@ def _build_io_mock_test(
                 f"    with patch({repr(target)}, return_value=1000.0) as mock_dep:",
                 f"        result = {invoked}",
                 "    assert mock_dep.call_count >= 1",
-                "    assert isinstance(result, object)",
+                result_assert,
             ]
         )
     else:
@@ -1069,7 +1084,7 @@ def _build_io_mock_test(
                 f"    with patch({repr(target)}, return_value={repr(inferred_payload)}) as mock_dep:",
                 f"        result = {invoked}",
                 "    assert mock_dep.call_count >= 1",
-                "    assert isinstance(result, object)",
+                result_assert,
             ]
         )
 
@@ -1111,7 +1126,7 @@ def _build_io_error_mock_test(
             f"    with patch({repr(target)}, side_effect=OSError('mocked io failure')) as mock_dep:",
             f"        result = {invoked}",
             "    assert mock_dep.call_count >= 1",
-            "    assert result is None or isinstance(result, object)",
+            _build_structural_result_assertion(fn_info, "result"),
         ]
     exc_cls = (
         handler_raised_names[0]
@@ -1346,7 +1361,7 @@ class OfflineTestGenerationLLM:
                     lines = [
                         f"def {tname}():",
                         f"    result = {invoked}",
-                        "    assert isinstance(result, object)",
+                        _build_structural_result_assertion(fn, "result"),
                     ]
                     test_blocks.append("\n".join(lines))
                     generated_for_fn += 1
@@ -1431,7 +1446,7 @@ class OfflineTestGenerationLLM:
                 if receiver == "obj":
                     lines.append(f"    obj = {ctor_expr}")
                 lines.append(f"    result = {invoked}")
-                lines.append("    assert isinstance(result, object)")
+                lines.append(_build_structural_result_assertion(m, "result"))
                 test_blocks.append("\n".join(lines))
 
         header_lines = sorted(extra_imports, key=lambda s: (0 if s.startswith("import ") else 1, s))
@@ -1520,11 +1535,36 @@ class OfflineTestGenerationLLM:
         new_body: list[ast.stmt] = []
         changed = False
 
+        known_symbols = {str(f["name"]) for f in (ast_data.get("public_functions") or [])} | {
+            str(c["name"]) for c in (ast_data.get("public_classes") or [])
+        }
+        spec_items = _extract_spec_cases_context(spec_data, ast_data)
+        spec_oracle_entries = [
+            {"source": src, "symbol": sym, "text": txt}
+            for sym, txt, src in spec_items
+            if txt
+        ]
+
         for stmt in tree.body:
             if isinstance(stmt, ast.FunctionDef) and stmt.name in failing_by_leaf:
                 f = failing_by_leaf[stmt.name]
                 combined = f"{f.get('message', '')}\n{f.get('details', '')}"
-                # Try to extract pytest `assert <actual> == <expected>` from traceback
+                called_sym, used_raises, asserted_values = _inspect_failing_fn_node(stmt, known_symbols)
+                is_oracle_protected = (
+                    _find_supporting_oracle_entry(
+                        oracle_entries=spec_oracle_entries,
+                        called_symbol=called_sym,
+                        used_raises=used_raises,
+                        asserted_values=asserted_values,
+                        failure_text=combined,
+                    )
+                    is not None
+                )
+                # Never overwrite or drop oracle-backed assertions to match runtime actual behavior.
+                if is_oracle_protected:
+                    new_body.append(stmt)
+                    continue
+
                 eq_match = re.search(r"assert\s+(.+?)\s*==\s*(.+)", combined)
                 if eq_match:
                     actual_raw = eq_match.group(1).strip()
@@ -1547,7 +1587,7 @@ class OfflineTestGenerationLLM:
                         changed = True
                         continue
 
-                # Otherwise drop broken generated test function (if at least one other test exists)
+                # Otherwise drop broken non-oracle generated test function (if at least one other test exists)
                 changed = True
                 continue
             new_body.append(stmt)
@@ -1588,61 +1628,70 @@ class OfflineTestGenerationLLM:
                 reasoning="No structured failure entries provided.",
             ).model_dump(mode="json")
 
-        first_failure = failures[0]
-        failing_name = str(first_failure.get("name") or "unknown")
-        leaf_name = failing_name.split("::")[-1].split("[", 1)[0]
-        msg = str(first_failure.get("message") or "")
-        details = str(first_failure.get("details") or "")
-        combined = f"{msg}\n{details}"
-
-        # Deterministic test-side error checks
-        if re.search(r"\b(?:SyntaxError|IndentationError|ImportError|ModuleNotFoundError|FixtureLookupError|NameError)\b", combined):
-            return FailureTriageDecision(
-                classification="wrong_test",
-                failing_test_name=failing_name,
-                reasoning="Test failed due to syntax, import, fixture, or name error.",
-            ).model_dump(mode="json")
-
         oracle_entries = list(oracle_data.get("oracle_entries") or [])
+        test_source = str(failure_data.get("test_source") or "")
+        first_failure = failures[0]
+        first_name = str(first_failure.get("name") or "unknown")
+        first_combined = f"{first_failure.get('message') or ''}\n{first_failure.get('details') or ''}"
+
         if not oracle_entries:
+            if re.search(r"\b(?:SyntaxError|IndentationError|ImportError|ModuleNotFoundError|FixtureLookupError|NameError)\b", first_combined):
+                return FailureTriageDecision(
+                    classification="wrong_test",
+                    failing_test_name=first_name,
+                    reasoning="Test failed due to syntax, import, fixture, or name error.",
+                ).model_dump(mode="json")
             return FailureTriageDecision(
                 classification="inconclusive",
-                failing_test_name=failing_name,
+                failing_test_name=first_name,
                 reasoning="Oracle pool is empty; cannot verify whether source or test is at fault.",
             ).model_dump(mode="json")
 
-        # Parse failing test function to identify called target symbol and assertion type
-        test_source = str(failure_data.get("test_source") or "")
-        called_symbol, used_raises, asserted_values = _inspect_failing_test(test_source, leaf_name, ast_data)
-
-        # Match oracle entries for the called symbol (or specification entries mentioning it)
-        matching_entry = _find_supporting_oracle_entry(
-            oracle_entries=oracle_entries,
-            called_symbol=called_symbol,
-            used_raises=used_raises,
-            asserted_values=asserted_values,
-            failure_text=combined,
+        syntax_err_re = re.compile(
+            r"\b(?:SyntaxError|IndentationError|ImportError|ModuleNotFoundError|FixtureLookupError|NameError)\b"
         )
+        fallback_symbol = ""
+        for idx, failure in enumerate(failures):
+            failing_name = str(failure.get("name") or "unknown")
+            leaf_name = failing_name.split("::")[-1].split("[", 1)[0]
+            msg = str(failure.get("message") or "")
+            details = str(failure.get("details") or "")
+            combined = f"{msg}\n{details}"
+            if syntax_err_re.search(combined):
+                continue
 
-        if matching_entry is not None and called_symbol:
-            lineno = _lookup_symbol_lineno(called_symbol, ast_data)
-            excerpt = str(matching_entry.get("text") or "").strip()[:300]
-            return FailureTriageDecision(
-                classification="genuine_source_bug",
-                failing_test_name=failing_name,
-                target_symbol=called_symbol,
-                source_line=lineno,
-                requirement_source=str(matching_entry.get("source") or "specification"),
-                requirement_excerpt=excerpt,
-                expected_behavior=excerpt,
-                actual_behavior=(msg or details or "Test assertion failed")[:300],
-                reasoning=f"Failing test '{leaf_name}' asserted documented requirement for '{called_symbol}'.",
-            ).model_dump(mode="json")
+            # Parse failing test function to identify called target symbol and assertion expectations
+            called_symbol, used_raises, asserted_values = _inspect_failing_test(test_source, leaf_name, ast_data)
+            if idx == 0:
+                fallback_symbol = called_symbol
+
+            matching_entry = _find_supporting_oracle_entry(
+                oracle_entries=oracle_entries,
+                called_symbol=called_symbol,
+                used_raises=used_raises,
+                asserted_values=asserted_values,
+                failure_text=combined,
+            )
+
+            if matching_entry is not None and called_symbol:
+                lineno = _lookup_symbol_lineno(called_symbol, ast_data)
+                excerpt = str(matching_entry.get("text") or "").strip()[:300]
+                return FailureTriageDecision(
+                    classification="genuine_source_bug",
+                    failing_test_name=failing_name,
+                    target_symbol=called_symbol,
+                    source_line=lineno,
+                    requirement_source=str(matching_entry.get("source") or "specification"),
+                    requirement_excerpt=excerpt,
+                    expected_behavior=excerpt,
+                    actual_behavior=(msg or details or "Test assertion failed")[:300],
+                    reasoning=f"Failing test '{leaf_name}' asserted documented requirement for '{called_symbol}'.",
+                ).model_dump(mode="json")
 
         return FailureTriageDecision(
             classification="wrong_test",
-            failing_test_name=failing_name,
-            target_symbol=called_symbol,
+            failing_test_name=first_name,
+            target_symbol=fallback_symbol,
             reasoning="Failure does not contradict a verified oracle requirement; treat as wrong_test.",
         ).model_dump(mode="json")
 
@@ -1686,24 +1735,29 @@ def _wrap_target_call_with_raises(fn_node: ast.FunctionDef, exc_name: str) -> bo
     return True
 
 
-def _inspect_failing_test(
-    test_source: str, leaf_name: str, ast_data: dict[str, Any]
+def _collect_asserted_constants(expr: ast.AST, known_symbols: set[str]) -> list[str]:
+    values: list[str] = []
+
+    def _visit(node: ast.AST) -> None:
+        if isinstance(node, ast.Call):
+            if (isinstance(node.func, ast.Name) and node.func.id in known_symbols) or (
+                isinstance(node.func, ast.Attribute) and node.func.attr in known_symbols
+            ):
+                # Do not collect input arguments passed into target call as asserted expected values
+                return
+        if isinstance(node, ast.Constant) and node.value is not None:
+            values.append(str(node.value))
+            return
+        for child in ast.iter_child_nodes(node):
+            _visit(child)
+
+    _visit(expr)
+    return values
+
+
+def _inspect_failing_fn_node(
+    target_fn: ast.FunctionDef, known_symbols: set[str]
 ) -> tuple[str, list[str], list[str]]:
-    known_symbols = {str(f["name"]) for f in (ast_data.get("public_functions") or [])} | {
-        str(c["name"]) for c in (ast_data.get("public_classes") or [])
-    }
-    tree = _safe_ast_parse(test_source)
-    if tree is None:
-        return "", [], []
-
-    target_fn: ast.FunctionDef | None = None
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name == leaf_name:
-            target_fn = node
-            break
-    if target_fn is None:
-        return "", [], []
-
     called_symbol = ""
     used_raises: list[str] = []
     asserted_values: list[str] = []
@@ -1717,11 +1771,25 @@ def _inspect_failing_test(
             elif isinstance(sub.func, ast.Attribute) and sub.func.attr == "raises" and sub.args:
                 used_raises.append(_unparse_name(sub.args[0]))
         elif isinstance(sub, ast.Assert):
-            for c in ast.walk(sub.test):
-                if isinstance(c, ast.Constant) and c.value is not None:
-                    asserted_values.append(str(c.value))
+            asserted_values.extend(_collect_asserted_constants(sub.test, known_symbols))
 
     return called_symbol, used_raises, asserted_values
+
+
+def _inspect_failing_test(
+    test_source: str, leaf_name: str, ast_data: dict[str, Any]
+) -> tuple[str, list[str], list[str]]:
+    known_symbols = {str(f["name"]) for f in (ast_data.get("public_functions") or [])} | {
+        str(c["name"]) for c in (ast_data.get("public_classes") or [])
+    }
+    tree = _safe_ast_parse(test_source)
+    if tree is None:
+        return "", [], []
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == leaf_name:
+            return _inspect_failing_fn_node(node, known_symbols)
+    return "", [], []
 
 
 def _find_supporting_oracle_entry(
@@ -1745,21 +1813,41 @@ def _find_supporting_oracle_entry(
     if not relevant:
         return None
 
+    call_args_re = re.compile(rf"\b{re.escape(called_symbol)}\s*\([^()]*\)")
+    num_re = re.compile(r"^-?\d+(?:\.\d+)?$")
+    num_token_re = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?)(?![\w.])")
+
     for entry in relevant:
-        text_lower = str(entry.get("text") or "").lower()
-        # 1. Test checked pytest.raises(<Exc>) and oracle mentions raising / exception
+        text_raw = str(entry.get("text") or "")
+        text_lower = text_raw.lower()
+        # 1. Test checked pytest.raises(<Exc>) and oracle mentions raising that exception
         for exc_name in used_raises:
             if exc_name.lower() in text_lower or ("raise" in text_lower and "did not raise" in failure_text.lower()):
                 return entry
-        # 2. Test asserted a concrete documented value / expectation in oracle
+        # 2. Strip `<called_symbol>(...)` input arguments so input constants don't match expected outcomes
+        expectation_text = call_args_re.sub(" ", text_raw)
+        expectation_lower = expectation_text.lower()
+        oracle_num_tokens = num_token_re.findall(expectation_text)
+        # 3. Test asserted a concrete documented expectation (multi-char literal or numeric value in oracle)
         for val_str in asserted_values:
-            if len(val_str) >= 1 and val_str.lower() in text_lower:
+            cleaned_val = val_str.strip()
+            if not cleaned_val:
+                continue
+            if num_re.fullmatch(cleaned_val):
+                try:
+                    target_num = float(cleaned_val)
+                except ValueError:
+                    target_num = None
+                if target_num is not None:
+                    for tok in oracle_num_tokens:
+                        try:
+                            if abs(target_num - float(tok)) <= 1e-9:
+                                return entry
+                        except ValueError:
+                            continue
+                continue
+            if len(cleaned_val) >= 3 and cleaned_val.lower() in expectation_lower:
                 return entry
-        # 3. Oracle mentions explicit return/formula/raise behavior and failure is AssertionError/DID NOT RAISE
-        if any(kw in text_lower for kw in ("must", "should", "raise", "return", "==")) and (
-            "AssertionError" in failure_text or "DID NOT RAISE" in failure_text or "assert " in failure_text
-        ):
-            return entry
     return None
 
 

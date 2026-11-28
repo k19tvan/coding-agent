@@ -244,3 +244,59 @@ class TestUC07ReportExportAndRunner:
             output_dir=tmp_path,
         )
         assert exit_code == 3
+
+
+def test_offline_triage_distinguishes_wrong_test_from_oracle_match() -> None:
+    import json as _json
+    from agent_system.core.llm.client import LLMMessage
+    from agent_system.subagents.test_generation_agent.offline_llm import OfflineTestGenerationLLM
+
+    llm = OfflineTestGenerationLLM()
+    oracle_payload = {
+        "oracle_entries": [
+            {
+                "source": "SPEC.md",
+                "symbol": "apply_discount",
+                "text": "apply_discount(100.0, 10.0) == 90.0",
+            }
+        ]
+    }
+    ast_payload = {
+        "public_functions": [{"name": "apply_discount", "qualname": "apply_discount", "lineno": 10}],
+        "public_classes": [],
+    }
+
+    def _run_triage(test_src: str, test_name: str, msg: str) -> dict[str, Any]:
+        failure_payload = {
+            "test_source": test_src,
+            "test_run": {"failures": [{"name": test_name, "message": msg, "details": msg}]},
+        }
+        user_msg = (
+            "<task>\ntriage_failure\n</task>\n"
+            f"<failure_data>\n{_json.dumps(failure_payload)}\n</failure_data>\n"
+            f"<oracle_evidence>\n{_json.dumps(oracle_payload)}\n</oracle_evidence>\n"
+            f"<ast_analysis>\n{_json.dumps(ast_payload)}\n</ast_analysis>"
+        )
+        return _json.loads(llm.complete([LLMMessage(role="user", content=user_msg)]).text)
+
+    wrong_ungrounded = _run_triage(
+        "def test_bad():\n    assert apply_discount(100.0, 10.0) == 999.0\n",
+        "tests/test_billing_generated.py::test_bad",
+        "assert 110.0 == 999.0",
+    )
+    assert wrong_ungrounded["classification"] == "wrong_test"
+
+    wrong_input_collision = _run_triage(
+        "def test_input_val():\n    assert apply_discount(100.0, 10.0) == 100.0\n",
+        "tests/test_billing_generated.py::test_input_val",
+        "assert 110.0 == 100.0",
+    )
+    assert wrong_input_collision["classification"] == "wrong_test"
+
+    matched_oracle = _run_triage(
+        "def test_spec():\n    result = apply_discount(100.0, 10.0)\n    assert result == 90\n",
+        "tests/test_billing_generated.py::test_spec",
+        "assert 110.0 == 90",
+    )
+    assert matched_oracle["classification"] == "genuine_source_bug"
+    assert matched_oracle["target_symbol"] == "apply_discount"

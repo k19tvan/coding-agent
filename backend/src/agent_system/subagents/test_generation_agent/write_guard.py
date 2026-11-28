@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,14 +49,27 @@ _FORBIDDEN_FILENAMES = frozenset({"conftest.py", "pyproject.toml"})
 
 
 def _is_reparse_or_symlink(path: Path) -> bool:
-    if path.is_symlink():
+    try:
+        if path.is_symlink():
+            return True
+    except OSError:
         return True
     is_junction = getattr(path, "is_junction", None)
     if callable(is_junction):
         try:
-            return bool(is_junction())
+            if is_junction():
+                return True
         except OSError:
             return True
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    if reparse_flag and (getattr(st, "st_file_attributes", 0) & reparse_flag):
+        return True
     return False
 
 

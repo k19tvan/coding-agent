@@ -204,6 +204,19 @@ def run_coverage_measurement(
             details={"exit_code": out.exit_code, "output_tail": out.output_tail},
         )
 
+    if not is_baseline and (
+        out.no_tests_collected
+        or out.exit_code == 5
+        or out.status == "error"
+        or (out.passed + out.failed + out.errors) == 0
+    ):
+        raise TestGenerationError(
+            out.error or "Generated test suite collected or executed 0 tests.",
+            code="no_generated_tests_collected",
+            status="invalid_tests",
+            details={"exit_code": out.exit_code, "output_tail": out.output_tail},
+        )
+
     files_map = out.coverage_json.get("files") if isinstance(out.coverage_json, dict) else None
     matched_entry = (
         _match_coverage_file_entry(ws, abs_target, analysis.target_file, files_map)

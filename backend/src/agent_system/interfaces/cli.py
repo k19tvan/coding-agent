@@ -650,7 +650,13 @@ def run_cli(
                 (out_dir / f"summary_{run_id_str}.md").write_text(
                     str(report["summary_markdown"]), encoding="utf-8"
                 )
-            if report.get("generated_test_source") and report.get("generated_test_path"):
+            inv_info = report.get("invariance") if isinstance(report.get("invariance"), Mapping) else {}
+            if (
+                report.get("status") in ("completed", "bug_detected")
+                and inv_info.get("run_created_test_file")
+                and report.get("generated_test_source")
+                and report.get("generated_test_path")
+            ):
                 (out_dir / Path(str(report["generated_test_path"])).name).write_text(
                     str(report["generated_test_source"]), encoding="utf-8"
                 )

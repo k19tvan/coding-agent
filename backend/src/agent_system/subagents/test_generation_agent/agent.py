@@ -790,7 +790,40 @@ class TestGenerationAgent:
         skill_block = str(state.get("rendered_skill_block") or "")
         test_source = str(state.get("generated_test_source") or "")
 
-        if gen_summary.failed > 0 or gen_summary.errors > 0 or gen_summary.status == "failed":
+        if (
+            gen_summary.failed > 0
+            or gen_summary.errors > 0
+            or gen_summary.status in {"failed", "error"}
+            or gen_summary.collected == 0
+        ):
+            if gen_summary.collected == 0 or gen_summary.status == "error":
+                if retries_used < req.max_retries:
+                    next_retry = retries_used + 1
+                    repair_history.append(
+                        RepairAttempt(
+                            attempt=next_retry,
+                            trigger="test_failure",
+                            reason=f"Generated tests collected/executed 0 tests (status={gen_summary.status}).",
+                            failing_tests=[],
+                            action_taken="Regenerate/repair generated tests so pytest collects and runs them.",
+                        )
+                    )
+                    return {
+                        "retries_used": next_retry,
+                        "repair_history": repair_history,
+                        "repair_feedback": {
+                            "trigger": "test_failure",
+                            "reason": f"pytest collected 0 tests (status={gen_summary.status}, exit_code={gen_summary.exit_code}).",
+                            "test_run": gen_summary.model_dump(mode="json"),
+                        },
+                        "next_action": "generate_tests",
+                    }
+                return {
+                    "terminal_status": "invalid_tests",
+                    "terminal_error_code": "no_generated_tests_collected",
+                    "terminal_message": "Generated tests did not collect or execute cleanly after retries.",
+                    "next_action": "verify_coverage_and_invariance",
+                }
             try:
                 clf = classify_test_failure(
                     analysis=analysis,

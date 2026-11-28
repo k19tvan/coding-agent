@@ -12,6 +12,7 @@ import hashlib
 import math
 import os
 import re
+import stat
 import tomllib
 from pathlib import Path, PureWindowsPath
 from typing import Any, Literal
@@ -162,13 +163,21 @@ def _resolve_confined(ws: Workspace, relative: str) -> Path:
     except WorkspaceError as exc:
         raise TestGenerationError(str(exc), code="invalid_target_module", status="failed") from exc
 
-    # Extra defense for Windows junctions or nested symlinks that point outside ws.root or to denylisted files.
+    # Extra defense for Windows junctions or nested symlinks (compatible with Python 3.11+).
     candidate = ws.root / normalized
     is_junction = getattr(os.path, "isjunction", None)
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
     for component in (candidate, *candidate.parents):
         if component == ws.root:
             break
-        if component.is_symlink() or (callable(is_junction) and is_junction(component)):
+        is_reparse = component.is_symlink() or (callable(is_junction) and is_junction(component))
+        if not is_reparse and reparse_flag:
+            try:
+                st = os.lstat(component)
+                is_reparse = bool(getattr(st, "st_file_attributes", 0) & reparse_flag)
+            except OSError:
+                is_reparse = True
+        if is_reparse:
             try:
                 comp_resolved = component.resolve()
                 comp_resolved.relative_to(ws.root)
