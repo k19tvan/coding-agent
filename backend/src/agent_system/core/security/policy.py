@@ -43,7 +43,7 @@ TEST_ACTIONS = frozenset({"run_tests"})
 _PATH_KEYS = frozenset({
     "path", "file_path", "paths", "files", "affected_files", "source", "destination",
     "source_path", "destination_path", "old_path", "new_path", "target", "target_path",
-    "subdirectory", "directory", "cwd", "repo_path", "workspace_root",
+    "cov_target", "subdirectory", "directory", "cwd", "repo_path", "workspace_root",
     "file_paths", "filename", "src", "dst",
 })
 _READ_ONLY_COMMANDS = frozenset({
