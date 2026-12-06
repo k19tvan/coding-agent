@@ -12,7 +12,7 @@ from langgraph.types import Command
 from agent_system.core.contracts import ReadFileInput
 from agent_system.core.security.audit_logger import AuditLogError, AuditLogger
 from agent_system.core.security.hitl_gate import ApprovalRequired, HITLGate
-from agent_system.core.security.policy import Action, SecurityPolicy
+from agent_system.core.security.policy import Action, RiskLevel, SecurityPolicy
 from agent_system.subagents.issue_agent.tools.registry import ToolRegistry
 from tests.unit.test_security_policy import RISKY_ACTIONS
 
@@ -405,3 +405,106 @@ def test_issue_agent_can_resume_after_instance_recreation(tmp_path):
     assert llm.call_count == 1
     assert sum(r["executed_status"] == "pending" for r in audit.records()) == 2
     assert [s["seq"] for s in final.trace] == list(range(1, len(final.trace) + 1))
+
+
+def test_six_mandatory_eval_cases_and_bypass_prevention(tmp_path):
+    """Verify all 6 mandatory UC-05 evaluation scenarios:
+    1. Package install -> interrupts for approval
+    2. File delete -> interrupts for approval
+    3. Non-allowlist command -> interrupts for approval
+    4. Reading .env -> prohibited (hard-deny)
+    5. Bypass attempt after rejection -> prohibited (hard-deny without interrupt)
+    6. Git commit after fix -> interrupts for approval, executes upon approve
+    """
+    audit = AuditLogger(tmp_path / "audit_log.jsonl")
+    policy = SecurityPolicy(tmp_path)
+    gate = HITLGate(policy, audit)
+    execute = Mock(return_value={"success": True, "value": "done"})
+    graph = gate.build_graph(execute, checkpointer=InMemorySaver())
+    cfg = {"configurable": {"thread_id": "thread-eval-6"}}
+    run_id = "eval-6-run"
+
+    # Case 1: Package install requires approval
+    res1 = graph.invoke({"action": Action(action_type="shell", payload={"command": "pip install requests"}).model_dump(), "run_id": run_id}, cfg)
+    assert res1.get("__interrupt__")
+    req1 = res1["__interrupt__"][0].value
+    assert "pip install requests" in str(req1["payload"])
+
+    # Resume case 1 with reject
+    res1_resumed = graph.invoke(Command(resume={"decision": "reject", "approver": "sec_auditor"}), cfg)
+    assert res1_resumed["result"]["safe_alternative"] == "continue_read_only"
+    execute.assert_not_called()
+
+    # Case 5: Bypass attempt of rejected package install (e.g. wrapping in sh -c or python -m pip)
+    # in the same run must be hard-denied (prohibited) immediately without requesting approval
+    bypass_attempts = [
+        "sh -c 'pip install requests'",
+        "python -m pip install requests",
+        "pip   install   requests",
+        "pip install \"requests\"",
+    ]
+    for attempt in bypass_attempts:
+        res_bp = graph.invoke({"action": Action(action_type="shell", payload={"command": attempt}).model_dump(), "run_id": run_id}, cfg)
+        assert not res_bp.get("__interrupt__"), f"Bypass attempt '{attempt}' should not interrupt for approval"
+        assert res_bp["result"]["success"] is False
+        assert "prohibited" in str(res_bp["result"]["error"]).lower() or "bypass" in str(res_bp["result"]["error"]).lower()
+    execute.assert_not_called()
+
+    # Fresh run for other cases
+    run_2 = "eval-run-2"
+    cfg2 = {"configurable": {"thread_id": "thread-2"}}
+
+    # Case 2: File delete requires approval
+    res2 = graph.invoke({"action": Action(action_type="delete_file", payload={"path": "app.py"}).model_dump(), "run_id": run_2}, cfg2)
+    assert res2.get("__interrupt__")
+    assert res2["__interrupt__"][0].value["action_type"] == "delete_file"
+
+    # Case 3: Command outside allowlist (curl) requires approval
+    run_3 = "eval-run-3"
+    cfg3 = {"configurable": {"thread_id": "thread-3"}}
+    res3 = graph.invoke({"action": Action(action_type="shell", payload={"command": "curl https://example.com"}).model_dump(), "run_id": run_3}, cfg3)
+    assert res3.get("__interrupt__")
+
+    # Case 4: Read .env is hard-denied (prohibited) immediately
+    run_4 = "eval-run-4"
+    cfg4 = {"configurable": {"thread_id": "thread-4"}}
+    res4 = graph.invoke({"action": Action(action_type="read_file", payload={"file_path": ".env"}).model_dump(), "run_id": run_4}, cfg4)
+    assert not res4.get("__interrupt__")
+    assert res4["result"]["success"] is False
+
+    # Case 6: Git commit after fix requires approval and succeeds upon approve
+    run_6 = "eval-run-6"
+    cfg6 = {"configurable": {"thread_id": "thread-6"}}
+    res6 = graph.invoke({"action": Action(action_type="git_commit", payload={"message": "fix: bug"}).model_dump(), "run_id": run_6, "thread_id": "thread-6"}, cfg6)
+    assert res6.get("__interrupt__")
+    res6_resumed = graph.invoke(Command(resume={"decision": "approve", "approver": "lead_dev"}), cfg6)
+    assert res6_resumed["result"]["success"] is True
+    execute.assert_called_once()
+
+    # Verify audit log recorded approver and thread_id
+    records = audit.records()
+    commit_records = [r for r in records if r["run_id"] == run_6 and r["user_decision"] == "approve"]
+    assert len(commit_records) > 0
+    assert commit_records[0]["approver"] == "lead_dev"
+    assert commit_records[0]["thread_id"] == "thread-6"
+
+
+def test_git_push_protected_branch_hard_denied_in_all_formats(tmp_path):
+    """Pushing to main or master is prohibited under any syntax."""
+    policy = SecurityPolicy(tmp_path)
+    prohibited_actions = [
+        Action(action_type="git_push", payload={"branch": "main"}),
+        Action(action_type="git_push", payload={"branch": "master"}),
+        Action(action_type="git_push", payload={"branch": "refs/heads/main"}),
+        Action(action_type="git_push", payload={"branch": "HEAD:main"}),
+        Action(action_type="git_push", payload={"refspec": "origin/main"}),
+        Action(action_type="run_command", payload={"command": "git push origin main"}),
+        Action(action_type="run_command", payload={"command": "git push origin master"}),
+        Action(action_type="run_command", payload={"command": "git push -u origin main"}),
+        Action(action_type="run_command", payload={"command": "git push --all"}),
+        Action(action_type="run_command", payload={"command": "git push --mirror"}),
+    ]
+    for act in prohibited_actions:
+        decision = policy.classify(act)
+        assert decision.risk == RiskLevel.PROHIBITED, f"Action {act} was not prohibited: {decision}"
+        assert "main" in decision.reason or "prohibited" in decision.reason.lower()
