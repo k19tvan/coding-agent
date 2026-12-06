@@ -4,7 +4,7 @@ End-to-end integration tests for Phase 2 (Issue #27):
   * GET /api/approvals
   * POST /api/approvals/<id>/respond (approve, reject, edit, 409 duplicate/wrong session, 400 invalid edit)
   * POST /api/sessions/<id>/resume
-  * POST /api/rag/query (grounded citations, out-of-bounds/hallucinated citation filtering, 503 missing backend)
+  * POST /api/rag/query (grounded citations, out-of-bounds/hallucinated citation filtering, real QA backend)
   * Legacy UC-01 regression (issue triage + clarification loop)
 - CLI entry-point flows:
   * Interactive [A]pprove / [R]eject / [E]dit prompts
@@ -271,7 +271,7 @@ class TestPhase2HttpEndToEnd:
             server.server_close()
             _PENDING_RUN_AGENTS.pop("run-http-001", None)
 
-    def test_http_rag_query_503_and_grounded_fixture_citations(self) -> None:
+    def test_http_rag_query_real_backend_and_grounded_fixture_citations(self) -> None:
         store = SessionStore()
         server = _make_test_server(store)
         port = server.server_address[1]
@@ -280,15 +280,16 @@ class TestPhase2HttpEndToEnd:
         thread.start()
 
         try:
-            # Without #24 RAG backend merged, live HTTP POST /api/rag/query returns 503
+            # The public RAG entry point must work without injecting a backend callable.
             status_code, body = _http_json(
                 base_url,
                 "POST",
                 "/api/rag/query",
                 {"query": "How does divide handle zero?", "repo_path": str(SAMPLE_REPO)},
             )
-            assert status_code == 503
-            assert body["code"] == "backend_missing"
+            assert status_code == 200
+            assert body["grounded"] is True
+            assert any(c["file_path"] == "calculator.py" for c in body["citations"])
         finally:
             server.shutdown()
             server.server_close()

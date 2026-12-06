@@ -25,7 +25,7 @@ from agent_system.core.config import config
 from agent_system.core.contracts import IssueRequest, IssueResult
 from agent_system.core.llm.client import FakeLLM, LLMClient, LLMError, create_llm_client
 from agent_system.core.security.hitl_gate import ApprovalDecision
-from agent_system.core.trace import TraceRecorder
+from agent_system.core.trace import RUN_SUMMARY, TraceRecorder
 from agent_system.orchestrator import graph as orchestrator_graph
 from agent_system.orchestrator.checkpointer import open_checkpointer, thread_config
 from agent_system.orchestrator.compaction import ChatMessage, CompactionPolicy
@@ -136,10 +136,13 @@ def process_issue(
             skill_name=skill_name,
             skills_root=skills_root,
         )
-        return final_state["result"]
+        result = final_state["result"]
+        _finalize(trace, result.status, result.trace)
+        return result
     except SkillError as exc:
         message = f"Skill execution failed ({type(exc).__name__}): {neutralize_skill_delimiters(str(exc))}"
         trace.add("finish", status="failed", error_type=type(exc).__name__)
+        _finalize(trace, "failed")
         return IssueResult(status="failed", ticket=None, message=message, run_id=trace.run_id, trace=trace.steps)
     except LLMError as exc:
         # Usually a configuration error while creating the client (missing API key, wrong provider)
@@ -151,6 +154,7 @@ def process_issue(
         message = f"Internal error while processing the issue: {type(exc).__name__}: {exc}"
 
     trace.add("finish", status="failed")
+    _finalize(trace, "failed")
     return IssueResult(status="failed", ticket=None, message=message, run_id=trace.run_id, trace=trace.steps)
 
 
@@ -178,10 +182,13 @@ def resume_approval(
             approval=validated,
             expected_run_id=run_id,
         )
-        return state["result"]
+        result = state["result"]
+        _finalize(trace, result.status, result.trace)
+        return result
     except SkillError as exc:
         message = f"Skill execution failed on resume ({type(exc).__name__}): {neutralize_skill_delimiters(str(exc))}"
         trace.add("finish", status="failed", error_type=type(exc).__name__)
+        _finalize(trace, "failed")
         return IssueResult(status="failed", ticket=None, message=message, run_id=trace.run_id, trace=trace.steps)
     except (PendingApprovalNotFound, ValueError):
         raise
@@ -251,6 +258,30 @@ def run_chat_turn(
     is_explicit_ci = user_trimmed_ci == "/ci" or user_trimmed_ci.startswith("/ci ")
     is_auto_ci = turn is not None and turn.pending is None and _looks_like_ci_log(user_trimmed_ci)
     if turn is not None and (is_explicit_ci or is_auto_ci):
+        def _ci_outcome(
+            status: str,
+            reply_text: str,
+            *,
+            ticket: Any = None,
+            result_message: str | None = None,
+            include_trace: bool = True,
+        ) -> ChatOutcome:
+            snap = list(trace.steps) if include_trace else []
+            _finalize(trace, status, snap if include_trace else None)
+            return ChatOutcome(
+                route="ci_agent",
+                reply=reply_text,
+                run_id=run_id,
+                result=IssueResult(
+                    status=status,
+                    ticket=ticket,
+                    message=result_message if result_message is not None else reply_text,
+                    run_id=run_id,
+                    trace=list(snap),
+                ),
+                trace=list(snap),
+            )
+
         raw_log = user_trimmed_ci[3:].strip() if is_explicit_ci else user_trimmed_ci
         pytest_target: str | None = None
         if (
@@ -286,12 +317,10 @@ def run_chat_turn(
                         )
                     except Exception as exc:
                         trace.add("tool_end", tool="run_tests", error=str(exc))
-                        return ChatOutcome(
-                            route="ci_agent",
-                            reply=f"Không thể chạy `pytest` trong `{repo_dir.name}`: {exc}",
-                            run_id=run_id,
-                            result=IssueResult(status="failed", message=str(exc), trace=list(trace.steps)),
-                            trace=list(trace.steps),
+                        return _ci_outcome(
+                            "failed",
+                            f"Không thể chạy `pytest` trong `{repo_dir.name}`: {exc}",
+                            result_message=str(exc),
                         )
                     trace.add(
                         "tool_end",
@@ -306,31 +335,18 @@ def run_chat_turn(
                             f"Đã chạy `pytest` trong `{repo_dir.name}` — **tất cả test đều pass** (exit code `0`).\n"
                             + (f"```text\n{combined[-1500:]}\n```" if combined else "")
                         )
-                        return ChatOutcome(
-                            route="ci_agent",
-                            reply=ok_msg,
-                            run_id=run_id,
-                            result=IssueResult(status="completed", message=ok_msg, trace=list(trace.steps)),
-                            trace=list(trace.steps),
-                        )
+                        return _ci_outcome("completed", ok_msg)
                     if proc.returncode == 5:
                         trace.add("finish", status="completed", pytest_returncode=5)
                         no_test_msg = f"Trong `{repo_dir.name}` chưa có file test (`pytest exit code 5`). Bạn có thể dán log CI hoặc tải file `.log`/`.txt` lên bằng nút đính kèm."
-                        return ChatOutcome(
-                            route="ci_agent",
-                            reply=no_test_msg,
-                            run_id=run_id,
-                            result=IssueResult(status="completed", message=no_test_msg, trace=list(trace.steps)),
-                            trace=list(trace.steps),
-                        )
+                        return _ci_outcome("completed", no_test_msg)
                     raw_log = combined
             if not raw_log:
-                return ChatOutcome(
-                    route="ci_agent",
-                    reply="Hãy mở một thư mục repo rồi gõ `/ci` để tự chạy `pytest`, hoặc dán/đính kèm file log lỗi `.log`/`.txt` vào ô chat.",
-                    run_id=run_id,
-                    result=IssueResult(status="completed", message="Thiếu nội dung log CI.", trace=[]),
-                    trace=[],
+                return _ci_outcome(
+                    "completed",
+                    "Hãy mở một thư mục repo rồi gõ `/ci` để tự chạy `pytest`, hoặc dán/đính kèm file log lỗi `.log`/`.txt` vào ô chat.",
+                    result_message="Thiếu nội dung log CI.",
+                    include_trace=False,
                 )
         import time as _time
         from agent_system.core.contracts import IssueTicket
@@ -449,20 +465,7 @@ def run_chat_turn(
         if found_citations:
             paragraphs.append("Nguồn: " + " ".join(found_citations))
         reply_text = "\n\n".join(paragraphs)
-        snap = list(trace.steps)
-        return ChatOutcome(
-            route="ci_agent",
-            reply=reply_text,
-            run_id=run_id,
-            result=IssueResult(
-                status="completed",
-                ticket=ticket,
-                message=reply_text,
-                run_id=run_id,
-                trace=snap,
-            ),
-            trace=snap,
-        )
+        return _ci_outcome("completed", reply_text, ticket=ticket)
 
     state_in = None
     if turn is not None:
@@ -514,13 +517,16 @@ def run_chat_turn(
         except Exception as exc:
             logger.warning("Codebase QA subagent invocation failed: %s", exc)
 
+    outcome_trace = list(final_state.get("trace_steps", []))
+    _finalize(trace, result.status if result is not None else "completed", outcome_trace,
+              result.trace if result is not None else None)
     return ChatOutcome(
         route="issue" if is_explicit_qa else final_state["route"],
         reply=final_state["reply"],
         run_id=final_state["run_id"],
         result=result,
         pending=pending,
-        trace=final_state.get("trace_steps", []),
+        trace=outcome_trace,
     )
 
 
@@ -869,6 +875,7 @@ def _failed_outcome(
     trace: TraceRecorder,
 ) -> ChatOutcome:
     trace.add("finish", status="failed")
+    _finalize(trace, "failed")
     return ChatOutcome(
         route=(state_in or {}).get("route") or "",
         reply=message,
@@ -877,3 +884,13 @@ def _failed_outcome(
         pending=None,
         trace=trace.steps,
     )
+
+
+def _finalize(trace: TraceRecorder, status: str, *returned_steps: list[dict[str, Any]] | None) -> None:
+    """Add the run_summary, write the JSONL trace, and show the summary in the step lists we return."""
+    summary = trace.finish_run(status)
+    trace.write()
+    for steps in returned_steps:
+        if steps is not None:
+            steps[:] = [s for s in steps if s.get("step") != RUN_SUMMARY]
+            steps.append(summary)

@@ -149,7 +149,9 @@ export function buildDisplaySteps(trace: TraceStep[]): DisplayStep[] {
 
     switch (name) {
       case "request_received":
-        return;
+      case "run_summary":
+      case "llm_call":
+        return; // hidden from timeline (tokens/cost shown in the summary line)
 
       case "route": {
         const selected = str(step.selected) ?? "";
@@ -569,6 +571,13 @@ function StepRow({
   );
 }
 
+function runUsage(trace: TraceStep[]): { tokens: number; cost: number } | null {
+  const summary = [...trace].reverse().find((s) => s.step === "run_summary");
+  const tokens = summary?.tokens as { total?: number } | undefined;
+  if (!summary || !tokens?.total) return null;
+  return { tokens: tokens.total, cost: num(summary.cost_usd) ?? 0 };
+}
+
 export interface InspectedLogEntry {
   uid: string;
   prompt: string;
@@ -616,6 +625,7 @@ export function AgentTrace({
 
   if (steps.length === 0) return null;
 
+  const usage = runUsage(trace);
   const toolCount = trace.filter((r) => r.step === "tool_call").length;
   const collapsible = !showAll && steps.length > COLLAPSE_THRESHOLD;
   const hidden = collapsible ? steps.length - HEAD_COUNT - TAIL_COUNT : 0;
@@ -633,6 +643,7 @@ export function AgentTrace({
         <span className="agy-trace-summary-label">
           {plural(steps.length, "step")}
           {toolCount > 0 ? ` (${plural(toolCount, "tool")})` : ""}
+          {usage ? ` · ${usage.tokens.toLocaleString()} tokens · $${usage.cost.toFixed(usage.cost < 0.01 ? 4 : 2)}` : ""}
         </span>
         {summaryChips.length > 0 && (
           <span className="agy-trace-chips">

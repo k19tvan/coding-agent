@@ -2,8 +2,30 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
+
+# USD per 1M tokens (prompt, completion). Override or extend with LLM_PRICING, e.g.
+# LLM_PRICING='{"my-model": {"prompt": 0.5, "completion": 1.5}}'.
+_DEFAULT_PRICING: dict[str, tuple[float, float]] = {
+    "gpt-4o-mini": (0.15, 0.60),
+    "gpt-4o": (2.50, 10.00),
+    "gpt-4.1-mini": (0.40, 1.60),
+    "gpt-4.1": (2.00, 8.00),
+}
+
+
+def _load_pricing() -> dict[str, tuple[float, float]]:
+    table = dict(_DEFAULT_PRICING)
+    raw = os.getenv("LLM_PRICING", "").strip()
+    if raw:
+        try:
+            for model, price in json.loads(raw).items():
+                table[str(model)] = (float(price["prompt"]), float(price["completion"]))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            pass  # a malformed override must not break runs; defaults stay in place
+    return table
 
 
 class Config:
@@ -24,6 +46,7 @@ class Config:
 
     MAX_RETRY_ATTEMPTS: int = int(os.getenv("MAX_RETRY_ATTEMPTS", "2"))  # 2 retries = 3 generation attempts
 
+    LLM_PRICING: dict[str, tuple[float, float]] = _load_pricing()
     TOOLS_TRANSPORT: str = os.getenv("TOOLS_TRANSPORT", "direct")  # "direct" | "mcp"
 
     PROJECT_ROOT: Path = Path(__file__).parent.parent.parent.parent

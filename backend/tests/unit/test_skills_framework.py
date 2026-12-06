@@ -282,7 +282,10 @@ class TestGroup1ValidContracts:
             assert len(skill.steps) >= 3
             assert len(skill.constraints) >= 2
             assert len(skill.examples) >= 1
-            assert set(skill.allowed_tools) <= {"list_files", "read_file", "search_code"}
+            if dir_name == "code-review":
+                assert set(skill.allowed_tools) == ROLE_TOOL_POLICIES["reviewer"]
+            else:
+                assert set(skill.allowed_tools) <= {"list_files", "read_file", "search_code"}
 
     @pytest.mark.parametrize("skill_name", EXPECTED_REPO_SKILLS)
     def test_load_skill_convenience_function_is_deterministic(self, skill_name: str) -> None:

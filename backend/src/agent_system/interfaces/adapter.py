@@ -753,26 +753,12 @@ def call_resume_run(
 
 
 def _resolve_rag_callable() -> Callable[..., Any]:
-    """Locate the RAG Q&A callable in `agent_system.subagents.rag_agent`."""
+    """Load the public QA entry point when the endpoint is used."""
     try:
-        import agent_system.subagents.rag_agent as rag_mod
+        from agent_system.subagents.rag_agent import query_codebase
     except ImportError as exc:
-        raise BackendMissingError("RAG Q&A backend (#24) is not available.") from exc
-
-    for attr_name in ("query_codebase", "run_rag_query", "answer_question"):
-        fn = getattr(rag_mod, attr_name, None)
-        if callable(fn):
-            return fn
-
-    rag_cls = getattr(rag_mod, "RAGAgent", None)
-    if rag_cls is not None:
-        inst = rag_cls()
-        for method_name in ("query", "run", "answer"):
-            method = getattr(inst, method_name, None)
-            if callable(method):
-                return method
-
-    raise BackendMissingError("RAG Q&A backend (#24) is not available.")
+        raise BackendMissingError("RAG Q&A backend is not available.") from exc
+    return query_codebase
 
 
 def call_rag_query(
@@ -799,16 +785,13 @@ def call_rag_query(
             )
         resolved_repo = str(p.resolve())
 
+    if resolved_repo is None:
+        raise InvalidInputError("Field 'repo_path' is required for codebase Q&A.")
+
     target_fn = rag_fn if rag_fn is not None else _resolve_rag_callable()
     clean_query = query.strip()
 
-    try:
-        raw = target_fn(query=clean_query, repo_path=resolved_repo, top_k=top_k)
-    except TypeError:
-        try:
-            raw = target_fn(clean_query, resolved_repo)
-        except TypeError:
-            raw = target_fn(clean_query)
+    raw = target_fn(query=clean_query, repo_path=resolved_repo, top_k=top_k)
 
     if isinstance(raw, str):
         raw_dict: dict[str, Any] = {"answer": raw}
