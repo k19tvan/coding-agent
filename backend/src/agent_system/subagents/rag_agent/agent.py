@@ -17,6 +17,7 @@ from agent_system.core.contracts import (
     IssueTicket,
 )
 from agent_system.core.llm.client import LLMClient, LLMMessage
+from agent_system.core.llm.metered import complete_traced
 from agent_system.core.trace import TraceRecorder
 from agent_system.subagents.base import Subagent
 from agent_system.subagents.rag_agent.chunking import CodeChunk
@@ -156,7 +157,7 @@ class QAAgent:
         if is_real_llm:
             messages = format_qa_prompt(full_query, chunks)
             try:
-                response = self.llm.complete(messages)
+                response = complete_traced(self.llm, trace, messages)
                 answer_text = response.text.strip()
             except Exception as exc:
                 trace.add("rag_llm_error", error=str(exc))

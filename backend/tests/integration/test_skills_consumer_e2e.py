@@ -860,7 +860,11 @@ class TestF2UnimplementedAndConflictingSkillRejectionE2E:
     def test_scaffold_skills_are_rejected_in_create_issue_agent_and_process_issue(
         self, sample_repo_dir: Path, tmp_path: Path, scaffold_name: str
     ) -> None:
-        registry, counts = build_instrumented_registry(tmp_path / f"audit_{scaffold_name}.jsonl")
+        # All declared tools must be present to exercise IssueAgent executor resolution.
+        registry, counts = build_instrumented_registry(
+            tmp_path / f"audit_{scaffold_name}.jsonl",
+            extra_tools={"git_diff": lambda _: pytest.fail("unexpected git_diff call")},
+        )
         llm = FakeLLM([make_valid_ticket()])
         request = IssueRequest(
             title="Test scaffold rejection",
