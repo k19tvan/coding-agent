@@ -65,6 +65,8 @@ from agent_system.interfaces.adapter import (
     call_rag_query,
     call_release_notes,
     call_resume_run,
+    call_safe_refactor,
+    call_safe_refactor_resume,
     extract_citations_from_text,
     get_approval_requests,
     normalize_approval_request,
@@ -110,6 +112,7 @@ _TEST_RAG_FN: Callable[..., Any] | None = None
 _sessions: dict[str, "ChatSession"] = {}
 _approvals: dict[str, dict[str, Any]] = {}
 _sessions_lock = threading.RLock()
+_uc10_resume_lock = threading.RLock()
 
 
 def set_test_processor(processor: Callable[[IssueRequest], IssueResult] | None) -> None:
@@ -1020,6 +1023,31 @@ def handle_release_notes(
     return out
 
 
+def handle_safe_refactor(
+    body: dict[str, Any],
+    *,
+    refactor_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/safe-refactor: execute UC-10 behavior-preserving refactor."""
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    repo_path = resolve_repo_path(body.get("repo_path"))
+    payload = {**body, "repo_path": repo_path}
+    return call_safe_refactor(payload, refactor_fn=refactor_fn)
+
+
+def handle_safe_refactor_resume(
+    body: dict[str, Any],
+    *,
+    resume_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/safe-refactor/resume: submit HITL decision for a paused UC-10 run."""
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    with _uc10_resume_lock:
+        return call_safe_refactor_resume(body, resume_fn=resume_fn)
+
+
 class Handler(BaseHTTPRequestHandler):
     """HTTP request handler for the Issue Agent web app."""
 
@@ -1083,7 +1111,15 @@ class Handler(BaseHTTPRequestHandler):
         is_approval_respond_route = path.startswith(APPROVAL_PREFIX) and path.endswith("/respond")
 
         if (
-            path not in ("/api/sessions", "/api/issues", "/api/rag/query", "/api/release-notes")
+            path
+            not in (
+                "/api/sessions",
+                "/api/issues",
+                "/api/rag/query",
+                "/api/release-notes",
+                "/api/safe-refactor",
+                "/api/safe-refactor/resume",
+            )
             and not is_message_route
             and not is_resume_route
             and not is_approval_respond_route
@@ -1105,6 +1141,10 @@ class Handler(BaseHTTPRequestHandler):
             self._run(lambda: handle_rag_query(body, store=self.store))
         elif path == "/api/release-notes":
             self._run(lambda: handle_release_notes(body))
+        elif path == "/api/safe-refactor":
+            self._run(lambda: handle_safe_refactor(body))
+        elif path == "/api/safe-refactor/resume":
+            self._run(lambda: handle_safe_refactor_resume(body))
         elif is_message_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/messages")])
             self._run(lambda: handle_send_message(session_id, body, self.store))
