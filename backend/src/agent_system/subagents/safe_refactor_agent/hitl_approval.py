@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -37,6 +39,38 @@ from agent_system.subagents.safe_refactor_agent.transaction import (
     safe_rmtree,
 )
 from agent_system.subagents.safe_refactor_agent.verification import check_refactor_test_integrity
+
+
+DEFAULT_UC10_AUDIT_SUBDIR = "se373-uc10-audit"
+
+
+def resolve_default_audit_path(*, audit_root: str | Path | None = None) -> Path:
+    """Resolve a host-controlled default audit log path that survives workspace cleanup."""
+    if audit_root is not None:
+        raw_root: str | Path = audit_root
+    else:
+        env_root = os.getenv("UC10_AUDIT_ROOT")
+        if env_root is not None and env_root.strip():
+            raw_root = env_root
+        else:
+            raw_root = Path(tempfile.gettempdir()) / DEFAULT_UC10_AUDIT_SUBDIR
+
+    raw_str = str(raw_root)
+    if not raw_str.strip() or "\x00" in raw_str:
+        raise AuditLogError("Audit root path is empty or contains null bytes")
+    if ".." in raw_str.replace("\\", "/").split("/"):
+        raise AuditLogError("Audit root path must not contain traversal segments ('..')")
+
+    validated_root = validate_audit_path(raw_str)
+    if validated_root.exists() and not validated_root.is_dir():
+        raise AuditLogError(f"Audit root path must be a directory: {validated_root}")
+    validated_root.mkdir(parents=True, exist_ok=True)
+    resolved_root = validate_audit_path(validated_root)
+    if not resolved_root.is_dir():
+        raise AuditLogError(f"Audit root path is not a directory: {resolved_root}")
+
+    filename = f"audit-{uuid4().hex}.jsonl"
+    return validate_audit_path(resolved_root / filename, allowed_root=resolved_root)
 
 
 def resolve_audit_logger(
@@ -673,6 +707,7 @@ def make_api_approval_node(
             req_dict = state.get("request") or {}
             scope_paths = list(req_dict.get("scope_paths") or [])
             strict_api = bool(req_dict.get("strict_api_invariance", True))
+            allow_api_change = bool(req_dict.get("allow_api_change", False))
             ok, err_reason, edited_paths, edited_api_check = _stage_and_check_edited_diff(
                 workspace,
                 edited_diff=edited_diff,
@@ -732,6 +767,34 @@ def make_api_approval_node(
                     "needs_reapproval": False,
                     "terminal_status": "inconclusive",
                     "terminal_reason": "Edited diff produced unknown public API invariant status; blocked.",
+                    "audit_event_ids": audit_event_ids,
+                }
+
+            if edited_api_check.requires_approval and not allow_api_change:
+                binding.decision = "prohibited"
+                binding.approver = resume_req.approver
+                ev = _record_audit_safe(
+                    audit,
+                    run_id=run_id,
+                    thread_id=thread_id,
+                    action_type="api_change",
+                    payload=api_action.payload,
+                    user_decision="edit",
+                    user_modifications=edited_payload,
+                    executed_status="prohibited",
+                    event_id=f"{binding.request_id}:decision",
+                    approver=resume_req.approver,
+                )
+                audit_event_ids.append(ev)
+                binding.audit_event_ids.append(ev)
+                return {
+                    "pending_approval": binding.model_dump(mode="json"),
+                    "approvals": [*approvals, binding.model_dump(mode="json")],
+                    "consumed_request_ids": sorted(consumed_ids | {binding.request_id}),
+                    "approval_authorized": False,
+                    "needs_reapproval": False,
+                    "terminal_status": "blocked",
+                    "terminal_reason": "Edited diff introduces public API changes while allow_api_change=False; blocked.",
                     "audit_event_ids": audit_event_ids,
                 }
 

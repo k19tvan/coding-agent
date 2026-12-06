@@ -8,7 +8,6 @@ import logging
 import os
 import re
 import sqlite3
-import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -69,6 +68,7 @@ from agent_system.subagents.safe_refactor_agent.hitl_approval import (
     compute_diff_sha256,
     format_api_changes_summary,
     make_api_approval_node,
+    resolve_default_audit_path,
 )
 from agent_system.subagents.safe_refactor_agent.offline_llm import OfflineRefactorLLM
 from agent_system.subagents.safe_refactor_agent.prompts import (
@@ -374,11 +374,13 @@ class SafeRefactorAgent:
         step_proposer: Callable[..., Any] | None = None,
         skills_root: str | Path | None = None,
         registry: Any | None = None,
+        audit_root: str | Path | None = None,
     ) -> None:
         self._explicit_llm = llm_client
         self._step_proposer = step_proposer
         self.skills_root = Path(skills_root) if skills_root is not None else None
         self._explicit_registry = registry or default_registry
+        self._audit_root = audit_root
         self.node_call_counts: dict[str, int] = {
             "init_and_baseline": 0,
             "plan_steps": 0,
@@ -412,9 +414,7 @@ class SafeRefactorAgent:
                 if req.audit_log_path:
                     audit_path = validate_audit_path(req.audit_log_path)
                 else:
-                    audit_dir = Path(tempfile.mkdtemp(prefix="uc10-audit-"))
-                    session["temp_audit_dir"] = audit_dir
-                    audit_path = validate_audit_path(audit_dir / "audit_log.jsonl")
+                    audit_path = resolve_default_audit_path(audit_root=self._audit_root)
                 audit_logger = AuditLogger(audit_path)
             except (AuditLogError, OSError) as exc:
                 msg = _scrub_text(f"Audit log validation failed: {exc}")
@@ -439,6 +439,8 @@ class SafeRefactorAgent:
 
             # 3. Bind ToolRegistry.for_workspace + TracingRegistry
             base_reg = self._explicit_registry.for_workspace(workspace.root, run_id=run_id)
+            if self._explicit_registry is default_registry and hasattr(base_reg, "audit_logger"):
+                base_reg.audit_logger = audit_logger
             tracing_reg = TracingRegistry(base_reg, trace)
             session["base_registry"] = base_reg
             session["tracing_registry"] = tracing_reg
@@ -1080,6 +1082,48 @@ class SafeRefactorAgent:
                         "terminal_reason": reason,
                     }
 
+                if api_check.requires_approval and not req.allow_api_change:
+                    api_block_reason = (
+                        f"Public API change detected while allow_api_change=False: {api_check.summary} "
+                        "Failing closed without mutating workspace."
+                    )
+                    step_records.append(
+                        StepRecord(
+                            step_id=step.step_id,
+                            title=step.title,
+                            operation_kind=step.operation_kind,
+                            checkpoint_sha=pre_snap.checkpoint_sha,
+                            pre_tree_sha256=pre_snap.tree_sha256,
+                            diff_sha256=candidate.diff_sha256,
+                            unified_diff=candidate.unified_diff,
+                            api_check=api_check,
+                            status="blocked",
+                            error=api_block_reason,
+                        ).model_dump(mode="json")
+                    )
+                    trace.add(
+                        "stage_candidate",
+                        step_id=step.step_id,
+                        status="blocked",
+                        api_invariant=api_check.invariant_status,
+                        reason=api_block_reason,
+                        duration_ms=ms_since(t0),
+                    )
+                    return {
+                        "llm_calls": llm_calls,
+                        "step_records": step_records,
+                        "candidate": candidate.model_dump(mode="json"),
+                        "candidate_api_check": api_check.model_dump(mode="json"),
+                        "needs_approval": False,
+                        "pending_approval": None,
+                        "approval_authorized": False,
+                        "authorized_diff": "",
+                        "authorized_diff_sha256": "",
+                        "trace_steps": list(trace.steps),
+                        "terminal_status": "blocked",
+                        "terminal_reason": api_block_reason,
+                    }
+
                 touches_many = len(candidate.target_files) > 5
                 touches_test = any(
                     is_refactor_test_file(p) or is_test_config_file(p)
@@ -1327,7 +1371,9 @@ class SafeRefactorAgent:
             if post_api_check is not None:
                 if post_api_check.invariant_status == "unknown":
                     failure_reasons.append("Post-apply public API invariant is unknown.")
-                elif post_api_check.requires_approval and not state.get("needs_approval"):
+                elif post_api_check.requires_approval and (
+                    not req.allow_api_change or not state.get("needs_approval")
+                ):
                     failure_reasons.append("Unexpected public API change introduced during apply.")
                 elif (
                     staged_api_check is not None
@@ -1686,6 +1732,11 @@ class SafeRefactorAgent:
             ),
             plan=RefactorPlan.model_validate(graph_state["plan"]) if graph_state.get("plan") else None,
             steps=[StepRecord.model_validate(s) for s in (graph_state.get("step_records") or [])],
+            api_invariants=(
+                APICheckResult.model_validate(graph_state["candidate_api_check"])
+                if graph_state.get("candidate_api_check")
+                else None
+            ),
             pending_approval=binding,
             approvals=[ApprovalBinding.model_validate(a) for a in (graph_state.get("approvals") or [])],
             audit_log_path=str(audit.path) if audit is not None else graph_state.get("audit_log_path"),
@@ -1774,10 +1825,10 @@ class SafeRefactorAgent:
 
             report_dict = result_state.get("report")
             report = RefactorReport.model_validate(report_dict)
-            self._cleanup_session(thread_id, remove_temp_audit=not req.keep_workspace)
+            self._cleanup_session(thread_id)
             return report
         except Exception:
-            self._cleanup_session(thread_id, force_workspace=not req.keep_workspace, remove_temp_audit=not req.keep_workspace)
+            self._cleanup_session(thread_id, force_workspace=not req.keep_workspace)
             raise
 
     def _rehydrate_session(
@@ -1815,6 +1866,8 @@ class SafeRefactorAgent:
         hitl_gate = HITLGate(SecurityPolicy(workspace.root), audit_logger)
 
         base_reg = self._explicit_registry.for_workspace(workspace.root, run_id=run_id)
+        if self._explicit_registry is default_registry and hasattr(base_reg, "audit_logger"):
+            base_reg.audit_logger = audit_logger
         tracing_reg = TracingRegistry(base_reg, trace)
         loaded_skill, scoped_reg, _ = load_safe_refactor_skill(
             tracing_reg,
@@ -1945,10 +1998,10 @@ class SafeRefactorAgent:
 
             report_dict = result_state.get("report")
             report = RefactorReport.model_validate(report_dict)
-            self._cleanup_session(thread_id, remove_temp_audit=not req.keep_workspace)
+            self._cleanup_session(thread_id)
             return report
         except Exception:
-            self._cleanup_session(thread_id, force_workspace=not req.keep_workspace, remove_temp_audit=not req.keep_workspace)
+            self._cleanup_session(thread_id, force_workspace=not req.keep_workspace)
             raise
 
     @staticmethod
@@ -1956,7 +2009,6 @@ class SafeRefactorAgent:
         thread_id: str,
         *,
         force_workspace: bool = False,
-        remove_temp_audit: bool = False,
     ) -> None:
         session = _pop_session(thread_id)
         if not session:
@@ -1964,11 +2016,6 @@ class SafeRefactorAgent:
         if force_workspace and session.get("workspace") is not None:
             try:
                 session["workspace"].cleanup()
-            except Exception:
-                pass
-        if (force_workspace or remove_temp_audit) and session.get("temp_audit_dir") is not None:
-            try:
-                safe_rmtree(Path(session["temp_audit_dir"]))
             except Exception:
                 pass
         conn = session.get("sqlite_conn")
@@ -1986,12 +2033,14 @@ def run_safe_refactor(
     step_proposer: Callable[..., Any] | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     skills_root: str | Path | None = None,
+    audit_root: str | Path | None = None,
 ) -> RefactorReport:
     """Convenience entrypoint for running UC-10 Safe Refactor."""
     agent = SafeRefactorAgent(
         llm_client=llm_client,
         step_proposer=step_proposer,
         skills_root=skills_root,
+        audit_root=audit_root,
     )
     return agent.run(request, checkpointer=checkpointer)
 
