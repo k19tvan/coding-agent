@@ -155,13 +155,16 @@ def is_allowlisted_command(tokens: list[str]) -> bool:
 
 def pushes_to_protected_branch(tokens: list[str]) -> bool:
     """True if `git push ...` names main/master (also as +src:dst or refs/heads/main)."""
-    if tokens[:2] != ["git", "push"]:
+    if len(tokens) < 2 or tokens[:2] != ["git", "push"]:
         return False
     for token in tokens[2:]:
+        if token in {"--all", "--mirror"}:
+            return True
         if token.startswith("-"):
             continue
-        target = token.lstrip("+").rpartition(":")[2].removeprefix("refs/heads/")
-        if target in PROTECTED_BRANCHES:
+        target = token.lstrip("+").rpartition(":")[2].removeprefix("refs/heads/").strip()
+        leaf = target.split("/")[-1]
+        if target in PROTECTED_BRANCHES or leaf in PROTECTED_BRANCHES:
             return True
     return False
 
@@ -280,8 +283,13 @@ class SecurityPolicy:
             if pushes_to_protected_branch(tokens):
                 return PolicyDecision(risk=RiskLevel.PROHIBITED, reason="Pushing to main/master is prohibited.")
         if kind in {"git_push", "push"}:
-            branches = [v for k, v in fields if k in {"branch", "ref", "refspec"} and isinstance(v, str)]
-            if any(pushes_to_protected_branch(["git", "push", b]) for b in branches):
+            branches = [v for k, v in fields if k in {"branch", "ref", "refspec", "target"} and isinstance(v, str)]
+            if any(
+                pushes_to_protected_branch(["git", "push", b])
+                or b.strip().lstrip("+").rpartition(":")[2].removeprefix("refs/heads/").strip() in PROTECTED_BRANCHES
+                or b.strip().lstrip("+").rpartition(":")[2].removeprefix("refs/heads/").strip().split("/")[-1] in PROTECTED_BRANCHES
+                for b in branches
+            ):
                 return PolicyDecision(risk=RiskLevel.PROHIBITED, reason="Pushing to main/master is prohibited.")
         if commands or kind in SHELL_ACTIONS:
             if kind in SHELL_ACTIONS and len(commands) == 1 and commands[0].strip() and not re.search(r"[\n\r;&|<>`$\\]", commands[0]):

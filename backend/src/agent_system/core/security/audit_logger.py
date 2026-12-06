@@ -124,11 +124,20 @@ class AuditLogger:
         return any(r["run_id"] == run_id and r["user_decision"] in {"reject", "invalid"}
                    for r in self.records())
 
+    def get_rejected_records(self, run_id: str | None = None) -> list[dict[str, Any]]:
+        return [
+            r for r in self.records()
+            if (run_id is None or r.get("run_id") == run_id)
+            and r.get("user_decision") in {"reject", "invalid"}
+        ]
+
     def append(
         self, *, run_id: str, action_type: str, payload: dict[str, Any],
         user_decision: str, executed_status: str,
         user_modifications: dict[str, Any] | None = None,
         event_id: str | None = None,
+        approver: str | None = None,
+        thread_id: str | None = None,
     ) -> dict[str, Any]:
         if not run_id:
             raise ValueError("run_id is required for audit records")
@@ -137,6 +146,8 @@ class AuditLogger:
             "payload": redact_payload(payload), "user_decision": user_decision,
             "user_modifications": redact_payload(user_modifications),
             "executed_status": executed_status, "event_id": event_id or str(uuid4()),
+            "approver": approver,
+            "thread_id": thread_id,
         }
         with self._locked_file() as stream:
             records = self._read(stream)
