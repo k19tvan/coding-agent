@@ -31,7 +31,7 @@ from agent_system.orchestrator.compaction import (
     compact_history,
     render_summary,
 )
-from agent_system.subagents.bugfix_agent.backend import create_backend
+from agent_system.subagents.bugfix_agent.backend import T03RepairBackend
 from agent_system.subagents.bugfix_agent.contracts import PatchCommand, TestCommand, TestRun, regression_ids
 from agent_system.subagents.bugfix_agent.ports import MissingDependency, RepairBackend
 from agent_system.subagents.issue_agent.tools.workspace import Workspace
@@ -52,6 +52,11 @@ RECURSION_LIMIT = 300
 PATCH_TIMEOUT_SECONDS = 60.0
 
 BackendFactory = Callable[[Path, str], RepairBackend]
+
+
+def default_backend(workspace: Path, run_id: str) -> RepairBackend:
+    """T03 sandbox; network isolation is required wherever the platform can provide it."""
+    return T03RepairBackend(workspace, run_id, require_network_namespace=os.name != "nt")
 
 
 class TaskNotFound(LookupError):
@@ -111,7 +116,7 @@ class FeatureAgent:
         config: FeatureAgentConfig | None = None,
     ) -> None:
         self.llm = llm
-        self.backend_factory = backend_factory or create_backend
+        self.backend_factory = backend_factory or default_backend
         self.planner = planner or LLMPlanner(llm)
         self.proposer = proposer or LLMStepProposer(llm)
         self.config = config or FeatureAgentConfig()
