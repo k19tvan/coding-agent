@@ -8,7 +8,10 @@ from agent_system.subagents.rag_agent.indexer import IncrementalIndexer, IndexSt
 from agent_system.subagents.rag_agent.prompts import NOT_FOUND_MESSAGE, format_qa_prompt
 from agent_system.subagents.rag_agent.retrieval import HybridRetriever, ScoredChunk
 
+from .service import query_codebase
+
 __all__ = [
+    "query_codebase",
     "ASTChunker",
     "CodeChunk",
     "HybridRetriever",
