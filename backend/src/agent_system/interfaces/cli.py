@@ -75,6 +75,10 @@ Examples:
   # Triage a bug
   python -m agent_system.interfaces.cli -t "Division by zero in calculator" -d "divide() crashes when b=0" -r tests/fixtures/sample_repo
 
+  # Plan and implement a feature step by step, then continue it after an interruption
+  python -m agent_system.interfaces.cli implement -t "Add a power function" -r tests/fixtures/sample_repo --task-id power-1
+  python -m agent_system.interfaces.cli resume power-1
+
   # Ask a grounded codebase question (RAG Q&A)
   python -m agent_system.interfaces.cli --query "How does divide handle zero?" -r tests/fixtures/sample_repo
 
@@ -637,6 +641,12 @@ def _run_cli(
     Returns:
         int: The exit code.
     """
+    from agent_system.interfaces.task_cli import TASK_COMMANDS, run_task_command
+
+    argv = sys.argv[1:] if args is None else list(args)
+    if argv and argv[0] in TASK_COMMANDS:
+        return run_task_command(argv)
+
     parser = build_parser()
     parsed = parser.parse_args(args)
 
