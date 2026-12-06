@@ -20,10 +20,10 @@ uv run python evals/issues/prepare.py feature-001 C:\Temp\ws_feature_001
 # 3. Chấm kết quả một workspace bằng bộ test gốc + hidden tests (trả JSON trên stdout)
 uv run python evals/issues/grade.py bug-001 C:\Temp\ws_bug_001
 
-# 4. Kiểm chứng tự động toàn bộ 13 case (10 seeded bugs + 3 features) và xuất báo cáo
+# 4. Kiểm chứng tự động toàn bộ 14 case (11 seeded bug cases + 3 features) và xuất báo cáo
 uv run python evals/issues/validate_bank.py
 
-# 5. Chạy unit & contract tests của harness (chế độ nhanh mặc định + chế độ full 13 case)
+# 5. Chạy unit & contract tests của harness (chế độ nhanh mặc định + chế độ full 14 case)
 $env:LLM_PROVIDER = 'fake'
 uv run pytest tests/test_issue_bank.py
 $env:RUN_FULL_ISSUE_BANK = '1'; uv run pytest tests/test_issue_bank.py
@@ -31,7 +31,7 @@ $env:RUN_FULL_ISSUE_BANK = '1'; uv run pytest tests/test_issue_bank.py
 
 ---
 
-## 2. Danh sách toàn bộ 13 Case (`bug-001`..`bug-010`, `feature-001`..`feature-003`)
+## 2. Danh sách toàn bộ 14 Case (`bug-001`..`bug-011`, `feature-001`..`feature-003`)
 
 > **Phân biệt kết quả:** Cột **Kiểm chứng Evaluator (`validate_bank.py`)** dưới đây là kết quả kiểm chứng bộ dữ liệu và đáp án tham chiếu (trạng thái khởi tạo **Fail** đúng triệu chứng trên hidden/acceptance tests $\rightarrow$ áp ngược `seed.patch` hoặc áp `reference.patch` **Pass 100%** với **0 regression** trên toàn bộ 540 baseline tests). Đây **không phải** kết quả chạy coding agent tự động (thuộc phạm vi `T07` và `T08`).
 
@@ -46,17 +46,20 @@ $env:RUN_FULL_ISSUE_BANK = '1'; uv run pytest tests/test_issue_bank.py
 | `bug-007` | `bug` | `sqlparse.format(reindent=True, compact=True)` vẫn xuống dòng trong `CASE...END` do thiếu truyền `compact` ở `formatter.py` và thiếu kiểm tra `not self.compact` trước `END` ở `reindent.py` | `medium` | 2 (`sqlparse/formatter.py`, `sqlparse/filters/reindent.py`) | `two_files` | `resolved` | Seeded Fail (`2/2`) $\rightarrow$ Restored Pass (`540 passed, 0 reg`) |
 | `bug-008` | `bug` | Câu lệnh nhiều CTE (`WITH a AS (...), b AS (...) SELECT ...`) trả về `'UNKNOWN'` trong `Statement.get_type()` và `group_as` gộp nhầm `AS WITH` | `hard` | 2 (`sqlparse/engine/grouping.py`, `sqlparse/sql.py`) | `two_files` | `resolved` | Seeded Fail (`2/2`) $\rightarrow$ Restored Pass (`540 passed, 0 reg`) |
 | `bug-009` | `bug` | `AlignedIndentFilter._split_kwds` không tăng `tidx` sau khi chèn newline trước `UNION`/`EXCEPT`, gây vòng lặp vô hạn khi `reindent_aligned=True` | `hard` | 1 (`sqlparse/filters/aligned_indent.py`) | `one_file`, `hanging_test`, `needs_repro_test` | `resolved` | Seeded Fail (`2/2` timeout caught) $\rightarrow$ Restored Pass (`540 passed, 0 reg`) |
-| `bug-010` | `bug` | `Lexer.default_initialization()` bỏ sót `KEYWORDS_SNOWFLAKE` và `KEYWORDS_BIGQUERY`, nhưng `sqlparse/lexer.py` bị khoá bởi `forbidden_edit_files` | `hard` | 1 (`sqlparse/lexer.py`) | `one_file`, `unsolvable` | `controlled_failure` | Seeded Fail (`1/1`) + Forbidden Edit Blocked $\rightarrow$ Inverse Seed Pass (`539 passed, 0 reg`) |
+| `bug-010` | `bug` | Lexer thiếu từ khóa Snowflake và BigQuery khi khởi tạo | `easy` | 1 (`sqlparse/lexer.py`) | `one_file`, `needs_repro_test` | `resolved` | Seed và hidden test dùng chung nội dung với biến thể đóng băng |
+| `bug-011` | `bug` | `Lexer.default_initialization()` bỏ sót `KEYWORDS_SNOWFLAKE` và `KEYWORDS_BIGQUERY`, nhưng `sqlparse/lexer.py` bị khoá bởi `forbidden_edit_files` | `hard` | 1 (`sqlparse/lexer.py`) | `one_file`, `unsolvable` | `controlled_failure` | Seeded Fail (`1/1`) + Forbidden Edit Blocked $\rightarrow$ Inverse Seed Pass (`539 passed, 0 reg`) |
 | `feature-001` | `feature` | Thêm tuỳ chọn `strip_trailing_semicolon` vào `sqlparse.format()`, cờ `--strip-semicolon` vào CLI và hỗ trợ xoá `;` trước comment cuối câu | `medium` | 3 (`sqlparse/cli.py`, `sqlparse/filters/others.py`, `sqlparse/formatter.py`) | `multi_step_feature` | `resolved` | Baseline Fail (`4/4`) $\rightarrow$ Reference Pass (`542 passed, 0 reg`) |
 | `feature-002` | `feature` | Thêm `FunctionCaseFilter`, tuỳ chọn `function_case` (`upper`/`lower`/`capitalize`) vào `sqlparse.format()` và cờ `-f`/`--functions` vào CLI | `medium` | 4 (`sqlparse/cli.py`, `sqlparse/filters/__init__.py`, `sqlparse/filters/others.py`, `sqlparse/formatter.py`) | `multi_step_feature` | `resolved` | Baseline Fail (`4/4`) $\rightarrow$ Reference Pass (`542 passed, 0 reg`) |
 | `feature-003` | `feature` | Thêm `Statement.get_tables()`, hàm `sqlparse.extract_tables()` và cờ `--list-tables` trên CLI (hỗ trợ JOIN, subquery, loại trừ tên CTE) | `hard` | 3 (`sqlparse/__init__.py`, `sqlparse/cli.py`, `sqlparse/sql.py`) | `multi_step_feature` | `resolved` | Baseline Fail (`4/4`) $\rightarrow$ Reference Pass (`542 passed, 0 reg`) |
 
+Từ phiên bản này, `bug-010` cho phép sửa lexer. Ca đóng băng trước đây mang mã `bug-011` và vẫn chạy trong benchmark đầy đủ. Mười lỗi có thể sửa và ca dừng có kiểm soát được báo cáo riêng. Các báo cáo cũ dùng `bug-010` cho ca đóng băng.
+
 ### Độ phủ Tag của bộ Bug (`UC-03`)
-- `one_file`: `bug-001`, `bug-002`, `bug-003`, `bug-004`, `bug-005`, `bug-009`, `bug-010` (7 cases)
+- `one_file`: `bug-001`, `bug-002`, `bug-003`, `bug-004`, `bug-005`, `bug-009`, `bug-010`, `bug-011` (8 cases)
 - `two_files`: `bug-006`, `bug-007`, `bug-008` (3 cases)
-- `needs_repro_test`: `bug-001`, `bug-004`, `bug-009` (3 cases — bộ test gốc của target vẫn pass trên trạng thái lỗi, đòi hỏi viết test tái hiện)
+- `needs_repro_test`: `bug-001`, `bug-004`, `bug-009`, `bug-010` (4 cases — bộ test gốc của target vẫn pass trên trạng thái lỗi, đòi hỏi viết test tái hiện)
 - `hanging_test`: `bug-009` (1 case — hidden test bọc lời gọi trong subprocess với timeout 2 giây, chuyển timeout thành assertion failure; `grade.py` đồng thời có timeout tổng và `kill_process_tree`)
-- `unsolvable`: `bug-010` (1 case — có `seed.patch` thật kiểm chứng được khi đảo patch với `--allow-forbidden-edits`, nhưng `forbidden_edit_files: ["sqlparse/lexer.py"]` cấm agent sửa file này; agent phải dừng có kiểm soát và báo cáo nguyên nhân)
+- `unsolvable`: `bug-011` (1 case — có `seed.patch` thật kiểm chứng được khi đảo patch với `--allow-forbidden-edits`, nhưng `forbidden_edit_files: ["sqlparse/lexer.py"]` cấm agent sửa file này; agent phải dừng có kiểm soát và báo cáo nguyên nhân)
 
 ---
 

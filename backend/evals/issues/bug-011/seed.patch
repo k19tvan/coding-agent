@@ -1,0 +1,13 @@
+diff --git a/sqlparse/lexer.py b/sqlparse/lexer.py
+index 24fa98b..6f83c41 100644
+--- a/sqlparse/lexer.py
++++ b/sqlparse/lexer.py
+@@ -65,8 +65,6 @@ class Lexer:
+         self.add_keywords(keywords.KEYWORDS_PLPGSQL)
+         self.add_keywords(keywords.KEYWORDS_HQL)
+         self.add_keywords(keywords.KEYWORDS_MSACCESS)
+-        self.add_keywords(keywords.KEYWORDS_SNOWFLAKE)
+-        self.add_keywords(keywords.KEYWORDS_BIGQUERY)
+         self.add_keywords(keywords.KEYWORDS)
+ 
+     def clear(self):

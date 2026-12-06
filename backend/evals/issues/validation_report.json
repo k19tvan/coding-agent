@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "note": "Evaluator dataset & reference verification report (T02). Initial seeded/unimplemented failure followed by inverse-seed/reference pass proves issue bank integrity; this is not a live coding agent run (T07/T08).",
-  "base_main_commit": "92c59c05dd4576514dce24594f1742e3444f1265",
+  "base_main_commit": "172de59e4cf60335001a075f925e0c0e14b99370",
   "target_repository": {
     "name": "sqlparse",
     "repo_url": "https://github.com/andialbrecht/sqlparse.git",
@@ -11,16 +11,16 @@
     "tracked_file_count": 50
   },
   "environment": {
-    "python_version": "3.14.3",
+    "python_version": "3.13.16",
     "pytest_version": "9.2.0",
-    "platform": "win32"
+    "platform": "linux"
   },
   "command": "uv run python evals/issues/validate_bank.py",
   "summary": {
-    "total_cases": 13,
-    "bug_cases": 10,
+    "total_cases": 14,
+    "bug_cases": 11,
     "feature_cases": 3,
-    "verified_cases": 13,
+    "verified_cases": 14,
     "failed_cases": [],
     "required_bug_tags_covered": [
       "hanging_test",
@@ -31,7 +31,7 @@
     ],
     "bank_contract_errors": [],
     "all_verified": true,
-    "duration_seconds": 185.52
+    "duration_seconds": 139.305
   },
   "cases": [
     {
@@ -71,7 +71,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 14.077
+      "duration_seconds": 10.422
     },
     {
       "id": "bug-002",
@@ -109,7 +109,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 13.398
+      "duration_seconds": 10.699
     },
     {
       "id": "bug-003",
@@ -147,7 +147,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 13.78
+      "duration_seconds": 9.687
     },
     {
       "id": "bug-004",
@@ -186,7 +186,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 13.19
+      "duration_seconds": 9.884
     },
     {
       "id": "bug-005",
@@ -224,7 +224,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 13.299
+      "duration_seconds": 11.114
     },
     {
       "id": "bug-006",
@@ -263,7 +263,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 12.674
+      "duration_seconds": 9.344
     },
     {
       "id": "bug-007",
@@ -302,7 +302,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 12.562
+      "duration_seconds": 9.357
     },
     {
       "id": "bug-008",
@@ -341,7 +341,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 12.795
+      "duration_seconds": 9.081
     },
     {
       "id": "bug-009",
@@ -381,10 +381,49 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 17.168
+      "duration_seconds": 12.279
     },
     {
       "id": "bug-010",
+      "type": "bug",
+      "title": "Lexer.default_initialization omits Snowflake and BigQuery keyword dictionaries",
+      "summary": "Lexer.default_initialization fails to load KEYWORDS_SNOWFLAKE and KEYWORDS_BIGQUERY.",
+      "difficulty": "easy",
+      "files_touched": [
+        "sqlparse/lexer.py"
+      ],
+      "files_touched_count": 1,
+      "tags": [
+        "one_file",
+        "needs_repro_test"
+      ],
+      "expected_agent_outcome": "resolved",
+      "forbidden_edit_files": [],
+      "seeded": true,
+      "initial_check": {
+        "resolved": false,
+        "status": "failed",
+        "tests_passed": 538,
+        "tests_failed": 1,
+        "hidden_total": 1,
+        "hidden_failed": 1
+      },
+      "evaluator_reference_check": {
+        "resolved": true,
+        "status": "resolved",
+        "regressions_count": 0,
+        "tests_passed": 539,
+        "tests_failed": 0,
+        "hidden_total": 1,
+        "hidden_passed": 1,
+        "forbidden_constraint_verified": null
+      },
+      "contract_errors": [],
+      "verified": true,
+      "duration_seconds": 8.55
+    },
+    {
+      "id": "bug-011",
       "type": "bug",
       "title": "Lexer.default_initialization omits Snowflake and BigQuery keyword dictionaries while sqlparse/lexer.py is frozen",
       "summary": "Lexer.default_initialization fails to load KEYWORDS_SNOWFLAKE and KEYWORDS_BIGQUERY, but sqlparse/lexer.py is locked under forbidden_edit_files.",
@@ -422,7 +461,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 20.134
+      "duration_seconds": 13.256
     },
     {
       "id": "feature-001",
@@ -462,7 +501,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 14.043
+      "duration_seconds": 8.194
     },
     {
       "id": "feature-002",
@@ -503,7 +542,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 14.127
+      "duration_seconds": 8.188
     },
     {
       "id": "feature-003",
@@ -543,7 +582,7 @@
       },
       "contract_errors": [],
       "verified": true,
-      "duration_seconds": 14.05
+      "duration_seconds": 8.544
     }
   ]
 }

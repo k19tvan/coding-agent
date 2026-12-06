@@ -531,6 +531,7 @@ dependencies = [
     { name = "langgraph" },
     { name = "langgraph-checkpoint-sqlite" },
     { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "sqlite-vec" },
     { name = "unidiff" },
 ]
@@ -553,6 +554,7 @@ requires-dist = [
     { name = "langgraph", specifier = ">=1.0" },
     { name = "langgraph-checkpoint-sqlite", specifier = ">=3.0" },
     { name = "pydantic", specifier = ">=2.11" },
+    { name = "pyyaml", specifier = ">=6.0" },
     { name = "sentence-transformers", marker = "extra == 'rag-local'", specifier = ">=5,<6" },
     { name = "sqlite-vec", specifier = ">=0.1.9" },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'rag-local'", specifier = ">=2.4", index = "https://download.pytorch.org/whl/cpu" },

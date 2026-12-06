@@ -510,10 +510,12 @@ class TestRepoExplorer:
         handler.do_GET()
         assert handler.response_status == HTTPStatus.NOT_FOUND
 
-    def test_http_favicon_endpoint(self):
+    def test_http_favicon_endpoint(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(server, "FRONTEND_DIST", tmp_path / "unbuilt")
         handler = MockHTTPHandler("GET", "/favicon.png")
         handler.do_GET()
         assert handler.response_status == HTTPStatus.OK
+        assert handler.wfile.getvalue() == (server.FRONTEND_PUBLIC / "favicon.png").read_bytes()
 
 
 class TestCitationsValidation:
