@@ -225,3 +225,18 @@ def test_real_exception_points_to_workspace_implementation(setup):
     result = backend.run_tests(TestCommand(selector=["tests/test_calc.py"], timeout=10))
     assert "calc.py:L2" in result.source_locations
     assert all(not path.startswith("/") for path in result.source_locations)
+
+
+def test_diff_compares_logical_lines_across_eol_styles(setup):
+    root, backend = setup
+    path = root / "calc.py"
+    path.write_bytes(b"def add(a, b):\r\n    return a - b\r\n")
+    backend.snapshot.original = backend.snapshot.read(timeout=2)
+    path.write_bytes(b"def add(a, b):\n    return a + b\n")
+    assert backend.get_diff(timeout=2) == DIFF
+
+    path.write_bytes(b"def add(a, b):\n    return a - b\n")
+    assert "+++ b/calc.py" in backend.get_diff(timeout=2)
+
+    path.write_bytes(b"def add(a, b):\n    return a + b")
+    assert backend.get_diff(timeout=2).endswith("+    return a + b\n\\ No newline at end of file\n")

@@ -70,6 +70,12 @@ class WorkspaceSnapshot:
             old, new = (before or b"").decode("utf-8"), (after or b"").decode("utf-8")
             if "\x00" in old + new:
                 raise ValueError("Binary changes cannot be represented as repair evidence")
+            # Compare logical lines for source edits. Keep an EOL-only change
+            # visible to the final changed-file and frozen-file checks.
+            old_lf = old.replace("\r\n", "\n")
+            new_lf = new.replace("\r\n", "\n")
+            if old_lf != new_lf:
+                old, new = old_lf, new_lf
             lines = difflib.unified_diff(
                 old.splitlines(keepends=True), new.splitlines(keepends=True),
                 fromfile=f"a/{path}" if before is not None else "/dev/null",
