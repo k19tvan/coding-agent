@@ -45,21 +45,6 @@ class ToolRegistry:
 
     def for_workspace(self, workspace_root: str | Path, *, run_id: str) -> ToolRegistry:
         """Bind the host-selected root/run once, before accepting model tool input."""
-        from agent_system.interfaces.bridge import (
-            active_bridge_session_id,
-            create_bridge_tool_fn,
-            is_bridge_repo_path,
-        )
-
-        bridge_sid = active_bridge_session_id.get()
-        if bridge_sid and is_bridge_repo_path(str(workspace_root)):
-            registry = ToolRegistry(None, run_id=run_id, audit_logger=self.audit_logger)
-            registry._tools = {name: dict(entry) for name, entry in self._tools.items()}
-            for name, entry in registry._tools.items():
-                if name in ("list_files", "search_code", "read_file") and entry.get("output_schema") is not None:
-                    entry["fn"] = create_bridge_tool_fn(name, bridge_sid, entry["output_schema"])
-            return registry
-
         root = Path(workspace_root).resolve()
         if self.workspace_root is not None and root != self.workspace_root:
             raise ValueError("A bound registry cannot be moved to another workspace")
@@ -113,22 +98,6 @@ class ToolRegistry:
         use build_tool_graph(checkpointer=...) for an interactive workflow.
         """
         action = self.action(name, tool_input, **kwargs)
-        from agent_system.interfaces.bridge import (
-            active_bridge_session_id,
-            create_bridge_tool_fn,
-            is_bridge_repo_path,
-        )
-
-        bridge_sid = active_bridge_session_id.get()
-        data = action.payload.get("input") if isinstance(action.payload, dict) else None
-        raw_repo = data.get("repo_path") if isinstance(data, dict) else None
-        if bridge_sid and (
-            is_bridge_repo_path(raw_repo) or is_bridge_repo_path(str(self.workspace_root or ""))
-        ):
-            if name in ("list_files", "search_code", "read_file"):
-                output_schema = self._tools[name]["output_schema"] or ToolOutput
-                return create_bridge_tool_fn(name, bridge_sid, output_schema)(tool_input)
-
         root = self.workspace_root
         if root is None:
             data = action.payload["input"]
