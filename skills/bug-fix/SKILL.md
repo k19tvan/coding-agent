@@ -90,7 +90,7 @@ allowed_tools:
 - **Status**: Full contract + active runtime consumer in **T04** (`bug_fix_context` / `bug_fix_skill` in `backend/src/agent_system/subagents/issue_agent/skills/bug_fix.py`, pluggable into `IssueAgent(skill=bug_fix_context)`).
 - **Tool Permission Boundary (T04 vs. T07)**:
   - In **T04**, `allowed_tools` is strictly enforced as `[list_files, read_file, search_code]` against the current read-only `ToolRegistry`. The skill performs deterministic defect localization, failure-signal extraction, and test-file pairing for reproduction planning.
-  - In **T07** (Automated Bug-Fix & Repair Subagent), once **T03** registers the write and execution tools (`apply_patch`, `run_tests`), this contract's `allowed_tools` will be extended to include `apply_patch` and `run_tests` for closed-loop patch application and pytest verification.
+  - In **T07**, `BugFixAgent` composes this read-only localization contract with a host-bound `T03RepairBackend` for `apply_patch`, `run_tests`, and run-relative diff evidence. Write permissions are not added to the existing T04 IssueAgent consumer.
 
 ## Defect Localization & Reproduction Protocol
 1. **Failure Signal Extraction**:
@@ -101,3 +101,22 @@ allowed_tools:
    - Searches `.py` files for the extracted symbols and exception signals to capture `file:line` snippets.
 4. **Balanced Context Reading (`read_file`)**:
    - Reads up to 3 files total, prioritizing top suspect source files while reserving a slot for the most relevant existing test file so the agent can formulate accurate reproduction steps and acceptance criteria.
+
+## T07 Repair Workflow Integration
+
+The T07 bugfix_agent now calls this read-only localization skill from its locate
+node, preserving the permission boundary of the existing T04 IssueAgent consumer.
+The surrounding graph performs reproduce -> locate -> hypothesize -> patch ->
+test -> decide through a separately injected, host-approved RepairBackend.
+
+This contract does not grant write/execute permissions. Without the T03 adapter,
+T07 returns a blocked report and does not claim to repair code or run pytest.
+The production adapter now invokes T03 through ToolRegistry / SecurityPolicy /
+HITLGate. The graph requires reproduced failures, at most five repair iterations,
+targeted and full-suite test evidence, and no detected regression. Existing test
+files cannot be edited. Diffs exceeding three files or 100 changed lines require
+a justification. API failures, test timeouts and approvals stop with a report.
+Live acceptance is measured separately by the T02 hidden-test benchmark.
+
+See [T07 implementation and handover](../../docs/uc03_bug_fix_handoff.md) for the
+port types, graph budgets, report schema, verification and pending acceptance work.

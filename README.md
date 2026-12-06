@@ -94,6 +94,8 @@ Each skill is a specification-only directory `skills/<name>/SKILL.md` loaded and
 | `bug-triage` | UC-08 (T13 CI/Test Log Analysis) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T13 CI log triage subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` |
 | `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T14 release notes subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T14 extends with `git_log`, `git_diff`)* |
 
+For UC-03, the bug-fix skill localizes defects using its read-only tools. The repair backend calls `apply_patch` and `run_tests` through the T03 security policy. [T07 integration](docs/uc03_bug_fix_handoff.md)
+
 #### Skill Contract Schema (`SkillContract` — 11 Fields: 10 Required + 1 Optional `version`)
 Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via `UniqueKeySafeLoader` (subclass of `yaml.SafeLoader` that prohibits all YAML merge keys `<<` / `!!merge` before flattening, rejects duplicate keys, direct/indirect cyclic YAML aliases, unhashable keys in $O(1)$, and structures exceeding `MAX_YAML_DEPTH = 32` or `MAX_YAML_NODES = 1_000`, while treating quoted `"<<"` / `'<<'` as ordinary strings and allowing bounded non-cyclic shared anchors) and validated by Pydantic (`SkillContract`, `extra="forbid"`, bounded by `MAX_CONTRACT_DEPTH = 32` and `MAX_CONTRACT_NODES = 2_000`). All **10 required fields** must be non-empty, plus **1 optional `version` field** (11 fields total on `SkillContract`):
 - `name`: Must match `^[a-z0-9]+(?:[_-][a-z0-9]+)*$` and equal the directory name `<name>`.
@@ -188,13 +190,13 @@ The agent can run against any local Python repository.
 - **Pinned Commit SHA**: `09dbe1eec31ed1b3cd05366748865f11ba427d32`
 - **License**: `BSD-3-Clause` (`Copyright (c) 2016, Andi Albrecht <albrecht.andi@gmail.com>`)
 - **Scale**: 21 Python source files in `sqlparse/` (**4,398 total lines** / **3,262 non-empty non-comment SLOC**), plus 12 test files in `tests/` (**540 baseline pytest cases**: 538 passed, 2 upstream xfailed, 0 failed)
-- **Issue Bank (`backend/evals/issues/`)**: **10 verified seeded bugs** (`bug-001`..`bug-010`, covering `one_file`, `two_files`, `needs_repro_test`, `unsolvable`, `hanging_test`) and **3 multi-step features** (`feature-001`..`feature-003`, each touching $\ge 3$ files)
+- **Issue Bank (`backend/evals/issues/`)**: **11 seeded bug cases** (10 repairable cases and one frozen variant, `bug-001`..`bug-011`, covering `one_file`, `two_files`, `needs_repro_test`, `unsolvable`, `hanging_test`) and **3 multi-step features** (`feature-001`..`feature-003`, each touching $\ge 3$ files)
 - **Quick Commands** (run from `backend/`):
   ```bash
   uv run python scripts/fetch_target.py                        # fetch & verify pinned target in .target_cache/
   uv run python evals/issues/prepare.py bug-001 /tmp/ws_bug01  # prepare isolated seeded workspace
   uv run python evals/issues/grade.py bug-001 /tmp/ws_bug01    # grade workspace with hidden tests (JSON stdout)
-  uv run python evals/issues/validate_bank.py                  # validate all 13 cases end-to-end
+  uv run python evals/issues/validate_bank.py                  # validate all 14 cases end-to-end
   ```
 - Detailed target specification & baseline: [`backend/evals/issues/TARGET.md`](backend/evals/issues/TARGET.md) · Issue bank guide: [`backend/evals/issues/README.md`](backend/evals/issues/README.md)
 
@@ -312,3 +314,4 @@ npm run build
 - [Frontend Documentation](frontend/README.md)
 - [Evaluation Suite Guide](backend/evals/README.md)
 - [ADR 01 — Tool Interface Agreement](docs/decisions/01_tool_interface_agreement.md)
+- [T07 Bug-fix Loop and T03 Handover](docs/uc03_bug_fix_handoff.md)

@@ -87,6 +87,8 @@ logger = logging.getLogger(__name__)
 
 # The React UI is built into frontend/dist (override with the FRONTEND_DIST environment variable)
 FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST") or BACKEND_ROOT.parent / "frontend" / "dist")
+FRONTEND_PUBLIC = BACKEND_ROOT.parent / "frontend" / "public"
+PUBLIC_ICONS = {"/favicon.png", "/favicon.ico", "/icon.png"}
 ASSET_TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -1034,10 +1036,12 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return
             self._send_file(index_path, "text/html; charset=utf-8")
-        elif path in ("/favicon.png", "/favicon.ico", "/icon.png") or (
+        elif path in PUBLIC_ICONS or (
             path.startswith("/assets/") and Path(path).suffix in ASSET_TYPES
         ):
             asset_path = FRONTEND_DIST / Path(path.lstrip("/"))
+            if path in PUBLIC_ICONS and not asset_path.is_file():
+                asset_path = FRONTEND_PUBLIC / asset_path.name
             if not asset_path.is_file():
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
                 return

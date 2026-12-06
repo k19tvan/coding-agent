@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-23",
+  "python": "3.13.16",
+  "pytest": "9.2.0",
+  "source_fingerprint": "bf2a09fb37509a0191b8049caad3e4a527b2df1d168274d001a8e84bd44ff564",
+  "source_fingerprint_definition": "SHA256 over sorted tracked backend Python files, pyproject.toml, uv.lock and skills Markdown, each path + NUL + LF-normalized bytes",
+  "total": 957,
+  "passed": 954,
+  "failed": 3,
+  "skipped": 0,
+  "failures": [
+    "tests.unit.test_checkpointer::test_chat_checkpoints_every_node_and_isolates_threads",
+    "tests.unit.test_checkpointer::test_issue_clarification_resumes_saved_interrupt",
+    "tests.unit.test_server.TestRepoExplorer::test_http_favicon_endpoint"
+  ],
+  "baseline_revision": "172de59",
+  "baseline_reproduced_failures": [
+    "tests.unit.test_checkpointer::test_chat_checkpoints_every_node_and_isolates_threads",
+    "tests.unit.test_checkpointer::test_issue_clarification_resumes_saved_interrupt",
+    "tests.unit.test_server.TestRepoExplorer::test_http_favicon_endpoint"
+  ],
+  "t07_passed": 71,
+  "t07_and_runner_workspace_passed": 82,
+  "uc01_offline": {
+    "total_cases": 14,
+    "passed": 14,
+    "failed": 0,
+    "blocked": 0,
+    "benchmark_total": 11,
+    "benchmark_ran": 11,
+    "benchmark_blocked": 0,
+    "type_correct": 11,
+    "type_accuracy": 1.0,
+    "target_type_accuracy": 0.8,
+    "accuracy_met": true,
+    "all_passed": true
+  }
+}

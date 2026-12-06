@@ -257,11 +257,11 @@ def run_chat_turn(
         pending = final_state.get("request")
 
     # If the user invoked /qa directly or the issue was routed to "answer", run QAAgent (UC-02)
-    user_trimmed = turn.user_text.strip()
+    user_trimmed = turn.user_text.strip() if turn is not None else ""
     is_explicit_qa = user_trimmed.startswith("/qa ")
     is_answer_route = (result is not None and result.ticket is not None and result.ticket.route == "answer")
 
-    if turn.repo_path and (is_explicit_qa or is_answer_route):
+    if turn is not None and turn.repo_path and (is_explicit_qa or is_answer_route):
         try:
             from agent_system.subagents.rag_agent import QAAgent
             qa_query = user_trimmed[4:].strip() if is_explicit_qa else user_trimmed

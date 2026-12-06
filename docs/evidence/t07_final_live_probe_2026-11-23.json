@@ -1,0 +1,23 @@
+{
+  "case_id": "bug-001",
+  "kind": "final_code_live_probe",
+  "model": "gemma-4-26b",
+  "status": "failed",
+  "stop_reason": "execution_error",
+  "error_kind": "provider_http_429",
+  "resolved": false,
+  "metrics": {
+    "total": 1,
+    "attempted": 1,
+    "graded": 1,
+    "resolved_rate": 0.0,
+    "reported_success_regression_rate": null,
+    "average_iterations": 1.0,
+    "prompt_tokens": 6446,
+    "completion_tokens": 402,
+    "estimated_tokens": 0,
+    "cost_usd": null,
+    "acceptance_measured": true
+  },
+  "acceptance_established": false
+}
