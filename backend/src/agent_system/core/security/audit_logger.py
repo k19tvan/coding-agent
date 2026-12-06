@@ -32,6 +32,40 @@ class AuditLogError(RuntimeError):
     """Audit could not be persisted/verified; callers must not execute the action."""
 
 
+def _is_reparse_or_symlink(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junction_fn = getattr(path, "is_junction", None)
+    if callable(is_junction_fn) and is_junction_fn():
+        return True
+    try:
+        st = os.lstat(path)
+        return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+    except OSError:
+        return False
+
+
+def validate_audit_path(path: str | Path, *, allowed_root: str | Path | None = None) -> Path:
+    """Validate that an audit log path has no traversal/symlinks/junctions and stays within allowed_root."""
+    raw = str(path)
+    if not raw.strip() or "\x00" in raw:
+        raise AuditLogError("Audit log path is empty or contains null bytes")
+    if ".." in raw.replace("\\", "/").split("/"):
+        raise AuditLogError("Audit log path must not contain traversal segments ('..')")
+    candidate = Path(raw).expanduser()
+    resolved = candidate.resolve()
+    for p in (candidate, *candidate.parents, resolved, *resolved.parents):
+        if _is_reparse_or_symlink(p):
+            raise AuditLogError("Audit log path must not contain symlinks or junctions")
+    if allowed_root is not None:
+        root_resolved = Path(allowed_root).expanduser().resolve()
+        try:
+            resolved.relative_to(root_resolved)
+        except ValueError as exc:
+            raise AuditLogError("Audit log path escapes the allowed audit root") from exc
+    return resolved
+
+
 def redact_payload(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): REDACTED if _SECRET_KEY.search(str(k)) else redact_payload(v)
@@ -63,9 +97,9 @@ class AuditLogger:
     @contextmanager
     def _locked_file(self) -> Iterator[Any]:
         with _LOCK:
-            # Never follow a user-created symlink when writing the trusted log.
-            if any(p.is_symlink() for p in (self.path, *self.path.parents)):
-                raise AuditLogError("Audit log path must not contain symlinks")
+            # Never follow a user-created symlink or Windows junction when writing the trusted log.
+            if any(_is_reparse_or_symlink(p) for p in (self.path, *self.path.parents)):
+                raise AuditLogError("Audit log path must not contain symlinks or junctions")
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 fd = os.open(self.path, os.O_RDWR | os.O_APPEND | os.O_CREAT
