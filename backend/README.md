@@ -82,8 +82,20 @@ backend/
 | `GET`  | `/api/sessions/<id>` | Session detail with messages |
 | `DELETE` | `/api/sessions/<id>` | Delete a session |
 | `POST` | `/api/sessions/<id>/messages` | Send `{content, repo_path?}`, get the orchestrator's reply |
+| `GET`  | `/api/runs/<run_id>/trace` | Saved trace steps of a run `{run_id, trace}` (404 if unknown) |
 | `POST` | `/api/issues` | Send `{title, description, repo_path, clarified_text}`, get `IssueResult` |
 | `GET`  | `/`, `/assets/<file>` | Built frontend (`.js`, `.css`, `.woff2` only), if present |
+
+## Observability: tokens, cost and trace files
+
+Every LLM call adds an `llm_call` trace step (model, prompt/completion tokens as reported by the
+provider, estimated USD cost). Each run ends with a `run_summary` step (total tokens, cost, duration,
+tool/LLM call counts, status) and is written, with secrets redacted, to
+`traces/<date>/<run_id>.jsonl` (override the root with `TRACE_DIR`). Prices are USD per 1M tokens
+(`LLM_PRICING` extends the defaults in `core/config.py`); unknown models cost 0. The AgentTrace UI shows
+the totals, and `GET /api/runs/<run_id>/trace` returns the saved steps. Sample traces live in
+`traces/samples/`; regenerate them offline with `python scripts/generate_sample_traces.py`
+(token counts there are estimates, since the offline LLM reports no usage).
 
 ## CLI
 

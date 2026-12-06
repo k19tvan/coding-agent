@@ -23,7 +23,7 @@ from agent_system.core.config import config
 from agent_system.core.contracts import IssueRequest, IssueResult
 from agent_system.core.llm.client import FakeLLM, LLMClient, LLMError, create_llm_client
 from agent_system.core.security.hitl_gate import ApprovalDecision
-from agent_system.core.trace import TraceRecorder
+from agent_system.core.trace import RUN_SUMMARY, TraceRecorder
 from agent_system.orchestrator.checkpointer import open_checkpointer, thread_config
 from agent_system.orchestrator.compaction import ChatMessage, CompactionPolicy
 from agent_system.orchestrator.graph import OrchestratorContext, OrchestratorState, build_orchestrator
@@ -104,7 +104,9 @@ def process_issue(
         final_state = _execute_turn(
             state_in, thread_id, checkpoint_path, llm, registry, trace, chat=False
         )
-        return final_state["result"]
+        result = final_state["result"]
+        _finalize(trace, result.status, result.trace)
+        return result
     except LLMError as exc:
         # Usually a configuration error while creating the client (missing API key, wrong provider)
         trace.add("llm_error", error_type=exc.kind, error=str(exc))
@@ -115,6 +117,7 @@ def process_issue(
         message = f"Internal error while processing the issue: {type(exc).__name__}: {exc}"
 
     trace.add("finish", status="failed")
+    _finalize(trace, "failed")
     return IssueResult(status="failed", ticket=None, message=message, run_id=trace.run_id, trace=trace.steps)
 
 
@@ -129,11 +132,14 @@ def resume_approval(
 ) -> IssueResult:
     """Apply a tool approval decision to the existing checkpoint."""
     validated = ApprovalDecision.model_validate(decision)
+    trace = TraceRecorder(thread_id)
     state = _execute_turn(
-        None, thread_id, checkpoint_path, llm, registry, TraceRecorder(thread_id),
+        None, thread_id, checkpoint_path, llm, registry, trace,
         chat=None, approval=validated, expected_run_id=run_id,
     )
-    return state["result"]
+    result = state["result"]
+    _finalize(trace, result.status, result.trace)
+    return result
 
 
 @dataclass(frozen=True)
@@ -221,13 +227,16 @@ def run_chat_turn(
         except Exception as exc:
             logger.warning("Codebase QA subagent invocation failed: %s", exc)
 
+    outcome_trace = list(final_state.get("trace_steps", []))
+    _finalize(trace, result.status if result is not None else "completed", outcome_trace,
+              result.trace if result is not None else None)
     return ChatOutcome(
         route="issue" if is_explicit_qa else final_state["route"],
         reply=final_state["reply"],
         run_id=final_state["run_id"],
         result=result,
         pending=pending,
-        trace=final_state.get("trace_steps", []),
+        trace=outcome_trace,
     )
 
 
@@ -326,6 +335,7 @@ def _failed_outcome(
     trace: TraceRecorder,
 ) -> ChatOutcome:
     trace.add("finish", status="failed")
+    _finalize(trace, "failed")
     return ChatOutcome(
         route=(state_in or {}).get("route") or "",
         reply=message,
@@ -334,3 +344,13 @@ def _failed_outcome(
         pending=None,
         trace=trace.steps,
     )
+
+
+def _finalize(trace: TraceRecorder, status: str, *returned_steps: list[dict[str, Any]] | None) -> None:
+    """Add the run_summary, write the JSONL trace, and show the summary in the step lists we return."""
+    summary = trace.finish_run(status)
+    trace.write()
+    for steps in returned_steps:
+        if steps is not None:
+            steps[:] = [s for s in steps if s.get("step") != RUN_SUMMARY]
+            steps.append(summary)
