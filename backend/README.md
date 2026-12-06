@@ -49,6 +49,7 @@ process_issue(request) / run_chat_turn(turn)
 ```text
 backend/
 ├── src/agent_system/
+│   ├── analysis/               pure-AST Python public API snapshot & diff (shared by T14 & T15)
 │   ├── orchestrator/
 │   │   ├── process.py          public entry points and resume dispatch
 │   │   ├── graph.py            context preparation, routing, and clarification
@@ -58,14 +59,20 @@ backend/
 │   ├── skills/                 SkillContract, SkillLoader, SkillScopedRegistry, prompt_boundary
 │   ├── subagents/
 │   │   ├── base.py             Subagent contract
-│   │   └── issue_agent/
-│   │       ├── graph.py        triage graph (IssueAgent)
-│   │       ├── ticket_rules.py cross-field ticket rules and result messages
-│   │       ├── tracing.py      traces every tool call
-│   │       ├── prompts.py, offline_llm.py
-│   │       ├── skills/         gather_context, bug_fix (backed by ../skills/*/SKILL.md)
-│   │       ├── tools/          list_files, read_file, search_code, registry
-│   │       └── validation/     schema, path/route guards, routing
+│   │   ├── issue_agent/
+│   │   │   ├── graph.py        triage graph (IssueAgent)
+│   │   │   ├── ticket_rules.py cross-field ticket rules and result messages
+│   │   │   ├── tracing.py      traces every tool call
+│   │   │   ├── prompts.py, offline_llm.py
+│   │   │   ├── skills/         gather_context, bug_fix (backed by ../skills/*/SKILL.md)
+│   │   │   ├── tools/          list_files, read_file, search_code, git_tools, registry
+│   │   │   └── validation/     schema, path/route guards, routing
+│   │   └── release_notes_agent/
+│   │       ├── agent.py        UC-09 LangGraph subagent (ReleaseNotesAgent, generate_release_notes)
+│   │       ├── collector.py    scoped read-only Git & AST evidence collector
+│   │       ├── validator.py    deterministic GroundingValidator & anti-hallucination rules
+│   │       ├── renderer.py     pure PR & Keep-a-Changelog Markdown renderers
+│   │       └── skill_executor.py, prompts.py, offline_llm.py, __main__.py
 │   ├── core/                   contracts, config, logging, trace, llm/ (OpenAI-compatible client)
 │   └── interfaces/             adapter (single gateway), cli, server
 ├── evals/                      eval cases, scorer, runner  → evals/README.md
@@ -85,6 +92,7 @@ backend/
 | `POST` | `/api/sessions/<id>/messages` | Send `{content, repo_path?}`, get the orchestrator's reply |
 | `GET`  | `/api/runs/<run_id>/trace` | Saved trace steps of a run `{run_id, trace}` (404 if unknown) |
 | `POST` | `/api/issues` | Send `{title, description, repo_path, clarified_text}`, get `IssueResult` |
+| `POST` | `/api/release-notes` | Send `{repo_path, base_ref?, head_ref?, issues?, version_tag?, release_date?, test_evidence?}`, get `ReleaseNotesReport` (UC-09) |
 | `GET`  | `/`, `/assets/<file>` | Built frontend (`.js`, `.css`, `.woff2` only), if present |
 
 ## Observability: tokens, cost and trace files
@@ -111,6 +119,13 @@ uv run issue-agent --sample SAMPLE-01 --json
 # Interactive mode when info is missing
 uv run issue-agent -t "Calculation bug" -d "Something breaks" \
   -r tests/fixtures/sample_repo --interactive
+
+# UC-09: Generate grounded PR description & Keep-a-Changelog entry
+LLM_PROVIDER=fake uv run python -m agent_system.subagents.release_notes_agent \
+  --repo-path .. --base HEAD~1 --head HEAD --version-tag v0.4.0 --release-date 2026-11-27 --trace
+
+# UC-09: Run the 5 mandatory release-note evaluations (JSON + Markdown reports)
+LLM_PROVIDER=fake uv run python -m evals.runner --uc09 --output-dir evals/reports
 ```
 
 ### Checkpoints and context

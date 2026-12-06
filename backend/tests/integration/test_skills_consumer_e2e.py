@@ -862,7 +862,10 @@ class TestF2UnimplementedAndConflictingSkillRejectionE2E:
         # All declared tools must be present to exercise IssueAgent executor resolution.
         registry, counts = build_instrumented_registry(
             tmp_path / f"audit_{scaffold_name}.jsonl",
-            extra_tools={"git_diff": lambda _: pytest.fail("unexpected git_diff call")},
+            extra_tools={
+                "git_diff": lambda _: pytest.fail("unexpected git_diff call"),
+                "git_log": lambda _: pytest.fail("unexpected git_log call"),
+            },
         )
         llm = FakeLLM([make_valid_ticket()])
         request = IssueRequest(

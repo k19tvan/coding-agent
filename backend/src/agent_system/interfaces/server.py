@@ -28,6 +28,8 @@ Endpoints:
     GET    /api/approvals                      List HITL approval requests -> {approvals}
     POST   /api/approvals/<id>/respond         {decision, payload?, session_id?, run_id?} -> resolve approval
     POST   /api/rag/query                      {query, repo_path?, session_id?, top_k?} -> grounded answer + citations
+    POST   /api/test-generation                {repo_path, target_file?, dotted_module?, ...} -> TestGenerationReport
+    POST   /api/release-notes                  {repo_path, base_ref?, head_ref?, ...} -> ReleaseNotesReport
     POST   /api/issues                         {title, description, repo_path, clarified_text} -> IssueResult
 """
 
@@ -71,6 +73,7 @@ from agent_system.interfaces.adapter import (
     _ensure_issue_agent_hook,
     call_agent,
     call_rag_query,
+    call_release_notes,
     call_resume_run,
     call_test_generation,
     extract_citations_from_text,
@@ -1731,6 +1734,22 @@ def handle_issue(
     return out
 
 
+def handle_release_notes(
+    body: dict[str, Any],
+    *,
+    release_notes_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/release-notes: generate grounded PR description and Keep-a-Changelog entry."""
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    repo_path = resolve_repo_path(body.get("repo_path"))
+    payload = {**body, "repo_path": repo_path}
+    out = call_release_notes(payload, release_notes_fn=release_notes_fn)
+    if out.get("status") == "failed" and out.get("error_code") in ("invalid_request", "invalid_git_ref", "empty_diff"):
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(out.get("message") or "Invalid UC-09 request"), str(out.get("error_code")))
+    return out
+
+
 def handle_bridge_token(session_id: str, store: SessionStore | None = None) -> dict[str, Any]:
     """Endpoint POST /api/sessions/<id>/bridge/token: get or create pairing token."""
     active_store = store or _default_store
@@ -1932,6 +1951,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/issues",
                 "/api/rag/query",
                 "/api/test-generation",
+                "/api/release-notes",
                 "/api/repo/browse",
                 "/api/repo/resolve",
                 "/api/runs",
@@ -1972,6 +1992,8 @@ class Handler(BaseHTTPRequestHandler):
             self._run(lambda: handle_rag_query(body, store=self.store))
         elif path == "/api/test-generation":
             self._run(lambda: handle_test_generation(body))
+        elif path == "/api/release-notes":
+            self._run(lambda: handle_release_notes(body))
         elif is_message_stream_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/messages/stream")])
             self._stream_session_action(session_id, lambda: handle_send_message(session_id, body, self.store))

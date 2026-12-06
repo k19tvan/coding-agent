@@ -283,8 +283,90 @@ class GitReadInput(ToolInput):
     """Input for git_status, git_diff and git_log."""
 
     repo_path: str = Field(..., description="Workspace root")
-    max_count: int = Field(default=20, ge=1, le=200, description="git_log only: number of commits")
-    ref: str | None = Field(default=None, description="git_diff only: ref or range to diff against")
+    max_count: int = Field(default=20, ge=1, le=500, description="git_log only: number of commits")
+    skip: int = Field(default=0, ge=0, le=50_000, description="git_log only: commits to skip for pagination")
+    ref: str | None = Field(default=None, description="git_diff or git_log: ref or commit range")
+    paths: list[str] = Field(
+        default_factory=list,
+        description="Optional workspace-relative paths to scope git_diff or git_log",
+    )
+    format: Literal["oneline", "medium", "structured"] = Field(
+        default="oneline",
+        description="git_log output format; default 'oneline' preserves existing behavior",
+    )
+    name_status: bool = Field(
+        default=False,
+        description="git_diff only: return --name-status -M summary instead of patch",
+    )
+    staged: bool = Field(
+        default=False,
+        description="git_diff only: compare index (--cached) instead of working tree",
+    )
+    unified: int | None = Field(
+        default=None,
+        ge=0,
+        le=50,
+        description="git_diff only: number of unified context lines (-U<n>)",
+    )
+    max_chars: int = Field(
+        default=20_000,
+        ge=1_000,
+        le=500_000,
+        description="Maximum stdout characters before truncated=True",
+    )
+
+
+class GitResolveRefsInput(ToolInput):
+    """Input for git_resolve_refs (read-only ref verification and merge-base resolution)."""
+
+    repo_path: str = Field(..., description="Workspace root")
+    base_ref: str = Field(..., min_length=1, description="Base commit, branch, or tag reference")
+    head_ref: str = Field(default="HEAD", min_length=1, description="Head commit, branch, or tag reference")
+    comparison_mode: Literal["merge_base", "two_dot"] = Field(
+        default="merge_base",
+        description="Use git merge-base(base_ref, head_ref) or direct base_ref",
+    )
+
+
+class GitResolveRefsOutput(ToolOutput):
+    """Output of git_resolve_refs."""
+
+    resolved_base_sha: str = Field(default="", description="Full 40-hex SHA of base_ref")
+    effective_base_sha: str = Field(
+        default="",
+        description="Full 40-hex SHA actually used as diff/log base (merge-base when comparison_mode='merge_base')",
+    )
+    resolved_head_sha: str = Field(default="", description="Full 40-hex SHA of head_ref")
+
+
+class GitShowFileInput(ToolInput):
+    """Input for git_show_file (read-only historical Git blob inspection without checkout)."""
+
+    repo_path: str = Field(..., description="Workspace root")
+    commit_sha: str = Field(
+        ...,
+        min_length=5,
+        max_length=40,
+        description="Commit SHA (resolved 7-40 hex) or 'INDEX' for staged index blob",
+    )
+    file_path: str = Field(..., min_length=1, description="Workspace-relative POSIX file path")
+    max_bytes: int = Field(
+        default=200_000,
+        ge=1_024,
+        le=1_000_000,
+        description="Maximum blob size in bytes before marking too_large=True",
+    )
+
+
+class GitShowFileOutput(ToolOutput):
+    """Output of git_show_file."""
+
+    exists: bool = Field(default=False, description="True if the blob exists at commit_sha:file_path")
+    content: str = Field(default="", description="Decoded UTF-8 file text when parseable")
+    size_bytes: int = Field(default=0, ge=0, description="Blob size in bytes")
+    is_binary: bool = Field(default=False, description="True if blob contains null bytes or non-UTF8 binary data")
+    too_large: bool = Field(default=False, description="True if blob exceeded max_bytes and was not loaded")
+    truncated: bool = Field(default=False, description="True if content was not returned in full")
 
 
 class GitCommitInput(ToolInput):
@@ -307,6 +389,8 @@ class GitOutput(ToolOutput):
     """Output of the git_* tools."""
 
     output: str = Field(default="", description="Command stdout")
+    truncated: bool = Field(default=False, description="True if stdout exceeded max_chars")
+    total_chars: int = Field(default=0, ge=0, description="Total stdout length before truncation")
 
 
 class ContextSource(BaseModel):

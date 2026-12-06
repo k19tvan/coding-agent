@@ -36,7 +36,17 @@ class PolicyDecision(BaseModel):
     reason: str
 
 
-READ_ACTIONS = frozenset({"read_file", "list_files", "search_code", "read_only", "git_status", "git_diff", "git_log"})
+READ_ACTIONS = frozenset({
+    "read_file",
+    "list_files",
+    "search_code",
+    "read_only",
+    "git_status",
+    "git_diff",
+    "git_log",
+    "git_resolve_refs",
+    "git_show_file",
+})
 EDIT_ACTIONS = frozenset({"write_file", "edit_file", "edit_files", "apply_patch", "write", "edit"})
 SHELL_ACTIONS = frozenset({"shell", "run_command", "execute_command"})
 TEST_ACTIONS = frozenset({"run_tests"})
@@ -256,7 +266,7 @@ class SecurityPolicy:
                 return PolicyDecision(risk=RiskLevel.PROHIBITED, reason=reason)
             # Expand glob paths before asking approval; a glob must not hide a
             # denylisted file or an escaping symlink.
-            if any(c in path for c in "*?["):
+            if any(c in path for c in "*?[") and not Path(path).is_absolute():
                 try:
                     for match in self.workspace_root.glob(path):
                         if reason := self.check_path(match):
