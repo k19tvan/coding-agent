@@ -53,3 +53,7 @@ backend/.target_cache/
 build/
 dist/
 node_modules/
+
+# Run traces (keep curated samples only)
+traces/*
+!traces/samples/

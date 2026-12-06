@@ -237,16 +237,24 @@ class FakeLLM:
     - `BaseException`: raised (e.g. `LLMTimeoutError(...)` to simulate a timeout);
     - a callable taking the messages and returning `str`/`dict`.
 
+    `usage` (e.g. `{"prompt_tokens": 10, "completion_tokens": 5}`) is reported on every response.
+
     Once the script is exhausted the last item is repeated, which suits "always schema-invalid"
     scenarios that exercise running out of retries.
     """
 
     name = "fake"
 
-    def __init__(self, responses: Sequence[FakeReply], model: str = "fake-scripted") -> None:
+    def __init__(
+        self,
+        responses: Sequence[FakeReply],
+        model: str = "fake-scripted",
+        usage: dict[str, int] | None = None,
+    ) -> None:
         if not responses:
             raise ValueError("FakeLLM needs at least one scripted response")
         self.model = model
+        self._usage = dict(usage or {})
         self._responses = list(responses)
         self.calls: list[list[LLMMessage]] = []
 
@@ -268,7 +276,7 @@ class FakeLLM:
         if callable(reply):
             reply = reply(messages)
         text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii=False)
-        return LLMResponse(text=text, model=self.model)
+        return LLMResponse(text=text, model=self.model, usage=dict(self._usage))
 
 
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
