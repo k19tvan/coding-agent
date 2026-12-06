@@ -83,8 +83,16 @@ def _is_test(path: str) -> bool:
 
 def static_findings(changes: dict[str, FileChange], conventions: str) -> list[Finding]:
     findings = []
-    test_lines = "\n".join(content for file in changes.values() if _is_test(file.path)
-                           for content in file.added.values() if not content.lstrip().startswith("#"))
+    tested_functions = set()
+    for test in changes.values():
+        if not _is_test(test.path):
+            continue
+        for hunk in test.hunks:
+            if test.added.keys().isdisjoint(hunk):
+                continue
+            for _, tree in _trees(hunk):
+                tested_functions.update(_name(node.func).rsplit(".", 1)[-1] for node in ast.walk(tree)
+                                        if isinstance(node, ast.Call))
 
     for file in changes.values():
         if not file.path.endswith(".py"):
@@ -107,7 +115,7 @@ def static_findings(changes: dict[str, FileChange], conventions: str) -> list[Fi
                         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                         for target in targets:
                             if _SECRET_NAME.search(_name(target)) and _literal(node.value):
-                                emit("hardcoded-secret", line)
+                                emit("hardcoded-secret", line if line in file.added else start + node.value.lineno - 1)
                             if isinstance(target, ast.Name):
                                 assignments[target.id] = node.value
                     elif isinstance(node, ast.Call):
@@ -137,6 +145,6 @@ def static_findings(changes: dict[str, FileChange], conventions: str) -> list[Fi
                             emit("function-naming", line)
                         had_definition = any(kind == "-" and re.search(r"\bdef\s+" + re.escape(node.name) + r"\s*\(", content)
                                              for kind, _, content in file.evidence)
-                        if not had_definition and not re.search(r"\b" + re.escape(node.name) + r"\b", test_lines):
+                        if not had_definition and node.name not in tested_functions:
                             emit("missing-test", line)
     return findings

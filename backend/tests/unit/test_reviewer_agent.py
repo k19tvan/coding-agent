@@ -212,6 +212,14 @@ def test_multiline_secret_redacted_from_both_sides(tmp_path):
     llm = FakeLLM([APPROVE])
     diff = ("--- a/source.py\n+++ b/source.py\n@@ -3,3 +3,3 @@\n API_KEY = (\n"
             "-    'old example value'\n+    'new example value'\n )\n")
-    ReviewerAgent(tmp_path, llm=llm).review(diff)
+    report = ReviewerAgent(tmp_path, llm=llm).review(diff)
+    assert [(f.rule, f.line) for f in report.findings] == [("hardcoded-secret", 4)]
     assert "old example value" not in llm.calls[0][1].content
     assert "new example value" not in llm.calls[0][1].content
+
+
+def test_import_alone_does_not_cover_new_behavior(tmp_path):
+    diff = patch("def score(value):", "    return value * 2")
+    diff += patch("from source import score", file="tests/test_source.py")
+    report = ReviewerAgent(tmp_path).review(diff)
+    assert [f.rule for f in report.findings] == ["missing-test"]
