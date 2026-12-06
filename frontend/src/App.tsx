@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
+import {
+  pickBrowserDirectory,
+  startBrowserBridge,
+  supportsBrowserDirectoryPicker,
+} from "./browserBridge";
 import { ApprovalModal } from "./components/ApprovalModal";
+import type { InspectedLogEntry } from "./components/AgentTrace";
 import { ChatView, type ChatMode } from "./components/ChatView";
 import { CodeWorkspace } from "./components/CodeWorkspace/CodeWorkspace";
+import { OpenFolderModal, saveRecentRepo } from "./components/CodeWorkspace/OpenFolderModal";
 import { Sidebar } from "./components/Sidebar";
 import type {
   AppInfo,
@@ -12,12 +19,34 @@ import type {
   LineRange,
   SessionDetail,
   SessionSummary,
+  TraceStep,
 } from "./types";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const normalizeRepoFilePath = (rawPath: string): string =>
   rawPath.trim().replace(/\\/g, "/").replace(/^(?:\.\/+|\/+)/, "");
+
+const DEFAULT_LEFT_WIDTH = 272;
+const MIN_LEFT_WIDTH = 220;
+const MAX_LEFT_WIDTH = 460;
+const DEFAULT_RIGHT_WIDTH = 560;
+const MIN_RIGHT_WIDTH = 360;
+const MIN_CENTER_WIDTH = 340;
+
+function readSavedWidth(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = Number.parseInt(raw, 10);
+    if (Number.isFinite(parsed)) {
+      return Math.min(max, Math.max(min, parsed));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return fallback;
+}
 
 function collectApprovalsFromSession(
   session: SessionDetail | null,
@@ -57,12 +86,195 @@ export default function App() {
   const [repoPath, setRepoPath] = useState("");
   const [pendingText, setPendingText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inspectedLog, setInspectedLog] = useState<InspectedLogEntry | null>(null);
+  const [workspaceRepoOverride, setWorkspaceRepoOverride] = useState<string | null>(null);
   const [mode, setMode] = useState<ChatMode>("triage");
 
-  // VSCode-style Code Workspace & Citation Range Highlighting state
-  const [showWorkspace, setShowWorkspace] = useState(true);
+  // VSCode-style Code Workspace & Citation Range Highlighting state (hidden by default on load)
+  const [showWorkspace, setShowWorkspace] = useState(false);
+  const [workspaceFullscreen, setWorkspaceFullscreen] = useState(false);
   const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
   const [highlightRange, setHighlightRange] = useState<LineRange | null>(null);
+  const [folderModalOpen, setFolderModalOpen] = useState(false);
+  const browserBridgeStopRef = useRef<(() => void) | null>(null);
+  const [, setBridgeConnected] = useState(false);
+
+  // Synchronized Light / Dark theme for Chat + Code Explorer
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    try {
+      const saved = window.localStorage.getItem("opencubex.theme");
+      if (saved === "dark" || saved === "light") return saved;
+    } catch {
+      // ignore
+    }
+    return "light";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      window.localStorage.setItem("opencubex.theme", theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const [liveEvents, setLiveEvents] = useState<TraceStep[]>([]);
+  const [pendingDiff, setPendingDiff] = useState<{ title: string; diff: string } | null>(null);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => (t === "light" ? "dark" : "light"));
+  }, []);
+
+  const handleRepoChange = useCallback((newRepo: string) => {
+    setRepoPath(newRepo);
+    if (newRepo.trim()) {
+      saveRecentRepo(newRepo);
+    }
+  }, []);
+
+  const refreshSessions = useCallback(async () => {
+    const res = await api.listSessions();
+    setSessions(res.sessions);
+  }, []);
+
+  const handleOpenBrowserFolder = useCallback(
+    async (openInNewChat = true) => {
+      if (pendingText !== null) return;
+      const dirHandle = await pickBrowserDirectory();
+      const virtualRepo = `bridge://${dirHandle.name}`;
+      let targetSession: SessionDetail;
+      if (openInNewChat || !active) {
+        targetSession = await api.createSession(virtualRepo);
+        setActive(targetSession);
+      } else {
+        targetSession = await api.updateSession(active.id, { repo_path: virtualRepo });
+        setActive(targetSession);
+      }
+      browserBridgeStopRef.current?.();
+      browserBridgeStopRef.current = startBrowserBridge(
+        targetSession.id,
+        dirHandle,
+        setBridgeConnected,
+      );
+      setRepoPath(virtualRepo);
+      setActiveFilePath(null);
+      setHighlightRange(null);
+      setShowWorkspace(true);
+      await refreshSessions();
+    },
+    [pendingText, active, refreshSessions],
+  );
+
+  const handleCreateLocalBridge = useCallback(async () => {
+    let targetId = active?.id;
+    if (!targetId) {
+      const created = await api.createSession(repoPath || undefined);
+      setActive(created);
+      targetId = created.id;
+      await refreshSessions();
+    }
+    const { token } = await api.createBridgeToken(targetId);
+    const origin = window.location.origin;
+    const command = `curl -fsSL "${origin}/api/bridge/script" -o opencubex_bridge.py && python opencubex_bridge.py --server "${origin}" --session "${targetId}" --token "${token}" --repo .`;
+    return { sessionId: targetId, token, command };
+  }, [active?.id, repoPath, refreshSessions]);
+
+  const handleOpenFolderSelect = useCallback(
+    async (newRepo: string, openInNewChat = true) => {
+      if (pendingText !== null) return;
+      browserBridgeStopRef.current?.();
+      browserBridgeStopRef.current = null;
+      setBridgeConnected(false);
+      const trimmed = newRepo.trim();
+      if (!trimmed) return;
+
+      setActiveFilePath(null);
+      setHighlightRange(null);
+      setRepoPath(trimmed);
+      saveRecentRepo(trimmed);
+      setShowWorkspace(true);
+
+      if (openInNewChat || !active) {
+        // Opening a folder creates a new independent chat session in the sidebar
+        setError(null);
+        setFetchedApprovals([]);
+        setActiveApproval(null);
+        setApprovalModalOpen(false);
+        setApprovalError(null);
+        dismissedApprovalIdsRef.current.clear();
+        try {
+          const created = await api.createSession(trimmed);
+          setActive(created);
+          setRepoPath(created.repo_path ?? trimmed);
+          await refreshSessions();
+        } catch {
+          setActive(null);
+        }
+      } else {
+        // Replace folder in the currently open chat session & persist on backend
+        try {
+          const updated = await api.updateSession(active.id, { repo_path: trimmed });
+          setActive(updated);
+          setRepoPath(updated.repo_path ?? trimmed);
+          await refreshSessions();
+        } catch {
+          setActive((prev) => (prev ? { ...prev, repo_path: trimmed } : prev));
+        }
+      }
+    },
+    [pendingText, active, refreshSessions],
+  );
+
+  const handleClearFolder = useCallback(async () => {
+    browserBridgeStopRef.current?.();
+    browserBridgeStopRef.current = null;
+    setBridgeConnected(false);
+    setRepoPath("");
+    setActiveFilePath(null);
+    setHighlightRange(null);
+    if (active) {
+      try {
+        const updated = await api.updateSession(active.id, { repo_path: null });
+        setActive(updated);
+        await refreshSessions();
+      } catch {
+        setActive((prev) => (prev ? { ...prev, repo_path: null } : prev));
+      }
+    }
+  }, [active, refreshSessions]);
+
+  const renameSession = useCallback(
+    async (id: string, title: string) => {
+      const trimmed = title.trim();
+      if (!trimmed) return;
+      try {
+        const updated = await api.updateSession(id, { title: trimmed });
+        setActive((prev) => (prev?.id === id ? updated : prev));
+        await refreshSessions();
+      } catch (e) {
+        setError(errorText(e));
+      }
+    },
+    [refreshSessions],
+  );
+
+  // Resizable side panels
+  const [leftWidth, setLeftWidth] = useState(() =>
+    readSavedWidth("opencubex.leftWidth", DEFAULT_LEFT_WIDTH, MIN_LEFT_WIDTH, MAX_LEFT_WIDTH),
+  );
+  const [rightWidth, setRightWidth] = useState(() =>
+    readSavedWidth("opencubex.rightWidth", DEFAULT_RIGHT_WIDTH, MIN_RIGHT_WIDTH, 960),
+  );
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1440,
+  );
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   // Human-in-the-Loop (HITL) Approval state
   const [fetchedApprovals, setFetchedApprovals] = useState<ApprovalRequest[]>([]);
@@ -71,11 +283,6 @@ export default function App() {
   const [approvalSubmitting, setApprovalSubmitting] = useState(false);
   const [approvalError, setApprovalError] = useState<string | null>(null);
   const dismissedApprovalIdsRef = useRef<Set<string>>(new Set());
-
-  const refreshSessions = useCallback(async () => {
-    const res = await api.listSessions();
-    setSessions(res.sessions);
-  }, []);
 
   const syncSessionApprovals = useCallback(async (sessionId: string) => {
     try {
@@ -107,6 +314,9 @@ export default function App() {
   // Auto-open modal when a new pending approval arrives
   useEffect(() => {
     if (pendingApprovals.length === 0) {
+      if (activeApproval?.approval_id?.startsWith("uc03-")) {
+        return;
+      }
       setApprovalModalOpen(false);
       setActiveApproval(null);
       return;
@@ -126,6 +336,8 @@ export default function App() {
     if (pendingText !== null) return;
     setError(null);
     setApprovalError(null);
+    setInspectedLog(null);
+    setWorkspaceRepoOverride(null);
     dismissedApprovalIdsRef.current.clear();
     try {
       const detail = await api.getSession(id);
@@ -138,16 +350,59 @@ export default function App() {
     }
   };
 
+  const clearChat = async () => {
+    if (pendingText !== null) return;
+    setError(null);
+    setInspectedLog(null);
+    setFetchedApprovals([]);
+    setActiveApproval(null);
+    setApprovalModalOpen(false);
+    setApprovalError(null);
+    dismissedApprovalIdsRef.current.clear();
+    if (active) {
+      try {
+        const cleared = await api.clearSessionMessages(active.id);
+        setActive(cleared);
+        await refreshSessions();
+      } catch (e) {
+        setError(errorText(e));
+      }
+    }
+    window.setTimeout(() => {
+      document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+    }, 30);
+  };
+
+  const deleteSessionLog = async (messageId: string) => {
+    if (!active || pendingText !== null) return;
+    setError(null);
+    try {
+      const res = await api.deleteSessionLog(active.id, messageId);
+      setActive(res.session);
+      setInspectedLog((prev) => (prev && prev.uid.startsWith(`${messageId}:`) ? null : prev));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
   const newChat = () => {
     if (pendingText !== null) return;
     setActive(null);
+    setInspectedLog(null);
+    setWorkspaceRepoOverride(null);
     setRepoPath("");
+    setActiveFilePath(null);
+    setHighlightRange(null);
+    setFolderModalOpen(false);
     setError(null);
     setFetchedApprovals([]);
     setActiveApproval(null);
     setApprovalModalOpen(false);
     setApprovalError(null);
     dismissedApprovalIdsRef.current.clear();
+    window.setTimeout(() => {
+      document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+    }, 30);
   };
 
   const removeSession = async (id: string) => {
@@ -162,10 +417,11 @@ export default function App() {
   };
 
   const openFileInWorkspace = useCallback(
-    (path: string, startLine?: number, endLine?: number) => {
+    (path: string, startLine?: number, endLine?: number, customRepoRoot?: string) => {
       const normalizedPath = normalizeRepoFilePath(path);
       if (!normalizedPath) return;
 
+      setWorkspaceRepoOverride(customRepoRoot ?? null);
       setShowWorkspace(true);
       setActiveFilePath(normalizedPath);
 
@@ -198,6 +454,82 @@ export default function App() {
     setApprovalModalOpen(false);
   }, [activeApproval]);
 
+  const executeRunBugFix = useCallback(
+    async (sessionId: string, title: string, description: string, targetRepo: string) => {
+      setPendingText(`Chạy BugFixAgent trong Sandbox: ${title}`);
+      setLiveEvents([]);
+      setError(null);
+      try {
+        const fixRes = await api.runBugFixStream(
+          sessionId,
+          { title, description, repo_path: targetRepo, confirmed: true },
+          (ev) => setLiveEvents((prev) => [...prev, ev]),
+        );
+        if (fixRes.assistant_message) {
+          setActive((latest) =>
+            latest?.id === sessionId
+              ? { ...latest, messages: [...latest.messages, fixRes.assistant_message!] }
+              : latest,
+          );
+        }
+        await refreshSessions().catch(() => undefined);
+      } catch (err) {
+        setError(errorText(err));
+      } finally {
+        setPendingText(null);
+        setLiveEvents([]);
+      }
+    },
+    [refreshSessions],
+  );
+
+  const executeApplyPatch = useCallback(
+    async (sessionId: string, diffText: string, targetRepo: string) => {
+      setPendingText("Đang áp dụng bản vá vào repo...");
+      setError(null);
+      try {
+        const patchRes = await api.applyPatch(sessionId, {
+          diff: diffText,
+          repo_path: targetRepo,
+          confirmed: true,
+        });
+        setActive((latest) =>
+          latest?.id === sessionId
+            ? { ...latest, messages: [...latest.messages, patchRes.assistant_message] }
+            : latest,
+        );
+        await refreshSessions().catch(() => undefined);
+      } catch (err) {
+        setError(errorText(err));
+      } finally {
+        setPendingText(null);
+      }
+    },
+    [refreshSessions],
+  );
+
+  const handleRevertPatch = useCallback(
+    async (backupId: string) => {
+      if (!active) return;
+      setPendingText("Đang khôi phục các tệp về trạng thái gốc...");
+      setError(null);
+      try {
+        const res = await api.revertPatch(active.id, backupId);
+        setActive((latest) =>
+          latest?.id === active.id
+            ? { ...latest, messages: [...latest.messages, res.assistant_message] }
+            : latest,
+        );
+        await refreshSessions().catch(() => undefined);
+      } catch (err) {
+        setError(errorText(err));
+      } finally {
+        setPendingText(null);
+      }
+    },
+    [active, refreshSessions],
+  );
+
   const handleRespondApproval = async (
     decision: DecisionType,
     editedPayload?: Record<string, unknown>,
@@ -208,6 +540,35 @@ export default function App() {
 
     const sessionId = active?.id ?? activeApproval.session_id ?? undefined;
     try {
+      if (activeApproval.tool_name === "bugfix_sandbox" && sessionId) {
+        setApprovalModalOpen(false);
+        setActiveApproval(null);
+        setApprovalSubmitting(false);
+        if (decision === "reject") return;
+        const payload = editedPayload ?? activeApproval.payload ?? {};
+        await executeRunBugFix(
+          sessionId,
+          String(payload.title || "Fix reported bug"),
+          String(payload.description || payload.title || "Fix reported bug"),
+          String(payload.repo_path || repoPath || ""),
+        );
+        return;
+      }
+
+      if (activeApproval.tool_name === "apply_patch" && sessionId) {
+        setApprovalModalOpen(false);
+        setActiveApproval(null);
+        setApprovalSubmitting(false);
+        if (decision === "reject") return;
+        const payload = editedPayload ?? activeApproval.payload ?? {};
+        await executeApplyPatch(
+          sessionId,
+          String(payload.diff || ""),
+          String(payload.repo_path || repoPath || ""),
+        );
+        return;
+      }
+
       let res: Awaited<ReturnType<typeof api.respondApproval>>;
       try {
         res = await api.respondApproval(activeApproval.approval_id, {
@@ -282,6 +643,57 @@ export default function App() {
     }
   };
 
+  const handleRequestRunBugFix = useCallback(
+    (title: string, description: string, direct = false) => {
+      if (!active) return;
+      const targetRepo = repoPath.trim() || active.repo_path || "";
+      if (direct) {
+        void executeRunBugFix(active.id, title, description, targetRepo);
+        return;
+      }
+      handleOpenApprovalModal({
+        approval_id: `uc03-fix-${Date.now()}`,
+        session_id: active.id,
+        tool_name: "bugfix_sandbox",
+        action_type: "run_bugfix_sandbox",
+        risk_level: "medium",
+        status: "pending",
+        reason: `Chạy BugFixAgent trong bản sao cô lập của '${targetRepo || "workspace"}' để tái hiện lỗi, sinh patch và chạy pytest.`,
+        payload: {
+          title,
+          description,
+          repo_path: targetRepo,
+        },
+      });
+    },
+    [active, executeRunBugFix, handleOpenApprovalModal, repoPath],
+  );
+
+  const handleRequestApplyPatch = useCallback(
+    (diff: string, direct = false) => {
+      if (!active) return;
+      const targetRepo = repoPath.trim() || active.repo_path || "";
+      if (direct) {
+        void executeApplyPatch(active.id, diff, targetRepo);
+        return;
+      }
+      handleOpenApprovalModal({
+        approval_id: `uc03-patch-${Date.now()}`,
+        session_id: active.id,
+        tool_name: "apply_patch",
+        action_type: "apply_patch",
+        risk_level: "high",
+        status: "pending",
+        reason: `Áp dụng bản vá (unified diff) trực tiếp vào thư mục thật '${targetRepo || "workspace"}'.`,
+        payload: {
+          diff,
+          repo_path: targetRepo,
+        },
+      });
+    },
+    [active, executeApplyPatch, handleOpenApprovalModal, repoPath],
+  );
+
   const send = async (content: string, requestedMode?: ChatMode): Promise<boolean> => {
     const trimmed = content.trim();
     const isSlashAsk = trimmed.toLowerCase().startsWith("/ask ") || trimmed.toLowerCase().startsWith("/qa ");
@@ -298,10 +710,11 @@ export default function App() {
     if (!queryText) return false;
 
     setPendingText(content);
+    setLiveEvents([]);
     setError(null);
 
     try {
-      const session = active ?? (await api.createSession());
+      const session = active ?? (await api.createSession(repoPath));
       if (!active) setActive(session);
 
       if (effectiveMode === "rag") {
@@ -360,7 +773,12 @@ export default function App() {
         }
       }
 
-      const res = await api.sendMessage(session.id, isSlashIssue ? (queryText || content) : content, repoPath);
+      const res = await api.sendMessageStream(
+        session.id,
+        isSlashIssue ? (queryText || content) : content,
+        repoPath,
+        (ev) => setLiveEvents((prev) => [...prev, ev]),
+      );
       const newApprovals = [
         ...(res.pending_approvals ?? []),
         ...(res.approval_requests ?? []),
@@ -401,48 +819,230 @@ export default function App() {
       return false;
     } finally {
       setPendingText(null);
+      setLiveEvents([]);
     }
   };
 
+  // Exit workspace fullscreen on Escape
+  useEffect(() => {
+    if (!workspaceFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setWorkspaceFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [workspaceFullscreen]);
+
+  const startPanelResize = useCallback(
+    (side: "left" | "right", e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startLeft = leftWidth;
+      const startRight = rightWidth;
+      document.body.classList.add("is-resizing");
+
+      const onMove = (ev: PointerEvent) => {
+        const dx = ev.clientX - startX;
+        const viewportW = window.innerWidth;
+        if (side === "left") {
+          const minRight = showWorkspace ? MIN_RIGHT_WIDTH : 0;
+          const maxLeft = Math.min(
+            MAX_LEFT_WIDTH,
+            viewportW - MIN_CENTER_WIDTH - minRight,
+          );
+          const next = Math.min(Math.max(MIN_LEFT_WIDTH, startLeft + dx), Math.max(MIN_LEFT_WIDTH, maxLeft));
+          setLeftWidth(next);
+          if (showWorkspace) {
+            const availableForRight = viewportW - next - MIN_CENTER_WIDTH;
+            if (availableForRight < startRight) {
+              const clampedRight = Math.max(MIN_RIGHT_WIDTH, availableForRight);
+              setRightWidth(clampedRight);
+              try {
+                window.localStorage.setItem("opencubex.rightWidth", String(Math.round(clampedRight)));
+              } catch {
+                // ignore
+              }
+            }
+          }
+          try {
+            window.localStorage.setItem("opencubex.leftWidth", String(Math.round(next)));
+          } catch {
+            // ignore
+          }
+        } else {
+          const maxRight = Math.max(MIN_RIGHT_WIDTH, viewportW - leftWidth - MIN_CENTER_WIDTH);
+          const next = Math.min(maxRight, Math.max(MIN_RIGHT_WIDTH, startRight - dx));
+          setRightWidth(next);
+          try {
+            window.localStorage.setItem("opencubex.rightWidth", String(Math.round(next)));
+          } catch {
+            // ignore
+          }
+        }
+      };
+
+      const onUp = () => {
+        document.body.classList.remove("is-resizing");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    [leftWidth, rightWidth, showWorkspace],
+  );
+
+  const focusMessage = useCallback((messageId: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(messageId)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("msg-flash");
+    window.setTimeout(() => el.classList.remove("msg-flash"), 1400);
+  }, []);
+
+  const effectiveLeftWidth = showWorkspace
+    ? Math.min(leftWidth, Math.max(MIN_LEFT_WIDTH, viewportWidth - MIN_CENTER_WIDTH - MIN_RIGHT_WIDTH - 10))
+    : leftWidth;
+  const effectiveRightWidth = showWorkspace
+    ? Math.max(
+        MIN_RIGHT_WIDTH,
+        Math.min(rightWidth, viewportWidth - effectiveLeftWidth - MIN_CENTER_WIDTH - 10),
+      )
+    : rightWidth;
+
   return (
-    <div className={`app ${showWorkspace ? "has-workspace" : "no-workspace"}`}>
+    <div
+      className={`app ${showWorkspace ? "has-workspace" : "no-workspace"} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}
+      style={{
+        gridTemplateColumns: showWorkspace
+          ? `${effectiveLeftWidth}px 5px minmax(${MIN_CENTER_WIDTH}px, 1fr) 5px ${effectiveRightWidth}px`
+          : `${leftWidth}px 5px minmax(0, 1fr)`,
+      }}
+    >
       <Sidebar
         sessions={sessions}
         activeId={active?.id ?? null}
+        activeSession={active}
         info={info}
         connectError={connectError}
         locked={pendingText !== null}
+        inspectedLogId={inspectedLog?.uid ?? null}
         onSelect={openSession}
         onNew={newChat}
         onDelete={removeSession}
+        onRename={renameSession}
+        onFocusMessage={focusMessage}
+        onOpenFile={openFileInWorkspace}
+        onInspectLog={setInspectedLog}
+        onDeleteLog={deleteSessionLog}
+      />
+      <div
+        className="panel-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+        title="Drag to resize · Double-click to reset"
+        onPointerDown={(e) => startPanelResize("left", e)}
+        onDoubleClick={() => {
+          setLeftWidth(DEFAULT_LEFT_WIDTH);
+          try {
+            window.localStorage.setItem("opencubex.leftWidth", String(DEFAULT_LEFT_WIDTH));
+          } catch {
+            // ignore
+          }
+        }}
       />
       <ChatView
         session={active}
         repoPath={repoPath}
         pendingText={pendingText}
+        liveEvents={liveEvents}
         error={error}
         showWorkspace={showWorkspace}
+        theme={theme}
         mode={mode}
         pendingApprovals={pendingApprovals}
         recentApprovals={allSessionApprovals}
         onModeChange={setMode}
-        onRepoChange={setRepoPath}
+        onRepoChange={handleRepoChange}
         onSend={send}
-        onToggleWorkspace={() => setShowWorkspace((v) => !v)}
+        onToggleWorkspace={() => {
+          setShowWorkspace((v) => !v);
+          setWorkspaceFullscreen(false);
+        }}
+        onToggleTheme={toggleTheme}
         onOpenFile={openFileInWorkspace}
         onOpenApprovalModal={handleOpenApprovalModal}
+        onRunBugFix={handleRequestRunBugFix}
+        onApplyPatch={handleRequestApplyPatch}
+        onRevertPatch={handleRevertPatch}
+        onInspectDiff={(diff) => {
+          setPendingDiff({ title: "So sánh Trước / Sau thay đổi (Patch Diff)", diff });
+          setShowWorkspace(true);
+        }}
+        onOpenFolder={() => setFolderModalOpen(true)}
+        onClearFolder={handleClearFolder}
+        onClearChat={clearChat}
+        inspectedLog={inspectedLog}
+        onSelectInspectedLog={setInspectedLog}
+        onCloseInspectedLog={() => setInspectedLog(null)}
+        onOpenAgentCode={(path, startLine, endLine) => {
+          openFileInWorkspace(path, startLine, endLine, "__agent__");
+        }}
       />
       {showWorkspace && (
-        <CodeWorkspace
-          repoPath={repoPath}
-          activeFilePath={activeFilePath}
-          highlightRange={highlightRange}
-          onSelectFile={(path) => {
-            setActiveFilePath(path);
-          }}
-          onCloseWorkspace={() => setShowWorkspace(false)}
-        />
+        <>
+          <div
+            className="panel-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize Code Workspace"
+            title="Drag to resize · Double-click to reset"
+            onPointerDown={(e) => startPanelResize("right", e)}
+            onDoubleClick={() => {
+              setRightWidth(DEFAULT_RIGHT_WIDTH);
+              try {
+                window.localStorage.setItem("opencubex.rightWidth", String(DEFAULT_RIGHT_WIDTH));
+              } catch {
+                // ignore
+              }
+            }}
+          />
+          <CodeWorkspace
+            repoPath={workspaceRepoOverride ?? repoPath}
+            sessionId={active?.id ?? null}
+            activeFilePath={activeFilePath}
+            highlightRange={highlightRange}
+            pendingDiff={pendingDiff}
+            isFullscreen={workspaceFullscreen}
+            hasActiveChat={Boolean(active)}
+            onSelectFile={(path) => {
+              setPendingDiff(null);
+              setActiveFilePath(path);
+            }}
+            onCloseDiff={() => setPendingDiff(null)}
+            onToggleFullscreen={() => setWorkspaceFullscreen((v) => !v)}
+            onCloseWorkspace={() => {
+              setShowWorkspace(false);
+              setWorkspaceFullscreen(false);
+            }}
+            onRepoChange={handleOpenFolderSelect}
+            onClearFolder={handleClearFolder}
+          />
+        </>
       )}
+      <OpenFolderModal
+        isOpen={folderModalOpen}
+        currentRepoPath={repoPath}
+        hasActiveChat={Boolean(active)}
+        onSelectRepo={handleOpenFolderSelect}
+        onOpenBrowserFolder={supportsBrowserDirectoryPicker() ? handleOpenBrowserFolder : undefined}
+        onCreateLocalBridge={handleCreateLocalBridge}
+        onClose={() => setFolderModalOpen(false)}
+      />
       <ApprovalModal
         approval={activeApproval}
         open={approvalModalOpen}

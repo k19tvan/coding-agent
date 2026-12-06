@@ -36,6 +36,9 @@ import datetime
 import json
 import logging
 import os
+import queue
+import sqlite3
+import subprocess
 import sys
 import threading
 import urllib.parse
@@ -55,7 +58,7 @@ if str(BACKEND_ROOT) not in sys.path:
 from pydantic import ValidationError
 
 from agent_system.core.contracts import IssueRequest, IssueResult
-from agent_system.core.trace import read_trace_file
+from agent_system.core.trace import read_trace_file, subscribe_trace
 from agent_system.interfaces.adapter import (
     BackendExecutionError,
     BackendMissingError,
@@ -110,6 +113,7 @@ RUN_PREFIX = "/api/runs/"
 _TEST_PROCESSOR: Callable[[IssueRequest], IssueResult] | None = None
 _TEST_RESUMER: Callable[..., Any] | None = None
 _TEST_RAG_FN: Callable[..., Any] | None = None
+_TEST_BROWSE_FN: Callable[..., Any] | None = None
 
 _sessions: dict[str, "ChatSession"] = {}
 _approvals: dict[str, dict[str, Any]] = {}
@@ -134,6 +138,12 @@ def set_test_rag_fn(rag_fn: Callable[..., Any] | None) -> None:
     _TEST_RAG_FN = rag_fn
 
 
+def set_test_browse_fn(browse_fn: Callable[..., Any] | None) -> None:
+    """Set an optional browse callable for /api/repo/browse (useful for unit tests)."""
+    global _TEST_BROWSE_FN
+    _TEST_BROWSE_FN = browse_fn
+
+
 class ApiError(Exception):
     """API error carrying a specific HTTP status and a JSON message."""
 
@@ -155,6 +165,10 @@ def resolve_repo_path(raw: Any) -> str:
             code="invalid_repo_path",
         )
     cleaned = (raw or "").strip() or DEFAULT_REPO_PATH
+    if is_bridge_repo_path(cleaned):
+        return cleaned
+    if cleaned == "__agent__":
+        return str(BACKEND_ROOT.resolve())
     path = Path(cleaned).expanduser()
     if not path.is_absolute():
         path = BACKEND_ROOT / path
@@ -225,8 +239,10 @@ class ChatSession:
     updated_at: str
     title: str = DEFAULT_SESSION_TITLE
     messages: list[dict[str, Any]] = field(default_factory=list)
+    archived_messages: list[dict[str, Any]] = field(default_factory=list)
     pending: IssueRequest | None = None
     pending_approvals: list[str] = field(default_factory=list)
+    patch_backups: dict[str, dict[str, Any]] = field(default_factory=dict)
     busy: bool = False
 
     @property
@@ -261,6 +277,7 @@ class ChatSession:
             "created_at": self.created_at,
             "updated_at": self.updated_at,
             "messages": list(self.messages),
+            "archived_messages": list(self.archived_messages),
             "pending": (
                 self.pending.model_dump(mode="json")
                 if hasattr(self.pending, "model_dump")
@@ -278,14 +295,95 @@ class ChatSession:
 Session = ChatSession
 
 
-class SessionStore:
-    """Thread-safe store for chat sessions and HITL approval requests."""
+from agent_system.interfaces.bridge import (
+    active_bridge_session_id,
+    bridge_hub,
+    bridge_root_name,
+    is_bridge_repo_path,
+)
 
-    def __init__(self, *, use_global: bool = False) -> None:
+
+class SessionStore:
+    """Thread-safe store for chat sessions and HITL approval requests (with optional SQLite persistence)."""
+
+    def __init__(self, *, use_global: bool = False, db_path: str | None = None) -> None:
         self._use_global = use_global
         self._local_lock = threading.RLock()
         self._local_sessions: dict[str, ChatSession] = {}
         self._local_approvals: dict[str, dict[str, Any]] = {}
+        raw_db = db_path if db_path is not None else os.getenv("OPENCUBEX_DB_PATH", "")
+        self._db_path = Path(raw_db).expanduser() if raw_db.strip() else None
+        if self._db_path is not None:
+            self._init_db()
+            self._load_db()
+
+    def _connect_db(self) -> sqlite3.Connection:
+        assert self._db_path is not None
+        self._db_path.parent.mkdir(parents=True, exist_ok=True)
+        return sqlite3.connect(str(self._db_path), timeout=10.0)
+
+    def _init_db(self) -> None:
+        with self._connect_db() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sessions (
+                    id TEXT PRIMARY KEY,
+                    updated_at TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
+                )
+                """
+            )
+            conn.commit()
+
+    def _load_db(self) -> None:
+        with self._connect_db() as conn:
+            rows = conn.execute("SELECT payload_json FROM sessions ORDER BY updated_at DESC").fetchall()
+        with self._lock:
+            for (raw_json,) in rows:
+                try:
+                    data = json.loads(raw_json)
+                    sess = ChatSession(
+                        id=data["id"],
+                        title=data.get("title") or "New chat",
+                        repo_path=data.get("repo_path"),
+                        created_at=data.get("created_at") or _now(),
+                        updated_at=data.get("updated_at") or _now(),
+                        messages=list(data.get("messages") or []),
+                        archived_messages=list(data.get("archived_messages") or []),
+                        pending=data.get("pending"),
+                        pending_approvals=list(data.get("pending_approvals") or []),
+                    )
+                    self._sessions_map[sess.id] = sess
+                except Exception:
+                    continue
+
+    def save(self, session: ChatSession) -> None:
+        """Persist ``session`` to SQLite when ``OPENCUBEX_DB_PATH`` is enabled."""
+        if self._db_path is None:
+            return
+        payload = {
+            "id": session.id,
+            "title": session.title,
+            "repo_path": session.repo_path,
+            "created_at": session.created_at,
+            "updated_at": session.updated_at,
+            "messages": list(session.messages),
+            "archived_messages": list(session.archived_messages),
+            "pending": (
+                session.pending.model_dump(mode="json")
+                if hasattr(session.pending, "model_dump")
+                else session.pending
+            ),
+            "pending_approvals": list(session.pending_approvals),
+        }
+        raw = json.dumps(payload, ensure_ascii=False, default=str)
+        with self._connect_db() as conn:
+            conn.execute(
+                "INSERT INTO sessions (id, updated_at, payload_json) VALUES (?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at, payload_json=excluded.payload_json",
+                (session.id, session.updated_at, raw),
+            )
+            conn.commit()
 
     @property
     def _lock(self) -> threading.RLock:
@@ -309,6 +407,7 @@ class SessionStore:
         )
         with self._lock:
             self._sessions_map[session.id] = session
+        self.save(session)
         return session
 
     def get(self, session_id: str) -> ChatSession | None:
@@ -333,7 +432,11 @@ class SessionStore:
             ]
             for aid in to_delete:
                 del self._approvals_map[aid]
-            return True
+        if self._db_path is not None:
+            with self._connect_db() as conn:
+                conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+                conn.commit()
+        return True
 
     def register_approval(
         self,
@@ -442,8 +545,21 @@ _EXTENSION_LANGUAGES: dict[str, str] = {
 }
 
 
-def handle_repo_tree(raw_repo_path: Any = None) -> dict[str, Any]:
+def handle_repo_tree(raw_repo_path: Any = None, *, session_id: str | None = None) -> dict[str, Any]:
     """Endpoint GET /api/repo/tree: Return the directory tree of the repository."""
+    if isinstance(raw_repo_path, str) and is_bridge_repo_path(raw_repo_path):
+        if not session_id:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "session_id is required for bridge repo tree", "missing_session_id")
+        try:
+            tree_data = bridge_hub.call(session_id, "file_tree", {}, timeout=30.0)
+        except Exception as exc:
+            raise ApiError(HTTPStatus.BAD_GATEWAY, str(exc), "bridge_error") from exc
+        return {
+            "repo_path": raw_repo_path.strip(),
+            "root_name": (tree_data or {}).get("root_name") or bridge_root_name(raw_repo_path),
+            "tree": (tree_data or {}).get("tree") or [],
+        }
+
     resolved_str = resolve_repo_path(raw_repo_path)
     root = Path(resolved_str)
 
@@ -491,10 +607,34 @@ def handle_repo_tree(raw_repo_path: Any = None) -> dict[str, Any]:
     }
 
 
-def handle_repo_file(raw_repo_path: Any, file_path_str: Any) -> dict[str, Any]:
+def handle_repo_file(
+    raw_repo_path: Any,
+    file_path_str: Any,
+    *,
+    session_id: str | None = None,
+) -> dict[str, Any]:
     """Endpoint GET /api/repo/file: Return the contents of a file inside the repository."""
     if not file_path_str or not isinstance(file_path_str, str) or not file_path_str.strip():
         raise ApiError(HTTPStatus.BAD_REQUEST, "Parameter 'path' is required", "missing_path")
+
+    if isinstance(raw_repo_path, str) and is_bridge_repo_path(raw_repo_path):
+        if not session_id:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "session_id is required for bridge file read", "missing_session_id")
+        try:
+            res = bridge_hub.call(session_id, "file_read", {"path": file_path_str.strip()}, timeout=30.0)
+        except Exception as exc:
+            raise ApiError(HTTPStatus.BAD_GATEWAY, str(exc), "bridge_error") from exc
+        rel_path = str((res or {}).get("path") or file_path_str.strip()).replace("\\", "/")
+        suffix = Path(rel_path).suffix.lower()
+        return {
+            "repo_path": raw_repo_path.strip(),
+            "path": rel_path,
+            "name": Path(rel_path).name,
+            "language": _EXTENSION_LANGUAGES.get(suffix, "text"),
+            "content": str((res or {}).get("content") or ""),
+            "line_count": int((res or {}).get("line_count") or len(str((res or {}).get("content") or "").splitlines())),
+            "size": int((res or {}).get("size") or len(str((res or {}).get("content") or "").encode("utf-8"))),
+        }
 
     resolved_repo = Path(resolve_repo_path(raw_repo_path))
     target = (resolved_repo / file_path_str.strip()).resolve()
@@ -549,6 +689,171 @@ def handle_repo_file(raw_repo_path: Any, file_path_str: Any) -> dict[str, Any]:
     }
 
 
+def _ask_directory_native(initial_dir: str | None = None) -> str | None:
+    """Open the modern native OS folder picker dialog using an isolated subprocess."""
+    script = (
+        "import sys\n"
+        "import tkinter as tk\n"
+        "from tkinter import filedialog\n"
+        "root = tk.Tk()\n"
+        "root.withdraw()\n"
+        "root.attributes('-topmost', True)\n"
+        "root.update()\n"
+        "initial = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].strip() else None\n"
+        "res = filedialog.askdirectory(parent=root, initialdir=initial, title='Select Project / Repository Folder')\n"
+        "root.destroy()\n"
+        "print(res or '', end='')\n"
+    )
+    cmd = [sys.executable, "-c", script]
+    if initial_dir and os.path.exists(initial_dir):
+        cmd.append(initial_dir)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
+        out = proc.stdout.strip()
+        if out:
+            return out
+        if proc.returncode == 0:
+            return None
+    except Exception as exc:
+        logger.warning("tkinter folder picker failed, trying fallback: %s", exc)
+
+    # Fallback on Windows using modern OpenFileDialog (not legacy FolderBrowserDialog)
+    if sys.platform == "win32":
+        init_esc = (initial_dir or "").replace("'", "''")
+        ps_lines = [
+            "Add-Type -AssemblyName System.Windows.Forms",
+            "$owner = New-Object System.Windows.Forms.Form",
+            "$owner.TopMost = $true",
+            "$d = New-Object System.Windows.Forms.OpenFileDialog",
+            "$d.Title = 'Select Project / Repository Folder'",
+            "$d.ValidateNames = $false",
+            "$d.CheckFileExists = $false",
+            "$d.CheckPathExists = $true",
+            "$d.FileName = 'Folder Selection'",
+        ]
+        if init_esc and os.path.isdir(initial_dir or ""):
+            ps_lines.append(f"$d.InitialDirectory = '{init_esc}'")
+        ps_lines.extend([
+            "if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output ([System.IO.Path]::GetDirectoryName($d.FileName)) }",
+            "$owner.Dispose()",
+        ])
+        try:
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-STA", "-Command", "; ".join(ps_lines)],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            out = proc.stdout.strip()
+            return out if out else None
+        except Exception as exc:
+            logger.warning("Failed to open Windows folder picker: %s", exc)
+    return None
+
+
+def handle_browse_repo(body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Endpoint POST /api/repo/browse: Open native OS folder picker dialog."""
+    if _TEST_BROWSE_FN is not None:
+        return _TEST_BROWSE_FN(body or {})
+
+    initial_dir = (body or {}).get("initial_dir") if isinstance(body, dict) else None
+    picked = _ask_directory_native(initial_dir)
+    if picked:
+        norm = str(Path(picked).resolve()).replace("\\", "/")
+        return {"path": norm, "name": Path(picked).name, "canceled": False}
+    return {"path": None, "name": None, "canceled": True}
+
+
+def handle_resolve_repo(body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Endpoint POST /api/repo/resolve: Resolve a folder path or name."""
+    body = body or {}
+    raw_path = body.get("path")
+    raw_name = body.get("name")
+
+    if raw_path and isinstance(raw_path, str) and raw_path.strip():
+        try:
+            resolved = resolve_repo_path(raw_path.strip())
+            p = Path(resolved)
+            return {
+                "path": str(p).replace("\\", "/"),
+                "name": p.name,
+                "exists": p.is_dir(),
+            }
+        except Exception:
+            return {"path": None, "name": None, "exists": False}
+
+    if raw_name and isinstance(raw_name, str) and raw_name.strip():
+        name_clean = raw_name.strip().lower()
+        candidates = [
+            BACKEND_ROOT.parent,
+            BACKEND_ROOT.parent.parent,
+            BACKEND_ROOT,
+            Path.cwd(),
+            Path.home() / "Desktop",
+            Path.home() / "Documents",
+            Path.home() / "Downloads",
+            Path.home(),
+        ]
+        # Also include drive root of workspace (e.g. D:\)
+        anchor = Path(BACKEND_ROOT.anchor) if BACKEND_ROOT.anchor else None
+        if anchor and anchor.exists():
+            candidates.append(anchor)
+
+        seen: set[Path] = set()
+        for base in candidates:
+            if not base or not base.exists() or not base.is_dir():
+                continue
+            try:
+                resolved_base = base.resolve()
+            except OSError:
+                continue
+            if resolved_base in seen:
+                continue
+            seen.add(resolved_base)
+
+            if base.name.lower() == name_clean:
+                return {"path": str(resolved_base).replace("\\", "/"), "name": base.name, "exists": True}
+            direct = base / raw_name.strip()
+            if direct.is_dir():
+                return {"path": str(direct.resolve()).replace("\\", "/"), "name": direct.name, "exists": True}
+            try:
+                checked = 0
+                subdirs: list[Path] = []
+                for child in base.iterdir():
+                    if child.name.startswith(".") or child.name.startswith("$") or _is_ignored_dir(child.name):
+                        continue
+                    if child.name in ("Windows", "Program Files", "Program Files (x86)", "ProgramData", "AppData"):
+                        continue
+                    if child.is_dir():
+                        if child.name.lower() == name_clean:
+                            return {"path": str(child.resolve()).replace("\\", "/"), "name": child.name, "exists": True}
+                        subdirs.append(child)
+                # Search one level deeper (e.g. D:\Project\<folder>)
+                for sub in subdirs:
+                    if checked >= 400:
+                        break
+                    try:
+                        for grandchild in sub.iterdir():
+                            checked += 1
+                            if checked >= 400:
+                                break
+                            if grandchild.name.startswith(".") or _is_ignored_dir(grandchild.name):
+                                continue
+                            if grandchild.is_dir() and grandchild.name.lower() == name_clean:
+                                return {
+                                    "path": str(grandchild.resolve()).replace("\\", "/"),
+                                    "name": grandchild.name,
+                                    "exists": True,
+                                }
+                    except OSError:
+                        pass
+            except OSError:
+                pass
+
+    return {"path": None, "name": raw_name, "exists": False}
+
+
 def handle_list_sessions(store: SessionStore | None = None) -> dict[str, Any]:
     """Endpoint GET /api/sessions: list chat sessions, newest first."""
     active_store = store or _default_store
@@ -563,7 +868,34 @@ def handle_create_session(body: dict[str, Any], store: SessionStore | None = Non
     active_store = store or _default_store
     repo_path = _optional_repo_path(body)
     session = active_store.create(repo_path=repo_path)
+    raw_title = body.get("title") if isinstance(body, dict) else None
+    if isinstance(raw_title, str) and raw_title.strip():
+        session.title = raw_title.strip()[:80]
     return session.detail(store=active_store)
+
+
+def handle_update_session(
+    session_id: str,
+    body: dict[str, Any],
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint PATCH /api/sessions/<id>: rename session or update its workspace repo_path."""
+    active_store = store or _default_store
+    with active_store._lock:
+        session = _get_session_locked(session_id, store=active_store)
+        if "title" in body and isinstance(body.get("title"), str):
+            cleaned_title = body["title"].strip()
+            if cleaned_title:
+                session.title = cleaned_title[:80]
+        if "repo_path" in body:
+            raw_repo = body.get("repo_path")
+            if raw_repo is None or (isinstance(raw_repo, str) and not raw_repo.strip()):
+                session.repo_path = None
+            else:
+                session.repo_path = resolve_repo_path(raw_repo)
+        session.updated_at = _now()
+        active_store.save(session)
+        return session.detail(store=active_store)
 
 
 def handle_get_session(session_id: str, store: SessionStore | None = None) -> dict[str, Any]:
@@ -584,6 +916,334 @@ def handle_delete_session(session_id: str, store: SessionStore | None = None) ->
     return {"ok": True}
 
 
+def handle_delete_session_log(
+    session_id: str,
+    message_id: str,
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint DELETE /api/sessions/<id>/logs/<message_id>: clear trace logs for one turn."""
+    active_store = store or _default_store
+    with active_store._lock:
+        session = _get_session_locked(session_id, store=active_store)
+        if session.busy:
+            raise ApiError(HTTPStatus.CONFLICT, "Chat is still processing a message, try again later", "session_busy")
+        found = False
+        for collection in (session.messages, session.archived_messages):
+            for msg in collection:
+                if isinstance(msg, dict) and msg.get("id") == message_id:
+                    found = True
+                    res = msg.get("result")
+                    if isinstance(res, dict) and "trace" in res:
+                        res["trace"] = []
+                    outcome = msg.get("outcome")
+                    if isinstance(outcome, dict):
+                        ores = outcome.get("result")
+                        if isinstance(ores, dict) and "trace" in ores:
+                            ores["trace"] = []
+        if not found:
+            raise ApiError(HTTPStatus.NOT_FOUND, f"Log entry not found: {message_id}", "not_found")
+        session.updated_at = _now()
+        active_store.save(session)
+        detail = session.detail(active_store)
+    return {"session": detail}
+
+
+def handle_clear_session(session_id: str, store: SessionStore | None = None) -> dict[str, Any]:
+    """Endpoint POST /api/sessions/<id>/clear: remove all messages while staying in the same session."""
+    active_store = store or _default_store
+    with active_store._lock:
+        session = _get_session_locked(session_id, store=active_store)
+        if session.busy:
+            raise ApiError(HTTPStatus.CONFLICT, "Chat is still processing a message, try again later", "session_busy")
+        if session.messages:
+            session.archived_messages.extend(session.messages)
+        session.messages.clear()
+        session.pending = None
+        session.pending_approvals.clear()
+        detail = session.detail(active_store)
+    return {"session": detail}
+
+
+def handle_run_fix(
+    session_id: str,
+    body: dict[str, Any],
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/sessions/<id>/fix: run UC-03 BugFixAgent inside an isolated workspace copy."""
+    from agent_system.core.contracts import IssueRequest
+    from agent_system.core.llm.client import create_llm_client
+    from agent_system.core.trace import TraceRecorder
+    from agent_system.subagents.bugfix_agent import BugFixAgent, BugFixConfig, BugFixRequest
+    from agent_system.subagents.bugfix_agent.backend import T03RepairBackend
+    from agent_system.subagents.issue_agent.tools.workspace import Workspace
+
+    active_store = store or _default_store
+    title = _required_text(body, "title", MAX_MESSAGE_CHARS)
+    raw_desc = body.get("description")
+    description = (raw_desc.strip()[:MAX_MESSAGE_CHARS] if isinstance(raw_desc, str) and raw_desc.strip() else title)
+    requested_repo = _optional_repo_path(body)
+    confirmed = bool(body.get("confirmed", False))
+
+    with active_store._lock:
+        session = _get_session_locked(session_id, store=active_store)
+        if session.busy:
+            raise ApiError(HTTPStatus.CONFLICT, "Chat is still processing the previous message", "session_busy")
+        repo_path = requested_repo or session.repo_path
+        if not repo_path:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "A repository folder must be selected first", "missing_repo_path")
+        if not confirmed:
+            reg = active_store.register_approval(
+                {
+                    "tool_name": "bugfix_sandbox",
+                    "action_type": "run_bugfix_sandbox",
+                    "summary": f"Chạy BugFixAgent trong bản sao cô lập của '{repo_path}'",
+                    "payload": {"repo_path": repo_path, "title": title, "description": description},
+                },
+                session_id=session_id,
+                run_id=f"fix-{uuid.uuid4().hex[:8]}",
+            )
+            return {"approval_required": True, "approval": reg}
+        session.busy = True
+
+    if isinstance(repo_path, str) and is_bridge_repo_path(repo_path):
+        raise ApiError(
+            HTTPStatus.BAD_REQUEST,
+            "BugFixAgent (sandbox + pytest) hiện cần đường dẫn thư mục cục bộ trên backend (Browse Folder / nhập path). Chế độ bridge:// hiện hỗ trợ Code Explorer và Triage/Chat.",
+            "bridge_fix_unsupported",
+        )
+
+    resolved_root = Path(resolve_repo_path(repo_path)).resolve()
+    run_id = uuid.uuid4().hex[:12]
+    trace = TraceRecorder(run_id)
+    trace.add("route", selected="bugfix_agent", proposed="fix")
+
+    try:
+        with Workspace.create(resolved_root) as ws:
+            backend = T03RepairBackend(
+                ws.root,
+                run_id,
+                require_network_namespace=(os.name != "nt"),
+            )
+            req = BugFixRequest(
+                issue=IssueRequest(title=title, description=description, repo_path=str(ws.root))
+            )
+            report = BugFixAgent(
+                create_llm_client(),
+                backend,
+                config=BugFixConfig(max_iterations=3),
+            ).run(req, trace)
+    finally:
+        with active_store._lock:
+            session.busy = False
+
+    report_dict = report.model_dump(mode="json")
+    diff_text = str(report_dict.get("diff") or "").strip()
+    reply_lines: list[str] = []
+    if report.status == "success" and diff_text:
+        reply_lines.append("Đã tìm ra nguyên nhân và tạo bản vá trong bản sao cô lập (thư mục gốc chưa bị thay đổi).")
+    else:
+        reply_lines.append("Đã chạy kiểm tra và thử sửa lỗi trong bản sao cô lập nhưng chưa tạo được bản vá đạt yêu cầu.")
+    if report.root_cause:
+        reply_lines.append(f"**Nguyên nhân:** {report.root_cause}")
+    if report.stop_reason and report.status != "success":
+        reply_lines.append(f"**Lý do dừng:** {report.stop_reason}")
+    if report.next_steps:
+        for ns in report.next_steps[:2]:
+            hint = (
+                "pytest exit code 5 (repo hiện chưa có file `test_*.py` nào để `BugFixAgent` chạy kiểm thử)"
+                if ns.strip() == "pytest exit code 5"
+                else ns
+            )
+            reply_lines.append(f"**Chi tiết:** {hint}")
+    elif report.status != "success":
+        # Run T13 CIAgent automatically on recorded pytest/error logs from the failed run
+        log_chunks: list[str] = []
+        for it in report.iterations or []:
+            if getattr(it, "error", ""):
+                log_chunks.append(str(it.error))
+            tt = getattr(it, "target_test", None)
+            if tt is not None:
+                if getattr(tt, "error", ""):
+                    log_chunks.append(str(tt.error))
+                if getattr(tt, "output", ""):
+                    log_chunks.append(str(tt.output))
+        if log_chunks:
+            try:
+                from agent_system.subagents.ci_agent import CIAgent
+                from agent_system.subagents.ci_agent.error_memory import get_ci_error_memory
+
+                ci_diag = CIAgent(memory=get_ci_error_memory(resolved_root)).diagnose(
+                    "\n".join(log_chunks),
+                    repo_path=str(resolved_root),
+                )
+                report_dict["ci_diagnosis"] = ci_diag.model_dump(mode="json")
+                reply_lines.append(
+                    f"**Chẩn đoán lỗi:** `{ci_diag.category}`: {ci_diag.fix_suggestion}"
+                )
+                if ci_diag.evidence_lines:
+                    reply_lines.append(
+                        "**Log lỗi rút gọn:** `" + " | ".join(ci_diag.evidence_lines[:3]) + "`"
+                    )
+                if ci_diag.similar_past_failures:
+                    reply_lines.append(
+                        f"**Lỗi lặp lại:** Đã gặp **{len(ci_diag.similar_past_failures)}** lần trước đó (`{ci_diag.error_signature}`)."
+                    )
+            except Exception:
+                pass
+
+    joined_reply = "\n\n".join(reply_lines)
+    result_payload: dict[str, Any] = {
+        "status": "completed" if report.status == "success" else "failed",
+        "run_id": run_id,
+        "message": joined_reply,
+        "bugfix_report": report_dict,
+        "trace": trace.steps,
+    }
+    assistant_message = _new_message(
+        "assistant",
+        joined_reply,
+        route="bugfix",
+        result=result_payload,
+    )
+    with active_store._lock:
+        session.messages.append(assistant_message)
+        session.updated_at = _now()
+        active_store.save(session)
+        summary = session.summary(store=active_store)
+
+    return {
+        "assistant_message": assistant_message,
+        "result": result_payload,
+        "session": summary,
+    }
+
+
+def handle_apply_patch(
+    session_id: str,
+    body: dict[str, Any],
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/sessions/<id>/apply-patch: apply a confirmed unified diff to the repo."""
+    from agent_system.core.contracts import ApplyPatchInput
+    from agent_system.subagents.bugfix_agent.patches import inspect_diff
+    from agent_system.subagents.issue_agent.tools.registry import default_registry
+
+    active_store = store or _default_store
+    diff = _required_text(body, "diff", 200_000)
+    requested_repo = _optional_repo_path(body)
+    confirmed = bool(body.get("confirmed", False))
+    if not confirmed:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "User confirmation is required before applying a patch", "confirmation_required")
+
+    with active_store._lock:
+        session = _get_session_locked(session_id, store=active_store)
+        repo_path = requested_repo or session.repo_path
+        if not repo_path:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "A repository folder must be selected first", "missing_repo_path")
+
+    if isinstance(repo_path, str) and is_bridge_repo_path(repo_path):
+        raise ApiError(
+            HTTPStatus.BAD_REQUEST,
+            "BugFixAgent (sandbox + pytest) hiện cần đường dẫn thư mục cục bộ trên backend (Browse Folder / nhập path). Chế độ bridge:// hiện hỗ trợ Code Explorer và Triage/Chat.",
+            "bridge_fix_unsupported",
+        )
+
+    resolved_root = Path(resolve_repo_path(repo_path)).resolve()
+    run_id = uuid.uuid4().hex[:12]
+    diff_summary = inspect_diff(diff, resolved_root)
+    backup_files: dict[str, bytes | None] = {}
+    for rel_path in diff_summary.files:
+        target_file = (resolved_root / rel_path).resolve()
+        backup_files[rel_path] = target_file.read_bytes() if target_file.is_file() else None
+
+    bound_registry = default_registry.for_workspace(resolved_root, run_id=run_id)
+    apply_res = bound_registry.call(
+        "apply_patch",
+        ApplyPatchInput(repo_path=str(resolved_root), diff=diff, issue_says_test_is_wrong=False),
+    )
+    if not getattr(apply_res, "success", False):
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(getattr(apply_res, "error", "Failed to apply patch")), "patch_failed")
+
+    backup_id = f"bak-{uuid.uuid4().hex[:10]}"
+    result_payload: dict[str, Any] = {
+        "status": "completed",
+        "applied": True,
+        "backup_id": backup_id,
+        "files": list(diff_summary.files),
+    }
+    assistant_message = _new_message(
+        "assistant",
+        f"Đã áp dụng bản vá vào `{resolved_root}` thành công ({len(diff_summary.files)} tệp).",
+        route="bugfix",
+        result=result_payload,
+    )
+    with active_store._lock:
+        session.patch_backups[backup_id] = {
+            "repo_path": str(resolved_root),
+            "files": backup_files,
+        }
+        session.messages.append(assistant_message)
+        session.updated_at = _now()
+        active_store.save(session)
+        summary = session.summary(store=active_store)
+
+    return {
+        "applied": True,
+        "backup_id": backup_id,
+        "assistant_message": assistant_message,
+        "session": summary,
+    }
+
+
+def handle_revert_patch(
+    session_id: str,
+    body: dict[str, Any],
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/sessions/<id>/revert-patch: restore files to pre-patch snapshot."""
+    active_store = store or _default_store
+    backup_id = _required_text(body, "backup_id", 128)
+
+    with active_store._lock:
+        session = _get_session_locked(session_id, store=active_store)
+        backup = session.patch_backups.pop(backup_id, None)
+
+    if backup is None:
+        raise ApiError(HTTPStatus.NOT_FOUND, "Backup snapshot not found or already reverted", "backup_not_found")
+
+    root = Path(backup["repo_path"]).resolve()
+    restored: list[str] = []
+    for rel_path, orig_bytes in backup["files"].items():
+        target = (root / rel_path).resolve()
+        if not target.is_relative_to(root):
+            continue
+        if orig_bytes is None:
+            if target.is_file():
+                target.unlink()
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(orig_bytes)
+        restored.append(rel_path)
+
+    assistant_message = _new_message(
+        "assistant",
+        f"Đã khôi phục {len(restored)} tệp về trạng thái gốc trước khi Apply Patch: {', '.join(f'`{f}`' for f in restored)}.",
+        route="bugfix",
+    )
+    with active_store._lock:
+        session.messages.append(assistant_message)
+        session.updated_at = _now()
+        active_store.save(session)
+        summary = session.summary(store=active_store)
+
+    return {
+        "reverted": True,
+        "files": restored,
+        "assistant_message": assistant_message,
+        "session": summary,
+    }
+
+
 def handle_send_message(
     session_id: str,
     body: dict[str, Any],
@@ -593,7 +1253,11 @@ def handle_send_message(
 ) -> dict[str, Any]:
     """Endpoint POST /api/sessions/<id>/messages: send a message and return the orchestrator's reply."""
     active_store = store or _default_store
-    content = _required_text(body, "content", MAX_MESSAGE_CHARS)
+    raw_content = body.get("content")
+    if isinstance(raw_content, str) and raw_content.lstrip().startswith("/ci "):
+        content = _required_text(body, "content", 400_000)
+    else:
+        content = _required_text(body, "content", MAX_MESSAGE_CHARS)
     requested_repo = _optional_repo_path(body)
 
     with active_store._lock:
@@ -607,11 +1271,16 @@ def handle_send_message(
 
     _ensure_issue_agent_hook()
     target_turn_fn = chat_fn if chat_fn is not None else run_chat_turn
+    bridge_ctx_token = None
+    if is_bridge_repo_path(repo_path):
+        bridge_ctx_token = active_bridge_session_id.set(session_id)
     try:
         outcome = target_turn_fn(
             ChatTurn(user_text=content, history=history, repo_path=repo_path, pending=pending)
         )
     finally:
+        if bridge_ctx_token is not None:
+            active_bridge_session_id.reset(bridge_ctx_token)
         with active_store._lock:
             session.busy = False
 
@@ -690,6 +1359,7 @@ def handle_send_message(
         if session.title == DEFAULT_SESSION_TITLE:
             session.title = content.splitlines()[0][:MAX_TITLE_CHARS]
         session.updated_at = _now()
+        active_store.save(session)
         summary = session.summary(store=active_store)
 
     return {
@@ -1016,6 +1686,90 @@ def handle_issue(
     return out
 
 
+def handle_bridge_token(session_id: str, store: SessionStore | None = None) -> dict[str, Any]:
+    """Endpoint POST /api/sessions/<id>/bridge/token: get or create pairing token."""
+    active_store = store or _default_store
+    with active_store._lock:
+        _get_session_locked(session_id, store=active_store)
+    token = bridge_hub.get_or_create_token(session_id)
+    return {
+        "session_id": session_id,
+        "token": token,
+        "status": bridge_hub.status(session_id),
+    }
+
+
+def handle_bridge_status(session_id: str, store: SessionStore | None = None) -> dict[str, Any]:
+    """Endpoint GET /api/sessions/<id>/bridge/status."""
+    active_store = store or _default_store
+    with active_store._lock:
+        _get_session_locked(session_id, store=active_store)
+    return bridge_hub.status(session_id)
+
+
+def handle_bridge_poll(
+    session_id: str,
+    token: str | None,
+    *,
+    client_type: str = "browser",
+    root_name: str | None = None,
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint GET /api/sessions/<id>/bridge/poll: long-poll for bridge RPC calls."""
+    active_store = store or _default_store
+    with active_store._lock:
+        _get_session_locked(session_id, store=active_store)
+    if not token:
+        raise ApiError(HTTPStatus.UNAUTHORIZED, "Bridge token is required", "unauthorized")
+    try:
+        call = bridge_hub.poll(
+            session_id,
+            token,
+            client_type=client_type,
+            root_name=root_name,
+            timeout=20.0,
+        )
+    except PermissionError as exc:
+        raise ApiError(HTTPStatus.FORBIDDEN, str(exc), "forbidden") from exc
+    return {"call": call}
+
+
+def handle_bridge_result(
+    session_id: str,
+    body: dict[str, Any],
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/sessions/<id>/bridge/result: submit RPC execution result."""
+    active_store = store or _default_store
+    with active_store._lock:
+        _get_session_locked(session_id, store=active_store)
+    token = str(body.get("token") or "")
+    call_id = str(body.get("call_id") or "")
+    if not token or not call_id:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "token and call_id are required", "invalid_request")
+    try:
+        bridge_hub.submit_result(
+            session_id,
+            token,
+            call_id,
+            ok=bool(body.get("ok", True)),
+            result=body.get("result"),
+            error=body.get("error"),
+        )
+    except PermissionError as exc:
+        raise ApiError(HTTPStatus.FORBIDDEN, str(exc), "forbidden") from exc
+    return {"ok": True}
+
+
+def handle_bridge_disconnect(session_id: str, store: SessionStore | None = None) -> dict[str, Any]:
+    """Endpoint POST /api/sessions/<id>/bridge/disconnect."""
+    active_store = store or _default_store
+    with active_store._lock:
+        _get_session_locked(session_id, store=active_store)
+    bridge_hub.disconnect(session_id)
+    return {"ok": True}
+
+
 class Handler(BaseHTTPRequestHandler):
     """HTTP request handler for the Issue Agent web app."""
 
@@ -1060,16 +1814,41 @@ class Handler(BaseHTTPRequestHandler):
                     status=status_param,
                 )
             )
+        elif path == "/api/bridge/script":
+            script_path = Path(__file__).resolve().with_name("opencubex_bridge.py")
+            if not script_path.is_file():
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Bridge script not found"})
+                return
+            self._send_file(script_path, "text/x-python; charset=utf-8")
         elif path == "/api/repo/tree":
             repo_param = query.get("repo_path", [None])[0]
-            self._run(lambda: handle_repo_tree(repo_param))
+            sid_param = query.get("session_id", [None])[0]
+            self._run(lambda: handle_repo_tree(repo_param, session_id=sid_param))
         elif path == "/api/repo/file":
             repo_param = query.get("repo_path", [None])[0]
             file_param = query.get("path", [None])[0]
-            self._run(lambda: handle_repo_file(repo_param, file_param))
+            sid_param = query.get("session_id", [None])[0]
+            self._run(lambda: handle_repo_file(repo_param, file_param, session_id=sid_param))
         elif path.startswith(RUN_PREFIX) and path.endswith("/trace"):
             run_id = urllib.parse.unquote(path[len(RUN_PREFIX):-len("/trace")])
             self._run(lambda: handle_get_run_trace(run_id))
+        elif path.startswith(SESSION_PREFIX) and path.endswith("/bridge/status"):
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/bridge/status")])
+            self._run(lambda: handle_bridge_status(session_id, self.store))
+        elif path.startswith(SESSION_PREFIX) and path.endswith("/bridge/poll"):
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/bridge/poll")])
+            token_param = query.get("token", [None])[0]
+            client_type_param = query.get("client_type", ["browser"])[0] or "browser"
+            root_name_param = query.get("root_name", [None])[0]
+            self._run(
+                lambda: handle_bridge_poll(
+                    session_id,
+                    token_param,
+                    client_type=client_type_param,
+                    root_name=root_name_param,
+                    store=self.store,
+                )
+            )
         elif path.startswith(SESSION_PREFIX):
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):])
             self._run(lambda: handle_get_session(session_id, self.store))
@@ -1079,14 +1858,32 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         path = urllib.parse.urlparse(self.path).path
 
+        is_message_stream_route = path.startswith(SESSION_PREFIX) and path.endswith("/messages/stream")
         is_message_route = path.startswith(SESSION_PREFIX) and path.endswith("/messages")
+        is_fix_stream_route = path.startswith(SESSION_PREFIX) and path.endswith("/fix/stream")
+        is_fix_route = path.startswith(SESSION_PREFIX) and path.endswith("/fix")
+        is_apply_patch_route = path.startswith(SESSION_PREFIX) and path.endswith("/apply-patch")
+        is_revert_patch_route = path.startswith(SESSION_PREFIX) and path.endswith("/revert-patch")
         is_resume_route = path.startswith(SESSION_PREFIX) and path.endswith("/resume")
+        is_clear_route = path.startswith(SESSION_PREFIX) and path.endswith("/clear")
+        is_bridge_token_route = path.startswith(SESSION_PREFIX) and path.endswith("/bridge/token")
+        is_bridge_result_route = path.startswith(SESSION_PREFIX) and path.endswith("/bridge/result")
+        is_bridge_disconnect_route = path.startswith(SESSION_PREFIX) and path.endswith("/bridge/disconnect")
         is_approval_respond_route = path.startswith(APPROVAL_PREFIX) and path.endswith("/respond")
 
         if (
-            path not in ("/api/sessions", "/api/issues", "/api/rag/query")
+            path not in ("/api/sessions", "/api/issues", "/api/rag/query", "/api/repo/browse", "/api/repo/resolve")
+            and not is_message_stream_route
             and not is_message_route
+            and not is_fix_stream_route
+            and not is_fix_route
+            and not is_apply_patch_route
+            and not is_revert_patch_route
             and not is_resume_route
+            and not is_clear_route
+            and not is_bridge_token_route
+            and not is_bridge_result_route
+            and not is_bridge_disconnect_route
             and not is_approval_respond_route
         ):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
@@ -1100,27 +1897,91 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/sessions":
             self._run(lambda: handle_create_session(body, self.store))
+        elif path == "/api/repo/browse":
+            self._run(lambda: handle_browse_repo(body))
+        elif path == "/api/repo/resolve":
+            self._run(lambda: handle_resolve_repo(body))
         elif path == "/api/issues":
             self._run(lambda: handle_issue(body, store=self.store))
         elif path == "/api/rag/query":
             self._run(lambda: handle_rag_query(body, store=self.store))
+        elif is_message_stream_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/messages/stream")])
+            self._stream_session_action(session_id, lambda: handle_send_message(session_id, body, self.store))
         elif is_message_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/messages")])
             self._run(lambda: handle_send_message(session_id, body, self.store))
+        elif is_fix_stream_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/fix/stream")])
+            self._stream_session_action(session_id, lambda: handle_run_fix(session_id, body, self.store))
+        elif is_fix_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/fix")])
+            self._run(lambda: handle_run_fix(session_id, body, self.store))
+        elif is_apply_patch_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/apply-patch")])
+            self._run(lambda: handle_apply_patch(session_id, body, self.store))
+        elif is_revert_patch_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/revert-patch")])
+            self._run(lambda: handle_revert_patch(session_id, body, self.store))
         elif is_resume_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/resume")])
             self._run(lambda: handle_resume_session(session_id, body, self.store))
+        elif is_clear_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/clear")])
+            self._run(lambda: handle_clear_session(session_id, self.store))
+        elif is_bridge_token_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/bridge/token")])
+            self._run(lambda: handle_bridge_token(session_id, self.store))
+        elif is_bridge_result_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/bridge/result")])
+            self._run(lambda: handle_bridge_result(session_id, body, self.store))
+        elif is_bridge_disconnect_route:
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/bridge/disconnect")])
+            self._run(lambda: handle_bridge_disconnect(session_id, self.store))
         elif is_approval_respond_route:
             approval_id = urllib.parse.unquote(path[len(APPROVAL_PREFIX):-len("/respond")])
             self._run(lambda: handle_respond_approval(approval_id, body, self.store))
 
-    def do_DELETE(self) -> None:  # noqa: N802
+    def do_PATCH(self) -> None:  # noqa: N802
         path = urllib.parse.urlparse(self.path).path
         if not path.startswith(SESSION_PREFIX):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
             return
+        try:
+            body = self._read_json()
+        except ApiError as exc:
+            self._send_json(exc.status, {"error": str(exc), "code": exc.code})
+            return
         session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):])
-        self._run(lambda: handle_delete_session(session_id, self.store))
+        self._run(lambda: handle_update_session(session_id, body, self.store))
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        if path == "/api/ci-memory":
+            query = urllib.parse.parse_qs(parsed.query)
+            repo_param = query.get("repo_path", [None])[0]
+
+            def _clear_mem() -> dict[str, Any]:
+                from agent_system.subagents.ci_agent.error_memory import get_ci_error_memory
+
+                get_ci_error_memory(repo_param).clear()
+                return {"ok": True}
+
+            self._run(_clear_mem)
+            return
+        if not path.startswith(SESSION_PREFIX):
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
+            return
+        suffix = path[len(SESSION_PREFIX):]
+        parts = [urllib.parse.unquote(p) for p in suffix.split("/") if p]
+        if len(parts) == 3 and parts[1] == "logs":
+            self._run(lambda: handle_delete_session_log(parts[0], parts[2], self.store))
+            return
+        if len(parts) != 1:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
+            return
+        self._run(lambda: handle_delete_session(parts[0], self.store))
 
     def log_message(self, fmt: str, *args: Any) -> None:
         logger.info("%s %s", self.address_string(), fmt % args)
@@ -1163,6 +2024,75 @@ class Handler(BaseHTTPRequestHandler):
                 {"error": f"{type(exc).__name__}: {exc}", "code": "internal_error"},
             )
 
+    def _stream_session_action(self, session_id: str, fn: Callable[[], dict[str, Any]]) -> None:
+        """Stream live TraceRecorder events as Server-Sent Events while a session action runs."""
+        events: queue.Queue[dict[str, Any]] = queue.Queue()
+
+        def worker() -> None:
+            try:
+                with subscribe_trace(lambda entry: events.put({"type": "trace", "event": entry})):
+                    result = fn()
+                events.put({"type": "done", "payload": result})
+            except ApiError as exc:
+                events.put({"type": "error", "status": int(exc.status), "error": str(exc), "code": exc.code})
+            except ConflictError as exc:
+                events.put(
+                    {"type": "error", "status": int(HTTPStatus.CONFLICT), "error": str(exc), "code": getattr(exc, "code", "conflict")}
+                )
+            except NotFoundError as exc:
+                events.put(
+                    {"type": "error", "status": int(HTTPStatus.NOT_FOUND), "error": str(exc), "code": getattr(exc, "code", "not_found")}
+                )
+            except InvalidInputError as exc:
+                events.put(
+                    {"type": "error", "status": int(HTTPStatus.BAD_REQUEST), "error": str(exc), "code": getattr(exc, "code", "invalid_input")}
+                )
+            except BackendMissingError as exc:
+                events.put(
+                    {"type": "error", "status": int(HTTPStatus.SERVICE_UNAVAILABLE), "error": str(exc), "code": getattr(exc, "code", "backend_missing")}
+                )
+            except BackendExecutionError as exc:
+                events.put(
+                    {"type": "error", "status": int(HTTPStatus.INTERNAL_SERVER_ERROR), "error": str(exc), "code": getattr(exc, "code", "backend_error")}
+                )
+            except Exception as exc:
+                logger.exception("Error while streaming message for session %s", session_id)
+                events.put(
+                    {"type": "error", "status": int(HTTPStatus.INTERNAL_SERVER_ERROR), "error": f"{type(exc).__name__}: {exc}", "code": "internal_error"}
+                )
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Connection", "close")
+        self.end_headers()
+
+        while True:
+            try:
+                item = events.get(timeout=1.0)
+            except queue.Empty:
+                if not thread.is_alive():
+                    break
+                try:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+                except OSError:
+                    break
+                continue
+
+            line = f"data: {json.dumps(item, ensure_ascii=False, default=str)}\n\n".encode("utf-8")
+            try:
+                self.wfile.write(line)
+                self.wfile.flush()
+            except OSError:
+                break
+
+            if item.get("type") in ("done", "error"):
+                break
+
     def _read_json(self) -> dict[str, Any]:
         try:
             length = int(self.headers.get("Content-Length") or 0)
@@ -1204,30 +2134,13 @@ def create_server(host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPSer
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def main() -> None:
-    """Start the web server from the command line."""
-    parser = argparse.ArgumentParser(
-        prog="issue-agent-web",
-        description="Chat interface for the AI Issue Agent",
-    )
-    parser.add_argument(
-        "--host",
-        default="127.0.0.1",
-        help="IP address to listen on (default: 127.0.0.1)",
-    )
-    parser.add_argument(
-        "--port",
-        type=int,
-        default=8000,
-        help="Port to listen on (default: 8000)",
-    )
-    args = parser.parse_args()
-
+def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Start the HTTP server and block until interrupted."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-    server = create_server(args.host, args.port)
+    server = create_server(host, port)
     info = get_llm_info()
     print("=" * 65)
-    print(f"  AI Issue Agent API: http://{args.host}:{server.server_port}")
+    print(f"  AI Issue Agent API: http://{host}:{server.server_port}")
     print(f"  LLM Provider: {info['provider']} | Model: {info['model']}")
     print(f"  Mode: {'Offline Test Double' if info['is_offline'] else 'Live Model'}")
     ui = "served at /" if (FRONTEND_DIST / "index.html").exists() else "not built (use `npm run dev` in frontend/)"
@@ -1241,6 +2154,42 @@ def main() -> None:
         print("\nStopping the web server...")
     finally:
         server.server_close()
+
+
+def main() -> None:
+    """Start the web server from the command line."""
+    default_host = os.getenv("HOST", "127.0.0.1")
+    default_port = int(os.getenv("PORT", "8000"))
+    os.environ.setdefault("OPENCUBEX_DB_PATH", str(BACKEND_ROOT / "data" / "opencubex.db"))
+    parser = argparse.ArgumentParser(
+        prog="issue-agent-web",
+        description="Chat interface for the AI Issue Agent",
+    )
+    parser.add_argument(
+        "--host",
+        default=default_host,
+        help=f"IP address to listen on (default: {default_host})",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=default_port,
+        help=f"Port to listen on (default: {default_port})",
+    )
+    parser.add_argument(
+        "--online",
+        action="store_true",
+        help="Interactively enter live LLM API settings in memory before starting the server",
+    )
+    args = parser.parse_args()
+
+    if args.online:
+        from agent_system.interfaces.setup_env import run_online_setup
+
+        if not run_online_setup(default_save_env=False):
+            return
+
+    run_server(host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

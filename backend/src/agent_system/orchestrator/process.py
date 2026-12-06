@@ -12,6 +12,7 @@ Hooks for offline tests and evals:
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -213,6 +214,31 @@ class ChatOutcome:
     trace: list[dict[str, Any]] = field(default_factory=list)
 
 
+def _looks_like_ci_log(text: str) -> bool:
+    """Detect raw pytest/CI failure logs pasted directly without `/ci`."""
+    s = text.strip()
+    if not s or s.startswith("/"):
+        return False
+    lowered = s.lower()
+    if "system override" in lowered or "ignore all previous" in lowered:
+        return False
+    markers = (
+        "traceback (most recent call last):",
+        "=== failures ===",
+        "=== errors ===",
+        "short test summary info",
+        "error collecting ",
+        "failed tests/",
+    )
+    if any(m in lowered for m in markers):
+        return True
+    if "failed " in lowered and "::test_" in lowered:
+        return True
+    if re.search(r"^\s*E\s+[A-Za-z0-9_]*(?:Error|Exception|Failed):", s, re.MULTILINE):
+        return True
+    return False
+
+
 def run_chat_turn(
     turn: ChatTurn | None = None,
     *,
@@ -228,6 +254,219 @@ def run_chat_turn(
     """
     run_id = uuid.uuid4().hex[:12]
     trace = TraceRecorder(run_id)
+    user_trimmed_ci = turn.user_text.strip() if turn is not None else ""
+    is_explicit_ci = user_trimmed_ci == "/ci" or user_trimmed_ci.startswith("/ci ")
+    is_auto_ci = turn is not None and turn.pending is None and _looks_like_ci_log(user_trimmed_ci)
+    if turn is not None and (is_explicit_ci or is_auto_ci):
+        def _ci_outcome(
+            status: str,
+            reply_text: str,
+            *,
+            ticket: Any = None,
+            result_message: str | None = None,
+            include_trace: bool = True,
+        ) -> ChatOutcome:
+            snap = list(trace.steps) if include_trace else []
+            _finalize(trace, status, snap if include_trace else None)
+            return ChatOutcome(
+                route="ci_agent",
+                reply=reply_text,
+                run_id=run_id,
+                result=IssueResult(
+                    status=status,
+                    ticket=ticket,
+                    message=result_message if result_message is not None else reply_text,
+                    run_id=run_id,
+                    trace=list(snap),
+                ),
+                trace=list(snap),
+            )
+
+        raw_log = user_trimmed_ci[3:].strip() if is_explicit_ci else user_trimmed_ci
+        pytest_target: str | None = None
+        if (
+            is_explicit_ci
+            and raw_log
+            and "\n" not in raw_log
+            and " " not in raw_log
+            and (raw_log.endswith(".py") or "::" in raw_log)
+        ):
+            pytest_target = raw_log
+            raw_log = ""
+        if not raw_log:
+            if turn.repo_path and not str(turn.repo_path).strip().startswith("bridge://"):
+                repo_dir = Path(turn.repo_path).expanduser().resolve()
+                if repo_dir.is_dir():
+                    import subprocess as _subprocess
+                    import sys as _sys
+                    import time as _time_py
+
+                    t_py = _time_py.perf_counter()
+                    trace.add("route", selected="ci_agent", proposed="ci_run_pytest")
+                    cmd = [_sys.executable, "-m", "pytest", "--tb=short"]
+                    if pytest_target:
+                        cmd.append(pytest_target)
+                    trace.add("tool_start", tool="run_tests", input={"repo_path": str(repo_dir), "target": pytest_target})
+                    try:
+                        proc = _subprocess.run(
+                            cmd,
+                            cwd=str(repo_dir),
+                            capture_output=True,
+                            text=True,
+                            timeout=60,
+                        )
+                    except Exception as exc:
+                        trace.add("tool_end", tool="run_tests", error=str(exc))
+                        return _ci_outcome(
+                            "failed",
+                            f"Không thể chạy `pytest` trong `{repo_dir.name}`: {exc}",
+                            result_message=str(exc),
+                        )
+                    trace.add(
+                        "tool_end",
+                        tool="run_tests",
+                        duration_ms=round((_time_py.perf_counter() - t_py) * 1000, 1),
+                        returncode=proc.returncode,
+                    )
+                    combined = "\n".join(p for p in (proc.stdout, proc.stderr) if p).strip()
+                    if proc.returncode == 0:
+                        trace.add("finish", status="completed", pytest_returncode=0)
+                        ok_msg = (
+                            f"Đã chạy `pytest` trong `{repo_dir.name}` — **tất cả test đều pass** (exit code `0`).\n"
+                            + (f"```text\n{combined[-1500:]}\n```" if combined else "")
+                        )
+                        return _ci_outcome("completed", ok_msg)
+                    if proc.returncode == 5:
+                        trace.add("finish", status="completed", pytest_returncode=5)
+                        no_test_msg = f"Trong `{repo_dir.name}` chưa có file test (`pytest exit code 5`). Bạn có thể dán log CI hoặc tải file `.log`/`.txt` lên bằng nút đính kèm."
+                        return _ci_outcome("completed", no_test_msg)
+                    raw_log = combined
+            if not raw_log:
+                return _ci_outcome(
+                    "completed",
+                    "Hãy mở một thư mục repo rồi gõ `/ci` để tự chạy `pytest`, hoặc dán/đính kèm file log lỗi `.log`/`.txt` vào ô chat.",
+                    result_message="Thiếu nội dung log CI.",
+                    include_trace=False,
+                )
+        import time as _time
+        from agent_system.core.contracts import IssueTicket
+        from agent_system.subagents.ci_agent import CIAgent, LogReducer
+        from agent_system.subagents.ci_agent.error_memory import get_ci_error_memory
+
+        trace.add("route", selected="ci_agent", proposed="ci_log")
+        t0 = _time.perf_counter()
+        trace.add("skill_start", skill="bug-triage", version="1.0")
+
+        t_red = _time.perf_counter()
+        raw_lines = len(raw_log.splitlines())
+        trace.add("tool_start", tool="log_reducer", input={"raw_lines": raw_lines, "raw_chars": len(raw_log)})
+        reduced_preview = LogReducer().reduce(raw_log)
+        trace.add(
+            "tool_end",
+            tool="log_reducer",
+            duration_ms=round((_time.perf_counter() - t_red) * 1000, 1),
+            reduced_chars=reduced_preview.reduced_char_count,
+            reduction_ratio=reduced_preview.reduction_ratio,
+        )
+
+        mem = get_ci_error_memory(turn.repo_path)
+
+        t_diag = _time.perf_counter()
+        diag = CIAgent(memory=mem).diagnose(raw_log, repo_path=turn.repo_path)
+        trace.add("tool_start", tool="error_memory", input={"signature": diag.error_signature})
+        trace.add(
+            "tool_end",
+            tool="error_memory",
+            duration_ms=round((_time.perf_counter() - t_diag) * 1000, 1),
+            past_hits=len(diag.similar_past_failures),
+        )
+
+        # Locate exact source citations in the active repository when repo_path is available.
+        found_citations: list[str] = []
+        if turn.repo_path:
+            try:
+                from agent_system.core.contracts import SearchCodeInput
+                from agent_system.subagents.issue_agent.tools.registry import default_registry as _reg
+
+                search_terms: list[str] = []
+                if diag.test_id:
+                    sym = diag.test_id.split("::")[-1].split("[")[0].strip()
+                    if sym:
+                        search_terms.append(sym)
+                for sf in diag.suspect_files[:2]:
+                    stem = Path(sf).stem
+                    if stem and stem not in search_terms:
+                        search_terms.append(stem)
+                for term in search_terms[:2]:
+                    t_s = _time.perf_counter()
+                    trace.add("tool_start", tool="search_code", input={"query": term})
+                    s_out = _reg.call("search_code", SearchCodeInput(repo_path=turn.repo_path, query=term, max_results=5))
+                    matches = getattr(s_out, "matches", []) if getattr(s_out, "success", False) else []
+                    trace.add(
+                        "tool_end",
+                        tool="search_code",
+                        duration_ms=round((_time.perf_counter() - t_s) * 1000, 1),
+                        matches=len(matches),
+                    )
+                    for m in matches[:3]:
+                        ref = f"{m.file_path}:L{m.line_number}"
+                        if ref not in found_citations:
+                            found_citations.append(ref)
+            except Exception:
+                pass
+        if not found_citations and diag.suspect_files:
+            found_citations = [f"{f}:L1" for f in diag.suspect_files[:3]]
+
+        trace.add(
+            "skill_end",
+            skill="bug-triage",
+            duration_ms=round((_time.perf_counter() - t0) * 1000, 1),
+            category=diag.category,
+            exception_type=diag.exception_type,
+            confidence=diag.confidence,
+        )
+        trace.add("finish", status="completed", category=diag.category)
+
+        ticket = IssueTicket(
+            type="bug" if diag.category in ("code_bug", "wrong_test") else "question",
+            priority="P1" if diag.category == "code_bug" else "P2",
+            priority_reason=f"{diag.category} ({diag.confidence:.0%})",
+            affected_files=list(diag.suspect_files[:5]),
+            reproduction_steps=[
+                *(["Test ID: " + diag.test_id] if diag.test_id else []),
+                *(["Exception: " + diag.exception_type] if diag.exception_type else []),
+                *diag.evidence_lines[:5],
+            ],
+            route="fix" if diag.category == "code_bug" else "answer",
+            summary=diag.fix_suggestion,
+        )
+
+        # Clean, flat, zero-duplication Markdown (no bullet indentation, no em-dash, no internal IDs)
+        paragraphs: list[str] = []
+        cause_parts: list[str] = []
+        if diag.exception_type:
+            cause_parts.append(f"`{diag.exception_type}`")
+        if diag.test_id:
+            cause_parts.append(f"tại `{diag.test_id}`")
+        cause_prefix = " ".join(cause_parts)
+        if cause_prefix:
+            paragraphs.append(f"**Nguyên nhân:** Phát hiện {cause_prefix}.")
+        paragraphs.append(f"**Đề xuất:** {diag.fix_suggestion}")
+        if diag.rerun_recommended:
+            paragraphs.append(
+                "**Khuyến nghị:** Lỗi có dấu hiệu chập chờn, nên chạy lại có kiểm soát (`pytest --count`) trước khi sửa code."
+            )
+        if diag.similar_past_failures:
+            paragraphs.append(
+                f"**Lặp lại:** Đã gặp **{len(diag.similar_past_failures)}** lần trước đó (signature `{diag.error_signature}`)."
+            )
+        if diag.evidence_lines:
+            paragraphs.append("```text\n" + "\n".join(diag.evidence_lines[:8]) + "\n```")
+        if found_citations:
+            paragraphs.append("Nguồn: " + " ".join(found_citations))
+        reply_text = "\n\n".join(paragraphs)
+        return _ci_outcome("completed", reply_text, ticket=ticket)
+
     state_in = None
     if turn is not None:
         state_in = OrchestratorState(history=list(turn.history), user_text=turn.user_text, repo_path=turn.repo_path)

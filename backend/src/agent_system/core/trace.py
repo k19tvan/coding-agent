@@ -8,11 +8,14 @@ and `write` stores the run as `traces/<date>/<run_id>.jsonl` (secrets redacted).
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import logging
 import os
 import re
 import time
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -21,6 +24,21 @@ from agent_system.core.config import config
 from agent_system.core.security.audit_logger import redact_payload
 
 logger = logging.getLogger(__name__)
+
+_trace_listener: contextvars.ContextVar[Callable[[dict[str, Any]], None] | None] = contextvars.ContextVar(
+    "_trace_listener", default=None
+)
+
+
+@contextlib.contextmanager
+def subscribe_trace(callback: Callable[[dict[str, Any]], None]) -> Iterator[None]:
+    """Temporarily subscribe a callback to receive every TraceRecorder.add() event in the current context."""
+    token = _trace_listener.set(callback)
+    try:
+        yield
+    finally:
+        _trace_listener.reset(token)
+
 
 _EPOCH = "1970-01-01T00:00:00+00:00"
 RUN_SUMMARY = "run_summary"
@@ -79,6 +97,12 @@ class TraceRecorder:
         logger.info(
             "run=%s step=%s", self.run_id, step, extra={"run_id": self.run_id, "trace": entry}
         )
+        listener = _trace_listener.get()
+        if listener is not None:
+            try:
+                listener(entry)
+            except Exception:
+                logger.debug("Trace listener failed on step=%s", step, exc_info=True)
         return entry
 
     def add_llm_call(self, model: str, usage: dict[str, int], duration_ms: int) -> dict[str, Any]:

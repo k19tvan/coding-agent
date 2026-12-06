@@ -470,7 +470,14 @@ class _Run:
         initial_diff = self.tool("git_diff", self.agent.backend.get_diff, timeout=self.remaining())
         if initial_diff.strip():
             raise StopRun("dirty_workspace", "Start from a clean isolated workspace, not existing user changes")
-        suite = self.test([])
+        try:
+            suite = self.test([])
+        except StopRun as exc:
+            if exc.reason == "test_execution_error" and "exit code 5" in str(exc):
+                # Repo has no existing pytest tests yet; let BugFixAgent draft a reproduction test.
+                suite = TestRun(status="completed", outcomes={})
+            else:
+                raise
         baseline = self.request.baseline or suite.outcomes
         target = self.test(self.request.selector) if self.request.selector else suite
         state.update(baseline=baseline, reproduction=target, selector=self.request.selector)
@@ -566,7 +573,26 @@ class _Run:
             for file in hypothesis.files:
                 if file not in state["context"].files or not safe_path(self.workspace, file).is_file():
                     raise ValueError("Hypothesis refers to a file not present in repository evidence")
-            self.validate_evidence(hypothesis, self.visible_context)
+            repro_files = set(state.get("reproduction_tests", []))
+            remaining_evidence: list[str] = []
+            for reference in hypothesis.evidence:
+                match = re.fullmatch(
+                    r"(.+?):L?(\d+)(?:-L?(\d+))?(?::[ \t]+[^\r\n]+)?",
+                    reference.strip("` "),
+                )
+                if match and match[1] in repro_files:
+                    repro_file = safe_path(self.workspace, match[1])
+                    if repro_file.is_file():
+                        line_count = len(repro_file.read_text(encoding="utf-8", errors="replace").splitlines())
+                        start_ln, end_ln = int(match[2]), int(match[3] or match[2])
+                        if 1 <= start_ln <= end_ln <= line_count:
+                            continue
+                remaining_evidence.append(reference)
+            if remaining_evidence:
+                self.validate_evidence(
+                    hypothesis.model_copy(update={"evidence": remaining_evidence}),
+                    self.visible_context,
+                )
             iteration.hypothesis = hypothesis
             iteration.reasoning = hypothesis.root_cause
             self.event("bugfix_hypothesis", iteration=number,
@@ -639,7 +665,14 @@ class _Run:
         iteration = state["iterations"][-1]
         target = self.test(state["selector"])
         iteration.target_test = target
-        suite = self.test([])
+        try:
+            suite = self.test([])
+        except StopRun as exc:
+            if exc.reason == "test_execution_error" and "exit code 5" in str(exc):
+                # Repo has no existing pytest tests yet; let BugFixAgent draft a reproduction test.
+                suite = TestRun(status="completed", outcomes={})
+            else:
+                raise
         regressions = regression_ids(state["baseline"], suite)
         iteration.test_result = suite
         iteration.regressions = regressions

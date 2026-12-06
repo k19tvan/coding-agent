@@ -1,0 +1,25 @@
+============================= test session starts =============================
+platform linux -- Python 3.11.0, pytest-7.4.0, pluggy-1.3.0
+rootdir: /workspace/sample_repo
+collected 8 items
+
+tests/test_pubsub.py .......F                                            [100%]
+
+=================================== FAILURES ===================================
+___________________________ test_redis_stream_ack ___________________________
+
+    async def test_redis_stream_ack():
+        stream = RedisStream()
+>       ack = await stream.read_with_retry()
+
+tests/test_pubsub.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def read_with_retry(self):
+>       raise ConnectionResetError("Connection reset by peer: intermittent network blip on port 6379, retry recommended")
+E       ConnectionResetError: Connection reset by peer: intermittent network blip on port 6379, retry recommended
+
+pubsub/client.py:84: ConnectionResetError
+=========================== short test summary info ===========================
+FAILED tests/test_pubsub.py::test_redis_stream_ack - ConnectionResetError: Connection reset by peer: intermittent network blip
+========================= 1 failed, 7 passed in 1.05s ==========================
