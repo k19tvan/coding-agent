@@ -13,6 +13,7 @@ import json
 from typing import Sequence
 
 from agent_system.core.llm.client import LLMClient, LLMMessage
+from agent_system.core.llm.metered import complete_traced
 from agent_system.core.trace import TraceRecorder
 
 ISSUE = "issue_agent"
@@ -49,7 +50,8 @@ def route_message(
 ) -> str:
     context = "\n".join(f"{m['role']}: {m['content']}" for m in history[-HISTORY_CONTEXT_MESSAGES:])
     user_block = f"Recent context:\n{context or '(none)'}\n\n<message>\n{user_text}\n</message>"
-    response = llm.complete(
+    response = complete_traced(
+        llm, trace,
         [LLMMessage("system", ROUTER_PROMPT), LLMMessage("user", user_block)],
         ROUTE_SCHEMA,
     )
