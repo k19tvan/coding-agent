@@ -97,11 +97,10 @@ class ReviewerAgent:
             static = static_findings(changes, conventions)
             anchors = {path: change.anchors for path, change in changes.items()}
             if changes:
-                evidence = {path: change.evidence for path, change in changes.items()}
-                payload = {"conventions": conventions, "diff": evidence}
+                payload = sanitize_evidence(conventions, changes)
                 messages = [LLMMessage("system", SYSTEM_PROMPT), LLMMessage("user",
                     render_skill_prompt_block(self.skill) + "\n" + json.dumps(
-                        sanitize_evidence(payload), ensure_ascii=False))]
+                        payload, ensure_ascii=False))]
                 start = monotonic()
                 response = self.llm.complete(messages, response_schema=ReviewReport.model_json_schema())
                 self.trace.add_llm_call(response.model, response.usage, round((monotonic()-start)*1000))

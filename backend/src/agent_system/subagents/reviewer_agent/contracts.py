@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
-from agent_system.skills import neutralize_skill_delimiters
+from .sanitize import clean_line
 
 
 class Finding(BaseModel):
@@ -34,8 +34,8 @@ class ReviewReport(BaseModel):
             if finding.line in anchors.get(finding.file, set()):
                 key = (finding.file, finding.line, finding.rule)
                 valid.setdefault(key, finding.model_copy(update={
-                    "message": neutralize_skill_delimiters(finding.message),
-                    "suggestion": neutralize_skill_delimiters(finding.suggestion),
+                    "message": clean_line(finding.message),
+                    "suggestion": clean_line(finding.suggestion),
                 }))
         self.findings = list(valid.values())
         self.verdict = "request_changes" if valid else "approve"
