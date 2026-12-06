@@ -527,29 +527,56 @@ def _apply_public_api_change(
     param_spec = param_name if is_required else f'{param_name}=None'
 
     lines = source.splitlines(keepends=True)
-    # Find signature header line(s) for fn
+    # Locate the balanced closing ')' of the function signature header (supports '-> Ret:' annotations)
     def_idx = fn.lineno - 1
-    sig_line = lines[def_idx]
-    close_paren_pos = sig_line.find("):")
-    if close_paren_pos == -1:
-        # Multiline signature: fallback to inserting before first `):`
-        for idx in range(def_idx, min(len(lines), def_idx + 12)):
-            pos = lines[idx].find("):")
-            if pos != -1:
-                prefix = lines[idx][:pos].rstrip()
-                sep = "" if prefix.endswith("(") else ", "
-                lines[idx] = f"{prefix}{sep}{param_spec}{lines[idx][pos:]}"
+    body_floor = (fn.body[0].lineno - 1) if fn.body and fn.body[0].lineno else min(len(lines), def_idx + 12)
+    paren_depth = 0
+    seen_open = False
+    target_line_idx: int | None = None
+    target_col: int | None = None
+    in_str: str | None = None
+    escaped = False
+
+    for idx in range(def_idx, min(len(lines), body_floor + 1)):
+        line = lines[idx]
+        for col, ch in enumerate(line):
+            if in_str is not None:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == in_str:
+                    in_str = None
+                continue
+            if ch == "#":
                 break
-        else:
-            return None
+            if ch in ("'", '"'):
+                in_str = ch
+                continue
+            if ch == "(":
+                paren_depth += 1
+                seen_open = True
+            elif ch == ")" and seen_open:
+                paren_depth -= 1
+                if paren_depth == 0:
+                    target_line_idx = idx
+                    target_col = col
+                    break
+        if target_line_idx is not None:
+            break
+
+    if target_line_idx is None or target_col is None:
+        return None
+
+    sig_line = lines[target_line_idx]
+    before = sig_line[:target_col]
+    after = sig_line[target_col:]
+    if before.rstrip().endswith("("):
+        lines[target_line_idx] = f"{before}{param_spec}{after}"
+    elif before.rstrip().endswith(","):
+        lines[target_line_idx] = f"{before} {param_spec}{after}"
     else:
-        before = sig_line[:close_paren_pos]
-        after = sig_line[close_paren_pos:]
-        if before.rstrip().endswith("("):
-            new_sig = f"{before}{param_spec}{after}"
-        else:
-            new_sig = f"{before}, {param_spec}{after}"
-        lines[def_idx] = new_sig
+        lines[target_line_idx] = f"{before}, {param_spec}{after}"
 
     new_source = "".join(lines)
     try:
