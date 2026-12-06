@@ -88,6 +88,7 @@ Examples:
         """,
     )
 
+    parser.add_argument("--progress", action="store_true", help="Print actual trace events to stderr while the agent runs")
     parser.add_argument(
         "-t",
         "--title",
@@ -519,7 +520,7 @@ def _handle_pending_approvals(
     return resumed_result, None
 
 
-def run_cli(
+def _run_cli(
     args: list[str] | None = None,
     processor: Callable[[IssueRequest], IssueResult] | None = None,
     *,
@@ -738,6 +739,19 @@ def run_cli(
         return EXIT_NEEDS_USER
     else:
         return EXIT_FAILED
+
+
+def run_cli(args=None, processor=None, *, resumer=None, rag_fn=None) -> int:
+    from contextlib import nullcontext
+    from agent_system.core.trace import subscribe_trace
+
+    progress = "--progress" in (sys.argv[1:] if args is None else args)
+
+    def on_event(event):
+        print(f"[agent] {event['step']}", file=sys.stderr, flush=True)
+
+    with subscribe_trace(on_event) if progress else nullcontext():
+        return _run_cli(args, processor, resumer=resumer, rag_fn=rag_fn)
 
 
 def main() -> None:
