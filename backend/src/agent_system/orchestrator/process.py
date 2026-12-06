@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -24,11 +25,29 @@ from agent_system.core.contracts import IssueRequest, IssueResult
 from agent_system.core.llm.client import FakeLLM, LLMClient, LLMError, create_llm_client
 from agent_system.core.security.hitl_gate import ApprovalDecision
 from agent_system.core.trace import RUN_SUMMARY, TraceRecorder
+from agent_system.orchestrator import graph as orchestrator_graph
 from agent_system.orchestrator.checkpointer import open_checkpointer, thread_config
 from agent_system.orchestrator.compaction import ChatMessage, CompactionPolicy
-from agent_system.orchestrator.graph import OrchestratorContext, OrchestratorState, build_orchestrator
+from agent_system.orchestrator.graph import (
+    OrchestratorContext,
+    OrchestratorState,
+    _DEFAULT_CREATE_ISSUE_AGENT,
+    build_orchestrator,
+)
 from agent_system.orchestrator.offline import OfflineAssistantLLM
 from agent_system.orchestrator.router import ISSUE
+from agent_system.skills import (
+    DEFAULT_SKILLS_ROOT,
+    SkillContractError,
+    SkillError,
+    SkillLoader,
+    SkillPermissionError,
+    SkillSecurityError,
+    extract_registry_tools,
+    neutralize_skill_delimiters,
+)
+from agent_system.subagents.issue_agent.graph import BUILTIN_SKILL_EXECUTORS
+from agent_system.subagents.issue_agent.tools.registry import default_registry
 
 __all__ = [
     "ChatOutcome",
@@ -79,6 +98,8 @@ def process_issue(
     registry: Any | None = None,
     thread_id: str | None = None,
     checkpoint_path: str | Path | None = None,
+    skill_name: str | None = None,
+    skills_root: str | Path | None = None,
 ) -> IssueResult:
     """
     Process one issue through the orchestrator. Always returns an IssueResult (errors are not raised).
@@ -87,6 +108,8 @@ def process_issue(
         request: Issue from the application. Omit it to recover work using the same thread_id.
         llm: LLM client for this call (takes precedence over set_llm_client).
         registry: ToolRegistry for the issue agent (defaults to `default_registry`).
+        skill_name: Optional skill contract name to execute (defaults to `"gather_context"`, supports `"bug-fix"`).
+        skills_root: Optional custom skills root directory.
     """
     run_id = uuid.uuid4().hex[:12]
     trace = TraceRecorder(run_id)
@@ -102,11 +125,24 @@ def process_issue(
                 history=[], user_text=request.description, repo_path=request.repo_path, route=ISSUE, request=request
             )
         final_state = _execute_turn(
-            state_in, thread_id, checkpoint_path, llm, registry, trace, chat=False
+            state_in,
+            thread_id,
+            checkpoint_path,
+            llm,
+            registry,
+            trace,
+            chat=False,
+            skill_name=skill_name,
+            skills_root=skills_root,
         )
         result = final_state["result"]
         _finalize(trace, result.status, result.trace)
         return result
+    except SkillError as exc:
+        message = f"Skill execution failed ({type(exc).__name__}): {neutralize_skill_delimiters(str(exc))}"
+        trace.add("finish", status="failed", error_type=type(exc).__name__)
+        _finalize(trace, "failed")
+        return IssueResult(status="failed", ticket=None, message=message, run_id=trace.run_id, trace=trace.steps)
     except LLMError as exc:
         # Usually a configuration error while creating the client (missing API key, wrong provider)
         trace.add("llm_error", error_type=exc.kind, error=str(exc))
@@ -132,14 +168,29 @@ def resume_approval(
 ) -> IssueResult:
     """Apply a tool approval decision to the existing checkpoint."""
     validated = ApprovalDecision.model_validate(decision)
-    trace = TraceRecorder(thread_id)
-    state = _execute_turn(
-        None, thread_id, checkpoint_path, llm, registry, trace,
-        chat=None, approval=validated, expected_run_id=run_id,
-    )
-    result = state["result"]
-    _finalize(trace, result.status, result.trace)
-    return result
+    trace = TraceRecorder(run_id or thread_id)
+    try:
+        state = _execute_turn(
+            None,
+            thread_id,
+            checkpoint_path,
+            llm,
+            registry,
+            trace,
+            chat=None,
+            approval=validated,
+            expected_run_id=run_id,
+        )
+        result = state["result"]
+        _finalize(trace, result.status, result.trace)
+        return result
+    except SkillError as exc:
+        message = f"Skill execution failed on resume ({type(exc).__name__}): {neutralize_skill_delimiters(str(exc))}"
+        trace.add("finish", status="failed", error_type=type(exc).__name__)
+        _finalize(trace, "failed")
+        return IssueResult(status="failed", ticket=None, message=message, run_id=trace.run_id, trace=trace.steps)
+    except (PendingApprovalNotFound, ValueError):
+        raise
 
 
 @dataclass(frozen=True)
@@ -240,6 +291,118 @@ def run_chat_turn(
     )
 
 
+def _build_pinned_skill_config(
+    skill_name: str | None,
+    skills_root: str | Path | None,
+    registry: Any,
+) -> dict[str, Any]:
+    active_name = skill_name if skill_name is not None else "gather_context"
+    raw_root = Path(skills_root) if skills_root is not None else DEFAULT_SKILLS_ROOT
+    active_registry = registry if registry is not None else default_registry
+    loader = SkillLoader(raw_root)
+    loaded = loader.load(active_name, registry=active_registry)
+    if active_name not in BUILTIN_SKILL_EXECUTORS:
+        raise SkillContractError(
+            f"Skill '{active_name}' has a valid contract but no registered executor callable"
+        )
+    host_tools = extract_registry_tools(active_registry)
+    effective_tools = sorted(set(loaded.allowed_tools) & host_tools)
+    if not effective_tools:
+        raise SkillPermissionError(
+            f"Skill '{active_name}' has no effective permitted tools in the active registry"
+        )
+    active_root = loader._resolve_root()
+    return {
+        "skill_name": loaded.name,
+        "skills_root": str(active_root),
+        "version": loaded.version,
+        "content_hash": loaded.content_hash,
+        "allowed_tools": effective_tools,
+        "agent_role": None,
+        "pinned_at": datetime.now(tz=timezone.utc).isoformat(),
+    }
+
+
+def _validate_resumed_pinned_skill(
+    pinned_skill: Any,
+    registry: Any,
+    approvals: Sequence[Interrupt],
+) -> dict[str, Any]:
+    if not isinstance(pinned_skill, dict):
+        raise SkillSecurityError(
+            "Checkpoint is missing pinned skill configuration for tool approval resume; please restart the run"
+        )
+    for required_key in ("skill_name", "skills_root", "version", "content_hash"):
+        val = pinned_skill.get(required_key)
+        if not isinstance(val, str) or not val.strip():
+            raise SkillSecurityError(
+                "Checkpoint is missing pinned skill configuration for tool approval resume; please restart the run"
+            )
+    raw_tools = pinned_skill.get("allowed_tools")
+    if (
+        not isinstance(raw_tools, list)
+        or not raw_tools
+        or not all(isinstance(t, str) and t.strip() for t in raw_tools)
+    ):
+        raise SkillSecurityError(
+            "Checkpoint is missing pinned skill configuration for tool approval resume; please restart the run"
+        )
+
+    pinned_name = str(pinned_skill["skill_name"])
+    pinned_root = str(pinned_skill["skills_root"])
+    pinned_version = str(pinned_skill["version"])
+    pinned_hash = str(pinned_skill["content_hash"])
+    pinned_tools = [str(t) for t in raw_tools]
+    pinned_role = pinned_skill.get("agent_role")
+
+    if pinned_name not in BUILTIN_SKILL_EXECUTORS:
+        raise SkillContractError(
+            f"Pinned skill '{pinned_name}' has no registered executor callable"
+        )
+
+    active_registry = registry if registry is not None else default_registry
+    reloaded = SkillLoader(pinned_root).load(
+        pinned_name,
+        agent_role=pinned_role,
+    )
+    if reloaded.version != pinned_version or reloaded.content_hash != pinned_hash:
+        raise SkillContractError(
+            f"Skill '{pinned_name}' contract version/hash changed while run was paused "
+            f"(pinned={pinned_version}, current={reloaded.version})"
+        )
+    if not (set(pinned_tools) <= set(reloaded.allowed_tools)):
+        raise SkillPermissionError(
+            f"Skill '{pinned_name}' contract no longer permits pinned tools "
+            f"{sorted(set(pinned_tools) - set(reloaded.allowed_tools))}"
+        )
+
+    host_tools = extract_registry_tools(active_registry)
+    revoked = set(pinned_tools) - host_tools
+    if revoked:
+        raise SkillPermissionError(
+            f"Host registry revoked tool(s) {sorted(revoked)} required by pinned skill '{pinned_name}'"
+        )
+
+    for item in approvals:
+        if isinstance(item.value, dict):
+            pending_tool = item.value.get("tool_name")
+            if pending_tool and pending_tool not in set(pinned_tools):
+                raise SkillPermissionError(
+                    f"Pending approval tool '{pending_tool}' is outside pinned allowed_tools "
+                    f"{sorted(pinned_tools)} for skill '{pinned_name}'"
+                )
+
+    return {
+        **pinned_skill,
+        "skill_name": pinned_name,
+        "skills_root": pinned_root,
+        "version": pinned_version,
+        "content_hash": pinned_hash,
+        "allowed_tools": sorted(set(pinned_tools) & host_tools),
+        "agent_role": pinned_role,
+    }
+
+
 def _execute_turn(
     state_in: OrchestratorState | None,
     thread_id: str | None,
@@ -252,6 +415,8 @@ def _execute_turn(
     compaction: CompactionPolicy | None = None,
     approval: ApprovalDecision | None = None,
     expected_run_id: str | None = None,
+    skill_name: str | None = None,
+    skills_root: str | Path | None = None,
 ) -> OrchestratorState:
     if state_in is None and thread_id is None:
         raise ValueError("Resuming requires a thread_id")
@@ -266,6 +431,7 @@ def _execute_turn(
         if chat is not None and saved_input and saved_input["chat"] != chat:
             raise ValueError("thread_id already belongs to a different workflow type")
 
+        pinned_skill: dict[str, Any] | None = None
         payload: dict[str, Any] | Command | None
         if state_in is None or saved.interrupts:
             approvals = _tool_approvals(saved.interrupts)
@@ -276,21 +442,111 @@ def _execute_turn(
             if not saved_input:
                 raise ValueError("No checkpoint found for thread_id")
             trace.run_id = saved_input["run_id"]
-            trace.steps[:] = saved_input.get("trace_steps", [])
+            trace.steps[:] = list(saved_input.get("trace_steps", []))
             if approval is not None:
                 if len(approvals) != 1:
                     raise ValueError("Resume one pending approval at a time")
                 pending = approvals[0]
                 if approval.request_id is not None and approval.request_id != pending.value["request_id"]:
                     raise ValueError("Approval request ID does not match the pending action")
+                raw_pinned = saved_input.get("pinned_skill") if isinstance(saved_input, dict) else None
+                if raw_pinned is not None or orchestrator_graph.create_issue_agent is _DEFAULT_CREATE_ISSUE_AGENT:
+                    try:
+                        pinned_skill = _validate_resumed_pinned_skill(raw_pinned, registry, approvals)
+                    except SkillError as exc:
+                        err_skill = str((raw_pinned if isinstance(raw_pinned, dict) else {}).get("skill_name") or "unknown")
+                        err_version = str((raw_pinned if isinstance(raw_pinned, dict) else {}).get("version") or "unverified")
+                        err_msg = neutralize_skill_delimiters(f"{type(exc).__name__}: {exc}")
+                        if not any(s.get("step") == "skill_start" for s in trace.steps):
+                            trace.add("skill_start", skill=err_skill, version=err_version, run_id=trace.run_id)
+                        trace.add(
+                            "skill_error",
+                            skill=err_skill,
+                            version=err_version,
+                            run_id=trace.run_id,
+                            status="failed",
+                            error=err_msg,
+                            tools=[],
+                            duration_ms=0,
+                        )
+                        trace.add(
+                            "skill_end",
+                            skill=err_skill,
+                            version=err_version,
+                            run_id=trace.run_id,
+                            status="failed",
+                            success=False,
+                            error=err_msg,
+                            tools=[],
+                            source_count=0,
+                            files_found=0,
+                            keywords=[],
+                            duration_ms=0,
+                        )
+                        raise
                 payload = Command(resume={pending.id: approval.model_dump(mode="json", exclude_none=True)})
             elif approvals or (state_in is None and (saved.interrupts or not saved.next)):
                 return _with_tool_approvals(saved.values, approvals)
             else:
+                pinned_skill = saved_input.get("pinned_skill") if isinstance(saved_input, dict) else None
                 payload = Command(resume=state_in["user_text"]) if saved.interrupts else None
         else:
             if saved.next:
                 raise ValueError("Thread has unfinished work. Resume it without passing new input")
+            should_pin_skill = (
+                (
+                    state_in.get("route") == ISSUE
+                    or bool(state_in.get("repo_path"))
+                    or skill_name is not None
+                    or skills_root is not None
+                )
+                and (
+                    skill_name is not None
+                    or skills_root is not None
+                    or orchestrator_graph.create_issue_agent is _DEFAULT_CREATE_ISSUE_AGENT
+                )
+            )
+            if should_pin_skill:
+                try:
+                    pinned_skill = _build_pinned_skill_config(skill_name, skills_root, registry)
+                except SkillError as exc:
+                    req = state_in.get("request") if state_in else None
+                    if req is not None:
+                        trace.add(
+                            "request_received",
+                            request_id=req.request_id,
+                            title=neutralize_skill_delimiters(req.title)[:200],
+                            has_clarified_text=bool(req.clarified_text),
+                            repo_path=req.repo_path,
+                        )
+                    active_name = skill_name if skill_name is not None else "gather_context"
+                    err_msg = neutralize_skill_delimiters(f"{type(exc).__name__}: {exc}")
+                    trace.add("skill_start", skill=active_name, version="unverified", run_id=trace.run_id)
+                    trace.add(
+                        "skill_error",
+                        skill=active_name,
+                        version="unverified",
+                        run_id=trace.run_id,
+                        status="failed",
+                        error=err_msg,
+                        tools=[],
+                        duration_ms=0,
+                    )
+                    trace.add(
+                        "skill_end",
+                        skill=active_name,
+                        version="unverified",
+                        run_id=trace.run_id,
+                        status="failed",
+                        success=False,
+                        error=err_msg,
+                        tools=[],
+                        source_count=0,
+                        files_found=0,
+                        keywords=[],
+                        duration_ms=0,
+                    )
+                    raise
             payload = {
                 "chat": chat,
                 "run_id": trace.run_id,
@@ -299,14 +555,31 @@ def _execute_turn(
                 "result": None,
                 "route": None,
                 "reply": "",
+                "pinned_skill": pinned_skill,
                 **state_in,
             }
             if payload["repo_path"]:
                 payload["repo_path"] = str(Path(payload["repo_path"]).resolve())
 
-        context = OrchestratorContext(llm or get_llm_client(), trace, registry, compaction or CompactionPolicy())
+        context = OrchestratorContext(
+            llm or get_llm_client(),
+            trace,
+            registry,
+            compaction or CompactionPolicy(),
+            skill_name=pinned_skill["skill_name"] if isinstance(pinned_skill, dict) else skill_name,
+            skills_root=(
+                pinned_skill["skills_root"]
+                if isinstance(pinned_skill, dict)
+                else (str(skills_root) if skills_root is not None else None)
+            ),
+            pinned_skill=pinned_skill,
+        )
         result = graph.invoke(payload, checkpoint_config, context=context, durability="sync")
-        return _with_tool_approvals(result, _tool_approvals(result.get("__interrupt__", ())))
+        return _with_tool_approvals(
+            result,
+            _tool_approvals(result.get("__interrupt__", ())),
+            trace_steps=trace.steps or result.get("trace_steps", []),
+        )
 
 
 def _tool_approvals(interrupts: Sequence[Interrupt]) -> list[Interrupt]:
@@ -316,14 +589,42 @@ def _tool_approvals(interrupts: Sequence[Interrupt]) -> list[Interrupt]:
     ]
 
 
-def _with_tool_approvals(state: OrchestratorState, approvals: Sequence[Interrupt]) -> OrchestratorState:
+def _with_tool_approvals(
+    state: OrchestratorState,
+    approvals: Sequence[Interrupt],
+    *,
+    trace_steps: list[dict[str, Any]] | None = None,
+) -> OrchestratorState:
     if not approvals:
         return state
+    paused_trace = list(trace_steps) if trace_steps is not None else list(state.get("trace_steps", []))
+    pinned_skill = state.get("pinned_skill")
+    if isinstance(pinned_skill, dict) and not any(s.get("step") == "skill_start" for s in paused_trace):
+        ts = str(pinned_skill.get("pinned_at") or "")
+        req = state.get("request")
+        if req is not None and not any(s.get("step") == "request_received" for s in paused_trace):
+            paused_trace.append({
+                "step": "request_received",
+                "seq": len(paused_trace) + 1,
+                "ts": ts,
+                "request_id": req.request_id,
+                "title": neutralize_skill_delimiters(req.title)[:200],
+                "has_clarified_text": bool(req.clarified_text),
+                "repo_path": req.repo_path,
+            })
+        paused_trace.append({
+            "step": "skill_start",
+            "seq": len(paused_trace) + 1,
+            "ts": ts,
+            "skill": pinned_skill.get("skill_name"),
+            "version": pinned_skill.get("version"),
+            "run_id": state["run_id"],
+        })
     result = IssueResult(
         status="needs_user",
         run_id=state["run_id"],
         message="A tool action requires your approval before this run can continue.",
-        trace=state.get("trace_steps", []),
+        trace=paused_trace,
         approval_requests=[item.value for item in approvals],
     )
     return {**state, "result": result, "reply": result.message}
