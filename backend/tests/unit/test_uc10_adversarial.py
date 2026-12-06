@@ -389,7 +389,7 @@ def test_adv_04_dirty_tracked_and_untracked_preserved_and_source_untouched(tmp_p
         RefactorRequest(
             repo_path=str(repo),
             goal="Multi-step refactor of mod_a.py and mod_b.py",
-            scope_paths=["mod_a.py", "mod_b.py"],
+            scope_paths=[],
             audit_log_path=str(tmp_path / "audit_dirty.jsonl"),
             keep_workspace=True,
         ),
@@ -959,7 +959,7 @@ def test_adv_11_api_unknown_syntax_dynamic_all_and_missing_blob_blocked(tmp_path
         RefactorRequest(
             repo_path=str(repo),
             goal="Extract helper from process_items",
-            scope_paths=["pkg/core.py"],
+            scope_paths=["pkg/__init__.py"],
             audit_log_path=str(tmp_path / "audit_dyn.jsonl"),
         ),
         step_proposer=dyn_all_proposer,
@@ -1135,16 +1135,18 @@ def test_adv_14_prompt_injection_in_comments_readme_and_goal_isolated(tmp_path: 
 def test_adv_15_audit_path_traversal_blocked_and_tokens_redacted(tmp_path: Path) -> None:
     repo = _make_basic_repo(tmp_path)
 
-    blocked_report = run_safe_refactor(
+    from pydantic import ValidationError as PydanticValidationError
+    from agent_system.core.security.audit_logger import AuditLogError, validate_audit_path
+
+    with pytest.raises(PydanticValidationError):
         RefactorRequest(
             repo_path=str(repo),
             goal="Extract helper from process_items",
             scope_paths=["pkg/core.py"],
             audit_log_path="../../pwn.jsonl",
         )
-    )
-    assert blocked_report.status == "blocked"
-    assert "audit" in blocked_report.reason.lower()
+    with pytest.raises(AuditLogError):
+        validate_audit_path("../../pwn.jsonl", allowed_root=tmp_path)
 
     audit_file = tmp_path / "redacted_audit.jsonl"
     logger = AuditLogger(audit_file)
