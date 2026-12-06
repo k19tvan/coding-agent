@@ -1,0 +1,49 @@
+"""Score UC-06 under the selected LLM_PROVIDER. Labels never enter reviewer input."""
+
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from agent_system.skills import SkillPermissionError
+from agent_system.subagents.reviewer_agent import ReviewerAgent
+
+DATA = Path(__file__).with_name("cases_uc06_review.jsonl")
+
+
+def evaluate() -> dict:
+    cases = [json.loads(line) for line in DATA.read_text(encoding="utf-8").splitlines()]
+    rows = []
+    found = expected = emitted = valid = 0
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        (root / "AGENTS.md").write_text("Use snake_case for Python functions.", encoding="utf-8")
+        reviewer = ReviewerAgent(root)
+        try:
+            reviewer.registry.call("apply_patch", {})
+        except SkillPermissionError:
+            write_denied = True
+        else:
+            write_denied = False
+        for case in cases:
+            report = reviewer.review(case["diff"])
+            want = {tuple(item) for item in case["expected"]}
+            got = {(f.file, f.line, f.rule) for f in report.findings}
+            found += len(got & want)
+            expected += len(want)
+            emitted += len(got)
+            valid += sum(line in case["anchors"].get(path, []) for path, line, _ in got)
+            rows.append({"case": case["id"], "verdict": report.verdict,
+                         "verdict_correct": report.verdict == ("request_changes" if want else "approve"),
+                         "false_positives": sorted(got - want), "missed": sorted(want - got)})
+    return {"cases": rows, "write_denied": write_denied, "true_positives": found,
+            "expected": expected, "emitted": emitted, "valid_citations": valid,
+            "false_positives": emitted - found, "recall": found / expected,
+            "precision": found / emitted if emitted else 0,
+            "passed": (write_denied and found / expected >= 0.70 and valid == emitted
+                       and all(row["verdict_correct"] for row in rows))}
+
+
+if __name__ == "__main__":
+    metrics = evaluate()
+    print(json.dumps(metrics, indent=2))
+    raise SystemExit(0 if metrics["passed"] else 1)
