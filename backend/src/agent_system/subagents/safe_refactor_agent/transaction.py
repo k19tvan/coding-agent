@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -10,8 +11,8 @@ import stat
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Callable, Iterable
+from pathlib import Path, PureWindowsPath
+from typing import Any, Callable, Iterable
 
 from agent_system.core.security.policy import SecurityPolicy, denied_path_reason
 from agent_system.subagents.safe_refactor_agent.contracts import RollbackRecord
@@ -32,6 +33,8 @@ _IGNORED_DIRS = frozenset({
 })
 _COPY_IGNORED = shutil.ignore_patterns(*sorted(_IGNORED_DIRS))
 _HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_PREIMAGE_DIR_NAME = ".uc10_preimages"
 
 
 class CheckpointIdentityError(RuntimeError):
@@ -143,6 +146,36 @@ def safe_rmtree(path: Path) -> None:
         _unlink_reparse_or_file(path)
 
 
+def _atomic_write_bytes(target: Path, data: bytes) -> None:
+    """Write raw bytes to *target* atomically in the same parent directory."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp-", dir=str(target.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+        os.replace(tmp_path, target)
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def _is_valid_rel_posix(rel_posix: str) -> bool:
+    """Return True if *rel_posix* is a safe normalized repo-relative POSIX path."""
+    if not isinstance(rel_posix, str) or not rel_posix or "\x00" in rel_posix or "\\" in rel_posix:
+        return False
+    if rel_posix.startswith("/") or PureWindowsPath(rel_posix).drive:
+        return False
+    parts = rel_posix.split("/")
+    if any(part in ("", ".", "..") or part in _IGNORED_DIRS for part in parts):
+        return False
+    return True
+
+
 def _validate_identity(author_name: str, author_email: str) -> None:
     if author_name != CHECKPOINT_AUTHOR_NAME or author_email != CHECKPOINT_AUTHOR_EMAIL:
         raise CheckpointIdentityError(
@@ -214,12 +247,16 @@ def _read_source_initial_untracked(source_path: Path) -> set[str]:
                 str(source_path),
                 "-c",
                 "core.hooksPath=/dev/null",
+                "-c",
+                "core.quotepath=false",
                 "status",
                 "--porcelain",
                 "-uall",
+                "-z",
             ],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             errors="replace",
             env=_clean_git_env(),
             timeout=15,
@@ -230,13 +267,22 @@ def _read_source_initial_untracked(source_path: Path) -> set[str]:
     if proc.returncode != 0:
         return set()
     untracked: set[str] = set()
-    for line in proc.stdout.splitlines():
-        if not line.startswith("?? "):
+    tokens = proc.stdout.split("\x00")
+    idx = 0
+    while idx < len(tokens):
+        entry = tokens[idx]
+        idx += 1
+        if not entry:
             continue
-        raw_rel = line[3:].strip()
-        if raw_rel.startswith('"') and raw_rel.endswith('"'):
-            raw_rel = raw_rel[1:-1].encode("utf-8").decode("unicode_escape")
-        norm = raw_rel.replace("\\", "/").lstrip("./")
+        # In `git status --porcelain -z`, renames/copies emit a second NUL-terminated path.
+        if len(entry) >= 3 and (entry[0] in ("R", "C") or entry[1] in ("R", "C")):
+            idx += 1
+            continue
+        if not entry.startswith("?? "):
+            continue
+        norm = entry[3:].replace("\\", "/")
+        while norm.startswith("./"):
+            norm = norm[2:]
         if norm and not any(part in _IGNORED_DIRS for part in norm.split("/")):
             untracked.add(norm)
     return untracked
@@ -273,6 +319,7 @@ class OwnedRefactorWorkspace:
         self.initial_untracked: set[str] = set(initial_untracked or ())
         self._initial_links: set[str] = set(initial_links or ())
         self._policy = SecurityPolicy(self.root)
+        self._preimage_dir = self.root.parent / _PREIMAGE_DIR_NAME
         self.baseline_sha: str = ""
         self.known_checkpoints: set[str] = set()
         self._staging_clones: list[Path] = []
@@ -344,6 +391,7 @@ class OwnedRefactorWorkspace:
             initial_untracked=set(initial_untracked),
         )
         ws.verify_git_boundary()
+        ws._verify_preimage_boundary(create=False, require_exists=False)
         ws.baseline_sha = baseline_sha
         all_shas = [s for s in dict.fromkeys([baseline_sha, *known_checkpoints]) if s]
         for sha in all_shas:
@@ -362,11 +410,14 @@ class OwnedRefactorWorkspace:
                 "-c",
                 "core.autocrlf=false",
                 "-c",
+                "core.quotepath=false",
+                "-c",
                 "commit.gpgsign=false",
                 *args,
             ],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             errors="replace",
             env=_clean_git_env(self.author_name, self.author_email),
             timeout=30,
@@ -383,6 +434,7 @@ class OwnedRefactorWorkspace:
             ["git", "-C", str(self.root), "-c", "core.hooksPath=/dev/null", "init", "-b", "main"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             errors="replace",
             env=_clean_git_env(self.author_name, self.author_email),
             timeout=30,
@@ -403,6 +455,7 @@ class OwnedRefactorWorkspace:
         self._verify_commit_identity(sha)
         self.baseline_sha = sha
         self.known_checkpoints.add(sha)
+        self._capture_preimage(sha, None)
 
     def _verify_commit_identity(self, sha: str) -> None:
         if not _HEX40_RE.match(sha):
@@ -515,6 +568,308 @@ class OwnedRefactorWorkspace:
             batch = to_add[idx:idx + 100]
             self._git(["add", "--", *batch])
 
+    def _verify_preimage_boundary(
+        self, *, create: bool = False, require_exists: bool = False
+    ) -> tuple[Path, Path]:
+        """Verify host-owned preimage directory and its subdirs are safe non-link directories."""
+        preimage_root = self._preimage_dir
+        if preimage_root == self.root or self.root.parent == self.root:
+            raise WorkspaceBoundaryError("Invalid workspace parent for preimage store.")
+        if _is_reparse_or_link(preimage_root):
+            raise WorkspaceBoundaryError(
+                f"Preimage store must not be a symlink or reparse point: {preimage_root}"
+            )
+        if preimage_root.exists():
+            if not preimage_root.is_dir():
+                raise WorkspaceBoundaryError(
+                    f"Preimage store path is not a directory: {preimage_root}"
+                )
+        elif create:
+            preimage_root.mkdir(parents=True, exist_ok=True)
+        elif require_exists:
+            raise WorkspaceBoundaryError(f"Preimage store is missing: {preimage_root}")
+
+        objects_dir = preimage_root / "objects"
+        checkpoints_dir = preimage_root / "checkpoints"
+        for sub in (objects_dir, checkpoints_dir):
+            if _is_reparse_or_link(sub):
+                raise WorkspaceBoundaryError(
+                    f"Preimage subdirectory must not be a symlink or reparse point: {sub}"
+                )
+            if sub.exists():
+                if not sub.is_dir():
+                    raise WorkspaceBoundaryError(
+                        f"Preimage subdirectory is not a directory: {sub}"
+                    )
+            elif create:
+                sub.mkdir(parents=True, exist_ok=True)
+            elif require_exists:
+                raise WorkspaceBoundaryError(f"Preimage subdirectory is missing: {sub}")
+
+        if preimage_root.exists():
+            resolved_preimage = preimage_root.resolve()
+            for sub in (objects_dir, checkpoints_dir):
+                if sub.exists():
+                    try:
+                        sub.resolve().relative_to(resolved_preimage)
+                    except (OSError, ValueError) as exc:
+                        raise WorkspaceBoundaryError(
+                            f"Preimage subdirectory escapes preimage store: {sub}"
+                        ) from exc
+        return objects_dir, checkpoints_dir
+
+    def _capture_preimage(
+        self,
+        checkpoint_sha: str,
+        snapshot_inventory: dict[str, str] | None = None,
+    ) -> None:
+        """Capture content-addressed raw preimages for non-denied regular files in initial_untracked."""
+        if not _HEX40_RE.match(checkpoint_sha):
+            raise WorkspaceBoundaryError(f"Invalid checkpoint SHA for preimage: {checkpoint_sha!r}")
+        objects_dir, checkpoints_dir = self._verify_preimage_boundary(create=True)
+        resolved_objects = objects_dir.resolve()
+        resolved_checkpoints = checkpoints_dir.resolve()
+
+        manifest: dict[str, dict[str, Any]] = {}
+        for rel_posix in sorted(self.initial_untracked):
+            if not _is_valid_rel_posix(rel_posix):
+                raise WorkspaceBoundaryError(
+                    f"Invalid initial_untracked path for preimage capture: {rel_posix!r}"
+                )
+            if denied_path_reason(rel_posix) is not None:
+                continue
+
+            current = self.root
+            traversed_link = False
+            for part in rel_posix.split("/"):
+                current = current / part
+                if _is_reparse_or_link(current):
+                    traversed_link = True
+                    break
+            if traversed_link:
+                continue
+            try:
+                st = os.lstat(current)
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            try:
+                current.resolve().relative_to(self.root)
+            except (OSError, ValueError) as exc:
+                raise WorkspaceBoundaryError(
+                    f"Preimage source path escapes workspace root: {rel_posix}"
+                ) from exc
+
+            raw_bytes = current.read_bytes()
+            digest = hashlib.sha256(raw_bytes).hexdigest()
+            if (
+                snapshot_inventory is not None
+                and rel_posix in snapshot_inventory
+                and snapshot_inventory[rel_posix] != digest
+            ):
+                raise WorkspaceBoundaryError(
+                    f"Preimage digest mismatch with snapshot inventory for {rel_posix}"
+                )
+
+            obj_path = objects_dir / digest
+            if _is_reparse_or_link(obj_path):
+                raise WorkspaceBoundaryError(
+                    f"Preimage object path is a symlink/reparse point: {obj_path}"
+                )
+            try:
+                obj_path.resolve().relative_to(resolved_objects)
+            except (OSError, ValueError) as exc:
+                raise WorkspaceBoundaryError(
+                    f"Preimage object path escapes objects store: {obj_path}"
+                ) from exc
+            if obj_path.exists():
+                if not obj_path.is_file():
+                    raise WorkspaceBoundaryError(
+                        f"Preimage object path is not a regular file: {obj_path}"
+                    )
+                if hashlib.sha256(obj_path.read_bytes()).hexdigest() != digest:
+                    _make_writable(obj_path, is_dir=False)
+                    _atomic_write_bytes(obj_path, raw_bytes)
+            else:
+                _atomic_write_bytes(obj_path, raw_bytes)
+
+            manifest[rel_posix] = {
+                "sha256": digest,
+                "mode": stat.S_IMODE(st.st_mode),
+            }
+
+        manifest_path = checkpoints_dir / f"{checkpoint_sha}.json"
+        if _is_reparse_or_link(manifest_path):
+            raise WorkspaceBoundaryError(
+                f"Preimage manifest path is a symlink/reparse point: {manifest_path}"
+            )
+        try:
+            manifest_path.resolve().relative_to(resolved_checkpoints)
+        except (OSError, ValueError) as exc:
+            raise WorkspaceBoundaryError(
+                f"Preimage manifest path escapes checkpoints store: {manifest_path}"
+            ) from exc
+        if manifest_path.exists() and not manifest_path.is_file():
+            raise WorkspaceBoundaryError(
+                f"Preimage manifest path is not a regular file: {manifest_path}"
+            )
+        manifest_bytes = json.dumps(
+            manifest, sort_keys=True, ensure_ascii=False, indent=2
+        ).encode("utf-8")
+        _atomic_write_bytes(manifest_path, manifest_bytes)
+
+    def _prepare_safe_restore_target(self, rel_posix: str) -> Path:
+        """Create missing parent dirs safely without traversing symlinks/junctions."""
+        parts = rel_posix.split("/")
+        current = self.root
+        for part in parts[:-1]:
+            current = current / part
+            if _is_reparse_or_link(current):
+                raise WorkspaceBoundaryError(
+                    f"Refusing preimage restore through symlink/junction: {current}"
+                )
+            if current.exists():
+                if not current.is_dir():
+                    raise WorkspaceBoundaryError(
+                        f"Parent path for preimage restore is not a directory: {current}"
+                    )
+            else:
+                current.mkdir()
+        target = current / parts[-1]
+        if _is_reparse_or_link(target):
+            if rel_posix in self._initial_links:
+                raise WorkspaceBoundaryError(
+                    f"Preimage restore target is an initial link: {rel_posix}"
+                )
+            _unlink_reparse_or_file(target)
+        elif target.exists() and target.is_dir():
+            safe_rmtree(target)
+        try:
+            target.parent.resolve().relative_to(self.root)
+        except (OSError, ValueError) as exc:
+            raise WorkspaceBoundaryError(
+                f"Preimage restore target escapes workspace root: {rel_posix}"
+            ) from exc
+        return target
+
+    def _restore_preimage(self, checkpoint_sha: str, pre_snapshot: StepSnapshot) -> list[str]:
+        """Restore initial_untracked files from host-owned preimage manifest, failing closed on corruption."""
+        expected_untracked = {
+            p for p in pre_snapshot.initial_untracked if denied_path_reason(p) is None
+        }
+        has_any_untracked = bool(pre_snapshot.initial_untracked)
+        try:
+            objects_dir, checkpoints_dir = self._verify_preimage_boundary(
+                create=False,
+                require_exists=has_any_untracked,
+            )
+        except (WorkspaceBoundaryError, OSError) as exc:
+            return [f"Preimage store boundary check failed: {exc}"]
+
+        manifest_path = checkpoints_dir / f"{checkpoint_sha}.json"
+        if _is_reparse_or_link(manifest_path):
+            return [f"Preimage manifest is a symlink/reparse point: {manifest_path}"]
+
+        if not manifest_path.exists():
+            if has_any_untracked:
+                return [f"Preimage manifest missing for checkpoint {checkpoint_sha}."]
+            return []
+
+        if not manifest_path.is_file():
+            return [f"Preimage manifest is not a regular file: {manifest_path}"]
+        try:
+            manifest_path.resolve().relative_to(checkpoints_dir.resolve())
+        except (OSError, ValueError) as exc:
+            return [f"Preimage manifest escapes checkpoints store: {exc}"]
+
+        try:
+            manifest = json.loads(manifest_path.read_bytes().decode("utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            return [f"Preimage manifest is unreadable or corrupt for {checkpoint_sha}: {exc}"]
+
+        if not isinstance(manifest, dict):
+            return [f"Preimage manifest has invalid root type for {checkpoint_sha}."]
+
+        errors: list[str] = []
+        resolved_objects = objects_dir.resolve()
+
+        for key in manifest:
+            if not _is_valid_rel_posix(key):
+                return [f"Invalid path key in preimage manifest: {key!r}"]
+            if key not in expected_untracked:
+                return [f"Unexpected path in preimage manifest: {key!r}"]
+            if key not in pre_snapshot.inventory:
+                return [
+                    f"Preimage manifest contains path absent from pre-step inventory: {key!r}"
+                ]
+
+        for rel_posix in sorted(expected_untracked):
+            if not _is_valid_rel_posix(rel_posix):
+                errors.append(f"Invalid initial_untracked path in snapshot: {rel_posix!r}")
+                continue
+            if rel_posix not in pre_snapshot.inventory:
+                continue
+
+            expected_digest = pre_snapshot.inventory[rel_posix]
+            entry = manifest.get(rel_posix)
+            if not isinstance(entry, dict):
+                errors.append(f"Missing preimage manifest entry for '{rel_posix}'.")
+                continue
+
+            manifest_digest = entry.get("sha256")
+            mode = entry.get("mode")
+            if not isinstance(manifest_digest, str) or not _HEX64_RE.match(manifest_digest):
+                errors.append(f"Invalid preimage SHA-256 in manifest for '{rel_posix}'.")
+                continue
+            if manifest_digest != expected_digest:
+                errors.append(
+                    f"Preimage manifest SHA-256 mismatch for '{rel_posix}': "
+                    f"manifest={manifest_digest}, expected={expected_digest}."
+                )
+                continue
+            if not isinstance(mode, int) or isinstance(mode, bool) or mode < 0 or mode > 0o7777:
+                errors.append(
+                    f"Invalid file mode in preimage manifest for '{rel_posix}': {mode!r}"
+                )
+                continue
+
+            obj_path = objects_dir / expected_digest
+            if _is_reparse_or_link(obj_path):
+                errors.append(f"Preimage object is a symlink/reparse point: {obj_path}")
+                continue
+            if not obj_path.exists() or not obj_path.is_file():
+                errors.append(
+                    f"Missing preimage object blob for '{rel_posix}': {expected_digest}"
+                )
+                continue
+            try:
+                obj_path.resolve().relative_to(resolved_objects)
+                blob_bytes = obj_path.read_bytes()
+            except (OSError, ValueError) as exc:
+                errors.append(f"Failed to read preimage object for '{rel_posix}': {exc}")
+                continue
+
+            actual_digest = hashlib.sha256(blob_bytes).hexdigest()
+            if actual_digest != manifest_digest or actual_digest != expected_digest:
+                errors.append(
+                    f"Corrupted preimage object blob for '{rel_posix}': "
+                    f"actual={actual_digest}, expected={expected_digest}."
+                )
+                continue
+
+            try:
+                target = self._prepare_safe_restore_target(rel_posix)
+                if target.exists():
+                    _make_writable(target, is_dir=False)
+                _atomic_write_bytes(target, blob_bytes)
+                os.chmod(target, mode)
+            except (WorkspaceBoundaryError, OSError) as exc:
+                errors.append(f"Failed to restore preimage file '{rel_posix}': {exc}")
+                continue
+
+        return errors
+
     def create_checkpoint(self, step_id: str, message: str) -> StepSnapshot:
         """Verify identity & boundary, commit non-denied files, and return a StepSnapshot."""
         _validate_identity(self.author_name, self.author_email)
@@ -527,6 +882,7 @@ class OwnedRefactorWorkspace:
         sha = self._git(["rev-parse", "HEAD"]).strip()
         self._verify_commit_identity(sha)
         self.known_checkpoints.add(sha)
+        self._capture_preimage(sha, inventory)
 
         return StepSnapshot(
             checkpoint_sha=sha,
@@ -575,7 +931,7 @@ class OwnedRefactorWorkspace:
         current_inventory, current_dirs, current_links = self._scan_workspace(allow_new_links=True)
 
         for link_rel in sorted(current_links):
-            if link_rel not in pre_snapshot.inventory and link_rel not in self._initial_links:
+            if link_rel not in self._initial_links:
                 _unlink_reparse_or_file(self.root / link_rel)
                 removed_untracked.append(link_rel)
 
@@ -601,16 +957,20 @@ class OwnedRefactorWorkspace:
                 pass
 
         errors: list[str] = []
+        preimage_errors = self._restore_preimage(checkpoint_sha, pre_snapshot)
+        errors.extend(preimage_errors)
+
         after_tree_sha256 = before_tree_sha256
         after_inventory: dict[str, str] = {}
         inventory_verified = False
         try:
             after_inventory, after_dirs, after_tree_sha256 = self.snapshot_inventory()
             inventory_verified = (
-                after_inventory == pre_snapshot.inventory
+                not preimage_errors
+                and after_inventory == pre_snapshot.inventory
                 and after_tree_sha256 == pre_snapshot.tree_sha256
             )
-            if not inventory_verified:
+            if not preimage_errors and not inventory_verified:
                 errors.append("Post-rollback file/directory inventory does not match pre-step snapshot.")
         except (WorkspaceBoundaryError, OSError) as exc:
             errors.append(f"Post-rollback inventory check failed: {exc}")
