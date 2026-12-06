@@ -149,6 +149,8 @@ export interface HealthResponse {
 export interface AppInfo {
   llm: LLMInfo;
   agent_root?: string;
+  default_repo_path?: string;
+  rag?: { embedder: string; model: string | null; device: string };
 }
 
 export type InfoResponse = AppInfo;
@@ -206,6 +208,7 @@ export interface ApprovalRespondResponse {
 }
 
 export interface RagQueryResponse {
+  run_id?: string;
   query: string;
   repo_path?: string | null;
   answer: string;
@@ -215,6 +218,8 @@ export interface RagQueryResponse {
   insufficient_evidence: boolean;
   trace: TraceStep[];
 }
+
+export interface RunJob<T = unknown> { run_id: string; status: "running" | "completed" | "failed" | "interrupted"; result?: T; error?: string }
 
 export interface FileNode {
   name: string;

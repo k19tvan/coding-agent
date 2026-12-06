@@ -12,6 +12,7 @@ import type {
   SessionDetail,
   SessionSummary,
   TraceStep,
+  RunJob,
 } from "./types";
 
 export class ApiError extends Error {
@@ -294,3 +295,52 @@ export const queryRag = (body: {
   top_k?: number;
 }): Promise<RagQueryResponse> =>
   request<RagQueryResponse>("/api/rag/query", jsonRequest("POST", body));
+
+export const startRun = (kind: "rag" | "chat" | "fix", body: unknown, sessionId?: string) =>
+  request<RunJob>("/api/runs", jsonRequest("POST", { kind, body, session_id: sessionId }));
+export const getRun = <T,>(id: string) => request<RunJob<T>>(`/api/runs/${encodeURIComponent(id)}`);
+export const getTrace = (id: string) => request<{ trace: TraceStep[] }>(`/api/runs/${encodeURIComponent(id)}/trace`);
+
+export function watchRun<T>(id: string, onTrace: (trace: TraceStep[]) => void, signal?: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let finished = false;
+    let source: EventSource | null = null;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let polling = false;
+    let cursor = 0;
+    let trace: TraceStep[] = [];
+    let failures = 0;
+    const stop = () => { finished = true; source?.close(); if (timer) clearInterval(timer); signal?.removeEventListener("abort", abort); };
+    const abort = () => { stop(); reject(new Error("Stopped watching run")); };
+    const accept = (job: RunJob<T>) => {
+      if (finished || job.status === "running") return;
+      stop();
+      if (job.status === "completed" && job.result !== undefined) resolve(job.result);
+      else reject(new Error(job.error ?? `Run ${job.status}`));
+    };
+    const poll = async () => {
+      if (polling || finished) return;
+      polling = true;
+      try {
+        const [job, snapshot] = await Promise.all([getRun<T>(id), getTrace(id)]);
+        if (finished) return;
+        trace = snapshot.trace; cursor = trace.length; onTrace([...trace]); failures = 0;
+        accept(job);
+      } catch (error) {
+        if (++failures >= 5) { stop(); reject(error); }
+      } finally { polling = false; }
+    };
+    // SSE carries real events; polling is enabled only after a connection failure.
+    source = new EventSource(`/api/runs/${encodeURIComponent(id)}/events`);
+    source.addEventListener("trace", (event: MessageEvent) => {
+      if (finished) return;
+      const next = Number(event.lastEventId);
+      if (next <= cursor) return;
+      cursor = next; trace = [...trace, JSON.parse(event.data) as TraceStep]; onTrace([...trace]);
+    });
+    source.addEventListener("done", (event: MessageEvent) => accept(JSON.parse(event.data) as RunJob<T>));
+    source.onerror = () => { source?.close(); if (!finished && !timer) { void poll(); timer = setInterval(() => void poll(), 750); } };
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) abort();
+  });
+}

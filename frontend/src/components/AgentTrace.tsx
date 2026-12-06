@@ -153,6 +153,11 @@ export function buildDisplaySteps(trace: TraceStep[]): DisplayStep[] {
       case "llm_call":
         return; // hidden from timeline (tokens/cost shown in the summary line)
 
+      case "bugfix_step":
+        push({ kind: "STEP", icon: "tool", title: humanize(str(step.node) ?? "Repair"), tone: "info" });
+        return;
+      case "bugfix_step_end":
+        return;
       case "route": {
         const selected = str(step.selected) ?? "";
         const label = ROUTE_NAMES[selected] ?? selected ?? "agent";
@@ -364,7 +369,12 @@ export function buildDisplaySteps(trace: TraceStep[]): DisplayStep[] {
 
       case "rag_qa_start":
         return;
-
+      case "rag_index_start":
+        push({ kind: "INDEX", icon: "db", title: "Checking repository index", tone: "info" });
+        return;
+      case "rag_index_file":
+        push({ kind: "INDEX", icon: "db", title: "Indexed file", detail: str(step.path), tone: "ok" });
+        return;
       case "rag_index_stats": {
         const indexed = num(step.indexed_files);
         const total = num(step.total_files);
@@ -625,11 +635,11 @@ export function AgentTrace({
 
   if (steps.length === 0) return null;
 
-  const usage = runUsage(trace);
   const toolCount = trace.filter((r) => r.step === "tool_call").length;
   const collapsible = !showAll && steps.length > COLLAPSE_THRESHOLD;
   const hidden = collapsible ? steps.length - HEAD_COUNT - TAIL_COUNT : 0;
   const visible = collapsible ? [...steps.slice(0, HEAD_COUNT), ...steps.slice(-TAIL_COUNT)] : steps;
+  const usage = runUsage(trace);
 
   return (
     <div className={`agent-trace agy-trace ${expanded ? "expanded" : ""} ${failed || errorCount > 0 ? "has-error" : ""}`}>
@@ -793,90 +803,6 @@ function StepFragment({
     </>
   );
 }
-
-const BRAILLE_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-
-const PHASES: Record<
-  "triage" | "rag",
-  { verb: string; doneVerb: string; skill: string; cmd: string; label: string; kind: "thought" | "tool" }[]
-> = {
-  triage: [
-    {
-      verb: "Thinking",
-      doneVerb: "Thought",
-      skill: "router",
-      cmd: "Parsing user intent & routing message",
-      label: "Analyzing request...",
-      kind: "thought",
-    },
-    {
-      verb: "Exploring",
-      doneVerb: "Explored",
-      skill: "gather_context",
-      cmd: "list_files · search_code · read_file",
-      label: "Running gather_context...",
-      kind: "tool",
-    },
-    {
-      verb: "Reading",
-      doneVerb: "Read",
-      skill: "read_file",
-      cmd: "Inspecting target repository files",
-      label: "Reading source context...",
-      kind: "tool",
-    },
-    {
-      verb: "Drafting",
-      doneVerb: "Drafted",
-      skill: "llm.generate",
-      cmd: "OpenAICompatibleClient.complete(messages)",
-      label: "Generating structured analysis...",
-      kind: "tool",
-    },
-    {
-      verb: "Validating",
-      doneVerb: "Validated",
-      skill: "validate_ticket",
-      cmd: "validate_ticket(ticket, repo_path)",
-      label: "Verifying schema & paths...",
-      kind: "tool",
-    },
-  ],
-  rag: [
-    {
-      verb: "Thinking",
-      doneVerb: "Thought",
-      skill: "rag.query",
-      cmd: "parse_query(question)",
-      label: "Parsing codebase question...",
-      kind: "thought",
-    },
-    {
-      verb: "Indexing",
-      doneVerb: "Indexed",
-      skill: "rag.index",
-      cmd: "IncrementalIndexer.sync(repo_path)",
-      label: "Checking repository index...",
-      kind: "tool",
-    },
-    {
-      verb: "Searching",
-      doneVerb: "Searched",
-      skill: "rag.retrieve",
-      cmd: "HybridRetriever.search(query, top_k)",
-      label: "Retrieving grounded snippets...",
-      kind: "tool",
-    },
-    {
-      verb: "Composing",
-      doneVerb: "Composed",
-      skill: "rag.compose",
-      cmd: "QAAgent.answer(chunks)",
-      label: "Composing cited answer...",
-      kind: "tool",
-    },
-  ],
-};
 
 type LiveLine = {
   id: string;
@@ -1042,90 +968,25 @@ function buildLiveLines(events: TraceStep[]): { lines: LiveLine[]; activeLabel: 
   return { lines, activeLabel, activeSkill };
 }
 
-/** Shown while a request is in flight with Claude Code / CLI-style live execution stream. */
-export function LiveActivity({ mode, events = [] }: { mode: "triage" | "rag"; events?: TraceStep[] }) {
+/** Progress is driven by received trace events; no estimated agent phases. */
+export function LiveActivity({ events = [] }: { mode: "triage" | "rag"; events?: TraceStep[] }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const started = Date.now();
-    const id = window.setInterval(() => setElapsed(Date.now() - started), 80);
+    const id = window.setInterval(() => setElapsed(Date.now() - started), 1000);
     return () => window.clearInterval(id);
   }, []);
-  const seconds = (elapsed / 1000).toFixed(1);
-  const braille = BRAILLE_FRAMES[Math.floor(elapsed / 80) % BRAILLE_FRAMES.length];
-
-  const hasRealEvents = events.length > 0;
-  const real = hasRealEvents ? buildLiveLines(events) : null;
-
-  const phases = PHASES[mode];
-  const phaseIndex = Math.min(Math.floor(elapsed / 2000), phases.length - 1);
-  const current = phases[phaseIndex];
-
-  const displayLines: LiveLine[] = real
-    ? real.lines
-    : [
-        ...phases.slice(0, phaseIndex).map((p, idx) => ({
-          id: `ph-done-${idx}`,
-          status: (p.kind === "thought" ? "thought" : "done") as LiveLine["status"],
-          verb: p.doneVerb,
-          cmd: p.cmd,
-        })),
-        {
-          id: `ph-active-${phaseIndex}`,
-          status: "running",
-          verb: current.verb,
-          cmd: current.cmd,
-        },
-      ];
-
-  const bottomLabel = real ? real.activeLabel : current.label;
-  const bottomSkill = real ? real.activeSkill : current.skill;
-
-  return (
-    <div className="cc-live-stream" role="status" aria-live="polite">
-      <div className="cc-live-lines">
-        {displayLines.map((line) => {
-          const isActive = line.status === "running";
-          const dotClass =
-            line.status === "error"
-              ? "is-err"
-              : line.status === "running"
-                ? "is-running"
-                : line.status === "thought"
-                  ? "is-thought"
-                  : "is-ok";
-          const dotGlyph = line.status === "done" || line.status === "error" ? "●" : "○";
-          return (
-            <div key={line.id} className={`cc-live-row ${isActive ? "is-active" : "is-done"}`}>
-              <span className={`cc-live-dot ${dotClass}`} aria-hidden="true">
-                {dotGlyph}
-              </span>
-              <span className="cc-live-text">
-                <strong className={`cc-live-verb ${isActive ? "is-running" : line.status === "error" ? "is-err" : ""}`}>
-                  {line.verb}
-                </strong>{" "}
-                <span className="cc-live-detail">({line.cmd})</span>
-                {line.meta && <span className="cc-live-timer">→ {line.meta}</span>}
-                {isActive && <span className="cc-live-timer">{seconds}s</span>}
-              </span>
-            </div>
-          );
-        })}
-
-        <div className="cc-live-subrow">
-          <span className="cc-live-braille" aria-hidden="true">{braille}</span>
-          <span className="cc-live-shimmer">{bottomLabel}</span>
-          {!displayLines.some((l) => l.status === "running") && (
-            <span className="cc-live-timer">{seconds}s</span>
-          )}
-        </div>
-
-        <div className="cc-live-tip">
-          <span className="cc-live-tree" aria-hidden="true">└</span>
-          <span>
-            Active: <code>{bottomSkill}</code> · Gõ <code>/option</code> để xem lệnh hoặc mở Session Log sau khi hoàn tất.
-          </span>
-        </div>
-      </div>
+  const steps = useMemo(() => buildDisplaySteps(events), [events]);
+  const latest = steps.at(-1);
+  return <section className="run-live" aria-label="Run progress">
+    <div className="run-live-head">
+      <strong><span className="live-spinner" aria-hidden="true" />Agent activity</strong>
+      <span className="live-elapsed">{Math.floor(elapsed / 1000)}s</span>
     </div>
-  );
+    <div className="run-current" role="status">{latest?.title ?? "Waiting for first event"}</div>
+    {latest?.detail && <p className="run-detail">{latest.detail}</p>}
+    {steps.length > 1 && <ol className="trace-timeline run-recent" aria-label="Recent steps">
+      {steps.slice(-4, -1).map(step => <StepRow key={step.key} step={step} />)}
+    </ol>}
+  </section>;
 }
