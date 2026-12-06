@@ -515,3 +515,22 @@ def test_check_refactor_test_integrity_allows_pure_semantic_rename_only() -> Non
         "+addopts = -v\n"
     )
     assert check_refactor_test_integrity(cfg_diff, allowed_approved_test_paths=frozenset({"pytest.ini"})) is None
+
+
+def test_rollback_preserves_lf_line_endings_and_inventory_sha(tmp_path: Path) -> None:
+    """LF-encoded source files must roll back byte-for-byte even when global Git sets core.autocrlf=true."""
+    src = tmp_path / "lf_repo"
+    src.mkdir()
+    lf_bytes = b"def calc(x):\n    return x + 1\n"
+    (src / "calc.py").write_bytes(lf_bytes)
+
+    ws = OwnedRefactorWorkspace.create(src)
+    try:
+        snap = ws.create_checkpoint("step-1", "before edit")
+        (ws.root / "calc.py").write_bytes(b"def calc(x):\n    return x + 999\n")
+        rec = ws.rollback_to_checkpoint(snap.checkpoint_sha, snap, "test lf rollback")
+        assert rec.recovery_status == "reverted"
+        assert rec.inventory_verified is True
+        assert (ws.root / "calc.py").read_bytes() == lf_bytes
+    finally:
+        ws.cleanup()

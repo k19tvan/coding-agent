@@ -322,7 +322,16 @@ class OwnedRefactorWorkspace:
 
     def _git(self, args: list[str], *, check: bool = True) -> str:
         proc = subprocess.run(
-            ["git", "-C", str(self.root), "-c", "core.hooksPath=/dev/null", *args],
+            [
+                "git",
+                "-C",
+                str(self.root),
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "core.autocrlf=false",
+                *args,
+            ],
             capture_output=True,
             text=True,
             errors="replace",
@@ -352,6 +361,7 @@ class OwnedRefactorWorkspace:
 
         self._git(["config", "user.name", self.author_name])
         self._git(["config", "user.email", self.author_email])
+        self._git(["config", "core.autocrlf", "false"])
         self.verify_git_boundary()
 
         self._stage_non_denied_files(exclude_initial_untracked=True)
