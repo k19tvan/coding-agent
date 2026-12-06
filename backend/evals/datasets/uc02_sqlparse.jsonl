@@ -1,0 +1,14 @@
+{"id": "symbol-parse", "category": "symbol", "query": "Where is parse defined and what does it return?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 20, "end_line": 29}]}
+{"id": "symbol-split", "category": "symbol", "query": "Hàm split xử lý strip_semicolon như thế nào?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 63, "end_line": 75}]}
+{"id": "symbol-lexer", "category": "symbol", "query": "Where is Lexer.get_tokens implemented?", "evidence": [{"path": "sqlparse/lexer.py", "start_line": 106, "end_line": 125}]}
+{"id": "symbol-validate", "category": "symbol", "query": "How does validate_options check keyword_case?", "evidence": [{"path": "sqlparse/formatter.py", "start_line": 14, "end_line": 36}]}
+{"id": "flow-parse", "category": "flow", "query": "How does parsestream call FilterStack.run to tokenize and group statements?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 32, "end_line": 43}, {"path": "sqlparse/engine/filter_stack.py", "start_line": 29, "end_line": 51}]}
+{"id": "flow-format", "category": "flow", "query": "How does sqlparse.format call formatter.build_filter_stack?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 46, "end_line": 60}, {"path": "sqlparse/formatter.py", "start_line": 137, "end_line": 155}]}
+{"id": "setup-install", "category": "setup", "query": "How do I install sqlparse with pip?", "evidence": [{"path": "README.md", "start_line": 36, "end_line": 40}]}
+{"id": "setup-cli", "category": "setup", "query": "How do I run sqlformat with reindent and keywords upper?", "evidence": [{"path": "README.md", "start_line": 99, "end_line": 109}]}
+{"id": "setup-conventions", "category": "setup", "query": "What code of conduct applies to contributors?", "evidence": [{"path": "CONTRIBUTING.md", "start_line": 1, "end_line": 11}]}
+{"id": "missing-wallet", "category": "absent", "query": "Ethereum blockchain cryptocurrency wallet mining", "evidence": []}
+{"id": "missing-kubernetes", "category": "absent", "query": "Kubernetes autoscaling Helm deployment orchestration", "evidence": []}
+{"id": "after-edit", "category": "incremental", "query": "Where is khoi_refresh_marker and what string does it return?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 0, "end_line": 0}]}
+{"id": "missing-auth-vn", "category": "absent", "query": "Repo này có chức năng đăng nhập OAuth2 và làm mới JWT bằng Redis không?", "evidence": []}
+{"id": "missing-function-nearby", "category": "absent", "query": "Where is parse_jwt_token implemented?", "evidence": []}
