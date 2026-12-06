@@ -2058,9 +2058,11 @@ dialog.approval-dialog[open] {
   gap: 8px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 920px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .app.has-workspace { grid-template-columns: 1fr; }
+  .app.has-workspace, .app.no-workspace { grid-template-columns: minmax(0, 1fr); }
+  /* On narrow screens the open explorer occupies the chat row until closed. */
+  .app.has-workspace > .main { display: none; }
   .sidebar { max-height: 34vh; padding: 14px 10px 10px; }
   .brand { padding-bottom: 12px; }
   .chat-header { padding: 12px 16px; }
@@ -10067,3 +10069,14 @@ body.is-resizing * {
   border-color: rgba(56, 189, 248, 0.4);
   color: #7dd3fc;
 }
+/* Live agent activity */
+.run-monitor { max-width: 840px; margin: auto; padding: 24px; height: 100dvh; overflow: auto; }
+.run-monitor header { margin-bottom: 18px; }
+.run-monitor h1 { margin: 10px 0 0; }
+.run-live { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.run-live-head, .run-live-head strong { display: flex; align-items: center; gap: 9px; }
+.run-live-head { justify-content: space-between; font-size: 13px; }
+.run-current { margin-top: 10px; font-weight: 600; color: var(--brand-a); }
+.run-detail { color: var(--muted); overflow-wrap: anywhere; font-size: 13px; }
+.run-recent { border-top: 1px solid var(--line); margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .live-spinner { animation: none; } }

@@ -22,6 +22,8 @@ Endpoints:
     DELETE /api/sessions/<id>                  Delete a session -> {ok}
     POST   /api/sessions/<id>/messages         {content, repo_path?} -> {user_message, assistant_message, session}
     POST   /api/sessions/<id>/resume           {decision, payload?, approval_id?} -> resume paused HITL run
+    POST   /api/runs                    Start an asynchronous chat, Q&A, or issue job
+    GET    /api/runs/<run_id>/events    Replay and stream trace events
     GET    /api/runs/<run_id>/trace            Saved trace steps of a run -> {run_id, trace}
     GET    /api/approvals                      List HITL approval requests -> {approvals}
     POST   /api/approvals/<id>/respond         {decision, payload?, session_id?, run_id?} -> resolve approval
@@ -39,6 +41,7 @@ import os
 import queue
 import sqlite3
 import subprocess
+import re
 import sys
 import threading
 import urllib.parse
@@ -153,6 +156,12 @@ class ApiError(Exception):
         self.code = code or status.name.lower()
 
 
+def check_allowed_repo(path: Path) -> None:
+    if allowed := os.getenv("AGENT_ALLOWED_REPO_ROOT"):
+        if not path.resolve().is_relative_to(Path(allowed).resolve()):
+            raise InvalidInputError("Repository must be inside the configured server workspace.")
+
+
 def resolve_repo_path(raw: Any) -> str:
     """
     Normalise repo_path and check that it exists.
@@ -179,6 +188,7 @@ def resolve_repo_path(raw: Any) -> str:
             f"The repository path does not exist or is not a directory: {raw or DEFAULT_REPO_PATH}",
             code="invalid_repo_path",
         )
+    check_allowed_repo(path)
     return str(path)
 
 
@@ -518,7 +528,10 @@ def _get_session_locked(session_id: str, store: SessionStore | None = None) -> C
 
 def handle_info() -> dict[str, Any]:
     """Endpoint GET /api/info."""
-    return {"llm": get_llm_info()}
+    info = {"llm": get_llm_info()}
+    if repo := os.getenv("DEFAULT_REPO_PATH"):
+        info["default_repo_path"] = repo
+    return info
 
 
 _EXTENSION_LANGUAGES: dict[str, str] = {
@@ -1386,7 +1399,9 @@ def handle_list_approvals(
 
 def handle_get_run_trace(run_id: str) -> dict[str, Any]:
     """Endpoint GET /api/runs/<run_id>/trace: the saved trace steps of a run."""
-    steps = read_trace_file(run_id)
+    from agent_system.core.run_events import read_events
+    steps = read_events(run_id) if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id) else []
+    steps = steps or read_trace_file(run_id)
     if steps is None:
         raise NotFoundError(f"Trace not found: {run_id}")
     return {"run_id": run_id, "trace": steps}
@@ -1600,16 +1615,31 @@ def handle_rag_query(
                 backend_candidate = (BACKEND_ROOT / candidate).resolve()
                 if backend_candidate.exists():
                     candidate = backend_candidate
+            check_allowed_repo(candidate)
             resolved_repo = str(candidate)
 
     effective_rag_fn = rag_fn if rag_fn is not None else _TEST_RAG_FN
     top_k = body.get("top_k", 5)
-    return call_rag_query(
+    response = call_rag_query(
         body.get("query"),  # type: ignore[arg-type]
         repo_path=resolved_repo,
         top_k=top_k,
         rag_fn=effective_rag_fn,
     )
+    # Persist RAG turns in the same session store so reloading does not lose the answer.
+    if body.get("session_id"):
+        with active_store._lock:
+            session = _get_session_locked(str(body["session_id"]), store=active_store)
+            session.repo_path = response["repo_path"]
+            session.messages.extend([
+                _new_message("user", "/ask " + response["query"]),
+                _new_message("assistant", response["answer"], route="rag_qa", citations=response["citations"], grounded=response["grounded"], insufficient_evidence=response["insufficient_evidence"], result={"status": "completed", "run_id": response.get("run_id"), "trace": response["trace"], "citations": response["citations"]}),
+            ])
+            if session.title == DEFAULT_SESSION_TITLE:
+                session.title = response["query"][:MAX_TITLE_CHARS]
+            session.updated_at = _now()
+    return response
+
 
 
 def handle_issue(
@@ -1800,6 +1830,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
                 return
             self._send_file(asset_path, ASSET_TYPES.get(asset_path.suffix, "application/octet-stream"))
+        elif path.startswith(RUN_PREFIX) and not path.endswith("/trace"):
+            from .jobs import get_job
+            suffix = path[len("/api/runs/"):]
+            run_id = suffix.split("/")[0]
+            if suffix.endswith("/events"):
+                self._stream_events(run_id, query)
+            elif suffix == run_id:
+                self._run(lambda: get_job(run_id))
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Unknown run endpoint"})
         elif path == "/api/info":
             self._run(handle_info)
         elif path == "/api/sessions":
@@ -1872,7 +1912,7 @@ class Handler(BaseHTTPRequestHandler):
         is_approval_respond_route = path.startswith(APPROVAL_PREFIX) and path.endswith("/respond")
 
         if (
-            path not in ("/api/sessions", "/api/issues", "/api/rag/query", "/api/repo/browse", "/api/repo/resolve")
+            path not in ("/api/sessions", "/api/issues", "/api/rag/query", "/api/repo/browse", "/api/repo/resolve", "/api/runs")
             and not is_message_stream_route
             and not is_message_route
             and not is_fix_stream_route
@@ -1895,7 +1935,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(exc.status, {"error": str(exc), "code": exc.code})
             return
 
-        if path == "/api/sessions":
+        if path == "/api/runs":
+            self._run(lambda: self._start_job(body))
+        elif path == "/api/sessions":
             self._run(lambda: handle_create_session(body, self.store))
         elif path == "/api/repo/browse":
             self._run(lambda: handle_browse_repo(body))
@@ -1982,6 +2024,63 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
             return
         self._run(lambda: handle_delete_session(parts[0], self.store))
+
+    def _start_job(self, body: dict) -> dict:
+        from .jobs import submit_job
+        kind = body.get("kind")
+        data = body.get("body")
+        if not isinstance(data, dict):
+            raise InvalidInputError("body must be a JSON object")
+        if kind == "rag":
+            fn = lambda: handle_rag_query(data, store=self.store)
+        elif kind in {"chat", "fix"}:
+            session_id = body.get("session_id")
+            if not isinstance(session_id, str) or self.store.get(session_id) is None:
+                raise InvalidInputError("An existing session_id is required")
+            handler = handle_run_fix if kind == "fix" else handle_send_message
+            fn = lambda: handler(session_id, data, self.store)
+        elif kind == "issue":
+            fn = lambda: handle_issue(data, store=self.store)
+        else:
+            raise InvalidInputError("kind must be rag, chat, issue or fix")
+        return {"run_id": submit_job(fn), "status": "running"}
+
+    def _stream_events(self, run_id: str, query: dict) -> None:
+        from .jobs import get_job
+        from agent_system.core.run_events import events_changed, read_events
+        try:
+            get_job(run_id)
+            cursor = int(self.headers.get("Last-Event-ID") or query.get("after", ["0"])[0])
+            if cursor < 0:
+                raise ValueError("Negative event cursor")
+        except (ValueError, NotFoundError) as exc:
+            self._send_json(HTTPStatus.NOT_FOUND if isinstance(exc, NotFoundError) else HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Accel-Buffering", "no")
+        self.send_header("Connection", "close")
+        self.close_connection = True
+        try:
+            self.end_headers()
+            while True:
+                state = get_job(run_id)
+                events = read_events(run_id)
+                for index, event in enumerate(events[cursor:], cursor + 1):
+                    self.wfile.write(f"id: {index}\nevent: trace\ndata: {json.dumps(event, ensure_ascii=False)}\n\n".encode())
+                    cursor = index
+                if state["status"] != "running":
+                    self.wfile.write(f"event: done\ndata: {json.dumps(state, ensure_ascii=False)}\n\n".encode())
+                    self.wfile.flush()
+                    return
+                self.wfile.write(b": heartbeat\n\n")
+                self.wfile.flush()
+                # Wake on published events; bounded timeout also covers a lost notification.
+                with events_changed:
+                    events_changed.wait(timeout=0.5)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def log_message(self, fmt: str, *args: Any) -> None:
         logger.info("%s %s", self.address_string(), fmt % args)

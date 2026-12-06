@@ -69,7 +69,7 @@ def metrics(rows: list[dict]) -> dict:
 
 
 def run_case(case_id: str, backend_factory: Callable, llm, *,
-             config: BugFixConfig | None = None) -> dict:
+             config: BugFixConfig | None = None, monitor: bool = False) -> dict:
     if case_id not in bug_cases():
         raise ValueError("UC-03 accepts only registered bug case IDs")
     with tempfile.TemporaryDirectory(prefix=f"uc03-{case_id}-") as temp:
@@ -84,7 +84,11 @@ def run_case(case_id: str, backend_factory: Callable, llm, *,
         ))
         run_id = uuid4().hex[:12]
         agent = BugFixAgent(llm, backend_factory(workspace, run_id), config=config)
-        report = agent.run(request, TraceRecorder(run_id))
+        if monitor:
+            from agent_system.interfaces.jobs import observe_repair
+            report = observe_repair(run_id, case_id, lambda: agent.run(request, TraceRecorder(run_id)))
+        else:
+            report = agent.run(request, TraceRecorder(run_id))
         # Grading happens only AFTER the agent returns, in T02's isolated grader.
         grade = grade_workspace(case_id, workspace, allow_network=False)
         return {
@@ -119,6 +123,7 @@ def save_report(path: Path, payload: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--monitor", action="store_true", help="Publish a read-only web run link using the shared trace directory (Linux)")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--case", action="append", dest="case_ids")
     adapters = parser.add_mutually_exclusive_group()
@@ -162,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     for index, case in enumerate(ids):
         print(f"[{index + 1}/{len(ids)}] {case}: running", flush=True)
         try:
-            rows[index] = run_case(case, factory, llm, config=config)
+            rows[index] = run_case(case, factory, llm, config=config, monitor=args.monitor)
         except Exception as exc:
             rows[index]["error"] = neutralize_skill_delimiters(f"{type(exc).__name__}: {exc}")
         row = rows[index]

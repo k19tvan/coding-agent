@@ -14,12 +14,13 @@ import { Sidebar } from "./components/Sidebar";
 import type {
   AppInfo,
   ApprovalRequest,
-  ChatMessage,
   DecisionType,
   LineRange,
   SessionDetail,
   SessionSummary,
   TraceStep,
+  RagQueryResponse,
+  SendMessageResponse,
 } from "./types";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -230,7 +231,7 @@ export default function App() {
     browserBridgeStopRef.current?.();
     browserBridgeStopRef.current = null;
     setBridgeConnected(false);
-    setRepoPath("");
+    setRepoPath(info?.default_repo_path ?? "");
     setActiveFilePath(null);
     setHighlightRange(null);
     if (active) {
@@ -296,9 +297,26 @@ export default function App() {
   useEffect(() => {
     api
       .getInfo()
-      .then(setInfo)
+      .then((data) => { setInfo(data); if (data.default_repo_path) setRepoPath(current => current || data.default_repo_path || ""); })
       .catch(() => setConnectError(true));
     refreshSessions().catch(() => setConnectError(true));
+  }, [refreshSessions]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("nhom20.pendingRun");
+    if (!saved) return;
+    const controller = new AbortController();
+    const recover = async () => {
+      try {
+        const pending = JSON.parse(saved) as { run_id: string; session_id: string; repo_path: string };
+        setPendingText("Recovering run…"); setRepoPath(pending.repo_path);
+        await api.watchRun(pending.run_id, setLiveEvents, controller.signal);
+        if (!controller.signal.aborted) { setActive(await api.getSession(pending.session_id)); await refreshSessions(); }
+      } catch (e) { if (!controller.signal.aborted) setError(errorText(e)); }
+      finally { if (!controller.signal.aborted) { localStorage.removeItem("nhom20.pendingRun"); setPendingText(null); } }
+    };
+    void recover();
+    return () => controller.abort();
   }, [refreshSessions]);
 
   const allSessionApprovals = useMemo(
@@ -342,7 +360,7 @@ export default function App() {
     try {
       const detail = await api.getSession(id);
       setActive(detail);
-      setRepoPath(detail.repo_path ?? "");
+      setRepoPath(detail.repo_path ?? info?.default_repo_path ?? "");
       setFetchedApprovals(detail.pending_approvals ?? []);
       void syncSessionApprovals(id);
     } catch (e) {
@@ -390,7 +408,7 @@ export default function App() {
     setActive(null);
     setInspectedLog(null);
     setWorkspaceRepoOverride(null);
-    setRepoPath("");
+    setRepoPath(info?.default_repo_path ?? "");
     setActiveFilePath(null);
     setHighlightRange(null);
     setFolderModalOpen(false);
@@ -460,11 +478,11 @@ export default function App() {
       setLiveEvents([]);
       setError(null);
       try {
-        const fixRes = await api.runBugFixStream(
-          sessionId,
-          { title, description, repo_path: targetRepo, confirmed: true },
-          (ev) => setLiveEvents((prev) => [...prev, ev]),
-        );
+        const job = await api.startRun("fix", { title, description, repo_path: targetRepo, confirmed: true }, sessionId);
+        localStorage.setItem("nhom20.pendingRun", JSON.stringify({
+          run_id: job.run_id, session_id: sessionId, repo_path: targetRepo,
+        }));
+        const fixRes = await api.watchRun<api.RunFixResponse>(job.run_id, setLiveEvents);
         if (fixRes.assistant_message) {
           setActive((latest) =>
             latest?.id === sessionId
@@ -476,6 +494,7 @@ export default function App() {
       } catch (err) {
         setError(errorText(err));
       } finally {
+        localStorage.removeItem("nhom20.pendingRun");
         setPendingText(null);
         setLiveEvents([]);
       }
@@ -538,7 +557,7 @@ export default function App() {
     setApprovalSubmitting(true);
     setApprovalError(null);
 
-    const sessionId = active?.id ?? activeApproval.session_id ?? undefined;
+    const sessionId = activeApproval.session_id ?? active?.id ?? undefined;
     try {
       if (activeApproval.tool_name === "bugfix_sandbox" && sessionId) {
         setApprovalModalOpen(false);
@@ -717,68 +736,18 @@ export default function App() {
       const session = active ?? (await api.createSession(repoPath));
       if (!active) setActive(session);
 
+      const body = effectiveMode === "rag"
+        ? { query: queryText, repo_path: repoPath.trim() || session.repo_path || null, session_id: session.id }
+        : { content: isSlashIssue ? queryText : content, ...(repoPath.trim() ? { repo_path: repoPath.trim() } : {}) };
+      const job = await api.startRun(effectiveMode === "rag" ? "rag" : "chat", body, session.id);
+      localStorage.setItem("nhom20.pendingRun", JSON.stringify({ run_id: job.run_id, session_id: session.id, repo_path: repoPath }));
       if (effectiveMode === "rag") {
-        const nowIso = new Date().toISOString();
-        const userMessage: ChatMessage = {
-          id: `user-rag-${Date.now()}`,
-          role: "user",
-          content,
-          created_at: nowIso,
-        };
-
-        try {
-          const ragRes = await api.queryRag({
-            query: queryText,
-            repo_path: repoPath.trim() || session.repo_path || null,
-            session_id: session.id,
-          });
-
-          const assistantMessage: ChatMessage = {
-            id: `assistant-rag-${Date.now()}`,
-            role: "assistant",
-            route: "rag_qa",
-            content: ragRes.answer,
-            created_at: new Date().toISOString(),
-            citations: ragRes.citations,
-            grounded: ragRes.grounded,
-            insufficient_evidence: ragRes.insufficient_evidence,
-            result:
-              ragRes.trace && ragRes.trace.length > 0
-                ? {
-                    status: ragRes.insufficient_evidence ? "needs_user" : "completed",
-                    trace: ragRes.trace,
-                    citations: ragRes.citations,
-                  }
-                : null,
-          };
-
-          setActive((latest) =>
-            latest?.id === session.id
-              ? {
-                  ...latest,
-                  repo_path: repoPath.trim() || latest.repo_path,
-                  messages: [...latest.messages, userMessage, assistantMessage],
-                }
-              : latest,
-          );
-          return true;
-        } catch (ragErr) {
-          if (ragErr instanceof api.ApiError && ragErr.status === 503) {
-            setError(
-              `Codebase Q&A (RAG) is currently unavailable (503): ${ragErr.message}`,
-            );
-            return false;
-          }
-          throw ragErr;
-        }
+        await api.watchRun<RagQueryResponse>(job.run_id, setLiveEvents);
+        setActive(await api.getSession(session.id));
+        await refreshSessions();
+        return true;
       }
-
-      const res = await api.sendMessageStream(
-        session.id,
-        isSlashIssue ? (queryText || content) : content,
-        repoPath,
-        (ev) => setLiveEvents((prev) => [...prev, ev]),
-      );
+      const res = await api.watchRun<SendMessageResponse>(job.run_id, setLiveEvents);
       const newApprovals = [
         ...(res.pending_approvals ?? []),
         ...(res.approval_requests ?? []),
@@ -818,6 +787,7 @@ export default function App() {
       await refreshSessions().catch(() => undefined);
       return false;
     } finally {
+      localStorage.removeItem("nhom20.pendingRun");
       setPendingText(null);
       setLiveEvents([]);
     }
