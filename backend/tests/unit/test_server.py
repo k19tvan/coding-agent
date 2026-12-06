@@ -35,6 +35,7 @@ from agent_system.interfaces.server import (
     Handler,
     SessionStore,
     get_llm_info,
+    handle_browse_repo,
     handle_create_session,
     handle_delete_session,
     handle_get_session,
@@ -45,10 +46,12 @@ from agent_system.interfaces.server import (
     handle_rag_query,
     handle_repo_file,
     handle_repo_tree,
+    handle_resolve_repo,
     handle_respond_approval,
     handle_resume_session,
     handle_send_message,
     resolve_repo_path,
+    set_test_browse_fn,
     set_test_processor,
     set_test_rag_fn,
     set_test_resumer,
@@ -510,10 +513,44 @@ class TestRepoExplorer:
         handler.do_GET()
         assert handler.response_status == HTTPStatus.NOT_FOUND
 
-    def test_http_favicon_endpoint(self):
+    def test_http_favicon_endpoint(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(server, "FRONTEND_DIST", tmp_path / "unbuilt")
         handler = MockHTTPHandler("GET", "/favicon.png")
         handler.do_GET()
         assert handler.response_status == HTTPStatus.OK
+        assert handler.wfile.getvalue() == (server.FRONTEND_PUBLIC / "favicon.png").read_bytes()
+
+    def test_http_repo_browse_endpoint_with_hook(self):
+        try:
+            set_test_browse_fn(lambda body: {"path": "/fake/picked/repo", "name": "repo", "canceled": False})
+            body = json.dumps({"initial_dir": "/tmp"}).encode("utf-8")
+            handler = MockHTTPHandler("POST", "/api/repo/browse", body=body)
+            handler.do_POST()
+            assert handler.response_status == HTTPStatus.OK
+            data = handler.get_response_json()
+            assert data["path"] == "/fake/picked/repo"
+            assert data["canceled"] is False
+        finally:
+            set_test_browse_fn(None)
+
+    def test_http_repo_resolve_endpoint(self):
+        # Resolve by existing sample repo path
+        body = json.dumps({"path": SAMPLE_REPO}).encode("utf-8")
+        handler = MockHTTPHandler("POST", "/api/repo/resolve", body=body)
+        handler.do_POST()
+        assert handler.response_status == HTTPStatus.OK
+        data = handler.get_response_json()
+        assert data["exists"] is True
+        assert data["path"] is not None
+        assert "sample_repo" in data["path"]
+
+        # Resolve invalid path
+        bad_body = json.dumps({"path": "/nonexistent/xyz/123"}).encode("utf-8")
+        handler_bad = MockHTTPHandler("POST", "/api/repo/resolve", body=bad_body)
+        handler_bad.do_POST()
+        assert handler_bad.response_status == HTTPStatus.OK
+        data_bad = handler_bad.get_response_json()
+        assert data_bad["exists"] is False
 
 
 class TestCitationsValidation:

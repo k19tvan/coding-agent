@@ -1,0 +1,173 @@
+{
+  "implementation_commit": "8cc6e33",
+  "model": "gemma-4-26b",
+  "provider": "openai_compatible",
+  "endpoint_host": "llm.uit.edu.vn",
+  "full_benchmark": true,
+  "config": {
+    "max_iterations": 5,
+    "max_patch_retries": 2,
+    "max_tokens": 90000,
+    "time_limit_seconds": 600.0,
+    "test_timeout_seconds": 30.0,
+    "max_context_chars": 20000,
+    "input_usd_per_million": null,
+    "output_usd_per_million": null
+  },
+  "request_timeout_seconds": 120,
+  "metrics": {
+    "total": 10,
+    "attempted": 10,
+    "graded": 10,
+    "provider_rate_limited": 0,
+    "resolved_rate": 0.9,
+    "reported_success_regression_rate": 0.0,
+    "average_iterations": 1.1,
+    "prompt_tokens": 113091,
+    "completion_tokens": 3663,
+    "estimated_tokens": 0,
+    "cost_usd": null,
+    "acceptance_measured": true
+  },
+  "cases": [
+    {
+      "case_id": "bug-001",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 3,
+      "hidden_total": 3,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    },
+    {
+      "case_id": "bug-002",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 2,
+      "hidden_total": 2,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    },
+    {
+      "case_id": "bug-003",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 2,
+      "hidden_total": 2,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    },
+    {
+      "case_id": "bug-004",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 2,
+      "hidden_total": 2,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    },
+    {
+      "case_id": "bug-005",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 5,
+      "hidden_total": 5,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    },
+    {
+      "case_id": "bug-006",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 2,
+      "hidden_total": 2,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    },
+    {
+      "case_id": "bug-007",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 2,
+      "hidden_total": 2,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 2
+    },
+    {
+      "case_id": "bug-008",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 2,
+      "hidden_total": 2,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    },
+    {
+      "case_id": "bug-009",
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "grade_status": "resolved",
+      "resolved": true,
+      "hidden_passed": 2,
+      "hidden_total": 2,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    },
+    {
+      "case_id": "bug-010",
+      "agent_status": "failed",
+      "stop_reason": "file_frozen",
+      "grade_status": "failed",
+      "resolved": false,
+      "hidden_passed": 0,
+      "hidden_total": 1,
+      "regressions_count": 0,
+      "integrity_violations_count": 0,
+      "iterations": 1
+    }
+  ],
+  "raw_report_sha256": "7514d0c398cac850839eff9c2cfcef7496da74f2d2be014bbd9ef8d62f43b691",
+  "backend_verification": {
+    "provider": "fake",
+    "passed": 987,
+    "failed": 3,
+    "targeted_groups": [
+      "test_bugfix_agent",
+      "test_bugfix_integration",
+      "test_bugfix_t03",
+      "test_run_tests",
+      "test_workspace"
+    ],
+    "targeted_passed": 114,
+    "baseline_failures": [
+      "tests.unit.test_checkpointer::test_chat_checkpoints_every_node_and_isolates_threads",
+      "tests.unit.test_checkpointer::test_issue_clarification_resumes_saved_interrupt",
+      "tests.unit.test_server.TestRepoExplorer::test_http_favicon_endpoint"
+    ]
+  }
+}

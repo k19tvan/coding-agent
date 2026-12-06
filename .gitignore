@@ -53,3 +53,10 @@ backend/.target_cache/
 build/
 dist/
 node_modules/
+
+# Runtime SQLite & CI memory storage
+backend/data/
+
+# Run traces (keep curated samples only)
+traces/*
+!traces/samples/

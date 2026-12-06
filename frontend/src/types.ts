@@ -96,6 +96,22 @@ export interface PendingClarification {
   context?: Record<string, unknown>;
 }
 
+export interface BugFixReport {
+  status: string;
+  stop_reason?: string;
+  root_cause?: string;
+  diff?: string;
+  files?: string[];
+  evidence?: string[];
+  tests?: {
+    status?: string;
+    outcomes?: Record<string, string>;
+    failures?: string[];
+    duration?: number;
+  }[];
+  iterations?: number;
+}
+
 export interface IssueResult {
   status: Status;
   message?: string;
@@ -106,6 +122,9 @@ export interface IssueResult {
   approval_requests?: ApprovalRequest[];
   citations?: Citation[];
   evidence?: EvidenceItem[];
+  bugfix_report?: BugFixReport | null;
+  applied?: boolean;
+  backup_id?: string;
 }
 
 export interface Outcome {
@@ -129,6 +148,9 @@ export interface HealthResponse {
 
 export interface AppInfo {
   llm: LLMInfo;
+  agent_root?: string;
+  default_repo_path?: string;
+  rag?: { embedder: string; model: string | null; device: string };
 }
 
 export type InfoResponse = AppInfo;
@@ -136,6 +158,7 @@ export type InfoResponse = AppInfo;
 export interface SessionSummary {
   id: string;
   title: string;
+  repo_path?: string | null;
   updated_at: string;
   message_count: number;
 }
@@ -161,6 +184,7 @@ export interface SessionDetail {
   created_at: string;
   updated_at: string;
   messages: ChatMessage[];
+  archived_messages?: ChatMessage[];
   pending_approvals?: ApprovalRequest[];
   pending_clarification?: PendingClarification | null;
 }
@@ -184,6 +208,7 @@ export interface ApprovalRespondResponse {
 }
 
 export interface RagQueryResponse {
+  run_id?: string;
   query: string;
   repo_path?: string | null;
   answer: string;
@@ -193,6 +218,8 @@ export interface RagQueryResponse {
   insufficient_evidence: boolean;
   trace: TraceStep[];
 }
+
+export interface RunJob<T = unknown> { run_id: string; status: "running" | "completed" | "failed" | "interrupted"; result?: T; error?: string }
 
 export interface FileNode {
   name: string;
@@ -216,6 +243,19 @@ export interface RepoFileResponse {
   size: number;
   lines: number;
   language: string;
+}
+
+export interface BrowseRepoResponse {
+  path: string | null;
+  name?: string | null;
+  canceled?: boolean;
+  error?: string;
+}
+
+export interface ResolveRepoResponse {
+  path: string | null;
+  name?: string | null;
+  exists: boolean;
 }
 
 export interface OpenFileTab {

@@ -208,7 +208,11 @@ def validate_citations_against_repo(
     except ImportError:
         _citation_guard = None
 
-    has_repo = repo_path is not None and str(repo_path).strip() != ""
+    has_repo = (
+        repo_path is not None
+        and str(repo_path).strip() != ""
+        and not str(repo_path).strip().startswith("bridge://")
+    )
     repo_root = Path(str(repo_path)).resolve() if has_repo else None
 
     valid_citations: list[dict[str, Any]] = []
@@ -749,26 +753,12 @@ def call_resume_run(
 
 
 def _resolve_rag_callable() -> Callable[..., Any]:
-    """Locate the RAG Q&A callable in `agent_system.subagents.rag_agent`."""
+    """Load the public QA entry point when the endpoint is used."""
     try:
-        import agent_system.subagents.rag_agent as rag_mod
+        from agent_system.subagents.rag_agent import query_codebase
     except ImportError as exc:
-        raise BackendMissingError("RAG Q&A backend (#24) is not available.") from exc
-
-    for attr_name in ("query_codebase", "run_rag_query", "answer_question"):
-        fn = getattr(rag_mod, attr_name, None)
-        if callable(fn):
-            return fn
-
-    rag_cls = getattr(rag_mod, "RAGAgent", None)
-    if rag_cls is not None:
-        inst = rag_cls()
-        for method_name in ("query", "run", "answer"):
-            method = getattr(inst, method_name, None)
-            if callable(method):
-                return method
-
-    raise BackendMissingError("RAG Q&A backend (#24) is not available.")
+        raise BackendMissingError("RAG Q&A backend is not available.") from exc
+    return query_codebase
 
 
 def call_rag_query(
@@ -795,16 +785,13 @@ def call_rag_query(
             )
         resolved_repo = str(p.resolve())
 
+    if resolved_repo is None:
+        raise InvalidInputError("Field 'repo_path' is required for codebase Q&A.")
+
     target_fn = rag_fn if rag_fn is not None else _resolve_rag_callable()
     clean_query = query.strip()
 
-    try:
-        raw = target_fn(query=clean_query, repo_path=resolved_repo, top_k=top_k)
-    except TypeError:
-        try:
-            raw = target_fn(clean_query, resolved_repo)
-        except TypeError:
-            raw = target_fn(clean_query)
+    raw = target_fn(query=clean_query, repo_path=resolved_repo, top_k=top_k)
 
     if isinstance(raw, str):
         raw_dict: dict[str, Any] = {"answer": raw}
@@ -852,6 +839,54 @@ def call_rag_query(
         "insufficient_evidence": insufficient_evidence,
         "trace": normalize_trace(raw_dict.get("trace")),
     }
+
+
+def call_test_generation(
+    request: Mapping[str, Any] | Any,
+    *,
+    generator: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Invoke UC-07 TestGenerationAgent and return a normalized JSON-serializable report dict."""
+    try:
+        from agent_system.subagents.test_generation_agent import (
+            TestGenerationError,
+            TestGenerationRequest,
+            generate_unit_tests,
+        )
+    except ImportError as exc:
+        raise BackendMissingError(f"UC-07 test generation backend is not available: {exc}") from exc
+
+    from pydantic import ValidationError
+
+    try:
+        if isinstance(request, TestGenerationRequest):
+            validated = request
+        elif isinstance(request, Mapping):
+            validated = TestGenerationRequest.model_validate(dict(request))
+        else:
+            raise InvalidInputError("Test generation request must be a mapping or TestGenerationRequest.")
+    except ValidationError as exc:
+        raise InvalidInputError(f"Invalid UC-07 test generation request: {exc}") from exc
+
+    target_fn = generator if generator is not None else generate_unit_tests
+    try:
+        raw = target_fn(validated)
+    except TestGenerationError as exc:
+        raise InvalidInputError(str(exc)) from exc
+    except (BackendMissingError, BackendExecutionError, InvalidInputError):
+        raise
+    except Exception as exc:
+        raise BackendExecutionError(f"Error while running UC-07 test generation: {exc}") from exc
+
+    converted = to_dict(raw)
+    if not isinstance(converted, Mapping):
+        raise BackendExecutionError(
+            f"UC-07 backend returned unexpected type: {type(raw).__name__}"
+        )
+    out = dict(converted)
+    if "trace" in out:
+        out["trace"] = normalize_trace(out["trace"])
+    return out
 
 
 def call_release_notes(

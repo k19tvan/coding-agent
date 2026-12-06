@@ -45,6 +45,7 @@ from agent_system.core.contracts import (
     ValidationResult,
 )
 from agent_system.core.llm.client import LLMClient, LLMError, LLMMessage, parse_json_object
+from agent_system.core.llm.metered import complete_traced
 from agent_system.core.redaction import redact_secrets
 from agent_system.core.trace import TraceRecorder, ms_since
 from agent_system.skills import (
@@ -815,7 +816,7 @@ class IssueAgent:
         )
         started = time.perf_counter()
         try:
-            response = self.llm.complete(messages, response_schema=ticket_json_schema())
+            response = complete_traced(self.llm, trace, messages, ticket_json_schema())
         except LLMError as exc:
             trace.add(
                 "llm_error",

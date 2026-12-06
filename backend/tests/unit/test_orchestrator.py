@@ -169,7 +169,7 @@ class TestFailures:
         assert result.status == "failed"
         assert result.ticket is None
         assert "config_error" in result.message
-        assert [s["step"] for s in result.trace] == ["llm_error", "finish"]
+        assert [s["step"] for s in result.trace] == ["llm_error", "finish", "run_summary"]
         assert result.trace[0]["error_type"] == "config_error"
 
     def test_unexpected_exception_returns_failed_with_trace(self, make_request, monkeypatch):
@@ -183,7 +183,9 @@ class TestFailures:
         assert result.status == "failed"
         assert "RuntimeError" in result.message
         assert result.trace[0]["step"] == "unexpected_error"
-        assert result.trace[-1]["step"] == "finish"
+        assert result.trace[-2]["step"] == "finish"
+        assert result.trace[-2]["status"] == "failed"
+        assert result.trace[-1]["step"] == "run_summary"
         assert result.trace[-1]["status"] == "failed"
 
     def test_missing_validation_module_is_skipped(self):

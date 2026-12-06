@@ -152,12 +152,13 @@ class TestOpenAICompatibleClient:
 
     def test_http_error_is_api_error_with_status(self, urlopen):
         urlopen.reply = urllib.error.HTTPError(
-            "http://llm.local", 429, "Too Many Requests", {}, io.BytesIO(b"rate limited")
+            "http://llm.local", 429, "Too Many Requests", {"Retry-After": "37"}, io.BytesIO(b"rate limited")
         )
 
         with pytest.raises(LLMAPIError) as info:
             make_client().complete(MESSAGES)
         assert info.value.status_code == 429
+        assert info.value.retry_after == 37
         assert "rate limited" in str(info.value)
         assert info.value.kind == "api_error"
 
@@ -254,3 +255,10 @@ class TestParseJsonObject:
     def test_invalid_raises_value_error(self, text, message):
         with pytest.raises(ValueError, match=message):
             parse_json_object(text)
+
+
+def test_per_call_output_limit_preserves_host_limit():
+    client = OpenAICompatibleClient(model="test", base_url="http://localhost", max_output_tokens=500)
+    assert client.with_timeout(10, max_output_tokens=800)._max_output_tokens == 500
+    assert client.with_timeout(10, max_output_tokens=200)._max_output_tokens == 200
+    assert client.with_timeout(10)._max_output_tokens == 500

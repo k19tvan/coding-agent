@@ -282,7 +282,12 @@ class TestGroup1ValidContracts:
             assert len(skill.steps) >= 3
             assert len(skill.constraints) >= 2
             assert len(skill.examples) >= 1
-            if dir_name == "release-note-generation":
+            if dir_name == "code-review":
+                assert set(skill.allowed_tools) == ROLE_TOOL_POLICIES["reviewer"]
+            elif dir_name == "unit-test-generation":
+                assert set(skill.allowed_tools) <= ROLE_TOOL_POLICIES["test_generation_agent"]
+                assert {"apply_patch", "run_tests"} <= set(skill.allowed_tools)
+            elif dir_name == "release-note-generation":
                 assert set(skill.allowed_tools) <= ROLE_TOOL_POLICIES["release_notes_agent"]
             else:
                 assert set(skill.allowed_tools) <= {"list_files", "read_file", "search_code"}

@@ -1,0 +1,85 @@
+{
+  "case_id": "bug-004",
+  "implementation_commit": "44e2313f110d2800d4e2627ba56dd1ed4c2d316f",
+  "provider": "openai_compatible",
+  "model": "gemma-4-26b",
+  "full_benchmark": false,
+  "config": {
+    "max_iterations": 5,
+    "max_patch_retries": 2,
+    "max_tokens": 60000,
+    "time_limit_seconds": 600.0,
+    "test_timeout_seconds": 30.0,
+    "max_context_chars": 20000,
+    "input_usd_per_million": null,
+    "output_usd_per_million": null
+  },
+  "agent": {
+    "run_id": "52fc9170aa43",
+    "status": "success",
+    "stop_reason": "verified",
+    "root_cause": "The `IndexError: list index out of range` occurs in `Case.get_cases()` because the method initializes `mode = CONDITION` and attempts to append tokens to `ret[-1][0]` (sqlparse/sql.py:L603) before any element has been added to the `ret` list. In a 'simple' `CASE` statement (e.g., `CASE status WHEN ...`), the expression `status` appears after `CASE` but before the first `WHEN`. Since `ret.append(([], []))` is only called when a `WHEN` token is encountered (sqlparse/sql.py:L588), any tokens appearing before the first `WHEN` trigger an access to an empty list via `ret[-1]`. This also causes failures in `sqlparse/filters/reindent.py` when it attempts to process the case expression.",
+    "files_changed": [
+      "sqlparse/sql.py"
+    ],
+    "diff": "--- a/sqlparse/sql.py\n+++ b/sqlparse/sql.py\n@@ -610,10 +610,14 @@\n \n             # Append token depending of the current mode\n             if mode == CONDITION:\n-                ret[-1][0].append(token)\n+                if ret:\n+                    ret[-1][0].append(token)\n+                else:\n+                    ret.append(([token], []))\n \n             elif mode == VALUE:\n-                ret[-1][1].append(token)\n+                if ret:\n+                    ret[-1][1].append(token)\n \n         # Return cases list\n         return ret\n",
+    "lines_changed": 8,
+    "regressions": [],
+    "llm_calls": 5,
+    "prompt_tokens": 24940,
+    "completion_tokens": 1169,
+    "cost_usd": null
+  },
+  "iterations": [
+    {
+      "number": 1,
+      "error": "Use exactly one source line per array element",
+      "action": ""
+    },
+    {
+      "number": 2,
+      "error": "",
+      "action": "apply_patch: sqlparse/sql.py"
+    }
+  ],
+  "grade": {
+    "resolved": true,
+    "regressions": [],
+    "tests_passed": 540,
+    "tests_failed": 0,
+    "issue_id": "bug-004",
+    "type": "bug",
+    "status": "resolved",
+    "errors": 0,
+    "skipped": 0,
+    "xfailed": 2,
+    "timed_out": false,
+    "duration_seconds": 1.694,
+    "integrity_violations": [],
+    "candidate_import_verified": true,
+    "pytest_exit_code": 0,
+    "baseline_suite": {
+      "total": 540,
+      "passed": 538,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "missing_count": 0
+    },
+    "hidden_suite": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 0,
+      "expected_count": 2,
+      "missing_count": 0,
+      "missing_tests": [],
+      "unexpected_skipped": [],
+      "failures": []
+    }
+  },
+  "full_report_sha256": "d61b1d39344e35a93cacb3d6b520b05c870b3119e6c0ba63771532215eddcc78"
+}

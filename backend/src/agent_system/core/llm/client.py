@@ -16,6 +16,8 @@ import socket
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Literal, Protocol, Sequence, Union
 
 from agent_system.core.config import config
@@ -63,9 +65,24 @@ class LLMAPIError(LLMError):
 
     kind = "api_error"
 
-    def __init__(self, message: str, status_code: int | None = None) -> None:
+    def __init__(self, message: str, status_code: int | None = None,
+                 retry_after: float | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
+        self.retry_after = retry_after
+
+
+def retry_after_seconds(header: str | None) -> float | None:
+    """Retry-After accepts either a delay in whole seconds or an HTTP date."""
+    if not header:
+        return None
+    try:
+        if header.strip().isascii() and header.strip().isdigit():
+            return float(header)
+        when = parsedate_to_datetime(header)
+        return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 class LLMConfigError(LLMError):
@@ -116,6 +133,7 @@ class OpenAICompatibleClient:
         base_url: str = DEFAULT_OPENAI_BASE_URL,
         timeout: float = 60.0,
         temperature: float = 0.0,
+        max_output_tokens: int | None = None,
     ) -> None:
         base_url = (base_url or DEFAULT_OPENAI_BASE_URL).rstrip("/")
         if not api_key and base_url == DEFAULT_OPENAI_BASE_URL:
@@ -128,6 +146,17 @@ class OpenAICompatibleClient:
         self._base_url = base_url
         self._timeout = timeout
         self._temperature = temperature
+        self._max_output_tokens = max_output_tokens
+
+    def with_timeout(self, timeout: float, *, max_output_tokens: int | None = None) -> OpenAICompatibleClient:
+        """Per-call deadline cap without mutating a client shared by other runs."""
+        if self._max_output_tokens is not None:
+            max_output_tokens = min(self._max_output_tokens, max_output_tokens or self._max_output_tokens)
+        return OpenAICompatibleClient(
+            model=self.model, api_key=self._api_key, base_url=self._base_url,
+            timeout=min(self._timeout, max(0.001, timeout)), temperature=self._temperature,
+            max_output_tokens=max_output_tokens,
+        )
 
     def complete(
         self,
@@ -139,6 +168,8 @@ class OpenAICompatibleClient:
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "temperature": self._temperature,
         }
+        if self._max_output_tokens is not None:
+            payload["max_tokens"] = self._max_output_tokens
         if response_schema is not None:
             # json_object is more widely supported than strict json_schema; the schema is already in the prompt.
             payload["response_format"] = {"type": "json_object"}
@@ -160,7 +191,8 @@ class OpenAICompatibleClient:
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
             raise LLMAPIError(
-                f"LLM API returned HTTP {exc.code}: {detail}", status_code=exc.code
+                f"LLM API returned HTTP {exc.code}: {detail}", status_code=exc.code,
+                retry_after=retry_after_seconds((exc.headers or {}).get("Retry-After")),
             ) from exc
         except (TimeoutError, socket.timeout) as exc:
             raise LLMTimeoutError(
@@ -205,16 +237,24 @@ class FakeLLM:
     - `BaseException`: raised (e.g. `LLMTimeoutError(...)` to simulate a timeout);
     - a callable taking the messages and returning `str`/`dict`.
 
+    `usage` (e.g. `{"prompt_tokens": 10, "completion_tokens": 5}`) is reported on every response.
+
     Once the script is exhausted the last item is repeated, which suits "always schema-invalid"
     scenarios that exercise running out of retries.
     """
 
     name = "fake"
 
-    def __init__(self, responses: Sequence[FakeReply], model: str = "fake-scripted") -> None:
+    def __init__(
+        self,
+        responses: Sequence[FakeReply],
+        model: str = "fake-scripted",
+        usage: dict[str, int] | None = None,
+    ) -> None:
         if not responses:
             raise ValueError("FakeLLM needs at least one scripted response")
         self.model = model
+        self._usage = dict(usage or {})
         self._responses = list(responses)
         self.calls: list[list[LLMMessage]] = []
 
@@ -236,7 +276,7 @@ class FakeLLM:
         if callable(reply):
             reply = reply(messages)
         text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii=False)
-        return LLMResponse(text=text, model=self.model)
+        return LLMResponse(text=text, model=self.model, usage=dict(self._usage))
 
 
 _CODE_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
