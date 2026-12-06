@@ -14,7 +14,7 @@ from typing import Sequence
 from agent_system.subagents.rag_agent.chunking import CodeChunk
 from agent_system.subagents.rag_agent.indexer import IncrementalIndexer
 
-_IDENTIFIER_PATTERN = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
+_IDENTIFIER_PATTERN = re.compile(r"\b[^\W\d]\w*\b", re.UNICODE)
 
 
 @dataclass
@@ -25,6 +25,7 @@ class ScoredChunk:
     score: float
     symbol_score: float
     semantic_score: float
+    dense_score: float = 0.0
 
     @property
     def citation(self) -> str:
@@ -70,7 +71,7 @@ class HybridRetriever:
         q_lower = query.lower()
 
         # 1. Exact match of full symbol name in query
-        if symbol in query_symbols or symbol_lower in q_lower:
+        if symbol_lower in {s.lower() for s in query_symbols} or re.search(rf"(?<!\w){re.escape(symbol_lower)}(?!\w)", q_lower):
             return 1.0
 
         # 2. Method matching: e.g. "Calculator.divide" matches "divide" or "Calculator"
@@ -83,7 +84,7 @@ class HybridRetriever:
         # 3. Partial symbol match or presence of target function signature
         for sym in query_symbols:
             sym_lower = sym.lower()
-            if sym_lower in symbol_lower:
+            if len(sym_lower) >= 3 and sym_lower in symbol_lower:
                 return 0.75
             # Match def <symbol> or class <symbol> in chunk content
             if f"def {sym}" in chunk.content or f"class {sym}" in chunk.content:
@@ -140,5 +141,30 @@ class HybridRetriever:
                     )
                 )
 
-        scored.sort(key=lambda sc: sc.score, reverse=True)
+        # Preserve relevance scores for abstention; rank candidates with RRF.
+        # A dense hit alone is not sufficient evidence that a feature exists.
+        if self.indexer.dense_store is not None:
+            dense_results = self.indexer.dense_store.search(query, max(top_k * 4, 20))
+            dense_map = dict(dense_results)
+            by_id = {sc.chunk.chunk_id: sc for sc in scored}
+            for cid, similarity in dense_results:
+                chunk = self.indexer.get_chunk(cid)
+                if chunk and similarity >= 0.45 and cid not in by_id:
+                    by_id[cid] = ScoredChunk(chunk, similarity * 0.45, 0.0, 0.0)
+            scored = list(by_id.values())
+            for sc in scored:
+                sc.dense_score = dense_map.get(sc.chunk.chunk_id, 0.0)
+        else:
+            dense_results = []
+        ranks: dict[str, float] = {}
+        symbol_results = sorted((sc for sc in scored if sc.symbol_score > 0.4), key=lambda sc: (-sc.symbol_score, sc.chunk.chunk_id))
+        lists = [
+            [sc.chunk.chunk_id for sc in symbol_results],
+            [chunk.chunk_id for chunk, _ in vector_results],
+            [cid for cid, similarity in dense_results if similarity >= 0.45],
+        ]
+        for ranking in lists:
+            for rank, cid in enumerate(ranking, 1):
+                ranks[cid] = ranks.get(cid, 0.0) + 1 / (60 + rank)
+        scored.sort(key=lambda sc: (-ranks.get(sc.chunk.chunk_id, 0.0), -sc.score, sc.chunk.chunk_id))
         return scored[:top_k]
