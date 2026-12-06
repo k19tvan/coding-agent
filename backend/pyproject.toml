@@ -12,12 +12,16 @@ dependencies = [
     "langgraph-checkpoint-sqlite>=3.0",
     "pydantic>=2.11",
     "pyyaml>=6.0",
+    "sqlite-vec>=0.1.9",
     "unidiff>=1.0.1",
 ]
 
 [project.scripts]
 issue-agent = "agent_system.interfaces.cli:main"
 issue-agent-server = "agent_system.interfaces.server:main"
+
+[project.optional-dependencies]
+rag-local = ["sentence-transformers>=5,<6", "torch>=2.4"]
 
 [dependency-groups]
 dev = [
@@ -27,6 +31,14 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

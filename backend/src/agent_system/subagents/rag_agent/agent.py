@@ -8,6 +8,7 @@ validates citations, and guarantees 'Not found in repository' fallback.
 from __future__ import annotations
 
 import re
+import time
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -55,24 +56,7 @@ class QAAgent:
         """
         Validate cited sources in the answer. Returns list of valid relative file paths.
         """
-        matches = _CITATION_REGEX.findall(text)
-        valid_files: list[str] = []
-
-        for file_rel, start_str, end_str in matches:
-            file_p = (repo_path / file_rel).resolve()
-            if not file_p.is_file():
-                continue
-
-            try:
-                line_count = len(file_p.read_text(encoding="utf-8", errors="replace").splitlines())
-                start_l = int(start_str)
-                end_l = int(end_str) if end_str else start_l
-                if 1 <= start_l <= line_count and start_l <= end_l:
-                    valid_files.append(file_rel)
-            except OSError:
-                continue
-
-        return list(dict.fromkeys(valid_files))
+        return list(dict.fromkeys(c["file_path"] for c in validate_answer_citations(text, repo_path)))
 
     def _generate_offline_answer(self, query: str, scored_chunks: list[ScoredChunk]) -> str:
         """
@@ -81,15 +65,12 @@ class QAAgent:
         if not scored_chunks or scored_chunks[0].score < self.min_relevance_score:
             return NOT_FOUND_MESSAGE
 
-        top = scored_chunks[0].chunk
-        lines = [line.strip() for line in top.content.splitlines() if line.strip()]
-        snippet_summary = lines[0] if lines else top.symbol_name
-
-        return (
-            f"The symbol `{top.symbol_name}` is defined in `{top.citation}`:\n"
-            f"```python\n{top.content}\n```\n"
-            f"Reference: `{top.citation}`."
-        )
+        evidence = [sc.chunk for sc in scored_chunks if sc.score >= self.min_relevance_score]
+        # Extractive mode shows the primary source and links the remaining evidence concisely.
+        top = evidence[0]
+        excerpt = "\n".join(top.content.splitlines()[:60])
+        references = "\n".join(f"- `{c.symbol_name}`: `{c.citation}`" for c in evidence[:5])
+        return f"Source excerpt — `{top.citation}`:\n```{('python' if top.file_path.endswith('.py') else 'text')}\n{excerpt}\n```\n\nReferences:\n{references}"
 
     def run(self, request: IssueRequest, trace: TraceRecorder) -> IssueResult:
         """
@@ -108,7 +89,8 @@ class QAAgent:
             )
 
         # 1. Incremental Indexing
-        index_stats = self.indexer.index_repo(repo_p)
+        trace.add("rag_index_start")
+        index_stats = self.indexer.index_repo(repo_p, on_file_indexed=lambda path, count: trace.add("rag_index_file", path=path, chunks=count))
         trace.add("rag_index_stats", **index_stats.to_dict())
 
         # 2. Formulate Query
@@ -119,13 +101,23 @@ class QAAgent:
             query_parts.append(f"Clarification: {request.clarified_text}")
         full_query = "\n".join(query_parts)
 
-        # 3. Hybrid Retrieval
-        scored_chunks = self.retriever.retrieve(full_query, top_k=self.top_k)
+        # Explicit code-style identifiers must occur in the indexed corpus: a nearby
+        # security/documentation chunk alone does not establish an OAuth/JWT implementation.
+        query_identifiers = re.findall(r"\b[^\W\d]\w*\b", full_query, flags=re.UNICODE)
+        explicit = {word for word in query_identifiers if "_" in word or (word.isupper() and len(word) >= 2) or re.search(r"[a-z][A-Z]|[A-Z]{2}[a-z]|[A-Za-z]\d", word)}
+        missing = [word for word in explicit if word.casefold() not in self.indexer.vector_index.doc_freqs]
+        if missing:
+            trace.add("rag_missing_identifiers", count=len(missing))
+            scored_chunks = []
+        else:
+            scored_chunks = self.retriever.retrieve(full_query, top_k=self.top_k)
         trace.add(
             "rag_retrieval",
             query=full_query,
             retrieved_count=len(scored_chunks),
             top_citations=[sc.citation for sc in scored_chunks],
+            fusion="rrf",
+            embedder=getattr(getattr(self.indexer.dense_store, "embedder", None), "name", None),
         )
 
         # 4. Check for Nonexistent Symbols / Out of Scope
@@ -156,23 +148,31 @@ class QAAgent:
         is_real_llm = self.llm is not None and getattr(self.llm, "name", "") not in ("fake", "offline")
         if is_real_llm:
             messages = format_qa_prompt(full_query, chunks)
+            started = time.perf_counter()
+            trace.add("llm_request", provider=self.llm.name, model=getattr(self.llm, "model", ""))
             try:
                 response = complete_traced(self.llm, trace, messages)
+                trace.add("llm_response", usage=response.usage, duration_ms=round((time.perf_counter() - started) * 1000))
                 answer_text = response.text.strip()
             except Exception as exc:
-                trace.add("rag_llm_error", error=str(exc))
+                trace.add("rag_llm_error", error_type=type(exc).__name__)
                 answer_text = self._generate_offline_answer(full_query, scored_chunks)
         else:
             answer_text = self._generate_offline_answer(full_query, scored_chunks)
 
-        # 6. Validate Citations
-        cited_files = self._validate_citations(answer_text, repo_p)
-
-        # If LLM failed to include citation but found chunk, ensure citation is included
-        if not cited_files and answer_text != NOT_FOUND_MESSAGE and scored_chunks:
-            top_chunk = scored_chunks[0].chunk
-            answer_text += f"\n\nSource citation: `{top_chunk.citation}`."
-            cited_files = [top_chunk.file_path]
+        # All citations must belong to retrieved evidence and fit actual source lines.
+        citations = validate_answer_citations(answer_text, repo_p)
+        matches = _CITATION_REGEX.findall(re.sub(r"```.*?```", "", answer_text, flags=re.S))
+        allowed = [sc.chunk for sc in scored_chunks]
+        valid = bool(citations) and len(citations) == len(set(matches)) and all(
+            any(c["file_path"] == chunk.file_path and chunk.start_line <= c["start_line"] <= c["end_line"] <= chunk.end_line for chunk in allowed)
+            for c in citations
+        )
+        if answer_text != NOT_FOUND_MESSAGE and not valid:
+            trace.add("rag_citation_fallback", reason="Missing, invalid, or ungrounded citation")
+            answer_text = self._generate_offline_answer(full_query, scored_chunks)
+            citations = validate_answer_citations(answer_text, repo_p)
+        cited_files = list(dict.fromkeys(c["file_path"] for c in citations))
 
         # 7. Build IssueTicket and IssueResult
         ticket = IssueTicket(
@@ -199,3 +199,29 @@ class QAAgent:
             run_id=trace.run_id,
             trace=trace.steps,
         )
+
+
+def validate_answer_citations(text: str, repo_path: Path) -> list[dict[str, Any]]:
+    """Validate ranges, reject escapes/sensitive sources, and return actual snippets."""
+    from agent_system.core.security.policy import denied_path_reason
+    root = repo_path.resolve()
+    citations = []
+    seen = set()
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    for path, start, end in _CITATION_REGEX.findall(text):
+        start, end = int(start), int(end or start)
+        key = (path, start, end)
+        if key in seen or Path(path).is_absolute() or denied_path_reason(path):
+            continue
+        seen.add(key)
+        target = root / path
+        try:
+            target.resolve().relative_to(root)
+            if target.is_symlink() or target.stat().st_nlink > 1:
+                continue
+            lines = target.read_text(encoding="utf-8").splitlines()
+        except (OSError, ValueError):
+            continue
+        if 1 <= start <= end <= len(lines):
+            citations.append({"file_path": path, "start_line": start, "end_line": end, "snippet": "\n".join(lines[start - 1:end])})
+    return citations
