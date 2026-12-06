@@ -852,7 +852,6 @@ class TestF2UnimplementedAndConflictingSkillRejectionE2E:
         "scaffold_name",
         [
             "code-review",
-            "unit-test-generation",
             "bug-triage",
             "release-note-generation",
         ],
@@ -904,6 +903,30 @@ class TestF2UnimplementedAndConflictingSkillRejectionE2E:
         assert trace_steps(result, "skill_error")[0]["skill"] == scaffold_name
         assert trace_steps(result, "skill_end")[0]["status"] == "failed"
         assert trace_steps(result, "skill_end")[0]["success"] is False
+
+    def test_unit_test_generation_skill_is_still_rejected_by_issue_agent(
+        self, sample_repo_dir: Path, tmp_path: Path
+    ) -> None:
+        registry, counts = build_instrumented_registry(tmp_path / "audit_utg.jsonl")
+        llm = FakeLLM([make_valid_ticket()])
+        request = IssueRequest(
+            title="Test UC-07 skill rejection on IssueAgent",
+            description="Calling calculate_total([]) in calculator.py",
+            repo_path=str(sample_repo_dir),
+        )
+        # Read-only instrumented registry rejects apply_patch/run_tests via SkillPermissionError
+        trace1 = TraceRecorder("f2-utg-readonly")
+        agent1 = create_issue_agent(llm, registry, skill="unit-test-generation")
+        with pytest.raises(SkillPermissionError):
+            agent1.run(request, trace1)
+        assert sum(counts.values()) == 0
+        assert llm.call_count == 0
+
+        # Even against full default_registry, IssueAgent has no registered executor for unit-test-generation
+        result = process_issue(request, llm=llm, registry=default_registry, skill_name="unit-test-generation")
+        assert result.status == "failed"
+        assert "SkillContractError" in result.message
+        assert llm.call_count == 0
 
     def test_custom_unlinked_skill_loads_in_skill_loader_but_fails_closed_in_agent_and_orchestrator(
         self, sample_repo_dir: Path, tmp_path: Path

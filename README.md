@@ -90,7 +90,7 @@ Each skill is a specification-only directory `skills/<name>/SKILL.md` loaded and
 | `gather_context` | UC-01 (Issue Triage) | **Full Contract + Active Consumer** | `IssueAgent` / `process_issue(request)` (`gather_context`) | `list_files`, `read_file`, `search_code` |
 | `bug-fix` | UC-03 (T04 Read-Only Defect Localization & Test Pairing; T07 Repair Loop) | **Full Contract + Active Consumer** | `IssueAgent(skill="bug-fix")` / `process_issue(request, skill_name="bug-fix")` (`bug_fix_context`) — *T04 performs read-only localization & test pairing only; T07 adds patch/test loop* | `list_files`, `read_file`, `search_code` *(T07 extends with `apply_patch`, `run_tests`)* |
 | `code-review` | UC-06 (T11) | Active | Dedicated ReviewerAgent and Coder revision loop. [Usage and evaluation](docs/uc06_reviewer.md) | `list_files`, `read_file`, `search_code`, `git_diff` |
-| `unit-test-generation` | UC-07 (T12 Test Generation) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T12 test generator (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T12 extends with `apply_patch`, `run_tests`)* |
+| `unit-test-generation` | UC-07 (T12 Test Generation) | **Full Contract + Active Consumer** | `TestGenerationAgent` / `generate_unit_tests(request)` / `issue-agent --generate-tests` / `POST /api/test-generation` | `list_files`, `read_file`, `search_code`, `apply_patch`, `run_tests` |
 | `bug-triage` | UC-08 (T13 CI/Test Log Analysis) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T13 CI log triage subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` |
 | `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T14 release notes subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T14 extends with `git_log`, `git_diff`)* |
 
@@ -117,7 +117,7 @@ Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via
   1. **Load-Time (`validate_skill_permissions`)**: Verifies `allowed_tools` is a strict subset of the agent's registered tools and role policy (`ROLE_TOOL_POLICIES`, e.g., `reviewer` is restricted to read-only tools and cannot load a skill requesting `run_command`).
   2. **Runtime (`SkillScopedRegistry`)**: Wraps `ToolRegistry` / `TracingRegistry` during skill execution and blocks any tool call outside `skill.allowed_tools` with `SkillPermissionError` before the tool or `HITLGate` can run, even if the host registry has that tool registered. Both `gather_context` and `bug_fix_context` re-raise `SkillError` immediately so any unauthorized runtime tool call aborts the skill and records `skill_error` and `skill_end(status="failed", success=False)`.
   3. **Pinned Skill Metadata Across HITL Approval Pause/Resume**: `process_issue` and `IssueAgent` persist `pinned_skill` (`skill_name`, `skills_root`, `version`, `content_hash`, `allowed_tools`, `agent_role`) in the LangGraph checkpoint state. On `resume_approval(...)` or `IssueAgent.resume(...)`, the framework restores the pinned skill, verifies that the on-disk contract `version`/`content_hash` has not changed while paused, fails closed if a required tool was revoked or if `pinned_skill` is missing from the checkpoint, and caps effective tool permissions to `pinned_skill["allowed_tools"]` even if new tools were registered on the host registry after pause.
-- **Fail-Closed Executor Resolution**: `create_issue_agent` and `IssueAgent` default to `gather_context` **only** when neither `skill` nor `skill_name` is specified (`skill=None, skill_name=None`). Passing a skill without an IssueAgent executor (`code-review`, `unit-test-generation`, `bug-triage`, `release-note-generation`), a custom contract name without a registered executor callable, or conflicting `skill` and `skill_name` fails closed with `SkillContractError` before any tool or LLM runs.
+- **Fail-Closed Executor Resolution**: `create_issue_agent` and `IssueAgent` default to `gather_context` **only** when neither `skill` nor `skill_name` is specified (`skill=None, skill_name=None`). Passing a skill without an IssueAgent executor (`code-review`, `unit-test-generation`, `bug-triage`, `release-note-generation`), a custom contract name without a registered executor callable, or conflicting `skill` and `skill_name` fails closed with `SkillContractError` before any tool or LLM runs. (`unit-test-generation` executes via `TestGenerationAgent` / `generate_unit_tests` under role `test_generation_agent`.)
 - **Untrusted Prompt Boundary (`<skill_contract>`)**: Skill metadata and notes are rendered via `render_skill_prompt_block(loaded_skill)` into an untrusted `<skill_contract name="..." version="..." source="..." trust="untrusted_data">...</skill_contract>` block in the `user` message (never concatenated into the privileged `system` prompt). Closing tags (`</skill_contract>`, `</repo_context>`, `</issue_data>`, `</evidence_files>`) and secrets/canaries are neutralized and redacted.
 
 #### How to Add a New Skill & Invoke the Framework
@@ -177,10 +177,17 @@ Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via
 
 ### 5. Interactive CLI (`issue-agent`)
 - Run single-issue analysis: `uv run issue-agent -t "<title>" -d "<desc>" -r <repo_path>`
+- Generate scoped pytest unit tests (`UC-07`): `uv run issue-agent --generate-tests -r <repo_path> --target <module.py> --min-coverage-delta 20 --json`
 - Inspect internal reasoning: `--trace` flag displays each LangGraph node and tool call.
 - Interactive mode: `--interactive` prompts the user in the terminal when `missing_info` is detected.
 - Automation mode: `--json` emits clean machine-readable JSON for CI/CD integration.
 - Standardized exit codes (`0`: completed, `1`: bad input, `2`: needs user, `3`: pipeline failed, `4`: backend unavailable, `130`: cancelled).
+
+### 5a. Unit Test Generation Subagent (`test_generation_agent`, UC-07 / T12)
+- **Pure-AST Analysis & Skill Context**: Inspects Python targets purely via `ast.parse` (zero import/exec) and loads `skills/unit-test-generation/SKILL.md` under `test_generation_agent` (`list_files`, `read_file`, `search_code`, `apply_patch`, `run_tests`).
+- **Static Assertion Quality & Scoped Writes**: Blocks vacuous/tautology/skip/mock-target bypasses before writing only to `tests/test_<module>_generated.py` and verifying SHA-256 invariance across source/config/preexisting tests.
+- **Comparable Coverage & Defect Triage**: Measures real `pytest-cov` before/after percentage-point delta (`>= +20.0 pp`) and classifies failures against independent specification/docstring/test oracles (`bug_detected` with `BugReport` vs bounded `wrong_test` repair).
+- **Entry Points & Evals**: Python API (`generate_unit_tests`, `call_test_generation`), `issue-agent --generate-tests`, standalone CLI (`python -m agent_system.subagents.test_generation_agent`), HTTP `POST /api/test-generation`, and `LLM_PROVIDER=fake uv run python -m evals.runner --uc07` (**5/5 scenarios passed**). See [`docs/uc07_unit_test_generation.md`](docs/uc07_unit_test_generation.md).
 
 ### 6. Target Repositories
 The agent can run against any local Python repository.
@@ -310,6 +317,7 @@ npm run build
 ## Documentation Links
 
 - [Course Topic Specification](documentations/2026-10-06_de_tai_01_coding_agent.md)
+- [UC-07 Unit Test Generation Guide & Verification (`T12`)](docs/uc07_unit_test_generation.md)
 - [Backend Documentation](backend/README.md)
 - [Frontend Documentation](frontend/README.md)
 - [Evaluation Suite Guide](backend/evals/README.md)
