@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import os
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from agent_system.analysis import (
@@ -372,12 +373,20 @@ def _to_summary(item: APIChangeItem) -> APIChangeSummary:
     )
 
 
+def extract_package_reexports(workspace_root: Path, paths: list[str]) -> dict[str, list[str]]:
+    """Extract sorted public re-export symbol names keyed by POSIX path."""
+    raw = _extract_package_reexports(workspace_root, paths)
+    return {path: sorted(syms) for path, syms in raw.items()}
+
+
 def evaluate_api_invariant(
     before: PublicAPISnapshot,
     after: PublicAPISnapshot,
     *,
     workspace_before: Path | None = None,
     workspace_after: Path | None = None,
+    reexports_before: Mapping[str, Iterable[str]] | None = None,
+    reexports_after: Mapping[str, Iterable[str]] | None = None,
     strict_no_new_public_symbols: bool = True,
 ) -> APICheckResult:
     """Evaluate public API invariance using T14 `public_api_diff` plus re-export checks."""
@@ -388,20 +397,32 @@ def evaluate_api_invariant(
     unknown = [_to_summary(item) for item in api_diff.unknown_changes]
     reexport_warnings: list[str] = []
 
-    if workspace_before is not None and workspace_after is not None:
-        reexports_before = _extract_package_reexports(
-            workspace_before, sorted(before.modules.keys())
+    resolved_before: dict[str, set[str]] | None = (
+        {k: set(v) for k, v in reexports_before.items()}
+        if reexports_before is not None
+        else (
+            _extract_package_reexports(workspace_before, sorted(before.modules.keys()))
+            if workspace_before is not None
+            else None
         )
-        reexports_after = _extract_package_reexports(
-            workspace_after, sorted(after.modules.keys())
+    )
+    resolved_after: dict[str, set[str]] | None = (
+        {k: set(v) for k, v in reexports_after.items()}
+        if reexports_after is not None
+        else (
+            _extract_package_reexports(workspace_after, sorted(after.modules.keys()))
+            if workspace_after is not None
+            else None
         )
+    )
 
+    if resolved_before is not None and resolved_after is not None:
         existing_breaking = {(c.change_type, c.symbol, c.file_path) for c in breaking}
         existing_non_breaking = {(c.change_type, c.symbol, c.file_path) for c in non_breaking}
 
-        for path in sorted(reexports_before.keys()):
-            before_syms = reexports_before[path]
-            after_syms = reexports_after.get(path, set())
+        for path in sorted(resolved_before.keys()):
+            before_syms = resolved_before[path]
+            after_syms = resolved_after.get(path, set())
             for sym in sorted(before_syms - after_syms):
                 key = ("export_removed", sym, path)
                 if key not in existing_breaking:
@@ -420,9 +441,9 @@ def evaluate_api_invariant(
                         f"Package re-export '{sym}' removed from '{path}'."
                     )
 
-        for path in sorted(reexports_after.keys()):
-            after_syms = reexports_after[path]
-            before_syms = reexports_before.get(path, set())
+        for path in sorted(resolved_after.keys()):
+            after_syms = resolved_after[path]
+            before_syms = resolved_before.get(path, set())
             for sym in sorted(after_syms - before_syms):
                 key = ("export_added", sym, path)
                 if key not in existing_non_breaking:

@@ -280,9 +280,8 @@ def _stage_and_check_edited_diff(
 
         api_paths_before = discover_api_surface_paths(workspace.root, scope_paths or None)
         api_paths_after = discover_api_surface_paths(staging_root, scope_paths or None)
-        union_paths = sorted(set(api_paths_before) | set(api_paths_after))
-        snap_before = snapshot_workspace_api(workspace.root, union_paths)
-        snap_after = snapshot_workspace_api(staging_root, union_paths)
+        snap_before = snapshot_workspace_api(workspace.root, api_paths_before)
+        snap_after = snapshot_workspace_api(staging_root, api_paths_after)
         api_check = evaluate_api_invariant(
             snap_before,
             snap_after,

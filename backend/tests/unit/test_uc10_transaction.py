@@ -534,3 +534,33 @@ def test_rollback_preserves_lf_line_endings_and_inventory_sha(tmp_path: Path) ->
         assert (ws.root / "calc.py").read_bytes() == lf_bytes
     finally:
         ws.cleanup()
+
+
+@pytest.mark.parametrize(
+    "cheating_diff",
+    [
+        (
+            "--- a/tests/test_calc.py\n"
+            "+++ b/tests/test_calc.py\n"
+            "@@ -1,2 +1,3 @@\n"
+            " def test_add():\n"
+            "+    if True: return\n"
+            "     assert 1 + 1 == 2\n"
+        ),
+        (
+            "--- a/tests/test_calc.py\n"
+            "+++ b/tests/test_calc.py\n"
+            "@@ -1,4 +1,4 @@\n"
+            " def test_add():\n"
+            "     assert (\n"
+            "-        1 + 1 == 2\n"
+            "+        1 + 1 == 3\n"
+            "     )\n"
+        ),
+    ],
+)
+def test_check_refactor_test_integrity_blocks_inline_return_and_multiline_mutation(
+    cheating_diff: str,
+) -> None:
+    reason = check_refactor_test_integrity(cheating_diff)
+    assert reason is not None

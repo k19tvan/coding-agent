@@ -58,6 +58,24 @@ def _validate_non_empty_text(value: Any, *, field_name: str) -> str:
     return value.strip()
 
 
+def _validate_optional_host_path(value: Any, *, field_name: str) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or "\x00" in value:
+        raise ValueError(f"{field_name} must be a string without null bytes")
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(f"{field_name} must not be empty when provided")
+    norm = cleaned.replace("\\", "/")
+    if ".." in norm.split("/"):
+        raise ValueError(f"{field_name} must not contain traversal segments ('..')")
+    candidate = Path(cleaned).expanduser()
+    for p in (candidate, *candidate.parents):
+        if p.is_symlink() or (callable(getattr(p, "is_junction", None)) and p.is_junction()):
+            raise ValueError(f"{field_name} must not traverse symlinks or junctions")
+    return cleaned
+
+
 def _validate_optional_identifier(value: Any, *, field_name: str) -> str | None:
     if value is None:
         return None
@@ -133,6 +151,11 @@ class RefactorRequest(BaseModel):
     @classmethod
     def _val_opt_strings(cls, value: Any, info) -> str | None:
         return _validate_optional_identifier(value, field_name=info.field_name)
+
+    @field_validator("checkpoint_db_path", "audit_log_path", mode="before")
+    @classmethod
+    def _val_opt_host_paths(cls, value: Any, info) -> str | None:
+        return _validate_optional_host_path(value, field_name=info.field_name)
 
     @model_validator(mode="after")
     def _val_rename_pair(self) -> RefactorRequest:
@@ -385,6 +408,12 @@ class ApprovalResumeRequest(BaseModel):
     decision: Literal["approve", "reject", "edit"]
     approver: str = Field(..., min_length=1)
     edited_payload: dict[str, Any] | None = None
+    checkpoint_db_path: str | None = None
+
+    @field_validator("checkpoint_db_path", mode="before")
+    @classmethod
+    def _val_cp_db(cls, value: Any) -> str | None:
+        return _validate_optional_host_path(value, field_name="checkpoint_db_path")
 
     @field_validator("thread_id", "approver", mode="before")
     @classmethod

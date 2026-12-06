@@ -702,6 +702,9 @@ def run_cli(
 
     # Handle UC-10 behavior-preserving safe refactor (--safe-refactor / --refactor-resume)
     if parsed.safe_refactor or parsed.refactor_resume:
+        if parsed.safe_refactor and parsed.refactor_resume:
+            sys.stderr.write("Input error: --safe-refactor and --refactor-resume cannot be used together.\n")
+            return EXIT_INPUT_ERROR
         from agent_system.subagents.safe_refactor_agent.__main__ import run_safe_refactor_cli
 
         sr_argv: list[str] = []
@@ -715,6 +718,8 @@ def run_cli(
                 sr_argv.extend(["--request-id", str(parsed.request_id)])
             if parsed.edit_payload:
                 sr_argv.extend(["--edit-payload", str(parsed.edit_payload)])
+            if parsed.checkpoint_db_path:
+                sr_argv.extend(["--checkpoint-db", str(parsed.checkpoint_db_path)])
         else:
             sr_argv.extend(["--repo-path", str(repo_path)])
             if parsed.refactor_goal:

@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 from agent_system.core.security.policy import SecurityPolicy, denied_path_reason
 from agent_system.subagents.safe_refactor_agent.contracts import RollbackRecord
@@ -320,6 +320,37 @@ class OwnedRefactorWorkspace:
             safe_rmtree(parent)
             raise
 
+    @classmethod
+    def reattach(
+        cls,
+        workspace_root: str | Path,
+        *,
+        baseline_sha: str,
+        known_checkpoints: Iterable[str] = (),
+        initial_untracked: Iterable[str] = (),
+        source_repo: str | Path | None = None,
+        author_name: str = CHECKPOINT_AUTHOR_NAME,
+        author_email: str = CHECKPOINT_AUTHOR_EMAIL,
+    ) -> OwnedRefactorWorkspace:
+        """Reattach cleanly to an existing owned workspace on disk (cross-process SQLite resume)."""
+        _validate_identity(author_name, author_email)
+        root_path = Path(workspace_root).expanduser().resolve()
+        ws = cls(
+            root_path,
+            owns_root=True,
+            source_repo=Path(source_repo).expanduser().resolve() if source_repo else None,
+            author_name=author_name,
+            author_email=author_email,
+            initial_untracked=set(initial_untracked),
+        )
+        ws.verify_git_boundary()
+        ws.baseline_sha = baseline_sha
+        all_shas = [s for s in dict.fromkeys([baseline_sha, *known_checkpoints]) if s]
+        for sha in all_shas:
+            ws._verify_commit_identity(sha)
+            ws.known_checkpoints.add(sha)
+        return ws
+
     def _git(self, args: list[str], *, check: bool = True) -> str:
         proc = subprocess.run(
             [
@@ -330,6 +361,8 @@ class OwnedRefactorWorkspace:
                 "core.hooksPath=/dev/null",
                 "-c",
                 "core.autocrlf=false",
+                "-c",
+                "commit.gpgsign=false",
                 *args,
             ],
             capture_output=True,
@@ -572,10 +605,13 @@ class OwnedRefactorWorkspace:
         after_inventory: dict[str, str] = {}
         inventory_verified = False
         try:
-            after_inventory, _, after_tree_sha256 = self.snapshot_inventory()
-            inventory_verified = after_inventory == pre_snapshot.inventory
+            after_inventory, after_dirs, after_tree_sha256 = self.snapshot_inventory()
+            inventory_verified = (
+                after_inventory == pre_snapshot.inventory
+                and after_tree_sha256 == pre_snapshot.tree_sha256
+            )
             if not inventory_verified:
-                errors.append("Post-rollback file inventory does not match pre-step snapshot.")
+                errors.append("Post-rollback file/directory inventory does not match pre-step snapshot.")
         except (WorkspaceBoundaryError, OSError) as exc:
             errors.append(f"Post-rollback inventory check failed: {exc}")
 

@@ -131,3 +131,19 @@ def test_approval_resume_request_requires_payload_on_edit():
         edited_payload={"unified_diff": "--- a/x.py\n+++ b/x.py\n"},
     )
     assert req.decision == "edit"
+
+
+def test_host_paths_reject_traversal_and_null_bytes():
+    with pytest.raises(ValidationError):
+        RefactorRequest(repo_path=".", goal="x", checkpoint_db_path="../../escape.db")
+    with pytest.raises(ValidationError):
+        RefactorRequest(repo_path=".", goal="x", checkpoint_db_path="bad\x00.db")
+    with pytest.raises(ValidationError):
+        RefactorRequest(repo_path=".", goal="x", audit_log_path="../audit.jsonl")
+    with pytest.raises(ValidationError):
+        ApprovalResumeRequest(
+            thread_id="t1",
+            decision="approve",
+            approver="lead",
+            checkpoint_db_path="../escape.db",
+        )

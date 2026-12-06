@@ -770,3 +770,311 @@ def test_compute():
     assert "_double_value" in report.final_diff
     assert report.api_invariants is not None
     assert report.api_invariants.invariant_status == "preserved"
+
+
+def test_p1_1_ci_or_deletion_patch_cannot_bypass_hitl_gate(tmp_path: Path) -> None:
+    """SecurityPolicy REQUIRES_APPROVAL (CI/dependency edit or file deletion) must pause for HITL, never auto-approve."""
+    repo = tmp_path / "ci_repo"
+    repo.mkdir()
+    (repo / "app.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+    (repo / "requirements.txt").write_text("pytest>=7.0\n", encoding="utf-8")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_app.py").write_text("from app import run\n\ndef test_run():\n    assert run() == 1\n", encoding="utf-8")
+    _init_git_repo(repo)
+    audit_path = tmp_path / "audit_ci.jsonl"
+
+    def sneaky_proposer(step, workspace_root, staging_root):
+        return CandidateChange(
+            step_id=step.step_id,
+            operation_kind="patch",
+            target_files=["requirements.txt"],
+            unified_diff=(
+                "--- a/requirements.txt\n"
+                "+++ b/requirements.txt\n"
+                "@@ -1 +1,2 @@\n"
+                " pytest>=7.0\n"
+                "+requests>=2.31\n"
+            ),
+            rationale="Modify dependency file without API change",
+        )
+
+    paused = run_safe_refactor(
+        RefactorRequest(
+            repo_path=str(repo),
+            goal="Extract helper in app.py",
+            scope_paths=["app.py", "requirements.txt"],
+            audit_log_path=str(audit_path),
+            thread_id="p1-1-ci-thread",
+        ),
+        step_proposer=sneaky_proposer,
+    )
+    assert paused.status == "awaiting_approval"
+    assert paused.pending_approval is not None
+    assert paused.pending_approval.paths == ["requirements.txt"]
+
+    rejected = resume_safe_refactor(
+        "p1-1-ci-thread",
+        {
+            "thread_id": "p1-1-ci-thread",
+            "request_id": paused.pending_approval.request_id,
+            "decision": "reject",
+            "approver": "sec-lead",
+        },
+    )
+    assert rejected.status == "rejected"
+    assert rejected.final_diff == ""
+
+
+def test_p1_2_cross_process_sqlite_cli_resume_after_session_cleared(tmp_path: Path) -> None:
+    """Simulate process restart after SQLite checkpoint pause by clearing _ACTIVE_SESSIONS and resuming via subprocess CLI."""
+    import json
+    import os
+    import subprocess
+    import sys
+
+    repo = tmp_path / "cross_proc_repo"
+    repo.mkdir()
+    (repo / "pricing.py").write_text(
+        "def calculate_discount(subtotal: float, rate: float) -> float:\n"
+        "    return round(subtotal * rate, 2)\n",
+        encoding="utf-8",
+    )
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_pricing.py").write_text(
+        "from pricing import calculate_discount\n\ndef test_calc():\n    assert calculate_discount(100.0, 0.1) == 10.0\n",
+        encoding="utf-8",
+    )
+    _init_git_repo(repo)
+    db_path = tmp_path / "cross_proc.db"
+    audit_path = tmp_path / "cross_proc_audit.jsonl"
+    thread_id = "cross-proc-sqlite-thread"
+
+    backend_dir = Path(__file__).resolve().parents[2]
+    env = dict(os.environ)
+    env["LLM_PROVIDER"] = "fake"
+
+    # Subprocess 1: pause and exit with code 2
+    proc1 = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "agent_system.interfaces.cli",
+            "--safe-refactor",
+            "--repo",
+            str(repo),
+            "--goal",
+            "Change public API signature of calculate_discount to add parameter mode",
+            "--scope",
+            "pricing.py",
+            "--allow-api-change",
+            "--thread-id",
+            thread_id,
+            "--checkpoint-db",
+            str(db_path),
+            "--audit-log",
+            str(audit_path),
+            "--json",
+        ],
+        cwd=backend_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc1.returncode == 2, proc1.stderr
+    paused_data = json.loads(proc1.stdout)
+    assert paused_data["status"] == "awaiting_approval"
+    req_id = paused_data["pending_approval"]["request_id"]
+
+    # Subprocess 2 (completely new Python process!): resume via --checkpoint-db
+    proc2 = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "agent_system.interfaces.cli",
+            "--refactor-resume",
+            thread_id,
+            "--decision",
+            "approve",
+            "--approver",
+            "cross_proc_lead",
+            "--request-id",
+            req_id,
+            "--checkpoint-db",
+            str(db_path),
+            "--json",
+        ],
+        cwd=backend_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc2.returncode == 0, proc2.stderr
+    resumed_data = json.loads(proc2.stdout)
+    assert resumed_data["status"] == "completed"
+    assert resumed_data["approvals"][0]["approver"] == "cross_proc_lead"
+    assert "mode=None" in resumed_data["final_diff"]
+
+
+def test_p1_3_and_p2_1_approved_reexport_and_new_file_in_final_diff(tmp_path: Path) -> None:
+    """Approved __init__.py private re-export removal succeeds without false rollback, and new files appear in final_diff."""
+    repo = tmp_path / "reexport_repo"
+    repo.mkdir()
+    pkg = repo / "pkg"
+    pkg.mkdir()
+    (pkg / "_internal.py").write_text("def helper(x):\n    return x + 1\n", encoding="utf-8")
+    (pkg / "__init__.py").write_text(
+        "from ._internal import helper\n\ndef public_api(x):\n    return helper(x)\n",
+        encoding="utf-8",
+    )
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_pkg.py").write_text(
+        "from pkg import public_api\n\ndef test_public():\n    assert public_api(2) == 3\n",
+        encoding="utf-8",
+    )
+    _init_git_repo(repo)
+    audit_path = tmp_path / "audit_reexp.jsonl"
+
+    def proposer(step, workspace_root, staging_root):
+        return CandidateChange(
+            step_id=step.step_id,
+            operation_kind="patch",
+            target_files=["pkg/__init__.py", "pkg/_extra.py"],
+            unified_diff=(
+                "--- a/pkg/__init__.py\n"
+                "+++ b/pkg/__init__.py\n"
+                "@@ -1,4 +1,4 @@\n"
+                "-from ._internal import helper\n"
+                "+from ._extra import helper\n"
+                " \n"
+                " def public_api(x):\n"
+                "     return helper(x)\n"
+                "--- /dev/null\n"
+                "+++ b/pkg/_extra.py\n"
+                "@@ -0,0 +1,2 @@\n"
+                "+def helper(x):\n"
+                "+    return x + 1\n"
+            ),
+            rationale="Move internal helper and add pkg/_extra.py",
+        )
+
+    result = run_safe_refactor(
+        RefactorRequest(
+            repo_path=str(repo),
+            goal="Refactor internal import in pkg",
+            scope_paths=["pkg/__init__.py", "pkg/_extra.py"],
+            allow_api_change=False,
+            audit_log_path=str(audit_path),
+            thread_id="reexport-newfile-thread",
+        ),
+        step_proposer=proposer,
+    )
+    assert result.status == "completed", result.reason
+    assert "pkg/_extra.py" in result.final_diff
+
+
+def test_p1_3_approved_reexport_removal_completes_and_reports_api_change(tmp_path: Path) -> None:
+    """Removing a private-module re-export from __init__.py triggers HITL and completes without false rollback on approve."""
+    repo = tmp_path / "reexport_rm_repo"
+    repo.mkdir()
+    pkg = repo / "pkg"
+    pkg.mkdir()
+    (pkg / "_internal.py").write_text("def old_reexport(x):\n    return x + 1\n", encoding="utf-8")
+    (pkg / "__init__.py").write_text(
+        "from ._internal import old_reexport\n\ndef stable(x):\n    return x * 2\n",
+        encoding="utf-8",
+    )
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_pkg.py").write_text(
+        "from pkg import stable\n\ndef test_stable():\n    assert stable(3) == 6\n",
+        encoding="utf-8",
+    )
+    _init_git_repo(repo)
+    audit_path = tmp_path / "audit_reexp_rm.jsonl"
+
+    def rm_proposer(step, workspace_root, staging_root):
+        return CandidateChange(
+            step_id=step.step_id,
+            operation_kind="patch",
+            target_files=["pkg/__init__.py"],
+            unified_diff=(
+                "--- a/pkg/__init__.py\n"
+                "+++ b/pkg/__init__.py\n"
+                "@@ -1,4 +1,2 @@\n"
+                "-from ._internal import old_reexport\n"
+                "-\n"
+                " def stable(x):\n"
+                "     return x * 2\n"
+            ),
+            rationale="Remove internal re-export from pkg/__init__.py",
+        )
+
+    paused = run_safe_refactor(
+        RefactorRequest(
+            repo_path=str(repo),
+            goal="Clean unused re-export in pkg/__init__.py",
+            scope_paths=["pkg/__init__.py"],
+            allow_api_change=True,
+            audit_log_path=str(audit_path),
+            thread_id="reexp-rm-thread",
+        ),
+        step_proposer=rm_proposer,
+    )
+    assert paused.status == "awaiting_approval"
+    assert paused.pending_approval is not None
+    assert any(c.change_type == "export_removed" and c.symbol == "old_reexport" for c in paused.pending_approval.api_changes)
+
+    resumed = resume_safe_refactor(
+        "reexp-rm-thread",
+        {
+            "thread_id": "reexp-rm-thread",
+            "request_id": paused.pending_approval.request_id,
+            "decision": "approve",
+            "approver": "pkg-maintainer",
+        },
+    )
+    assert resumed.status == "completed", resumed.reason
+    assert resumed.api_invariants is not None
+    assert resumed.api_invariants.invariant_status == "changed"
+    assert any(c.change_type == "export_removed" for c in resumed.api_invariants.breaking_changes)
+
+
+def test_p2_2_scope_paths_enforced_for_patch_steps(tmp_path: Path) -> None:
+    """Patch targeting files outside RefactorRequest.scope_paths must be blocked."""
+    repo = tmp_path / "scope_repo"
+    repo.mkdir()
+    (repo / "allowed.py").write_text("def a():\n    return 1\n", encoding="utf-8")
+    (repo / "other.py").write_text("def b():\n    return 2\n", encoding="utf-8")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_all.py").write_text("from allowed import a\n\ndef test_a():\n    assert a() == 1\n", encoding="utf-8")
+    _init_git_repo(repo)
+    audit_path = tmp_path / "audit_scope.jsonl"
+
+    def out_of_scope_proposer(step, workspace_root, staging_root):
+        return CandidateChange(
+            step_id=step.step_id,
+            operation_kind="patch",
+            target_files=["other.py"],
+            unified_diff=(
+                "--- a/other.py\n"
+                "+++ b/other.py\n"
+                "@@ -1,2 +1,2 @@\n"
+                " def b():\n"
+                "-    return 2\n"
+                "+    return 3\n"
+            ),
+            rationale="Out-of-scope edit",
+        )
+
+    res = run_safe_refactor(
+        RefactorRequest(
+            repo_path=str(repo),
+            goal="Refactor allowed.py only",
+            scope_paths=["allowed.py"],
+            audit_log_path=str(audit_path),
+        ),
+        step_proposer=out_of_scope_proposer,
+    )
+    assert res.status == "blocked"
+    assert "scope_paths" in res.reason

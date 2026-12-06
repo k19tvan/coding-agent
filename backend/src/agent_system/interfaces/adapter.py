@@ -979,7 +979,11 @@ def call_safe_refactor_resume(
 
     target_fn = resume_fn if resume_fn is not None else resume_safe_refactor
     try:
-        report = target_fn(resume_req.thread_id, resume_req)
+        report = (
+            target_fn(resume_req.thread_id, resume_req, checkpoint_db_path=resume_req.checkpoint_db_path)
+            if resume_fn is None
+            else target_fn(resume_req.thread_id, resume_req)
+        )
     except KeyError as exc:
         raise NotFoundError(f"UC-10 refactor thread not found or already finalized: {resume_req.thread_id}") from exc
     except (InvalidInputError, BackendMissingError, BackendExecutionError, NotFoundError, ConflictError):

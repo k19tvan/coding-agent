@@ -46,6 +46,7 @@ from agent_system.subagents.issue_agent.tracing import TracingRegistry
 from agent_system.subagents.safe_refactor_agent.api_guard import (
     discover_api_surface_paths,
     evaluate_api_invariant,
+    extract_package_reexports,
     snapshot_workspace_api,
 )
 from agent_system.subagents.safe_refactor_agent.contracts import (
@@ -88,6 +89,7 @@ from agent_system.subagents.safe_refactor_agent.skill_executor import (
     SKILL_NAME,
     SafeRefactorSkillInput,
     emit_skill_end,
+    load_safe_refactor_skill,
     run_safe_refactor_skill,
 )
 from agent_system.subagents.safe_refactor_agent.transaction import (
@@ -266,6 +268,7 @@ def _execute_approved_patch_via_tool(
     step_id: str,
     approver: str | None,
     issue_says_test_is_wrong: bool = False,
+    explicitly_approved: bool = False,
 ) -> ApplyPatchOutput:
     """Apply patch through `SkillScopedRegistry` (`apply_patch`), handling policy-gated multi-file/rename diffs."""
     tool_input = ApplyPatchInput(
@@ -273,22 +276,27 @@ def _execute_approved_patch_via_tool(
         diff=diff_text,
         issue_says_test_is_wrong=issue_says_test_is_wrong,
     )
-    if not issue_says_test_is_wrong:
-        # Check if <= 5 files; if <= 5 ordinary files, direct call runs cleanly through HITLGate
-        action = scoped_registry.action("apply_patch", tool_input)
-        decision = SecurityPolicy(workspace_root).classify(action)
-        if decision.risk == RiskLevel.SAFE:
-            raw_out = scoped_registry.call("apply_patch", tool_input)
-            return (
-                raw_out
-                if isinstance(raw_out, ApplyPatchOutput)
-                else ApplyPatchOutput.model_validate(raw_out)
-            )
-
-    # For UC-10-authorized >5-file patches or approved semantic-rename test updates,
-    # execute through SkillScopedRegistry.build_tool_graph with the verified approval.
-    tool_graph = scoped_registry.build_tool_graph("apply_patch", checkpointer=InMemorySaver())
     action = scoped_registry.action("apply_patch", tool_input)
+    decision = SecurityPolicy(workspace_root).classify(action)
+    if not issue_says_test_is_wrong and decision.risk == RiskLevel.SAFE:
+        raw_out = scoped_registry.call("apply_patch", tool_input)
+        return (
+            raw_out
+            if isinstance(raw_out, ApplyPatchOutput)
+            else ApplyPatchOutput.model_validate(raw_out)
+        )
+
+    if decision.risk == RiskLevel.PROHIBITED:
+        return ApplyPatchOutput(success=False, error=decision.reason)
+    if not explicitly_approved:
+        return ApplyPatchOutput(
+            success=False,
+            error=f"SecurityPolicy requires explicit human approval before applying patch: {decision.reason}",
+        )
+
+    # For UC-10-authorized patches (>5 files, CI/dependency, deletions, or approved semantic-rename test updates),
+    # execute through SkillScopedRegistry.build_tool_graph with the verified human approval.
+    tool_graph = scoped_registry.build_tool_graph("apply_patch", checkpointer=InMemorySaver())
     cfg = {"configurable": {"thread_id": f"{run_id}:apply:{step_id}:{uuid4().hex[:6]}"}}
     state = tool_graph.invoke(
         {"action": action.model_dump(mode="json"), "run_id": f"{run_id}:tool:{step_id}", "approver": approver},
@@ -317,14 +325,18 @@ class SafeRefactorState(TypedDict, total=False):
     all_files: list[str]
     repo_docs: dict[str, str]
     baseline_sha: str
+    known_checkpoints: list[str]
+    initial_untracked: list[str]
     baseline_tests: dict[str, Any]
     baseline_api_paths: list[str]
     baseline_api_snapshot: dict[str, Any]
+    baseline_reexports: dict[str, list[str]]
     plan: dict[str, Any]
     current_step_index: int
     current_pre_snapshot: dict[str, Any]
     current_pre_api_paths: list[str]
     current_pre_api_snapshot: dict[str, Any]
+    current_pre_reexports: dict[str, list[str]]
     candidate: dict[str, Any]
     candidate_api_check: dict[str, Any]
     needs_approval: bool
@@ -344,6 +356,7 @@ class SafeRefactorState(TypedDict, total=False):
     post_tree_sha256: str
     step_records: list[dict[str, Any]]
     audit_event_ids: list[str]
+    trace_steps: list[dict[str, Any]]
     llm_calls: int
     limitations: list[str]
     terminal_status: str | None
@@ -468,6 +481,7 @@ class SafeRefactorAgent:
             )
             api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
             baseline_api_snap = snapshot_workspace_api(workspace.root, api_paths)
+            baseline_reexports = extract_package_reexports(workspace.root, api_paths)
 
             if not baseline_rec.success:
                 term_status: RefactorStatus = "blocked" if baseline_rec.status == "blocked" else "failed"
@@ -491,9 +505,13 @@ class SafeRefactorAgent:
                     "all_files": list(skill_out.all_files),
                     "repo_docs": dict(skill_out.repo_docs),
                     "baseline_sha": workspace.baseline_sha,
+                    "known_checkpoints": sorted(workspace.known_checkpoints),
+                    "initial_untracked": sorted(workspace.initial_untracked),
                     "baseline_tests": baseline_rec.model_dump(mode="json"),
                     "baseline_api_paths": api_paths,
                     "baseline_api_snapshot": baseline_api_snap.model_dump(mode="json"),
+                    "baseline_reexports": baseline_reexports,
+                    "trace_steps": list(trace.steps),
                     "terminal_status": term_status,
                     "terminal_reason": reason,
                 }
@@ -514,9 +532,13 @@ class SafeRefactorAgent:
                 "all_files": list(skill_out.all_files),
                 "repo_docs": dict(skill_out.repo_docs),
                 "baseline_sha": workspace.baseline_sha,
+                "known_checkpoints": sorted(workspace.known_checkpoints),
+                "initial_untracked": sorted(workspace.initial_untracked),
                 "baseline_tests": baseline_rec.model_dump(mode="json"),
                 "baseline_api_paths": api_paths,
                 "baseline_api_snapshot": baseline_api_snap.model_dump(mode="json"),
+                "baseline_reexports": baseline_reexports,
+                "trace_steps": list(trace.steps),
             }
 
         def plan_steps(state: SafeRefactorState) -> dict[str, Any]:
@@ -612,6 +634,7 @@ class SafeRefactorAgent:
                 "current_step_index": 0,
                 "step_records": [],
                 "llm_calls": llm_calls,
+                "trace_steps": list(trace.steps),
             }
 
         def prepare_step(state: SafeRefactorState) -> dict[str, Any]:
@@ -637,6 +660,7 @@ class SafeRefactorAgent:
             )
             pre_api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
             pre_api_snap = snapshot_workspace_api(workspace.root, pre_api_paths)
+            pre_reexports = extract_package_reexports(workspace.root, pre_api_paths)
             trace.add(
                 "prepare_step",
                 step_id=step.step_id,
@@ -644,6 +668,7 @@ class SafeRefactorAgent:
                 tree_sha256=pre_snap.tree_sha256,
             )
             return {
+                "known_checkpoints": sorted(workspace.known_checkpoints),
                 "current_pre_snapshot": {
                     "checkpoint_sha": pre_snap.checkpoint_sha,
                     "tree_sha256": pre_snap.tree_sha256,
@@ -653,6 +678,8 @@ class SafeRefactorAgent:
                 },
                 "current_pre_api_paths": pre_api_paths,
                 "current_pre_api_snapshot": pre_api_snap.model_dump(mode="json"),
+                "current_pre_reexports": pre_reexports,
+                "trace_steps": list(trace.steps),
                 "approval_authorized": False,
                 "authorized_diff": "",
                 "authorized_diff_sha256": "",
@@ -875,6 +902,39 @@ class SafeRefactorAgent:
                 if not candidate.diff_sha256:
                     candidate.diff_sha256 = compute_diff_sha256(candidate.unified_diff)
 
+                # Enforce RefactorRequest.scope_paths on patch operations
+                if step.operation_kind == "patch" and req.scope_paths:
+                    out_of_scope = [
+                        p
+                        for p in candidate.target_files
+                        if not any(p == s or p.startswith(s.rstrip("/") + "/") for s in req.scope_paths)
+                    ]
+                    if out_of_scope:
+                        scope_reason = (
+                            f"Candidate patch modifies file(s) outside RefactorRequest.scope_paths: {out_of_scope}"
+                        )
+                        step_records.append(
+                            StepRecord(
+                                step_id=step.step_id,
+                                title=step.title,
+                                operation_kind=step.operation_kind,
+                                checkpoint_sha=pre_snap.checkpoint_sha,
+                                pre_tree_sha256=pre_snap.tree_sha256,
+                                diff_sha256=candidate.diff_sha256,
+                                unified_diff=candidate.unified_diff,
+                                status="blocked",
+                                error=scope_reason,
+                            ).model_dump(mode="json")
+                        )
+                        trace.add("stage_candidate", step_id=step.step_id, status="blocked", reason=scope_reason)
+                        return {
+                            "llm_calls": llm_calls,
+                            "step_records": step_records,
+                            "trace_steps": list(trace.steps),
+                            "terminal_status": "blocked",
+                            "terminal_reason": scope_reason,
+                        }
+
                 # SecurityPolicy check on candidate diff
                 policy = SecurityPolicy(workspace.root)
                 pol_dec = policy.classify(
@@ -974,15 +1034,13 @@ class SafeRefactorAgent:
                         }
 
                 # Evaluate AST public API invariant between pre-step active workspace and staging clone
-                pre_api_paths = list(state.get("current_pre_api_paths") or [])
+                pre_api_snap = PublicAPISnapshot.model_validate(state["current_pre_api_snapshot"])
                 post_stage_api_paths = discover_api_surface_paths(staging_root, req.scope_paths or None)
-                union_paths = sorted(set(pre_api_paths) | set(post_stage_api_paths))
-                snap_before = snapshot_workspace_api(workspace.root, union_paths)
-                snap_after = snapshot_workspace_api(staging_root, union_paths)
+                snap_after = snapshot_workspace_api(staging_root, post_stage_api_paths)
                 api_check = evaluate_api_invariant(
-                    snap_before,
+                    pre_api_snap,
                     snap_after,
-                    workspace_before=workspace.root,
+                    reexports_before=state.get("current_pre_reexports") or {},
                     workspace_after=staging_root,
                     strict_no_new_public_symbols=req.strict_api_invariance,
                 )
@@ -1027,7 +1085,13 @@ class SafeRefactorAgent:
                     is_refactor_test_file(p) or is_test_config_file(p)
                     for p in candidate.target_files
                 )
-                needs_approval = bool(api_check.requires_approval or touches_many or touches_test)
+                policy_requires_approval = pol_dec.risk == RiskLevel.REQUIRES_APPROVAL
+                needs_approval = bool(
+                    api_check.requires_approval
+                    or touches_many
+                    or touches_test
+                    or policy_requires_approval
+                )
 
                 pending_dict: dict[str, Any] | None = None
                 if needs_approval:
@@ -1035,6 +1099,8 @@ class SafeRefactorAgent:
                     gate_reasons: list[str] = []
                     if api_check.requires_approval:
                         gate_reasons.append(api_check.summary)
+                    if policy_requires_approval:
+                        gate_reasons.append(pol_dec.reason)
                     if touches_many:
                         gate_reasons.append(f"edits {len(candidate.target_files)} files (>5)")
                     if touches_test:
@@ -1048,9 +1114,9 @@ class SafeRefactorAgent:
                         pre_snapshot=pre_snap,
                         workspace_root=workspace.root,
                         api_check=api_check,
-                        api_before_summary=f"{len(snap_before.modules)} module(s) before step",
+                        api_before_summary=f"{len(pre_api_snap.modules)} module(s) before step",
                         api_after_summary=format_api_changes_summary(all_changes),
-                        reason="; ".join(gate_reasons) or "Public API change requires approval.",
+                        reason="; ".join(dict.fromkeys(gate_reasons)) or "Public API change requires approval.",
                     )
                     pending_dict = binding.model_dump(mode="json")
 
@@ -1072,6 +1138,7 @@ class SafeRefactorAgent:
                     "approval_authorized": not needs_approval,
                     "authorized_diff": "" if needs_approval else candidate.unified_diff,
                     "authorized_diff_sha256": "" if needs_approval else candidate.diff_sha256,
+                    "trace_steps": list(trace.steps),
                 }
             finally:
                 safe_rmtree(staging_root.parent)
@@ -1130,6 +1197,7 @@ class SafeRefactorAgent:
                     step_id=step.step_id,
                     approver=approver,
                     issue_says_test_is_wrong=allow_test_rename,
+                    explicitly_approved=bool(state.get("needs_approval") and state.get("approval_authorized")),
                 )
             except GraphBubbleUp:
                 raise
@@ -1156,14 +1224,13 @@ class SafeRefactorAgent:
             )
 
             # Re-evaluate AST public API invariant after real mutation
-            pre_api_paths = list(state.get("current_pre_api_paths") or [])
             post_api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
-            union_paths = sorted(set(pre_api_paths) | set(post_api_paths))
             pre_api_snap = PublicAPISnapshot.model_validate(state["current_pre_api_snapshot"])
-            post_api_snap = snapshot_workspace_api(workspace.root, union_paths)
+            post_api_snap = snapshot_workspace_api(workspace.root, post_api_paths)
             post_api_check = evaluate_api_invariant(
                 pre_api_snap,
                 post_api_snap,
+                reexports_before=state.get("current_pre_reexports") or {},
                 workspace_after=workspace.root,
                 strict_no_new_public_symbols=req.strict_api_invariance,
             )
@@ -1198,6 +1265,7 @@ class SafeRefactorAgent:
                 "post_test_runs": [r.model_dump(mode="json") for r in test_recs],
                 "post_api_check": post_api_check.model_dump(mode="json"),
                 "post_reference_check": ref_check.model_dump(mode="json") if ref_check else None,
+                "trace_steps": list(trace.steps),
             }
 
         def decide_or_rollback(state: SafeRefactorState) -> dict[str, Any]:
@@ -1277,11 +1345,12 @@ class SafeRefactorAgent:
 
                 def _verify_api_restored() -> bool:
                     cur_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
-                    union = sorted(set(pre_api_paths) | set(cur_paths))
-                    cur_snap = snapshot_workspace_api(workspace.root, union)
+                    cur_snap = snapshot_workspace_api(workspace.root, cur_paths)
                     res = evaluate_api_invariant(
                         pre_api_snap,
                         cur_snap,
+                        reexports_before=state.get("current_pre_reexports") or {},
+                        workspace_after=workspace.root,
                         strict_no_new_public_symbols=req.strict_api_invariance,
                     )
                     return res.invariant_status == "preserved"
@@ -1337,6 +1406,7 @@ class SafeRefactorAgent:
                 )
                 return {
                     "step_records": step_records,
+                    "trace_steps": list(trace.steps),
                     "terminal_status": rollback_rec.recovery_status,
                     "terminal_reason": reason,
                 }
@@ -1362,6 +1432,7 @@ class SafeRefactorAgent:
             return {
                 "step_records": step_records,
                 "current_step_index": idx + 1,
+                "trace_steps": list(trace.steps),
             }
 
         def finalize(state: SafeRefactorState) -> dict[str, Any]:
@@ -1417,24 +1488,6 @@ class SafeRefactorAgent:
             final_checkpoint_sha: str | None = None
             api_invariants: APICheckResult | None = None
 
-            if workspace is not None:
-                try:
-                    final_diff = workspace.diff_from_baseline()
-                except Exception as exc:
-                    logger.warning("diff_from_baseline failed: %s", exc)
-
-                if state.get("baseline_api_snapshot"):
-                    base_api_paths = list(state.get("baseline_api_paths") or [])
-                    cur_api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
-                    union_paths = sorted(set(base_api_paths) | set(cur_api_paths))
-                    base_snap = PublicAPISnapshot.model_validate(state["baseline_api_snapshot"])
-                    cur_snap = snapshot_workspace_api(workspace.root, union_paths)
-                    api_invariants = evaluate_api_invariant(
-                        base_snap,
-                        cur_snap,
-                        strict_no_new_public_symbols=req.strict_api_invariance,
-                    )
-
             status: RefactorStatus
             reason: str
             if terminal_status:
@@ -1458,6 +1511,24 @@ class SafeRefactorAgent:
                 else:
                     status = "failed"
                     reason = "Workspace not initialized."
+
+            if workspace is not None:
+                try:
+                    final_diff = workspace.diff_from_baseline()
+                except Exception as exc:
+                    logger.warning("diff_from_baseline failed: %s", exc)
+
+                if state.get("baseline_api_snapshot"):
+                    cur_api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
+                    base_snap = PublicAPISnapshot.model_validate(state["baseline_api_snapshot"])
+                    cur_snap = snapshot_workspace_api(workspace.root, cur_api_paths)
+                    api_invariants = evaluate_api_invariant(
+                        base_snap,
+                        cur_snap,
+                        reexports_before=state.get("baseline_reexports") or {},
+                        workspace_after=workspace.root,
+                        strict_no_new_public_symbols=req.strict_api_invariance,
+                    )
 
             skill_name = str(state.get("skill_name") or SKILL_NAME)
             skill_version = str(state.get("skill_version") or "unverified")
@@ -1686,20 +1757,90 @@ class SafeRefactorAgent:
                 interrupt_val = result_state["__interrupt__"][0].value
                 snapshot = compiled.get_state(cfg)
                 snap_vals = snapshot.values if snapshot else result_state
-                return self._build_paused_report(
+                paused_report = self._build_paused_report(
                     graph_state=snap_vals,
                     interrupt_val=interrupt_val,
                     session=session,
                     req=req,
                 )
+                if owns_checkpointer and sqlite_conn is not None:
+                    try:
+                        sqlite_conn.close()
+                    except Exception:
+                        pass
+                    session["sqlite_conn"] = None
+                    session["checkpoint_db_path"] = str(Path(req.checkpoint_db_path).expanduser().resolve()) if req.checkpoint_db_path else None
+                return paused_report
 
             report_dict = result_state.get("report")
             report = RefactorReport.model_validate(report_dict)
-            self._cleanup_session(thread_id)
+            self._cleanup_session(thread_id, remove_temp_audit=not req.keep_workspace)
             return report
         except Exception:
-            self._cleanup_session(thread_id, force_workspace=not req.keep_workspace)
+            self._cleanup_session(thread_id, force_workspace=not req.keep_workspace, remove_temp_audit=not req.keep_workspace)
             raise
+
+    def _rehydrate_session(
+        self,
+        *,
+        thread_id: str,
+        graph_state: dict[str, Any],
+        checkpointer: BaseCheckpointSaver,
+        compiled: Any,
+        sqlite_conn: sqlite3.Connection | None,
+        owns_checkpointer: bool,
+        checkpoint_db_path: str | None = None,
+        llm_client: LLMClient | None = None,
+    ) -> dict[str, Any]:
+        req = RefactorRequest.model_validate(graph_state["request"])
+        run_id = str(graph_state["run_id"])
+        trace = TraceRecorder(run_id=run_id)
+        if graph_state.get("trace_steps"):
+            trace.steps = list(graph_state["trace_steps"])
+
+        ws_root = graph_state.get("workspace_root")
+        baseline_sha = str(graph_state.get("baseline_sha") or "")
+        if not ws_root or not baseline_sha:
+            raise KeyError(f"Checkpoint for thread_id='{thread_id}' has no reattachable workspace.")
+
+        workspace = OwnedRefactorWorkspace.reattach(
+            ws_root,
+            baseline_sha=baseline_sha,
+            known_checkpoints=list(graph_state.get("known_checkpoints") or []),
+            initial_untracked=list(graph_state.get("initial_untracked") or []),
+            source_repo=req.repo_path,
+        )
+        audit_path = validate_audit_path(str(graph_state["audit_log_path"]))
+        audit_logger = AuditLogger(audit_path)
+        hitl_gate = HITLGate(SecurityPolicy(workspace.root), audit_logger)
+
+        base_reg = self._explicit_registry.for_workspace(workspace.root, run_id=run_id)
+        tracing_reg = TracingRegistry(base_reg, trace)
+        loaded_skill, scoped_reg, _ = load_safe_refactor_skill(
+            tracing_reg,
+            skills_root=self.skills_root,
+        )
+        resolved_llm, _ = build_llm_client(llm_client or self._explicit_llm)
+        return {
+            "agent": self,
+            "request": req,
+            "trace": trace,
+            "llm_client": resolved_llm,
+            "step_proposer": self._step_proposer,
+            "checkpointer": checkpointer,
+            "compiled": compiled,
+            "sqlite_conn": sqlite_conn,
+            "owns_checkpointer": owns_checkpointer,
+            "checkpoint_db_path": checkpoint_db_path or req.checkpoint_db_path,
+            "workspace": workspace,
+            "audit_logger": audit_logger,
+            "hitl_gate": hitl_gate,
+            "base_registry": base_reg,
+            "tracing_registry": tracing_reg,
+            "scoped_registry": scoped_reg,
+            "loaded_skill": loaded_skill,
+            "node_call_counts": {"init_and_baseline": 0, "plan_steps": 0},
+        }
 
     def resume(
         self,
@@ -1707,19 +1848,73 @@ class SafeRefactorAgent:
         resume_decision: ApprovalResumeRequest | dict[str, Any],
         *,
         checkpointer: BaseCheckpointSaver | None = None,
+        checkpoint_db_path: str | Path | None = None,
         llm_client: LLMClient | None = None,
     ) -> RefactorReport:
-        session = _get_session(thread_id)
-        req: RefactorRequest = session["request"]
-        if llm_client is not None:
-            resolved_llm, _ = build_llm_client(llm_client)
-            session["llm_client"] = resolved_llm
+        with _SESSION_LOCK:
+            existing = _ACTIVE_SESSIONS.get(thread_id)
 
-        compiled = session["compiled"]
-        if checkpointer is not None and checkpointer is not session["checkpointer"]:
-            compiled = self._build_graph(checkpointer=checkpointer)
-            session["checkpointer"] = checkpointer
-            session["compiled"] = compiled
+        cfg = {"configurable": {"thread_id": thread_id}}
+        sqlite_conn: sqlite3.Connection | None = None
+        owns_checkpointer = False
+
+        if existing is not None:
+            session = existing
+            req: RefactorRequest = session["request"]
+            if llm_client is not None:
+                resolved_llm, _ = build_llm_client(llm_client)
+                session["llm_client"] = resolved_llm
+            compiled = session["compiled"]
+            if checkpointer is not None and checkpointer is not session["checkpointer"]:
+                compiled = self._build_graph(checkpointer=checkpointer)
+                session["checkpointer"] = checkpointer
+                session["compiled"] = compiled
+            elif session.get("sqlite_conn") is None and (
+                checkpoint_db_path is not None or session.get("checkpoint_db_path")
+            ):
+                raw_db = checkpoint_db_path or session.get("checkpoint_db_path")
+                db_path = Path(str(raw_db)).expanduser().resolve()
+                sqlite_conn = sqlite3.connect(db_path, check_same_thread=False)
+                active_cp = SqliteSaver(sqlite_conn)
+                compiled = self._build_graph(checkpointer=active_cp)
+                session["checkpointer"] = active_cp
+                session["compiled"] = compiled
+                session["sqlite_conn"] = sqlite_conn
+                session["owns_checkpointer"] = True
+        else:
+            if checkpointer is not None:
+                active_cp = checkpointer
+                resolved_db: str | None = str(checkpoint_db_path) if checkpoint_db_path else None
+            elif checkpoint_db_path is not None:
+                db_path = Path(checkpoint_db_path).expanduser().resolve()
+                if not db_path.exists():
+                    raise KeyError(f"Checkpoint DB does not exist for thread_id='{thread_id}': {db_path}")
+                sqlite_conn = sqlite3.connect(db_path, check_same_thread=False)
+                active_cp = SqliteSaver(sqlite_conn)
+                owns_checkpointer = True
+                resolved_db = str(db_path)
+            else:
+                raise KeyError(f"No active UC-10 session found for thread_id='{thread_id}'.")
+
+            compiled = self._build_graph(checkpointer=active_cp)
+            snapshot = compiled.get_state(cfg)
+            if not snapshot or not snapshot.values or not snapshot.values.get("request"):
+                if owns_checkpointer and sqlite_conn is not None:
+                    sqlite_conn.close()
+                raise KeyError(f"No paused UC-10 checkpoint found for thread_id='{thread_id}'.")
+
+            session = self._rehydrate_session(
+                thread_id=thread_id,
+                graph_state=dict(snapshot.values),
+                checkpointer=active_cp,
+                compiled=compiled,
+                sqlite_conn=sqlite_conn,
+                owns_checkpointer=owns_checkpointer,
+                checkpoint_db_path=resolved_db,
+                llm_client=llm_client,
+            )
+            _set_session(thread_id, session)
+            req = session["request"]
 
         payload = (
             resume_decision.model_dump(mode="json")
@@ -1734,29 +1929,46 @@ class SafeRefactorAgent:
                 interrupt_val = result_state["__interrupt__"][0].value
                 snapshot = compiled.get_state(cfg)
                 snap_vals = snapshot.values if snapshot else result_state
-                return self._build_paused_report(
+                paused_report = self._build_paused_report(
                     graph_state=snap_vals,
                     interrupt_val=interrupt_val,
                     session=session,
                     req=req,
                 )
+                if session.get("owns_checkpointer") and session.get("sqlite_conn") is not None:
+                    try:
+                        session["sqlite_conn"].close()
+                    except Exception:
+                        pass
+                    session["sqlite_conn"] = None
+                return paused_report
 
             report_dict = result_state.get("report")
             report = RefactorReport.model_validate(report_dict)
-            self._cleanup_session(thread_id)
+            self._cleanup_session(thread_id, remove_temp_audit=not req.keep_workspace)
             return report
         except Exception:
-            self._cleanup_session(thread_id, force_workspace=not req.keep_workspace)
+            self._cleanup_session(thread_id, force_workspace=not req.keep_workspace, remove_temp_audit=not req.keep_workspace)
             raise
 
     @staticmethod
-    def _cleanup_session(thread_id: str, *, force_workspace: bool = False) -> None:
+    def _cleanup_session(
+        thread_id: str,
+        *,
+        force_workspace: bool = False,
+        remove_temp_audit: bool = False,
+    ) -> None:
         session = _pop_session(thread_id)
         if not session:
             return
         if force_workspace and session.get("workspace") is not None:
             try:
                 session["workspace"].cleanup()
+            except Exception:
+                pass
+        if (force_workspace or remove_temp_audit) and session.get("temp_audit_dir") is not None:
+            try:
+                safe_rmtree(Path(session["temp_audit_dir"]))
             except Exception:
                 pass
         conn = session.get("sqlite_conn")
@@ -1789,14 +2001,20 @@ def resume_safe_refactor(
     resume_decision: ApprovalResumeRequest | dict[str, Any],
     *,
     checkpointer: BaseCheckpointSaver | None = None,
+    checkpoint_db_path: str | Path | None = None,
     llm_client: LLMClient | None = None,
 ) -> RefactorReport:
-    """Resume a paused UC-10 Safe Refactor run on `thread_id`."""
-    session = _get_session(thread_id)
-    agent: SafeRefactorAgent = session["agent"]
+    """Resume a paused UC-10 Safe Refactor run on `thread_id` (supports cross-process SQLite resume)."""
+    with _SESSION_LOCK:
+        session = _ACTIVE_SESSIONS.get(thread_id)
+    if session is not None:
+        agent: SafeRefactorAgent = session["agent"]
+    else:
+        agent = SafeRefactorAgent(llm_client=llm_client)
     return agent.resume(
         thread_id,
         resume_decision,
         checkpointer=checkpointer,
+        checkpoint_db_path=checkpoint_db_path,
         llm_client=llm_client,
     )

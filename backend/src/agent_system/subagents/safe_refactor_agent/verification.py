@@ -32,7 +32,7 @@ _WEAKEN_MARKERS = (
     (re.compile(r"\bunittest\.skip\w*\b"), "unittest.skip marker"),
     (re.compile(r"\bif\s+False\s*:"), "'if False:' dead branch"),
 )
-_BARE_RETURN = re.compile(r"^\s*return(?:\s+None)?\s*(?:#.*)?$")
+_BARE_RETURN = re.compile(r"(?:^|[:;])\s*return\b")
 _BLOCKED_BASELINE_MARKERS = (
     "No module named",
     "ModuleNotFoundError",
@@ -255,7 +255,7 @@ def _check_added_weakening(hunk: Any, path: str, *, is_added_file: bool) -> str 
                     f"Test-integrity guard: adding {label} in '{path}' is not allowed "
                     f"({stripped[:80]!r})."
                 )
-        if _BARE_RETURN.match(raw) and (is_added_file or in_test_fn or removed_stripped):
+        if not stripped.startswith("#") and _BARE_RETURN.search(raw) and (is_added_file or in_test_fn or removed_stripped):
             return (
                 f"Test-integrity guard: adding early return in '{path}' is not allowed "
                 f"({stripped[:80]!r})."
@@ -323,12 +323,23 @@ def check_refactor_test_integrity(
                 continue
 
             added = {ln.value.strip() for ln in hunk if ln.line_type == "+"}
+            in_test_def = bool(
+                re.search(r"\bdef\s+test_\w+", getattr(hunk, "section_header", "") or "")
+            )
             for ln in hunk:
-                text = ln.value.strip()
-                if ln.line_type == "-" and _ASSERTION.search(text) and text not in added:
-                    return (
-                        f"Test-integrity guard: patch removes or modifies existing test logic in "
-                        f"'{norm_path}' ({text[:80]!r})."
-                    )
+                raw_line = ln.value
+                text = raw_line.strip()
+                if ln.line_type in (" ", "-") and re.match(r"^\s*(?:async\s+)?def\s+test_\w+", raw_line):
+                    in_test_def = True
+                elif ln.line_type in (" ", "-") and re.match(r"^(?:async\s+)?def\s+(?!test_)\w+|^class\s+\w+", raw_line):
+                    in_test_def = False
+
+                is_comment_or_empty = (not text) or text.startswith("#")
+                if ln.line_type == "-" and text not in added:
+                    if _ASSERTION.search(text) or (in_test_def and not is_comment_or_empty):
+                        return (
+                            f"Test-integrity guard: patch removes or modifies existing test logic in "
+                            f"'{norm_path}' ({text[:80]!r})."
+                        )
 
     return None

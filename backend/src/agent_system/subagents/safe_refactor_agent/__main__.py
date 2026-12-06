@@ -244,7 +244,11 @@ def run_safe_refactor_cli(argv: Sequence[str] | None = None) -> int:
                 approver=parsed.approver,
                 edited_payload=edited_payload,
             )
-            report = resume_safe_refactor(parsed.resume_thread_id, resume_req)
+            report = resume_safe_refactor(
+                parsed.resume_thread_id,
+                resume_req,
+                checkpoint_db_path=parsed.checkpoint_db_path,
+            )
         else:
             if not parsed.goal or not str(parsed.goal).strip():
                 sys.stderr.write("Input error: --goal is required.\n")
