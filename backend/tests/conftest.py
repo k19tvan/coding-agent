@@ -9,6 +9,12 @@ import pytest
 from agent_system.subagents.issue_agent.tools.registry import ToolRegistry, _build_default_registry
 
 
+@pytest.fixture(autouse=True)
+def _isolated_trace_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Runs write JSONL traces; keep them out of the repository during tests."""
+    monkeypatch.setenv("TRACE_DIR", str(tmp_path_factory.mktemp("traces")))
+
+
 @pytest.fixture(scope="session")
 def sample_repo_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Small repo shared across the session (not recreated per test), for integration tests."""

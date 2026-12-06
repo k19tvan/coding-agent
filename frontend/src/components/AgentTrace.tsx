@@ -111,6 +111,9 @@ export function buildDisplaySteps(trace: TraceStep[]): DisplayStep[] {
     };
 
     switch (name) {
+      case "run_summary":
+      case "llm_call":
+        return; // shown in the summary line (tokens/cost), not as timeline steps
       case "route": {
         const selected = str(step.selected) ?? "";
         const label = ROUTE_NAMES[selected] ?? humanize(selected || "agent");
@@ -360,6 +363,13 @@ function StepRow({ step }: { step: DisplayStep }) {
   );
 }
 
+function runUsage(trace: TraceStep[]): { tokens: number; cost: number } | null {
+  const summary = [...trace].reverse().find((s) => s.step === "run_summary");
+  const tokens = summary?.tokens as { total?: number } | undefined;
+  if (!summary || !tokens?.total) return null;
+  return { tokens: tokens.total, cost: num(summary.cost_usd) ?? 0 };
+}
+
 export function AgentTrace({ trace, failed = false }: { trace: TraceStep[]; failed?: boolean }) {
   const steps = useMemo(() => buildDisplaySteps(trace), [trace]);
   const duration = useMemo(() => totalDuration(trace), [trace]);
@@ -369,6 +379,7 @@ export function AgentTrace({ trace, failed = false }: { trace: TraceStep[]; fail
 
   if (steps.length === 0) return null;
 
+  const usage = runUsage(trace);
   const toolCount = trace.filter((r) => r.step === "tool_call").length;
   const collapsible = !showAll && steps.length > COLLAPSE_THRESHOLD;
   const hidden = collapsible ? steps.length - HEAD_COUNT - TAIL_COUNT : 0;
@@ -378,6 +389,7 @@ export function AgentTrace({ trace, failed = false }: { trace: TraceStep[]; fail
     duration !== undefined ? `Worked for ${formatDuration(duration)}` : "Agent activity",
     plural(steps.length, "step"),
     toolCount ? plural(toolCount, "tool call") : null,
+    usage ? `${usage.tokens.toLocaleString()} tokens · $${usage.cost.toFixed(usage.cost < 0.01 ? 4 : 2)}` : null,
   ].filter(Boolean);
 
   return (

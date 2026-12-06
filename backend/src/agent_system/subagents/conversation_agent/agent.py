@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Sequence
 
 from agent_system.core.llm.client import LLMClient, LLMMessage
+from agent_system.core.llm.metered import complete_traced
 from agent_system.core.trace import TraceRecorder
 
 CONVERSATION_MARKER = "[CONVERSATION]"
@@ -31,6 +32,6 @@ class ConversationAgent:
             *(LLMMessage(m["role"], m["content"]) for m in history[-MAX_HISTORY_MESSAGES:]),
             LLMMessage("user", user_text),
         ]
-        response = self._llm.complete(messages)
+        response = complete_traced(self._llm, trace, messages)
         trace.add("conversation_reply", chars=len(response.text))
         return response.text.strip()
