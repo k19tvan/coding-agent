@@ -31,7 +31,7 @@ IGNORE_DIRS = {
     ".egg-info",
 }
 
-INDEXABLE_EXTENSIONS = {".py", ".md", ".markdown"}
+INDEXABLE_EXTENSIONS = {".py", ".md", ".markdown", ".rst", ".txt", ".toml", ".yaml", ".yml"}
 
 
 @dataclass
@@ -52,12 +52,15 @@ class IndexStats:
     indexed_files: int
     skipped_files: int
     total_chunks: int
+    embedded_chunks: int = 0
+    indexed_paths: list[str] = field(default_factory=list)
+    deleted_paths: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, int]:
         return asdict(self)
 
 
-_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_]+")
+_TOKEN_PATTERN = re.compile(r"\w+", re.UNICODE)
 
 STOPWORDS = {
     "a", "about", "above", "after", "again", "against", "all", "am", "an", "and",
@@ -105,7 +108,7 @@ def tokenize_code(text: str) -> list[str]:
 class SparseVectorIndex:
     """
     Pure-Python TF-IDF vector index with cosine similarity search.
-    Provides fast, deterministic, zero-dependency semantic vector search.
+    Provides deterministic lexical search; dense embeddings are stored separately.
     """
 
     def __init__(self) -> None:
@@ -130,7 +133,7 @@ class SparseVectorIndex:
         for token in unique_tokens:
             self.doc_freqs[token] += 1
         self.total_docs += 1
-        self._recompute_norms()
+        self._norms_dirty = True
 
     def remove_chunk(self, chunk_id: str) -> None:
         """Remove a chunk from the index."""
@@ -147,7 +150,7 @@ class SparseVectorIndex:
                 del self.doc_freqs[token]
 
         self.total_docs = max(0, self.total_docs - 1)
-        self._recompute_norms()
+        self._norms_dirty = True
 
     def _recompute_norms(self) -> None:
         """Recompute TF-IDF vector norms for all documents."""
@@ -171,6 +174,9 @@ class SparseVectorIndex:
         if not self.chunks or self.total_docs == 0:
             return []
 
+        if getattr(self, "_norms_dirty", False):
+            self._recompute_norms()
+            self._norms_dirty = False
         query_tokens = tokenize_code(query)
         if not query_tokens:
             return []
@@ -217,135 +223,75 @@ class IncrementalIndexer:
     Only re-reads and re-chunks files whose mtime or SHA-256 hash has changed.
     """
 
-    def __init__(self, base_dir: Path | str | None = None) -> None:
+    def __init__(self, base_dir: Path | str | None = None, *, dense_store=None) -> None:
         self.base_dir = Path(base_dir).resolve() if base_dir else None
         self.chunker = ASTChunker(base_dir=self.base_dir)
+        self.dense_store = dense_store
+        self.last_indexed_paths: list[str] = []
+        self.last_deleted_paths: list[str] = []
         self.vector_index = SparseVectorIndex()
         self.files: dict[str, FileMeta] = {}
 
-    def _is_ignored(self, path: Path) -> bool:
-        for part in path.parts:
-            if part in IGNORE_DIRS or part.startswith("."):
-                return True
-        return False
-
     def _discover_files(self, repo_path: Path) -> list[Path]:
-        """Discover indexable source and documentation files."""
-        discovered: list[Path] = []
+        from agent_system.core.security.policy import denied_path_reason
+        discovered = []
         for root, dirs, files in os.walk(repo_path):
-            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS and not d.startswith(".")]
-            for file_name in files:
-                ext = Path(file_name).suffix.lower()
-                if ext in INDEXABLE_EXTENSIONS:
-                    file_p = Path(root) / file_name
-                    if not self._is_ignored(file_p.relative_to(repo_path)):
-                        discovered.append(file_p)
+            dirs[:] = sorted(d for d in dirs if d not in IGNORE_DIRS and not d.startswith(".") and not (Path(root) / d).is_symlink())
+            for name in sorted(files):
+                path = Path(root) / name
+                rel = path.relative_to(repo_path)
+                if path.is_symlink() or path.stat().st_nlink > 1 or denied_path_reason(rel):
+                    continue
+                if path.suffix.lower() in INDEXABLE_EXTENSIONS or name in {"README", "CONTRIBUTING", "AGENTS", "CONVENTIONS"}:
+                    discovered.append(path)
         return discovered
 
-    def _relative_path(self, path: Path, repo_path: Path) -> str:
-        try:
-            return str(path.resolve().relative_to(repo_path.resolve()))
-        except ValueError:
-            return str(path)
-
-    def index_repo(self, repo_path: Path | str, force_full: bool = False) -> IndexStats:
-        """
-        Incrementally index the repository.
-        Skips unchanged files whose mtime and content hash match previous scan.
-        """
+    def index_repo(self, repo_path: Path | str, force_full: bool = False, *, on_file_indexed=None) -> IndexStats:
         repo_p = Path(repo_path).resolve()
         if not repo_p.is_dir():
             raise FileNotFoundError(f"Repository path does not exist: {repo_p}")
-
-        if self.base_dir is None:
-            self.base_dir = repo_p
-            self.chunker = ASTChunker(base_dir=repo_p)
-
-        discovered = self._discover_files(repo_p)
-        current_rel_paths = {self._relative_path(p, repo_p): p for p in discovered}
-
-        # 1. Handle deleted files
-        deleted_paths = [p for p in self.files if p not in current_rel_paths]
-        for rel_p in deleted_paths:
-            old_meta = self.files.pop(rel_p)
-            for c_id in old_meta.chunk_ids:
-                self.vector_index.remove_chunk(c_id)
-
-        # 2. Process discovered files
-        indexed_count = 0
-        skipped_count = 0
-
-        for rel_p, abs_p in current_rel_paths.items():
-            stat = abs_p.stat()
-            current_mtime = stat.st_mtime
-
-            if not force_full and rel_p in self.files:
-                cached = self.files[rel_p]
-                if cached.mtime == current_mtime:
-                    skipped_count += 1
-                    continue
-
-                # mtime changed: compute SHA-256 to confirm content modification
-                try:
-                    content_bytes = abs_p.read_bytes()
-                except OSError:
-                    skipped_count += 1
-                    continue
-
-                sha256 = hashlib.sha256(content_bytes).hexdigest()
-                if sha256 == cached.sha256:
-                    # Content unchanged despite mtime change (e.g. touch)
-                    cached.mtime = current_mtime
-                    skipped_count += 1
-                    continue
-
-                # File was genuinely modified: replace its chunks
-                for c_id in cached.chunk_ids:
-                    self.vector_index.remove_chunk(c_id)
-
-                chunks = self.chunker.chunk_file(abs_p)
-                for chunk in chunks:
-                    self.vector_index.add_chunk(chunk)
-
-                self.files[rel_p] = FileMeta(
-                    file_path=rel_p,
-                    mtime=current_mtime,
-                    sha256=sha256,
-                    chunk_ids=[c.chunk_id for c in chunks],
-                )
-                indexed_count += 1
-
-            else:
-                # New file
-                try:
-                    content_bytes = abs_p.read_bytes()
-                except OSError:
-                    continue
-
-                sha256 = hashlib.sha256(content_bytes).hexdigest()
-                chunks = self.chunker.chunk_file(abs_p)
-                for chunk in chunks:
-                    self.vector_index.add_chunk(chunk)
-
-                self.files[rel_p] = FileMeta(
-                    file_path=rel_p,
-                    mtime=current_mtime,
-                    sha256=sha256,
-                    chunk_ids=[c.chunk_id for c in chunks],
-                )
-                indexed_count += 1
-
-        return IndexStats(
-            total_files=len(current_rel_paths),
-            indexed_files=indexed_count,
-            skipped_files=skipped_count,
-            total_chunks=len(self.vector_index.chunks),
-        )
+        if self.base_dir is not None and self.base_dir != repo_p:
+            raise ValueError("An indexer belongs to exactly one repository")
+        self.base_dir = repo_p
+        self.chunker = ASTChunker(base_dir=repo_p)
+        paths = {p.relative_to(repo_p).as_posix(): p for p in self._discover_files(repo_p)}
+        self.last_indexed_paths = []
+        self.last_deleted_paths = sorted(set(self.files) - paths.keys())
+        if self.dense_store:
+            self.dense_store.prune(set(paths))
+        for rel in self.last_deleted_paths:
+            for cid in self.files.pop(rel).chunk_ids:
+                self.vector_index.remove_chunk(cid)
+        embedded = 0
+        for rel, path in paths.items():
+            # Hash every pass: editors can preserve mtime and file size.
+            try:
+                raw = path.read_bytes()
+                stat = path.stat()
+            except OSError:
+                continue
+            digest = hashlib.sha256(raw).hexdigest()
+            previous = self.files.get(rel)
+            if not force_full and previous and digest == previous.sha256:
+                previous.mtime = stat.st_mtime
+                continue
+            chunks = self.chunker.chunk_file(path)
+            # Embed before changing sparse state; a provider failure leaves this file retryable.
+            if self.dense_store:
+                embedded += self.dense_store.replace_file(rel, chunks)
+            if previous:
+                for cid in previous.chunk_ids:
+                    self.vector_index.remove_chunk(cid)
+            for chunk in chunks:
+                self.vector_index.add_chunk(chunk)
+            self.files[rel] = FileMeta(rel, stat.st_mtime, digest, [c.chunk_id for c in chunks])
+            self.last_indexed_paths.append(rel)
+            if on_file_indexed is not None:
+                on_file_indexed(rel, len(chunks))
+        return IndexStats(len(paths), len(self.last_indexed_paths), len(paths) - len(self.last_indexed_paths), len(self.vector_index.chunks), embedded, self.last_indexed_paths, self.last_deleted_paths)
 
     def get_chunk(self, chunk_id: str) -> CodeChunk | None:
-        """Retrieve chunk by its ID."""
         return self.vector_index.chunks.get(chunk_id)
 
     def all_chunks(self) -> list[CodeChunk]:
-        """Return all indexed chunks."""
         return list(self.vector_index.chunks.values())
