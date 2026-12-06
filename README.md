@@ -177,7 +177,7 @@ Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via
 
 ### 5. Interactive CLI (`issue-agent`)
 - Run single-issue analysis: `uv run issue-agent -t "<title>" -d "<desc>" -r <repo_path>`
-- Generate scoped pytest unit tests (`UC-07`): `uv run issue-agent --generate-tests -r <repo_path> --target-file <module.py> --min-coverage-delta 20 --json`
+- Generate scoped pytest unit tests (`UC-07`): `uv run issue-agent --generate-tests -r <repo_path> --target <module.py> --min-coverage-delta 20 --json`
 - Inspect internal reasoning: `--trace` flag displays each LangGraph node and tool call.
 - Interactive mode: `--interactive` prompts the user in the terminal when `missing_info` is detected.
 - Automation mode: `--json` emits clean machine-readable JSON for CI/CD integration.

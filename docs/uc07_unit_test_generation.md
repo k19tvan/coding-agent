@@ -59,7 +59,7 @@ uv sync --frozen
 
 ### Python API & Orchestrator Adapter
 ```python
-from agent_system.orchestrator.adapter import call_test_generation
+from agent_system.interfaces.adapter import call_test_generation
 from agent_system.subagents.test_generation_agent import (
     TestGenerationRequest,
     generate_unit_tests,
@@ -73,20 +73,20 @@ req = TestGenerationRequest(
     max_retries=2,
 )
 report = generate_unit_tests(req)     # direct entry point
-# or via orchestrator adapter: call_test_generation(req)
+# or via the interface adapter: call_test_generation(req)
 ```
 
 ### Main CLI (`issue-agent --generate-tests`) & Standalone CLI
 ```bash
 # Via main issue-agent CLI (from backend/)
 LLM_PROVIDER=fake uv run --frozen --no-sync issue-agent \
-  --generate-tests -r path/to/repo --target-file pkg/module.py \
-  --specification SPEC.md --min-coverage-delta 20 --json
+  --generate-tests -r path/to/repo --target pkg/module.py \
+  --spec SPEC.md --min-coverage-delta 20 --json
 
 # Standalone module CLI (from backend/)
 LLM_PROVIDER=fake uv run --frozen --no-sync python -m agent_system.subagents.test_generation_agent \
-  --repo-path path/to/repo --target-file pkg/module.py \
-  --specification SPEC.md --out-dir /tmp/uc07-out --json
+  --repo-path path/to/repo --target pkg/module.py \
+  --spec SPEC.md --out-dir /tmp/uc07-out --json
 ```
 
 ### HTTP REST Endpoint (`POST /api/test-generation`)
