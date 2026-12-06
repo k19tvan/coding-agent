@@ -139,7 +139,8 @@ class ASTChunker:
         if uncovered:
             mod_start = min(uncovered)
             mod_end = max(uncovered)
-            mod_lines = [lines[i - 1] for i in uncovered]
+            # Preserve source text across the existing module span for citation validation.
+            mod_lines = lines[mod_start - 1:mod_end]
             if mod_lines:
                 chunks.append(
                     CodeChunk(

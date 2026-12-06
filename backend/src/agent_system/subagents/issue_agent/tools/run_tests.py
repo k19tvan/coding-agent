@@ -23,6 +23,7 @@ from functools import lru_cache
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
+from agent_system.core.redaction import redact_secrets
 from agent_system.core.contracts import FailedTest, RunTestsInput, RunTestsOutput
 from agent_system.core.redaction import redact_secrets
 from agent_system.core.security.policy import denied_path_reason
@@ -112,7 +113,7 @@ def _kill_group(proc: subprocess.Popen) -> None:
 
 
 def run_sandboxed(
-    argv: list[str], cwd: Path, timeout: int, env: dict[str, str], *, offline: bool = True
+    argv: list[str], cwd: Path, timeout: float, env: dict[str, str], *, offline: bool = True
 ) -> tuple[int | None, str, str, bool]:
     """Run argv without a shell; kill the whole process group on timeout."""
     if offline and _unshare_works():
@@ -143,7 +144,7 @@ def run_sandboxed(
         return None, stdout or "", stderr or "", True
 
 
-def _parse_junit(path: Path) -> dict[str, Any]:
+def _parse_junit(path: Path) -> tuple[int, int, int, float, list[FailedTest]]:
     root = ET.parse(path).getroot()
     suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
     total = failed = errors = skipped = 0
@@ -154,36 +155,59 @@ def _parse_junit(path: Path) -> dict[str, Any]:
         errors += int(suite.get("errors", 0))
         skipped += int(suite.get("skipped", 0))
         duration += float(suite.get("time", 0))
-    test_ids: list[str] = []
     failures: list[FailedTest] = []
     for case in root.iter("testcase"):
-        test_id = f"{case.get('classname', '')}::{case.get('name', '')}".strip(":")
-        if test_id:
-            test_ids.append(test_id)
         for kind in ("failure", "error"):
             node = case.find(kind)
             if node is not None:
-                message = redact_secrets((node.get("message") or ""))[:500]
+                name = f"{case.get('classname', '')}::{case.get('name', '')}".strip(":")
+                frames = re.findall(r"(?m)^([\w./-]+\.py):(\d{1,7}):", node.text or "")
+                location = ""
+                for file, line in reversed(frames):
+                    if not file.startswith("/") and ".." not in Path(file).parts:
+                        location = f"{file}:L{line}"
+                        break
                 raw_details = redact_secrets((node.text or "").strip() or (node.get("message") or ""))
                 failures.append(
                     FailedTest(
-                        name=test_id,
+                        name=name,
                         kind=kind,
-                        message=message,
+                        location=location,
+                        message=redact_secrets(node.get("message") or "")[:2000],
                         details=raw_details[:1500],
                     )
                 )
     passed = max(0, total - failed - errors - skipped)
-    return {
-        "collected": total,
-        "passed": passed,
-        "failed": failed,
-        "errors": errors,
-        "skipped": skipped,
-        "duration": duration,
-        "test_ids": test_ids,
-        "failures": failures,
-    }
+    return passed, failed, errors, duration, failures
+
+
+def _junit_counts_and_ids(path: Path) -> tuple[int, int, list[str]]:
+    root = ET.parse(path).getroot()
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    total = sum(int(suite.get("tests", 0)) for suite in suites)
+    skipped = sum(int(suite.get("skipped", 0)) for suite in suites)
+    test_ids: list[str] = []
+    for case in root.iter("testcase"):
+        test_id = f"{case.get('classname', '')}::{case.get('name', '')}".strip(":")
+        if test_id:
+            test_ids.append(test_id)
+    return total, skipped, test_ids
+
+
+def _test_outcomes(path: Path) -> dict[str, str]:
+    """Stable JUnit IDs shared by targeted and full-suite invocations."""
+    outcomes = {}
+    for case in ET.parse(path).getroot().iter("testcase"):
+        name = f"{case.get('classname', '')}::{case.get('name', '')}".strip(":")
+        if not name or name in outcomes:
+            raise ValueError("Missing or duplicate test ID in pytest report")
+        skipped = case.find("skipped")
+        status = ("error" if case.find("error") is not None else
+                  "failed" if case.find("failure") is not None else
+                  ("xfailed" if skipped.get("type") == "pytest.xfail" else "skipped")
+                  if skipped is not None else "passed")
+        outcomes[name] = status
+    return outcomes
 
 
 def _resolve_workspace_pythonpath_entry(ws: Workspace, entry: str | Path) -> Path | None:
@@ -326,11 +350,32 @@ def run_tests_with_env(
     """Execute pytest inside a sandboxed offline environment with optional coverage & PYTHONPATH."""
     try:
         ws = Workspace(tool_input.repo_path)
-        selector = tool_input.selector
-        if selector:
-            if selector.startswith("-"):
-                return RunTestsOutput(success=False, status="error", error="Selector must not be an option.")
-            ws.resolve(selector.split("::", 1)[0])
+        selectors = tool_input.selector or []
+        if isinstance(selectors, str):
+            selectors = [selectors]
+        for selector in selectors:
+            path = selector.split("::", 1)[0]
+            if (
+                not path
+                or path.startswith("-")
+                or Path(path).is_absolute()
+                or PureWindowsPath(path).drive
+                or ".." in Path(path).parts
+                or "\\" in path
+            ):
+                return RunTestsOutput(
+                    success=False,
+                    status="error",
+                    error="Selector must be a relative repository path, not an option.",
+                )
+            ws.resolve(path)
+        isolated = _unshare_works()
+        if tool_input.require_network_namespace and not isolated:
+            return RunTestsOutput(
+                success=False,
+                status="error",
+                error="OS network namespace unavailable; refusing execution.",
+            )
         pythonpath_entries = _collect_pythonpath_entries(ws, extra_pythonpath)
         cov_arg: str | None = None
         if tool_input.cov_target is not None:
@@ -354,16 +399,17 @@ def run_tests_with_env(
 
         argv = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", f"--junitxml={junit}", "-q"]
         if cov_arg is not None:
-            argv.extend([f"--cov={cov_arg}", f"--cov-report=json:{cov_json_path}"])
-        if selector:
-            argv.append(selector)
+            argv.extend(["-p", "pytest_cov", f"--cov={cov_arg}", f"--cov-report=json:{cov_json_path}"])
+        argv.extend([f"--rootdir={ws.root}", *selectors])
 
         env = sandbox_env(tmp_path, extra_pythonpath=pythonpath_entries)
         env["COVERAGE_FILE"] = str(tmp_path / ".coverage")
+        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+        env.pop("PYTEST_ADDOPTS", None)
 
         sanitized_cmd = _sanitize_command(argv, tmp_path)
         code, stdout, stderr, timed_out = run_sandboxed(argv, ws.root, tool_input.timeout, env)
-        tail = (stdout + stderr)[-_TAIL_CHARS:]
+        tail = redact_secrets((stdout + stderr)[-_TAIL_CHARS:])
         if timed_out:
             return RunTestsOutput(
                 success=False,
@@ -395,29 +441,44 @@ def run_tests_with_env(
                 output_tail=tail,
                 error=f"pytest did not produce a report (exit code {code}).",
             )
+        try:
+            passed, failed, errors, duration, failures = _parse_junit(junit)
+            collected, skipped, test_ids = _junit_counts_and_ids(junit)
+            outcomes = _test_outcomes(junit)
+        except (ET.ParseError, ValueError, OSError) as exc:
+            return RunTestsOutput(
+                success=False,
+                status="error",
+                exit_code=code,
+                no_tests_collected=no_tests_collected,
+                coverage_json=coverage_json,
+                command=sanitized_cmd,
+                output_tail=tail,
+                network_isolated=isolated,
+                error=f"Invalid pytest report: {type(exc).__name__}",
+            )
 
-        parsed = _parse_junit(junit)
-        failed = parsed["failed"]
-        errors = parsed["errors"]
-        status = "passed" if code == 0 else "failed" if (failed or errors) else "error"
-        return RunTestsOutput(
-            success=status == "passed",
-            status=status,
-            exit_code=code,
-            collected=parsed["collected"],
-            passed=parsed["passed"],
-            failed=failed,
-            errors=errors,
-            skipped=parsed["skipped"],
-            test_ids=parsed["test_ids"],
-            no_tests_collected=no_tests_collected,
-            duration=parsed["duration"],
-            failures=parsed["failures"],
-            coverage_json=coverage_json,
-            command=sanitized_cmd,
-            output_tail=tail,
-            error=None if status == "passed" else f"pytest exit code {code}",
-        )
+    status = "passed" if code == 0 else "failed" if (failed or errors) else "error"
+    return RunTestsOutput(
+        success=status == "passed",
+        status=status,
+        exit_code=code,
+        collected=collected,
+        passed=passed,
+        failed=failed,
+        errors=errors,
+        skipped=skipped,
+        test_ids=test_ids,
+        no_tests_collected=no_tests_collected,
+        duration=duration,
+        failures=failures,
+        coverage_json=coverage_json,
+        command=sanitized_cmd,
+        output_tail=tail,
+        outcomes=outcomes,
+        network_isolated=isolated,
+        error=None if status == "passed" else f"pytest exit code {code}",
+    )
 
 
 def run_tests(tool_input: RunTestsInput) -> RunTestsOutput:

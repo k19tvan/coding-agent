@@ -10,11 +10,18 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from agent_system.core.security.policy import SecurityPolicy
+from agent_system.core.security.policy import SecurityPolicy, denied_path_reason
 
 _IGNORED = shutil.ignore_patterns(
     ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
 )
+
+
+def _copy_ignored(directory: str, names: list[str]) -> set[str]:
+    # A sandbox copy must not inherit host credentials before tools start.
+    return set(_IGNORED(directory, names)) | {
+        name for name in names if denied_path_reason(Path(directory) / name)
+    }
 
 
 class WorkspaceError(ValueError):
@@ -35,7 +42,7 @@ class Workspace:
             raise WorkspaceError(f"Source repo does not exist: {source}")
         parent = tempfile.mkdtemp(prefix="agent-ws-", dir=base_dir)
         target = Path(parent) / source_path.name
-        shutil.copytree(source_path, target, symlinks=True, ignore=_IGNORED)
+        shutil.copytree(source_path, target, symlinks=True, ignore=_copy_ignored)
         return cls(target, owns_root=True)
 
     def resolve(self, relative: str | Path) -> Path:

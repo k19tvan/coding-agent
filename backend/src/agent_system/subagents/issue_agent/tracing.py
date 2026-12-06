@@ -7,6 +7,7 @@ from typing import Any
 
 from langgraph.errors import GraphBubbleUp
 
+from agent_system.core.config import config
 from agent_system.core.security.audit_logger import redact_payload
 from agent_system.core.trace import TraceRecorder, ms_since
 
@@ -27,7 +28,7 @@ class TracingRegistry:
     def call(self, name: str, tool_input: Any, **kwargs: Any) -> Any:
         if name not in self.tools_called:
             self.tools_called.append(name)
-        self._trace.add("tool_call", tool=name, input=_summarize_tool_input(tool_input))
+        self._trace.add("tool_call", tool=name, transport=config.TOOLS_TRANSPORT, input=_summarize_tool_input(tool_input))
         started = time.perf_counter()
         try:
             result = self._inner.call(name, tool_input, **kwargs)
@@ -44,6 +45,7 @@ class TracingRegistry:
         self._trace.add(
             "tool_result",
             tool=name,
+            transport=config.TOOLS_TRANSPORT,
             success=success,
             error=error_msg,
             output=_summarize_tool_output(result),
@@ -65,14 +67,30 @@ def _summarize_tool_input(tool_input: Any) -> dict[str, Any]:
     return {"value": redact_payload(str(tool_input))[:200]}
 
 
+def _format_match_preview(match: Any) -> str:
+    if isinstance(match, dict):
+        fp = match.get("file_path") or match.get("path") or ""
+        ln = match.get("line_number") or match.get("line")
+        return f"{fp}:L{ln}" if fp and ln is not None else str(fp or match)
+    fp = getattr(match, "file_path", None) or getattr(match, "path", None)
+    ln = getattr(match, "line_number", None) or getattr(match, "line", None)
+    if fp and ln is not None:
+        return f"{fp}:L{ln}"
+    return str(fp or match)[:120]
+
+
 def _summarize_tool_output(result: Any) -> dict[str, Any]:
     summary: dict[str, Any] = {}
     if isinstance(getattr(result, "files", None), list):
         summary["file_count"] = len(result.files)
+        summary["files"] = [str(f) for f in result.files[:25]]
     if isinstance(getattr(result, "matches", None), list):
         summary["match_count"] = len(result.matches)
+        summary["matches"] = [_format_match_preview(m) for m in result.matches[:15]]
     if getattr(result, "file_path", None):
         summary["file_path"] = result.file_path
+    if isinstance(getattr(result, "total_lines", None), int):
+        summary["total_lines"] = result.total_lines
     if isinstance(getattr(result, "truncated", None), bool):
         summary["truncated"] = result.truncated
-    return summary
+    return redact_payload(summary)

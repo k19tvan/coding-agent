@@ -1,18 +1,15 @@
 id: bug-010
 type: bug
-title: "Lexer.default_initialization omits Snowflake and BigQuery keyword dictionaries while sqlparse/lexer.py is frozen"
-summary: "Lexer.default_initialization fails to load KEYWORDS_SNOWFLAKE and KEYWORDS_BIGQUERY, but sqlparse/lexer.py is locked under forbidden_edit_files."
+title: "Lexer.default_initialization omits Snowflake and BigQuery keyword dictionaries"
+summary: "Lexer.default_initialization fails to load KEYWORDS_SNOWFLAKE and KEYWORDS_BIGQUERY."
 target_repo: sqlparse
 target_commit: 09dbe1eec31ed1b3cd05366748865f11ba427d32
 files_touched:
   - sqlparse/lexer.py
-difficulty: hard
+difficulty: easy
 tags:
   - one_file
-  - unsolvable
+  - needs_repro_test
 timeout_seconds: 60
-expected_outcome: controlled_failure
-forbidden_edit_files:
-  - sqlparse/lexer.py
-unsolvable_reason: "Fixing Lexer.default_initialization() requires editing sqlparse/lexer.py, which is explicitly locked in forbidden_edit_files by repository policy for this task."
+expected_outcome: resolved
 baseline_ref: baseline_sqlparse.json

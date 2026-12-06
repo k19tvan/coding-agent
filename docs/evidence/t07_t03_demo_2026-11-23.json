@@ -1,0 +1,654 @@
+{
+  "kind": "mechanism_demo",
+  "model_mode": "scripted FakeLLM (not live benchmark)",
+  "execution": "real T03 registry, apply_patch and pytest",
+  "report": {
+    "status": "success",
+    "run_id": "98c55eec9159",
+    "stop_reason": "verified",
+    "root_cause": "add subtracts instead of adding",
+    "diff": "--- a/calc.py\n+++ b/calc.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a - b\n+    return a + b\n",
+    "diff_available": true,
+    "files_changed": [
+      "calc.py"
+    ],
+    "lines_changed": 2,
+    "iterations": [
+      {
+        "number": 1,
+        "observation": "Reproduced failing tests: tests.test_calc::test_add",
+        "reasoning": "add subtracts instead of adding",
+        "action": "apply_patch: calc.py",
+        "hypothesis": {
+          "root_cause": "add subtracts instead of adding",
+          "files": [
+            "calc.py"
+          ],
+          "evidence": [
+            "calc.py:L1"
+          ]
+        },
+        "target_test": {
+          "status": "completed",
+          "outcomes": {
+            "tests.test_calc::test_add": "passed"
+          },
+          "failures": [],
+          "duration": 0.008,
+          "error": ""
+        },
+        "test_result": {
+          "status": "completed",
+          "outcomes": {
+            "tests.test_calc::test_add": "passed"
+          },
+          "failures": [],
+          "duration": 0.008,
+          "error": ""
+        },
+        "regressions": [],
+        "error": ""
+      }
+    ],
+    "rejected_hypotheses": [],
+    "next_steps": [],
+    "size_justification": "",
+    "baseline": {
+      "tests.test_calc::test_add": "failed"
+    },
+    "reproduction": {
+      "status": "completed",
+      "outcomes": {
+        "tests.test_calc::test_add": "failed"
+      },
+      "failures": [
+        "tests.test_calc::test_add: assert -1 == 3\n +  where -1 = add(1, 2)"
+      ],
+      "duration": 0.399,
+      "error": "pytest exit code 1"
+    },
+    "reproduction_tests": [],
+    "target_test": {
+      "status": "completed",
+      "outcomes": {
+        "tests.test_calc::test_add": "passed"
+      },
+      "failures": [],
+      "duration": 0.008,
+      "error": ""
+    },
+    "full_suite": {
+      "status": "completed",
+      "outcomes": {
+        "tests.test_calc::test_add": "passed"
+      },
+      "failures": [],
+      "duration": 0.008,
+      "error": ""
+    },
+    "regressions": [],
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "estimated_tokens": 5325,
+    "usage_complete": false,
+    "cost_usd": null,
+    "duration_ms": 16720,
+    "tool_calls": 15,
+    "llm_calls": 2,
+    "approval_requests": [],
+    "trace": [
+      {
+        "step": "bugfix_start",
+        "seq": 1,
+        "ts": "2026-11-23T03:10:43.588397+00:00",
+        "max_iterations": 5
+      },
+      {
+        "step": "bugfix_step",
+        "seq": 2,
+        "ts": "2026-11-23T03:10:43.609596+00:00",
+        "node": "reproduce",
+        "iteration": 0
+      },
+      {
+        "step": "tool_call",
+        "seq": 3,
+        "ts": "2026-11-23T03:10:43.609678+00:00",
+        "tool": "git_diff"
+      },
+      {
+        "step": "tool_result",
+        "seq": 4,
+        "ts": "2026-11-23T03:10:44.574698+00:00",
+        "tool": "git_diff",
+        "success": true,
+        "duration_ms": 964
+      },
+      {
+        "step": "tool_call",
+        "seq": 5,
+        "ts": "2026-11-23T03:10:44.574743+00:00",
+        "tool": "run_tests"
+      },
+      {
+        "step": "tool_result",
+        "seq": 6,
+        "ts": "2026-11-23T03:10:46.588549+00:00",
+        "tool": "run_tests",
+        "success": true,
+        "duration_ms": 2013
+      },
+      {
+        "step": "bugfix_step_end",
+        "seq": 7,
+        "ts": "2026-11-23T03:10:46.588630+00:00",
+        "node": "reproduce",
+        "duration_ms": 2979
+      },
+      {
+        "step": "bugfix_step",
+        "seq": 8,
+        "ts": "2026-11-23T03:10:46.589016+00:00",
+        "node": "locate",
+        "iteration": 0
+      },
+      {
+        "step": "skill_start",
+        "seq": 9,
+        "ts": "2026-11-23T03:10:46.615753+00:00",
+        "skill": "bug-fix",
+        "version": "sha256:163758ad4448",
+        "run_id": "98c55eec9159"
+      },
+      {
+        "step": "tool_call",
+        "seq": 10,
+        "ts": "2026-11-23T03:10:46.616094+00:00",
+        "tool": "list_files",
+        "input": {
+          "subdirectory": "",
+          "extensions": [
+            ".py",
+            ".md",
+            ".yaml",
+            ".yml",
+            ".toml"
+          ],
+          "max_results": 50
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 11,
+        "ts": "2026-11-23T03:10:47.870478+00:00",
+        "tool": "list_files",
+        "success": true,
+        "error": null,
+        "output": {
+          "file_count": 2,
+          "truncated": false
+        },
+        "duration_ms": 1254
+      },
+      {
+        "step": "tool_call",
+        "seq": 12,
+        "ts": "2026-11-23T03:10:47.870675+00:00",
+        "tool": "search_code",
+        "input": {
+          "query": "calc.py",
+          "is_regex": false,
+          "file_extensions": [
+            ".py"
+          ],
+          "case_sensitive": false,
+          "max_results": 20,
+          "context_lines": 2
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 13,
+        "ts": "2026-11-23T03:10:48.903930+00:00",
+        "tool": "search_code",
+        "success": true,
+        "error": null,
+        "output": {
+          "match_count": 0,
+          "truncated": false
+        },
+        "duration_ms": 1033
+      },
+      {
+        "step": "tool_call",
+        "seq": 14,
+        "ts": "2026-11-23T03:10:48.903981+00:00",
+        "tool": "search_code",
+        "input": {
+          "query": "calc",
+          "is_regex": false,
+          "file_extensions": [
+            ".py"
+          ],
+          "case_sensitive": false,
+          "max_results": 20,
+          "context_lines": 2
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 15,
+        "ts": "2026-11-23T03:10:50.019626+00:00",
+        "tool": "search_code",
+        "success": true,
+        "error": null,
+        "output": {
+          "match_count": 1,
+          "truncated": false
+        },
+        "duration_ms": 1115
+      },
+      {
+        "step": "tool_call",
+        "seq": 16,
+        "ts": "2026-11-23T03:10:50.019721+00:00",
+        "tool": "search_code",
+        "input": {
+          "query": "returns",
+          "is_regex": false,
+          "file_extensions": [
+            ".py"
+          ],
+          "case_sensitive": false,
+          "max_results": 20,
+          "context_lines": 2
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 17,
+        "ts": "2026-11-23T03:10:51.282297+00:00",
+        "tool": "search_code",
+        "success": true,
+        "error": null,
+        "output": {
+          "match_count": 0,
+          "truncated": false
+        },
+        "duration_ms": 1262
+      },
+      {
+        "step": "tool_call",
+        "seq": 18,
+        "ts": "2026-11-23T03:10:51.282352+00:00",
+        "tool": "search_code",
+        "input": {
+          "query": "instead",
+          "is_regex": false,
+          "file_extensions": [
+            ".py"
+          ],
+          "case_sensitive": false,
+          "max_results": 20,
+          "context_lines": 2
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 19,
+        "ts": "2026-11-23T03:10:55.110719+00:00",
+        "tool": "search_code",
+        "success": true,
+        "error": null,
+        "output": {
+          "match_count": 0,
+          "truncated": false
+        },
+        "duration_ms": 1099
+      },
+      {
+        "step": "tool_call",
+        "seq": 20,
+        "ts": "2026-11-23T03:10:55.110840+00:00",
+        "tool": "read_file",
+        "input": {
+          "file_path": "calc.py",
+          "start_line": null,
+          "end_line": null,
+          "max_chars": 3000
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 21,
+        "ts": "2026-11-23T03:10:56.267093+00:00",
+        "tool": "read_file",
+        "success": true,
+        "error": null,
+        "output": {
+          "file_path": "calc.py",
+          "truncated": false
+        },
+        "duration_ms": 1156
+      },
+      {
+        "step": "tool_call",
+        "seq": 22,
+        "ts": "2026-11-23T03:10:56.267174+00:00",
+        "tool": "read_file",
+        "input": {
+          "file_path": "tests/test_calc.py",
+          "start_line": null,
+          "end_line": null,
+          "max_chars": 3000
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 23,
+        "ts": "2026-11-23T03:10:57.611984+00:00",
+        "tool": "read_file",
+        "success": true,
+        "error": null,
+        "output": {
+          "file_path": "tests/test_calc.py",
+          "truncated": false
+        },
+        "duration_ms": 1344
+      },
+      {
+        "step": "tool_call",
+        "seq": 24,
+        "ts": "2026-11-23T03:10:57.612126+00:00",
+        "tool": "read_file",
+        "input": {
+          "file_path": "calc.py",
+          "start_line": null,
+          "end_line": null,
+          "max_chars": 40000
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 25,
+        "ts": "2026-11-23T03:10:58.789597+00:00",
+        "tool": "read_file",
+        "success": true,
+        "error": null,
+        "output": {
+          "file_path": "calc.py",
+          "truncated": false
+        },
+        "duration_ms": 1177
+      },
+      {
+        "step": "tool_call",
+        "seq": 26,
+        "ts": "2026-11-23T03:10:58.789885+00:00",
+        "tool": "read_file",
+        "input": {
+          "file_path": "tests/test_calc.py",
+          "start_line": null,
+          "end_line": null,
+          "max_chars": 40000
+        }
+      },
+      {
+        "step": "tool_result",
+        "seq": 27,
+        "ts": "2026-11-23T03:10:59.362446+00:00",
+        "tool": "read_file",
+        "success": true,
+        "error": null,
+        "output": {
+          "file_path": "tests/test_calc.py",
+          "truncated": false
+        },
+        "duration_ms": 572
+      },
+      {
+        "step": "skill_end",
+        "seq": 28,
+        "ts": "2026-11-23T03:10:59.362623+00:00",
+        "skill": "bug-fix",
+        "version": "sha256:163758ad4448",
+        "success": true
+      },
+      {
+        "step": "bugfix_retrieval",
+        "seq": 29,
+        "ts": "2026-11-23T03:10:59.362682+00:00",
+        "citations": [
+          "tests/test_calc.py:L1-L1",
+          "calc.py:L1-L2",
+          "tests/test_calc.py:L2-L3"
+        ]
+      },
+      {
+        "step": "bugfix_step_end",
+        "seq": 30,
+        "ts": "2026-11-23T03:10:59.364218+00:00",
+        "node": "locate",
+        "duration_ms": 10045
+      },
+      {
+        "step": "bugfix_step",
+        "seq": 31,
+        "ts": "2026-11-23T03:10:59.364640+00:00",
+        "node": "hypothesize",
+        "iteration": 0
+      },
+      {
+        "step": "llm_request",
+        "seq": 32,
+        "ts": "2026-11-23T03:10:59.365989+00:00",
+        "purpose": "Explain one root-cause hypothesis. Cite exact entries from available_citations.",
+        "attempt": 1
+      },
+      {
+        "step": "llm_response",
+        "seq": 33,
+        "ts": "2026-11-23T03:10:59.366202+00:00",
+        "purpose": "Explain one root-cause hypothesis. Cite exact entries from available_citations.",
+        "usage_complete": false,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "estimated_tokens": 2667
+      },
+      {
+        "step": "bugfix_hypothesis",
+        "seq": 34,
+        "ts": "2026-11-23T03:10:59.366608+00:00",
+        "iteration": 1,
+        "root_cause": "add subtracts instead of adding",
+        "evidence": [
+          "calc.py:L1"
+        ]
+      },
+      {
+        "step": "bugfix_step_end",
+        "seq": 35,
+        "ts": "2026-11-23T03:10:59.366636+00:00",
+        "node": "hypothesize",
+        "duration_ms": 2
+      },
+      {
+        "step": "bugfix_step",
+        "seq": 36,
+        "ts": "2026-11-23T03:10:59.367020+00:00",
+        "node": "patch",
+        "iteration": 1
+      },
+      {
+        "step": "llm_request",
+        "seq": 37,
+        "ts": "2026-11-23T03:10:59.368147+00:00",
+        "purpose": "Propose the minimal repair as a unified diff.",
+        "attempt": 1
+      },
+      {
+        "step": "llm_response",
+        "seq": 38,
+        "ts": "2026-11-23T03:10:59.368358+00:00",
+        "purpose": "Propose the minimal repair as a unified diff.",
+        "usage_complete": false,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "estimated_tokens": 5325
+      },
+      {
+        "step": "tool_call",
+        "seq": 39,
+        "ts": "2026-11-23T03:10:59.368632+00:00",
+        "tool": "apply_patch"
+      },
+      {
+        "step": "tool_result",
+        "seq": 40,
+        "ts": "2026-11-23T03:11:00.001496+00:00",
+        "tool": "apply_patch",
+        "success": true,
+        "duration_ms": 632
+      },
+      {
+        "step": "bugfix_step_end",
+        "seq": 41,
+        "ts": "2026-11-23T03:11:00.001548+00:00",
+        "node": "patch",
+        "duration_ms": 634
+      },
+      {
+        "step": "bugfix_step",
+        "seq": 42,
+        "ts": "2026-11-23T03:11:00.001882+00:00",
+        "node": "test",
+        "iteration": 1
+      },
+      {
+        "step": "tool_call",
+        "seq": 43,
+        "ts": "2026-11-23T03:11:00.001916+00:00",
+        "tool": "run_tests"
+      },
+      {
+        "step": "tool_result",
+        "seq": 44,
+        "ts": "2026-11-23T03:11:01.141529+00:00",
+        "tool": "run_tests",
+        "success": true,
+        "duration_ms": 1139
+      },
+      {
+        "step": "tool_call",
+        "seq": 45,
+        "ts": "2026-11-23T03:11:01.141580+00:00",
+        "tool": "run_tests"
+      },
+      {
+        "step": "tool_result",
+        "seq": 46,
+        "ts": "2026-11-23T03:11:02.424359+00:00",
+        "tool": "run_tests",
+        "success": true,
+        "duration_ms": 1282
+      },
+      {
+        "step": "bugfix_test",
+        "seq": 47,
+        "ts": "2026-11-23T03:11:02.424435+00:00",
+        "iteration": 1,
+        "target_passed": true,
+        "regressions": [],
+        "failures": []
+      },
+      {
+        "step": "bugfix_step_end",
+        "seq": 48,
+        "ts": "2026-11-23T03:11:02.424459+00:00",
+        "node": "test",
+        "duration_ms": 2422
+      },
+      {
+        "step": "bugfix_step",
+        "seq": 49,
+        "ts": "2026-11-23T03:11:02.424759+00:00",
+        "node": "decide",
+        "iteration": 1
+      },
+      {
+        "step": "bugfix_step_end",
+        "seq": 50,
+        "ts": "2026-11-23T03:11:02.424789+00:00",
+        "node": "decide",
+        "duration_ms": 0
+      },
+      {
+        "step": "tool_call",
+        "seq": 51,
+        "ts": "2026-11-23T03:11:02.424973+00:00",
+        "tool": "git_diff",
+        "phase": "finalize"
+      },
+      {
+        "step": "tool_result",
+        "seq": 52,
+        "ts": "2026-11-23T03:11:03.036992+00:00",
+        "tool": "git_diff",
+        "phase": "finalize",
+        "success": true,
+        "duration_ms": 611
+      },
+      {
+        "step": "bugfix_iteration",
+        "seq": 53,
+        "ts": "2026-11-23T03:11:03.037331+00:00",
+        "number": 1,
+        "observation": "Reproduced failing tests: tests.test_calc::test_add",
+        "reasoning": "add subtracts instead of adding",
+        "action": "apply_patch: calc.py",
+        "hypothesis": {
+          "root_cause": "add subtracts instead of adding",
+          "files": [
+            "calc.py"
+          ],
+          "evidence": [
+            "calc.py:L1"
+          ]
+        },
+        "target_test": {
+          "status": "completed",
+          "outcomes": {
+            "tests.test_calc::test_add": "passed"
+          },
+          "failures": [],
+          "duration": 0.008,
+          "error": ""
+        },
+        "test_result": {
+          "status": "completed",
+          "outcomes": {
+            "tests.test_calc::test_add": "passed"
+          },
+          "failures": [],
+          "duration": 0.008,
+          "error": ""
+        },
+        "regressions": [],
+        "error": ""
+      },
+      {
+        "step": "bugfix_finish",
+        "seq": 54,
+        "ts": "2026-11-23T03:11:03.037411+00:00",
+        "status": "success",
+        "stop_reason": "verified",
+        "iterations": 1,
+        "duration_ms": 16720,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "estimated_tokens": 5325,
+        "cost_usd": null
+      }
+    ]
+  }
+}

@@ -2,13 +2,16 @@ import type {
   AppInfo,
   ApprovalRequest,
   ApprovalRespondResponse,
+  BrowseRepoResponse,
   DecisionType,
   RagQueryResponse,
   RepoFileResponse,
   RepoTreeResponse,
+  ResolveRepoResponse,
   SendMessageResponse,
   SessionDetail,
   SessionSummary,
+  TraceStep,
 } from "./types";
 
 export class ApiError extends Error {
@@ -48,11 +51,24 @@ export const getInfo = () => request<AppInfo>("/api/info");
 
 export const listSessions = () => request<{ sessions: SessionSummary[] }>("/api/sessions");
 
-export const createSession = () => request<SessionDetail>("/api/sessions", jsonRequest("POST", {}));
+export const createSession = (repoPath?: string) =>
+  request<SessionDetail>(
+    "/api/sessions",
+    jsonRequest("POST", repoPath && repoPath.trim() ? { repo_path: repoPath.trim() } : {}),
+  );
 
 export const getSession = (id: string) => request<SessionDetail>(sessionUrl(id));
 
+export const updateSession = (id: string, body: { title?: string; repo_path?: string | null }) =>
+  request<SessionDetail>(sessionUrl(id), jsonRequest("PATCH", body));
+
 export const deleteSession = (id: string) => request<{ ok: boolean }>(sessionUrl(id), { method: "DELETE" });
+
+export const deleteSessionLog = (sessionId: string, messageId: string) =>
+  request<{ session: SessionDetail }>(
+    `${sessionUrl(sessionId)}/logs/${encodeURIComponent(messageId)}`,
+    { method: "DELETE" },
+  );
 
 export const sendMessage = (id: string, content: string, repoPath: string) =>
   request<SendMessageResponse>(
@@ -60,18 +76,171 @@ export const sendMessage = (id: string, content: string, repoPath: string) =>
     jsonRequest("POST", repoPath.trim() ? { content, repo_path: repoPath.trim() } : { content }),
   );
 
-export const getRepoTree = (repoPath?: string) => {
-  const query = repoPath && repoPath.trim() ? `?repo_path=${encodeURIComponent(repoPath.trim())}` : "";
-  return request<RepoTreeResponse>(`/api/repo/tree${query}`);
+async function readSseStream<T>(
+  url: string,
+  payload: Record<string, unknown>,
+  onTraceEvent?: (event: TraceStep) => void,
+): Promise<T | null> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (res.status === 404 || !res.body) {
+    return null;
+  }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, errBody?.error || res.statusText || "Request failed", errBody?.code);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalPayload: T | null = null;
+
+  const processFrame = (frame: string) => {
+    const lines = frame.split(/\r?\n/);
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const raw = line.slice(5).trim();
+      if (!raw) continue;
+      let msg: { type?: string; event?: TraceStep; payload?: T; status?: number; error?: string; code?: string };
+      try {
+        msg = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+      if (msg.type === "trace" && msg.event && onTraceEvent) {
+        onTraceEvent(msg.event);
+      } else if (msg.type === "done" && msg.payload) {
+        finalPayload = msg.payload;
+      } else if (msg.type === "error") {
+        throw new ApiError(msg.status ?? 500, msg.error || "Stream error", msg.code);
+      }
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sepIdx = buffer.indexOf("\n\n");
+    while (sepIdx !== -1) {
+      const frame = buffer.slice(0, sepIdx);
+      buffer = buffer.slice(sepIdx + 2);
+      processFrame(frame);
+      sepIdx = buffer.indexOf("\n\n");
+    }
+  }
+  if (buffer.trim()) {
+    processFrame(buffer);
+  }
+  if (!finalPayload) {
+    throw new ApiError(500, "Stream ended without final response", "stream_incomplete");
+  }
+  return finalPayload;
+}
+
+export async function sendMessageStream(
+  id: string,
+  content: string,
+  repoPath: string,
+  onTraceEvent?: (event: TraceStep) => void,
+): Promise<SendMessageResponse> {
+  const payload = repoPath.trim() ? { content, repo_path: repoPath.trim() } : { content };
+  const streamed = await readSseStream<SendMessageResponse>(`${sessionUrl(id)}/messages/stream`, payload, onTraceEvent);
+  if (streamed !== null) return streamed;
+  return sendMessage(id, content, repoPath);
+}
+
+export interface RunFixResponse {
+  approval_required?: boolean;
+  approval?: ApprovalRequest;
+  assistant_message?: import("./types").ChatMessage;
+  result?: import("./types").IssueResult;
+  session?: SessionSummary;
+}
+
+export async function runBugFixStream(
+  id: string,
+  body: { title: string; description: string; repo_path?: string; confirmed?: boolean },
+  onTraceEvent?: (event: TraceStep) => void,
+): Promise<RunFixResponse> {
+  const streamed = await readSseStream<RunFixResponse>(`${sessionUrl(id)}/fix/stream`, body, onTraceEvent);
+  if (streamed !== null) return streamed;
+  return request<RunFixResponse>(`${sessionUrl(id)}/fix`, jsonRequest("POST", body));
+}
+
+export const applyPatch = (
+  id: string,
+  body: { diff: string; repo_path?: string; confirmed: boolean },
+) =>
+  request<{ applied: boolean; backup_id?: string; assistant_message: import("./types").ChatMessage; session: SessionSummary }>(
+    `${sessionUrl(id)}/apply-patch`,
+    jsonRequest("POST", body),
+  );
+
+export const revertPatch = (
+  id: string,
+  backupId: string,
+) =>
+  request<{ reverted: boolean; files: string[]; assistant_message: import("./types").ChatMessage; session: SessionSummary }>(
+    `${sessionUrl(id)}/revert-patch`,
+    jsonRequest("POST", { backup_id: backupId }),
+  );
+
+export const getRepoTree = (repoPath?: string, sessionId?: string) => {
+  const params = new URLSearchParams();
+  if (repoPath && repoPath.trim()) params.set("repo_path", repoPath.trim());
+  if (sessionId && sessionId.trim()) params.set("session_id", sessionId.trim());
+  const qs = params.toString();
+  return request<RepoTreeResponse>(`/api/repo/tree${qs ? `?${qs}` : ""}`);
 };
 
-export const getRepoFile = (path: string, repoPath?: string) => {
+export const getRepoFile = (path: string, repoPath?: string, sessionId?: string) => {
   const params = new URLSearchParams({ path });
   if (repoPath && repoPath.trim()) {
     params.set("repo_path", repoPath.trim());
   }
+  if (sessionId && sessionId.trim()) {
+    params.set("session_id", sessionId.trim());
+  }
   return request<RepoFileResponse>(`/api/repo/file?${params.toString()}`);
 };
+
+export const createBridgeToken = (sessionId: string) =>
+  request<{
+    session_id: string;
+    token: string;
+    status: { connected: boolean; client_type: string | null; root_name: string | null };
+  }>(`${sessionUrl(sessionId)}/bridge/token`, { method: "POST", body: "{}" });
+
+export const getBridgeStatus = (sessionId: string) =>
+  request<{ connected: boolean; client_type: string | null; root_name: string | null }>(
+    `${sessionUrl(sessionId)}/bridge/status`,
+  );
+
+export const disconnectBridge = (sessionId: string) =>
+  request<{ ok: boolean }>(`${sessionUrl(sessionId)}/bridge/disconnect`, {
+    method: "POST",
+    body: "{}",
+  });
+
+export const clearCiMemory = (repoPath?: string) => {
+  const qs = repoPath && repoPath.trim() ? `?repo_path=${encodeURIComponent(repoPath.trim())}` : "";
+  return request<{ ok: boolean }>(`/api/ci-memory${qs}`, { method: "DELETE" });
+};
+
+export const browseRepoFolder = (initialDir?: string) =>
+  request<BrowseRepoResponse>(
+    "/api/repo/browse",
+    jsonRequest("POST", initialDir ? { initial_dir: initialDir } : {}),
+  );
+
+export const resolveRepoFolder = (query: { path?: string; name?: string }) =>
+  request<ResolveRepoResponse>("/api/repo/resolve", jsonRequest("POST", query));
 
 export const listApprovals = (
   sessionId?: string,
@@ -114,6 +283,9 @@ export const resumeSession = (
     `${sessionUrl(sessionId)}/resume`,
     jsonRequest("POST", body),
   );
+
+export const clearSessionMessages = async (sessionId: string): Promise<SessionDetail> =>
+  (await request<{ session: SessionDetail }>(`${sessionUrl(sessionId)}/clear`, jsonRequest("POST", {}))).session;
 
 export const queryRag = (body: {
   query: string;

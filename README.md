@@ -85,14 +85,16 @@ flowchart TD
 ### 2. Repo Harness & Skills Framework (`skills/`)
 Each skill is a specification-only directory `skills/<name>/SKILL.md` loaded and validated by `SkillLoader` (`backend/src/agent_system/skills/`):
 
-| Skill (`skills/<name>/SKILL.md`) | Target UC / Task | Status in T04 | Active Consumer / Entry Point | Allowed Tools (T04) |
+| Skill (`skills/<name>/SKILL.md`) | Target UC / Task | Status | Active Consumer / Entry Point | Allowed Tools |
 |---|---|:---:|---|---|
 | `gather_context` | UC-01 (Issue Triage) | **Full Contract + Active Consumer** | `IssueAgent` / `process_issue(request)` (`gather_context`) | `list_files`, `read_file`, `search_code` |
 | `bug-fix` | UC-03 (T04 Read-Only Defect Localization & Test Pairing; T07 Repair Loop) | **Full Contract + Active Consumer** | `IssueAgent(skill="bug-fix")` / `process_issue(request, skill_name="bug-fix")` (`bug_fix_context`) — *T04 performs read-only localization & test pairing only; T07 adds patch/test loop* | `list_files`, `read_file`, `search_code` *(T07 extends with `apply_patch`, `run_tests`)* |
-| `code-review` | UC-06 (T11 Reviewer Agent) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T11 `reviewer_agent` (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` |
+| `code-review` | UC-06 (T11) | Active | Dedicated ReviewerAgent and Coder revision loop. [Usage and evaluation](docs/uc06_reviewer.md) | `list_files`, `read_file`, `search_code`, `git_diff` |
 | `unit-test-generation` | UC-07 (T12 Test Generation) | **Full Contract + Active Consumer** | `TestGenerationAgent` / `generate_unit_tests(request)` / `issue-agent --generate-tests` / `POST /api/test-generation` | `list_files`, `read_file`, `search_code`, `apply_patch`, `run_tests` |
 | `bug-triage` | UC-08 (T13 CI/Test Log Analysis) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T13 CI log triage subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` |
 | `release-note-generation` | UC-09 (T14 PR & Release Notes) | **Contract Scaffold** *(khung contract, no executor in T04)* | Prepared for T14 release notes subagent (rejected with `SkillContractError` if invoked via `IssueAgent` without a dedicated executor) | `list_files`, `read_file`, `search_code` *(T14 extends with `git_log`, `git_diff`)* |
+
+For UC-03, the bug-fix skill localizes defects using its read-only tools. The repair backend calls `apply_patch` and `run_tests` through the T03 security policy. [T07 integration](docs/uc03_bug_fix_handoff.md)
 
 #### Skill Contract Schema (`SkillContract` — 11 Fields: 10 Required + 1 Optional `version`)
 Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via `UniqueKeySafeLoader` (subclass of `yaml.SafeLoader` that prohibits all YAML merge keys `<<` / `!!merge` before flattening, rejects duplicate keys, direct/indirect cyclic YAML aliases, unhashable keys in $O(1)$, and structures exceeding `MAX_YAML_DEPTH = 32` or `MAX_YAML_NODES = 1_000`, while treating quoted `"<<"` / `'<<'` as ordinary strings and allowing bounded non-cyclic shared anchors) and validated by Pydantic (`SkillContract`, `extra="forbid"`, bounded by `MAX_CONTRACT_DEPTH = 32` and `MAX_CONTRACT_NODES = 2_000`). All **10 required fields** must be non-empty, plus **1 optional `version` field** (11 fields total on `SkillContract`):
@@ -115,7 +117,7 @@ Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via
   1. **Load-Time (`validate_skill_permissions`)**: Verifies `allowed_tools` is a strict subset of the agent's registered tools and role policy (`ROLE_TOOL_POLICIES`, e.g., `reviewer` is restricted to read-only tools and cannot load a skill requesting `run_command`).
   2. **Runtime (`SkillScopedRegistry`)**: Wraps `ToolRegistry` / `TracingRegistry` during skill execution and blocks any tool call outside `skill.allowed_tools` with `SkillPermissionError` before the tool or `HITLGate` can run, even if the host registry has that tool registered. Both `gather_context` and `bug_fix_context` re-raise `SkillError` immediately so any unauthorized runtime tool call aborts the skill and records `skill_error` and `skill_end(status="failed", success=False)`.
   3. **Pinned Skill Metadata Across HITL Approval Pause/Resume**: `process_issue` and `IssueAgent` persist `pinned_skill` (`skill_name`, `skills_root`, `version`, `content_hash`, `allowed_tools`, `agent_role`) in the LangGraph checkpoint state. On `resume_approval(...)` or `IssueAgent.resume(...)`, the framework restores the pinned skill, verifies that the on-disk contract `version`/`content_hash` has not changed while paused, fails closed if a required tool was revoked or if `pinned_skill` is missing from the checkpoint, and caps effective tool permissions to `pinned_skill["allowed_tools"]` even if new tools were registered on the host registry after pause.
-- **Fail-Closed Executor Resolution**: `create_issue_agent` and `IssueAgent` default to `gather_context` **only** when neither `skill` nor `skill_name` is specified (`skill=None, skill_name=None`). Passing an unimplemented contract scaffold (`code-review`, `bug-triage`, `release-note-generation`), a custom contract name without a registered executor callable, or conflicting `skill` and `skill_name` fails closed with `SkillContractError` before any tool or LLM runs. (`unit-test-generation` executes via `TestGenerationAgent` / `generate_unit_tests` under role `test_generation_agent`.)
+- **Fail-Closed Executor Resolution**: `create_issue_agent` and `IssueAgent` default to `gather_context` **only** when neither `skill` nor `skill_name` is specified (`skill=None, skill_name=None`). Passing a skill without an IssueAgent executor (`code-review`, `unit-test-generation`, `bug-triage`, `release-note-generation`), a custom contract name without a registered executor callable, or conflicting `skill` and `skill_name` fails closed with `SkillContractError` before any tool or LLM runs. (`unit-test-generation` executes via `TestGenerationAgent` / `generate_unit_tests` under role `test_generation_agent`.)
 - **Untrusted Prompt Boundary (`<skill_contract>`)**: Skill metadata and notes are rendered via `render_skill_prompt_block(loaded_skill)` into an untrusted `<skill_contract name="..." version="..." source="..." trust="untrusted_data">...</skill_contract>` block in the `user` message (never concatenated into the privileged `system` prompt). Closing tags (`</skill_contract>`, `</repo_context>`, `</issue_data>`, `</evidence_files>`) and secrets/canaries are neutralized and redacted.
 
 #### How to Add a New Skill & Invoke the Framework
@@ -195,13 +197,13 @@ The agent can run against any local Python repository.
 - **Pinned Commit SHA**: `09dbe1eec31ed1b3cd05366748865f11ba427d32`
 - **License**: `BSD-3-Clause` (`Copyright (c) 2016, Andi Albrecht <albrecht.andi@gmail.com>`)
 - **Scale**: 21 Python source files in `sqlparse/` (**4,398 total lines** / **3,262 non-empty non-comment SLOC**), plus 12 test files in `tests/` (**540 baseline pytest cases**: 538 passed, 2 upstream xfailed, 0 failed)
-- **Issue Bank (`backend/evals/issues/`)**: **10 verified seeded bugs** (`bug-001`..`bug-010`, covering `one_file`, `two_files`, `needs_repro_test`, `unsolvable`, `hanging_test`) and **3 multi-step features** (`feature-001`..`feature-003`, each touching $\ge 3$ files)
+- **Issue Bank (`backend/evals/issues/`)**: **11 seeded bug cases** (10 repairable cases and one frozen variant, `bug-001`..`bug-011`, covering `one_file`, `two_files`, `needs_repro_test`, `unsolvable`, `hanging_test`) and **3 multi-step features** (`feature-001`..`feature-003`, each touching $\ge 3$ files)
 - **Quick Commands** (run from `backend/`):
   ```bash
   uv run python scripts/fetch_target.py                        # fetch & verify pinned target in .target_cache/
   uv run python evals/issues/prepare.py bug-001 /tmp/ws_bug01  # prepare isolated seeded workspace
   uv run python evals/issues/grade.py bug-001 /tmp/ws_bug01    # grade workspace with hidden tests (JSON stdout)
-  uv run python evals/issues/validate_bank.py                  # validate all 13 cases end-to-end
+  uv run python evals/issues/validate_bank.py                  # validate all 14 cases end-to-end
   ```
 - Detailed target specification & baseline: [`backend/evals/issues/TARGET.md`](backend/evals/issues/TARGET.md) · Issue bank guide: [`backend/evals/issues/README.md`](backend/evals/issues/README.md)
 
@@ -320,3 +322,4 @@ npm run build
 - [Frontend Documentation](frontend/README.md)
 - [Evaluation Suite Guide](backend/evals/README.md)
 - [ADR 01 — Tool Interface Agreement](docs/decisions/01_tool_interface_agreement.md)
+- [T07 Bug-fix Loop and T03 Handover](docs/uc03_bug_fix_handoff.md)

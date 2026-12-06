@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from typing import TypedDict
 
 from agent_system.core.llm.client import LLMClient, LLMMessage
+from agent_system.core.llm.metered import complete_traced
+from agent_system.core.trace import TraceRecorder
 
 COMPACTION_MARKER = "[CONTEXT_COMPACTION]"
 SECTIONS = ("Goal", "Constraints", "Completed steps", "Current state", "Open risks & next steps")
@@ -70,6 +72,7 @@ def compact_history(
     previous_summary: dict[str, str],
     user_text: str,
     policy: CompactionPolicy,
+    trace: TraceRecorder | None = None,
 ) -> dict[str, str] | None:
     """Return a replacement for prior history once the estimated budget is exceeded."""
     summary_tokens = estimate_tokens(render_summary(previous_summary))
@@ -77,7 +80,8 @@ def compact_history(
         return None
 
     payload = json.dumps({"previous_summary": previous_summary, "history": history}, ensure_ascii=False)
-    response = llm.complete(
+    response = complete_traced(
+        llm, trace,
         [
             LLMMessage(
                 "system",
