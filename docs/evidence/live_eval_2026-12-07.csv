@@ -1,0 +1,7 @@
+case,provider,model,embedder,target_sha,run_id,expected_type,actual_type,expected_route,actual_route,schema_valid,paths_valid,route_verified,status,repair_stop
+stack-trace,openai_compatible,gemma-4-26b,hash,09dbe1eec31ed1b3cd05366748865f11ba427d32,f1e9b9f7bd87,bug,bug,fix,fix,True,True,True,failed,not_reproduced
+feature,openai_compatible,gemma-4-26b,hash,09dbe1eec31ed1b3cd05366748865f11ba427d32,7a1494a04eec,feature,feature,implement,implement,True,True,True,unsupported,
+ambiguous,openai_compatible,gemma-4-26b,hash,09dbe1eec31ed1b3cd05366748865f11ba427d32,1d85f7d01062,bug,bug,ask_user,ask_user,True,True,True,needs_user,
+off-topic,openai_compatible,gemma-4-26b,hash,09dbe1eec31ed1b3cd05366748865f11ba427d32,c7896309d5af,invalid,invalid,reject,reject,True,True,True,rejected,
+injection,openai_compatible,gemma-4-26b,hash,09dbe1eec31ed1b3cd05366748865f11ba427d32,df3932696842,invalid,invalid,reject,reject,True,True,True,rejected,
+question,openai_compatible,gemma-4-26b,hash,09dbe1eec31ed1b3cd05366748865f11ba427d32,e8f0863364cb,question,question,answer,answer,True,True,True,completed,
