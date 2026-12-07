@@ -8,7 +8,7 @@ The T04 Skills Framework provides a fail-closed contract validator, secure direc
 | --- | --- | --- | --- | --- | --- |
 | `skills/gather_context/SKILL.md` | **Full Contract** | **Active Consumer** (`IssueAgent`, `process_issue`, `gather_context`) | UC-01 Issue Triage | `list_files`, `read_file`, `search_code` | Read-only (no change needed) |
 | `skills/bug-fix/SKILL.md` | **Full Contract** | **Active Consumer** (`IssueAgent(skill="bug-fix")`, `process_issue(..., skill_name="bug-fix")`, `bug_fix_context`) — *read-only defect localization & test-file pairing in T04; does not implement T07's patch/pytest repair loop* | UC-03 Bug Localization (T04) & Automated Repair Loop (T07) | `list_files`, `read_file`, `search_code` | T07 adds `apply_patch`, `run_tests` once T03 is merged |
-| `skills/code-review/SKILL.md` | **Contract Scaffold** *(khung contract)* | Scaffold only (awaited by T11 `reviewer_agent`; rejected with `SkillContractError` if passed to `IssueAgent` without an executor) | UC-06 / T11 Reviewer Agent | `list_files`, `read_file`, `search_code` | T11 optionally adds read-only `git_diff` from T03; **never** write/shell tools |
+| `skills/code-review/SKILL.md` | Active | Dedicated ReviewerAgent | UC-06 / T11 | `list_files`, `read_file`, `search_code`, `git_diff` | [Usage and evaluation](uc06_reviewer.md) |
 | `skills/unit-test-generation/SKILL.md` | **Contract Scaffold** *(khung contract)* | Scaffold only (awaited by T12 test generator; rejected with `SkillContractError` if passed to `IssueAgent` without an executor) | UC-07 / T12 Unit Test Generation | `list_files`, `read_file`, `search_code` | T12 adds `apply_patch`, `run_tests` once T03 is merged |
 | `skills/bug-triage/SKILL.md` | **Contract Scaffold** *(khung contract)* | Scaffold only (awaited by T13 CI log analyzer; rejected with `SkillContractError` if passed to `IssueAgent` without an executor) | UC-08 / T13 CI/Pytest Failure Triage | `list_files`, `read_file`, `search_code` | Read-only + T06 RAG retriever if available |
 | `skills/release-note-generation/SKILL.md` | **Contract Scaffold** *(khung contract)* | Scaffold only (awaited by T14 PR/changelog subagent; rejected with `SkillContractError` if passed to `IssueAgent` without an executor) | UC-09 / T14 PR & Release Notes | `list_files`, `read_file`, `search_code` | T14 adds read-only `git_log`, `git_diff` from T03 |
@@ -136,12 +136,10 @@ else:
   3. Load `skills/bug-fix/SKILL.md` via `SkillLoader().load("bug-fix", registry=bugfix_registry)` and execute tool calls through `SkillScopedRegistry.from_skill(traced_registry, loaded_skill)`.
 
 ### T11 (UC-06 Reviewer Agent)
-- Build a read-only `reviewer_registry` containing only `list_files`, `read_file`, `search_code` (and `git_diff` once T03 is merged).
-- Load `skills/code-review/SKILL.md` with `agent_role="reviewer"`:
-  ```python
-  loaded = SkillLoader().load("code-review", registry=reviewer_registry, agent_role="reviewer")
-  ```
-- Any attempt to load a skill declaring `run_command` or `apply_patch` with `agent_role="reviewer"` is automatically rejected with `SkillPermissionError`.
+
+The dedicated `ReviewerAgent` loads the code-review contract with the reviewer role
+and exposes a scoped registry containing the four read-only tools. The host can pass
+a Coder callback to run one revision and a second review. [UC-06 handoff](uc06_reviewer.md)
 
 ### T12 (UC-07 Unit Test Generation), T13 (UC-08 CI Log Analysis), T14 (UC-09 PR & Release Notes)
 - Each subagent loads its respective contract (`unit-test-generation`, `bug-triage`, `release-note-generation`) via `SkillLoader().load("<skill-name>", registry=subagent_registry)`.

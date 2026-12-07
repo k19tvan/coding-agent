@@ -1,0 +1,28 @@
+============================= test session starts =============================
+platform linux -- Python 3.11.0, pytest-7.4.0, pluggy-1.3.0
+rootdir: /workspace/sample_repo
+collected 6 items
+
+tests/test_service.py .....F                                             [100%]
+
+=================================== FAILURES ===================================
+___________________________ test_user_profile_lookup ___________________________
+
+    def test_user_profile_lookup():
+        svc = UserService()
+>       profile = svc.get_profile(None)
+
+services/user_service.py:72: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <services.user_service.UserService object at 0x7f1122>
+user_id = None
+
+    def get_profile(self, user_id):
+>       return self.cache[user_id].profile_data
+E       TypeError: unhashable type: 'NoneType'
+
+services/user_service.py:75: TypeError
+=========================== short test summary info ===========================
+FAILED tests/test_service.py::test_user_profile_lookup - TypeError: unhashable type: 'NoneType'
+========================= 1 failed, 5 passed in 0.14s ==========================

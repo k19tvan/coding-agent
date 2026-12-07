@@ -1,4 +1,4 @@
-"""Validate the entire T02 issue bank (10 seeded bugs + 3 multi-step features).
+"""Validate the entire T02 issue bank (seeded bugs and multi-step features).
 
 Usage (from backend/):
     python evals/issues/validate_bank.py

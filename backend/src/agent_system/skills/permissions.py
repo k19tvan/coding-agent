@@ -36,6 +36,13 @@ ROLE_TOOL_POLICIES: dict[str, frozenset[str]] = {
             "git_show_file",
         }
     ),
+    "test_generation_agent": frozenset({
+        "list_files",
+        "read_file",
+        "search_code",
+        "apply_patch",
+        "run_tests",
+    }),
     "safe_refactor_agent": frozenset(
         {
             "list_files",

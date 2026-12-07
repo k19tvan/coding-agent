@@ -34,6 +34,7 @@ from agent_system.interfaces.adapter import (
     call_llm_info,
     call_rag_query,
     call_resume_run,
+    call_test_generation,
     extract_citations_from_text,
     get_approval_requests,
     normalize_approval_request,
@@ -88,6 +89,7 @@ Examples:
         """,
     )
 
+    parser.add_argument("--progress", action="store_true", help="Print actual trace events to stderr while the agent runs")
     parser.add_argument(
         "-t",
         "--title",
@@ -178,6 +180,61 @@ Examples:
         help="Show configured LLM provider and model information",
     )
     parser.add_argument(
+        "--generate-tests",
+        action="store_true",
+        dest="generate_tests",
+        help="Run UC-07 safe unit test generation with AST assertion checks and pytest-cov",
+    )
+    parser.add_argument(
+        "--target",
+        dest="target_file",
+        type=str,
+        default=None,
+        help="UC-07: workspace-relative target Python module path",
+    )
+    parser.add_argument(
+        "--dotted-module",
+        dest="dotted_module",
+        type=str,
+        default=None,
+        help="UC-07: dotted Python module name (e.g. pkg.mod)",
+    )
+    parser.add_argument(
+        "--symbol",
+        dest="target_symbols",
+        action="append",
+        default=None,
+        help="UC-07/UC-10: target symbol name (repeatable for UC-07; single symbol for UC-10 semantic rename)",
+    )
+    parser.add_argument(
+        "--spec",
+        dest="specification",
+        type=str,
+        default=None,
+        help="UC-07: inline specification text or workspace-relative spec path",
+    )
+    parser.add_argument(
+        "--min-coverage-delta",
+        dest="min_coverage_delta",
+        type=float,
+        default=20.0,
+        help="UC-07: minimum coverage delta in percentage points (default: 20.0)",
+    )
+    parser.add_argument(
+        "--max-retries",
+        dest="max_retries",
+        type=int,
+        default=2,
+        help="UC-07: maximum bounded repair retries (default: 2)",
+    )
+    parser.add_argument(
+        "--timeout",
+        dest="timeout",
+        type=int,
+        default=120,
+        help="UC-07: timeout in seconds per pytest execution (default: 120)",
+    )
+    parser.add_argument(
         "--release-notes",
         action="store_true",
         dest="release_notes",
@@ -223,7 +280,7 @@ Examples:
         dest="out_dir",
         type=str,
         default=None,
-        help="UC-09: optional output directory for PR_DESCRIPTION.md, CHANGELOG_ENTRY.md, and report.json",
+        help="UC-07/UC-09: optional output directory for generated reports and artifacts",
     )
     parser.add_argument(
         "--safe-refactor",
@@ -251,13 +308,6 @@ Examples:
         action="append",
         default=[],
         help="UC-10: relative path limiting refactor scope (repeatable)",
-    )
-    parser.add_argument(
-        "--symbol",
-        dest="refactor_symbol",
-        type=str,
-        default=None,
-        help="UC-10: target symbol name for semantic rename",
     )
     parser.add_argument(
         "--new-name",
@@ -648,7 +698,7 @@ def _handle_pending_approvals(
     return resumed_result, None
 
 
-def run_cli(
+def _run_cli(
     args: list[str] | None = None,
     processor: Callable[[IssueRequest], IssueResult] | None = None,
     *,
@@ -673,6 +723,69 @@ def run_cli(
         return EXIT_SUCCESS
 
     repo_path = parsed.repo_path
+
+    # Handle Phase-3 UC-07 Unit Test Generation (--generate-tests)
+    if parsed.generate_tests:
+        repo_dir = Path(repo_path)
+        if not repo_dir.exists() or not repo_dir.is_dir():
+            sys.stderr.write(
+                f"Input error: the target repository path does not exist or is not a directory: '{repo_path}'.\n"
+            )
+            return EXIT_INPUT_ERROR
+        try:
+            report = call_test_generation(
+                {
+                    "repo_path": str(repo_path),
+                    "target_file": parsed.target_file,
+                    "dotted_module": parsed.dotted_module,
+                    "target_symbols": parsed.target_symbols,
+                    "specification": parsed.specification,
+                    "min_coverage_delta": parsed.min_coverage_delta,
+                    "max_retries": parsed.max_retries,
+                    "timeout": parsed.timeout,
+                }
+            )
+        except InvalidInputError as e:
+            sys.stderr.write(f"Input error: {e}\n")
+            return EXIT_INPUT_ERROR
+        except BackendMissingError as e:
+            sys.stderr.write(f"\n❌ BACKEND ERROR: {e}\n\n")
+            return EXIT_BACKEND_MISSING
+        except BackendExecutionError as e:
+            sys.stderr.write(f"\n❌ PIPELINE EXECUTION ERROR: {e}\n\n")
+            return EXIT_FAILED
+
+        if parsed.out_dir:
+            out_dir = Path(parsed.out_dir).resolve()
+            out_dir.mkdir(parents=True, exist_ok=True)
+            run_id_str = str(report.get("run_id") or "uc07")
+            (out_dir / f"report_{run_id_str}.json").write_text(
+                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            if report.get("summary_markdown"):
+                (out_dir / f"summary_{run_id_str}.md").write_text(
+                    str(report["summary_markdown"]), encoding="utf-8"
+                )
+            inv_info = report.get("invariance") if isinstance(report.get("invariance"), Mapping) else {}
+            if (
+                report.get("status") in ("completed", "bug_detected")
+                and inv_info.get("run_created_test_file")
+                and report.get("generated_test_source")
+                and report.get("generated_test_path")
+            ):
+                (out_dir / Path(str(report["generated_test_path"])).name).write_text(
+                    str(report["generated_test_source"]), encoding="utf-8"
+                )
+
+        if parsed.json_mode:
+            sys.stdout.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+            sys.stdout.flush()
+        else:
+            print(report.get("summary_markdown") or json.dumps(report, ensure_ascii=False, indent=2))
+            if parsed.trace:
+                print(json.dumps(report.get("trace") or [], ensure_ascii=False, indent=2))
+
+        return EXIT_SUCCESS if report.get("status") in ("completed", "bug_detected") else EXIT_FAILED
 
     # Handle UC-09 grounded PR description & Keep-a-Changelog generation (--release-notes)
     if parsed.release_notes:
@@ -726,8 +839,11 @@ def run_cli(
                 sr_argv.extend(["--goal", str(parsed.refactor_goal)])
             for sc in parsed.refactor_scopes or []:
                 sr_argv.extend(["--scope", str(sc)])
-            if parsed.refactor_symbol:
-                sr_argv.extend(["--symbol", str(parsed.refactor_symbol)])
+            if parsed.target_symbols:
+                if len(parsed.target_symbols) > 1:
+                    sys.stderr.write("Input error: --safe-refactor accepts at most one --symbol.\n")
+                    return EXIT_INPUT_ERROR
+                sr_argv.extend(["--symbol", str(parsed.target_symbols[0])])
             if parsed.refactor_new_name:
                 sr_argv.extend(["--new-name", str(parsed.refactor_new_name)])
             if parsed.allow_api_change:
@@ -941,6 +1057,19 @@ def run_cli(
         return EXIT_NEEDS_USER
     else:
         return EXIT_FAILED
+
+
+def run_cli(args=None, processor=None, *, resumer=None, rag_fn=None) -> int:
+    from contextlib import nullcontext
+    from agent_system.core.trace import subscribe_trace
+
+    progress = "--progress" in (sys.argv[1:] if args is None else args)
+
+    def on_event(event):
+        print(f"[agent] {event['step']}", file=sys.stderr, flush=True)
+
+    with subscribe_trace(on_event) if progress else nullcontext():
+        return _run_cli(args, processor, resumer=resumer, rag_fn=rag_fn)
 
 
 def main() -> None:

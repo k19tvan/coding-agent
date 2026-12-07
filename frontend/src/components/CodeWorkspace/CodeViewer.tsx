@@ -11,6 +11,7 @@ export interface CodeViewerProps {
   onSelectTab: (path: string) => void;
   onCloseTab: (path: string) => void;
   onOpenFilePrompt?: (path: string) => void;
+  onOpenFolder?: () => void;
 }
 
 const normalizePath = (p: string): string =>
@@ -136,26 +137,22 @@ export function CodeViewer({
 
   if (!activeTab || tabs.length === 0) {
     return (
-      <section className="code-viewer empty-viewer" aria-label="Code Editor">
+      <section className="code-viewer empty-viewer" aria-label="Code Workspace Viewer">
         <div className="viewer-watermark">
-          <div className="vscode-icon-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="40" height="40" fill="none">
-              <path
-                d="M17.5 3L8 10.5 4 7 2 8.5v7L4 17l4-3.5L17.5 21 22 19V5l-4.5-2z"
-                fill="url(#vsc-grad)"
-              />
-              <defs>
-                <linearGradient id="vsc-grad" x1="2" y1="3" x2="22" y2="21" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#4f46e5" />
-                  <stop offset="1" stopColor="#7c3aed" />
-                </linearGradient>
-              </defs>
-            </svg>
+          <div className="workspace-bee-badge" aria-hidden="true">
+            <img src="/icon.png" alt="" width="44" height="44" />
           </div>
-          <h3>No File Open</h3>
-          <p>Select a file from the explorer on the left to view and inspect its code.</p>
-          <div className="quick-tip-card">
-            <span>Tip:</span> You can also click affected files or source citations directly from chat or issue cards to open and highlight them here!
+          <h3>Workspace Preview</h3>
+          <p>Choose a file from the Explorer or click any citation in chat to inspect source lines.</p>
+          <div className="vsc-shortcuts">
+            <div className="vsc-shortcut-row">
+              <span>Inspect cited lines</span>
+              <kbd>Click citation</kbd>
+            </div>
+            <div className="vsc-shortcut-row">
+              <span>Toggle fullscreen</span>
+              <kbd>Esc to exit</kbd>
+            </div>
           </div>
         </div>
       </section>

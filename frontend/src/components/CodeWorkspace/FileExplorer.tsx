@@ -10,6 +10,8 @@ interface Props {
   error: string | null;
   onSelectFile: (path: string) => void;
   onRefresh: () => void;
+  onOpenFolder?: () => void;
+  onClearFolder?: () => void;
 }
 
 export function FileExplorer({
@@ -21,6 +23,8 @@ export function FileExplorer({
   error,
   onSelectFile,
   onRefresh,
+  onOpenFolder,
+  onClearFolder,
 }: Props) {
   const [filter, setFilter] = useState("");
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => {
@@ -93,6 +97,19 @@ export function FileExplorer({
         <div className="explorer-title-row">
           <span className="explorer-section-title">EXPLORER</span>
           <div className="explorer-actions">
+            {onOpenFolder && (
+              <button
+                type="button"
+                className="action-btn"
+                title="Open folder / workspace…"
+                aria-label="Open folder"
+                onClick={onOpenFolder}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               className="action-btn"
@@ -150,18 +167,31 @@ export function FileExplorer({
           </div>
         </div>
 
-        <div className="explorer-repo-banner" title={repoPath}>
-          <svg viewBox="0 0 24 24" width="14" height="14" className="repo-icon" aria-hidden="true">
-            <path
-              d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span className="repo-root-name">{rootName || "Workspace"}</span>
-        </div>
+        {repoPath.trim() && (
+          <div className="explorer-repo-banner" title={repoPath}>
+            <svg viewBox="0 0 24 24" width="14" height="14" className="repo-icon" aria-hidden="true">
+              <path
+                d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className="repo-root-name">{rootName || repoPath}</span>
+            {onClearFolder && (
+              <button
+                type="button"
+                className="explorer-clear-folder-btn"
+                onClick={onClearFolder}
+                title="Close opened folder"
+                aria-label="Close opened folder"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="explorer-filter-box">
           <svg viewBox="0 0 24 24" width="12" height="12" className="filter-icon" aria-hidden="true">
@@ -201,9 +231,9 @@ export function FileExplorer({
             <small>{error}</small>
           </div>
         )}
-        {!loading && !error && filteredTree.length === 0 && (
+        {!loading && !error && filteredTree.length === 0 && repoPath.trim() && (
           <div className="explorer-empty-message">
-            {filter ? "No matching files" : "No files found"}
+            <p>{filter ? "No matching files" : "No files found"}</p>
           </div>
         )}
         {!loading && !error && filteredTree.length > 0 && (
@@ -319,59 +349,105 @@ function TreeNodeItem({
 export function FileIcon({ fileName }: { fileName: string }) {
   const ext = fileName.includes(".") ? fileName.slice(fileName.lastIndexOf(".")).toLowerCase() : "";
 
+  const iconProps = {
+    viewBox: "0 0 24 24",
+    width: 15,
+    height: 15,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.9,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+
   if (ext === ".py") {
     return (
-      <span className="file-badge py" title="Python">
-        PY
+      <span className="file-svg-icon lang-py" title="Python">
+        <svg {...iconProps}>
+          <path d="M12 3c-2.8 0-4 1.2-4 3v2h4v1H6c-1.8 0-3 1.3-3 4s1.2 4 3 4h2v-2c0-1.7 1.3-3 3-3h4c1.5 0 2.5-1 2.5-2.5V6c0-1.8-1.2-3-3.5-3H12z" />
+          <path d="M12 21c2.8 0 4-1.2 4-3v-2h-4v-1h6c1.8 0 3-1.3 3-4s-1.2-4-3-4h-2v2c0 1.7-1.3 3-3 3H9c-1.5 0-2.5 1-2.5 2.5V18c0 1.8 1.2 3 3.5 3H12z" opacity="0.65" />
+        </svg>
       </span>
     );
   }
-  if (ext === ".json") {
+  if (ext === ".cs") {
     return (
-      <span className="file-badge json" title="JSON">
-        {"{}"}
+      <span className="file-svg-icon lang-cs" title="C#">
+        <svg {...iconProps}>
+          <path d="M10 8a4 4 0 1 0 0 8" />
+          <path d="M15 8v8M19 8v8M13.5 10.5h7M13.5 13.5h7" />
+        </svg>
+      </span>
+    );
+  }
+  if (ext === ".ps1" || ext === ".sh" || ext === ".bash") {
+    return (
+      <span className="file-svg-icon lang-shell" title="Script">
+        <svg {...iconProps}>
+          <polyline points="4 17 10 11 4 5" />
+          <line x1="12" y1="19" x2="20" y2="19" />
+        </svg>
+      </span>
+    );
+  }
+  if (ext === ".xml" || ext === ".config" || ext === ".csproj" || ext === ".html" || ext === ".htm") {
+    return (
+      <span className="file-svg-icon lang-markup" title="Markup / Config">
+        <svg {...iconProps}>
+          <polyline points="8 7 3 12 8 17" />
+          <polyline points="16 7 21 12 16 17" />
+          <line x1="13.5" y1="5" x2="10.5" y2="19" />
+        </svg>
+      </span>
+    );
+  }
+  if (ext === ".json" || ext === ".toml" || ext === ".yaml" || ext === ".yml") {
+    return (
+      <span className="file-svg-icon lang-data" title="Config / Data">
+        <svg {...iconProps}>
+          <path d="M8 4H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1" />
+          <path d="M16 4h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1" />
+        </svg>
       </span>
     );
   }
   if (ext === ".md") {
     return (
-      <span className="file-badge md" title="Markdown">
-        MD
+      <span className="file-svg-icon lang-md" title="Markdown">
+        <svg {...iconProps}>
+          <path d="M4 17V7l4 4 4-4v10" />
+          <path d="M18 7v10m0 0l-3-3m3 3l3-3" />
+        </svg>
       </span>
     );
   }
-  if (ext === ".ts" || ext === ".tsx") {
+  if (ext === ".ts" || ext === ".tsx" || ext === ".js" || ext === ".jsx") {
     return (
-      <span className="file-badge ts" title="TypeScript">
-        TS
+      <span className={`file-svg-icon ${ext.startsWith(".ts") ? "lang-ts" : "lang-js"}`} title="Script">
+        <svg {...iconProps}>
+          <polyline points="16 18 22 12 16 6" />
+          <polyline points="8 6 2 12 8 18" />
+        </svg>
       </span>
     );
   }
-  if (ext === ".js" || ext === ".jsx") {
+  if (ext === ".css" || ext === ".scss") {
     return (
-      <span className="file-badge js" title="JavaScript">
-        JS
-      </span>
-    );
-  }
-  if (ext === ".css") {
-    return (
-      <span className="file-badge css" title="CSS">
-        #
-      </span>
-    );
-  }
-  if (ext === ".html") {
-    return (
-      <span className="file-badge html" title="HTML">
-        &lt;&gt;
+      <span className="file-svg-icon lang-css" title="Stylesheet">
+        <svg {...iconProps}>
+          <line x1="5" y1="9" x2="19" y2="9" />
+          <line x1="5" y1="15" x2="19" y2="15" />
+          <line x1="10" y1="4" x2="8" y2="20" />
+          <line x1="16" y1="4" x2="14" y2="20" />
+        </svg>
       </span>
     );
   }
 
   return (
-    <span className="file-badge generic" title="File">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2">
+    <span className="file-svg-icon lang-generic" title="File">
+      <svg {...iconProps}>
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
         <polyline points="14 2 14 8 20 8" />
       </svg>

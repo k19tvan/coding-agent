@@ -1,9 +1,12 @@
 import type { EvidenceItem, IssueResult } from "../types";
+import { DiffViewer } from "./DiffViewer";
 import { Badge } from "./ui";
 
 export interface TicketCardProps {
   result: IssueResult;
+  duplicateText?: string;
   onOpenFile?: (path: string, startLine?: number, endLine?: number) => void;
+  onInspectDiff?: (diff: string) => void;
 }
 
 const CITATION_REF_REGEX = /^([A-Za-z0-9_./\\-]+\.[A-Za-z0-9_]+)(?::L?(\d+)(?:-L?(\d+))?)?$/;
@@ -31,6 +34,19 @@ function parseFileReference(raw: string): {
         : `${cleanPath}:L${startLine}`
       : cleanPath;
   return { cleanPath, startLine, endLine, label };
+}
+
+function renderInlineCode(text: string) {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, idx) =>
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+      <code key={idx} className="agy-inline-code">
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      <span key={idx}>{part}</span>
+    ),
+  );
 }
 
 function Section({ title, items }: { title: string; items?: string[] }) {
@@ -127,38 +143,94 @@ export function EvidenceRow({
   );
 }
 
-export function TicketCard({ result, onOpenFile }: TicketCardProps) {
+export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff }: TicketCardProps) {
   const ticket = result.ticket;
+  const bugfix = result.bugfix_report;
   const evidenceItems = result.evidence ?? ticket?.evidence ?? [];
+  const summaryClean = ticket?.summary?.trim() ?? "";
+  const dupLower = (duplicateText ?? "").toLowerCase();
+  const isSummaryDuplicated =
+    Boolean(summaryClean) &&
+    Boolean(dupLower) &&
+    dupLower.includes(summaryClean.toLowerCase());
+
+  const remainingClarifications = (ticket?.clarification_questions ?? []).filter(
+    (q) => !dupLower || !dupLower.includes(q.trim().toLowerCase()),
+  );
+
+  const hasSummaryBlock = Boolean((summaryClean && !isSummaryDuplicated) || ticket?.priority_reason);
+  const hasFiles = Boolean(ticket?.affected_files && ticket.affected_files.length > 0);
+  const hasEvidence = evidenceItems.length > 0;
+  const hasClarifications = remainingClarifications.length > 0;
+  const hasWarnings = Boolean(result.warnings && result.warnings.length > 0);
+
+  let sectionNum = 0;
+  const nextNum = () => ++sectionNum;
 
   return (
-    <div className="ticket">
-      <div className="ticket-head">
-        <Badge status={result.status} />
-        {ticket?.type && <span className="chip">{ticket.type}</span>}
-        {ticket?.priority && <span className="chip">{ticket.priority}</span>}
-        {ticket?.route && <span className="chip">{ticket.route}</span>}
+    <div className="ticket agy-cli-report">
+      <div className="agy-report-banner">Báo cáo phân tích chi tiết</div>
+      <div className="agy-report-table-wrap">
+        <table className="agy-report-table">
+          <thead>
+            <tr>
+              <th>Trạng thái</th>
+              {ticket?.type && <th>Loại</th>}
+              {ticket?.priority && <th>Ưu tiên</th>}
+              {ticket?.route && <th>Nhánh xử lý</th>}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <Badge status={result.status} />
+              </td>
+              {ticket?.type && (
+                <td>
+                  <code className="agy-report-code">{ticket.type}</code>
+                </td>
+              )}
+              {ticket?.priority && (
+                <td>
+                  <code className="agy-report-code">{ticket.priority}</code>
+                </td>
+              )}
+              {ticket?.route && (
+                <td>
+                  <code className="agy-report-code agy-report-route">{ticket.route}</code>
+                </td>
+              )}
+            </tr>
+          </tbody>
+        </table>
       </div>
-      {ticket?.summary && <p className="ticket-summary">{ticket.summary}</p>}
-      {ticket?.priority_reason && <p className="ticket-note">{ticket.priority_reason}</p>}
-      {ticket?.affected_files && ticket.affected_files.length > 0 && (
-        <section className="ticket-section">
-          <h4>Affected files</h4>
+
+      {hasSummaryBlock && (
+        <section className="agy-report-section">
+          <h4 className="agy-report-heading">{nextNum()}. Tóm tắt phân tích</h4>
+          {summaryClean && !isSummaryDuplicated && (
+            <p className="ticket-summary">{renderInlineCode(summaryClean)}</p>
+          )}
+          {ticket?.priority_reason && (
+            <p className="ticket-note">{renderInlineCode(ticket.priority_reason)}</p>
+          )}
+        </section>
+      )}
+
+      {hasFiles && (
+        <section className="agy-report-section">
+          <h4 className="agy-report-heading">{nextNum()}. Tệp ảnh hưởng</h4>
           <div className="affected-files-list">
-            {ticket.affected_files.map((file, i) => {
+            {(ticket?.affected_files ?? []).map((file, i) => {
               const parsed = parseFileReference(file);
               return (
                 <button
                   key={i}
                   type="button"
-                  className="affected-file-btn"
+                  className="affected-file-btn agy-report-file-chip"
                   onClick={() => onOpenFile?.(parsed.cleanPath, parsed.startLine, parsed.endLine)}
                   title={`Open ${parsed.label} in Code Workspace`}
                 >
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14 2 14 8 20 8" />
-                  </svg>
                   <code>{parsed.label}</code>
                 </button>
               );
@@ -166,19 +238,65 @@ export function TicketCard({ result, onOpenFile }: TicketCardProps) {
           </div>
         </section>
       )}
-      {evidenceItems.length > 0 && (
-        <section className="ticket-section">
-          <h4>Evidence</h4>
-          <ul className="evidence-list">
+
+      {hasEvidence && (
+        <section className="agy-report-section">
+          <h4 className="agy-report-heading">{nextNum()}. Bằng chứng mã nguồn</h4>
+          <ul className="evidence-list agy-report-bullets">
             {evidenceItems.map((item, i) => (
               <EvidenceRow key={i} item={item} onOpenFile={onOpenFile} />
             ))}
           </ul>
         </section>
       )}
-      <Section title="Acceptance criteria" items={ticket?.acceptance_criteria} />
-      <Section title="Clarification questions" items={ticket?.clarification_questions} />
-      <Section title="Warnings" items={result.warnings} />
+
+      {hasClarifications && (
+        <Section title={`${nextNum()}. Câu hỏi làm rõ`} items={remainingClarifications} />
+      )}
+
+      {hasWarnings && (
+        <Section title={`${nextNum()}. Cảnh báo`} items={result.warnings} />
+      )}
+
+      {bugfix && (
+        <section className="agy-report-section">
+          <h4 className="agy-report-heading">Bản vá đề xuất (Sandbox)</h4>
+          {bugfix.tests && bugfix.tests.length > 0 && (
+            <div className="agy-test-runs">
+              {bugfix.tests.map((t, idx) => {
+                const outcomes = Object.entries(t.outcomes ?? {});
+                const passed = outcomes.filter(([, s]) => s === "passed").length;
+                const failed = outcomes.filter(([, s]) => s !== "passed").length;
+                return (
+                  <div key={idx} className="agy-test-pill">
+                    <span>Run #{idx + 1}:</span>
+                    <strong>{passed} passed</strong>
+                    {failed > 0 && <span className="agy-test-fail">{failed} failed</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {bugfix.diff ? (
+            <>
+              <DiffViewer diff={bugfix.diff} defaultMode="unified" />
+              {onInspectDiff && (
+                <div className="agy-report-actions">
+                  <button
+                    type="button"
+                    className="agy-action-btn"
+                    onClick={() => onInspectDiff(bugfix.diff!)}
+                  >
+                    Xem Trước / Sau trong Code Workspace →
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="ticket-note">Không có diff nào được áp dụng ({bugfix.stop_reason || bugfix.status}).</p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

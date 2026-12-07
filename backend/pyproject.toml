@@ -10,15 +10,21 @@ requires-python = ">=3.11"
 dependencies = [
     "langgraph>=1.0",
     "langgraph-checkpoint-sqlite>=3.0",
+    "mcp>=1.0.0",
     "pydantic>=2.11",
     "pyyaml>=6.0",
     "rope>=1.14",
+    "sqlite-vec>=0.1.9",
     "unidiff>=1.0.1",
 ]
 
 [project.scripts]
 issue-agent = "agent_system.interfaces.cli:main"
 issue-agent-server = "agent_system.interfaces.server:main"
+repo-tools-mcp = "agent_system.interfaces.mcp_server:main"
+
+[project.optional-dependencies]
+rag-local = ["sentence-transformers>=5,<6", "torch>=2.4"]
 
 [dependency-groups]
 dev = [
@@ -29,8 +35,17 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+norecursedirs = ["fixtures", ".venv", "__pycache__", ".*"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
