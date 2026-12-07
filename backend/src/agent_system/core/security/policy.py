@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import stat
 from enum import StrEnum
 from pathlib import Path, PureWindowsPath
 from typing import Any, Iterable
@@ -48,6 +49,7 @@ READ_ACTIONS = frozenset({
     "git_show_file",
 })
 EDIT_ACTIONS = frozenset({"write_file", "edit_file", "edit_files", "apply_patch", "write", "edit"})
+API_CHANGE_ACTIONS = frozenset({"api_change"})
 SHELL_ACTIONS = frozenset({"shell", "run_command", "execute_command"})
 TEST_ACTIONS = frozenset({"run_tests"})
 _PATH_KEYS = frozenset({
@@ -64,7 +66,7 @@ _READ_ONLY_COMMANDS = frozenset({
 _GIT_READ_SUBCOMMANDS = frozenset({"status", "diff", "log"})
 # Flags that make an otherwise read-only command write files or run external programs.
 _UNSAFE_FLAGS = ("--output", "-o", "--ext-diff", "--textconv", "--exec", "--fix", "--unsafe-fixes",
-                 "--add-noqa", "-p", "-c", "--config", "--python-executable")
+                 "--add-noqa", "-p", "-c", "--config", "--python-executable", "--git-dir", "--work-tree", "-C")
 PROTECTED_BRANCHES = frozenset({"main", "master"})
 _SENSITIVE_EXTENSIONS = {".pem", ".key", ".p12", ".pfx", ".cer", ".crt"}
 
@@ -186,17 +188,31 @@ class SecurityPolicy:
         try:
             target = Path(normalized).expanduser()
             candidate = self.workspace_root / target
-            # Inspect symlink destinations before resolve() collapses the chain;
+            # Inspect symlink/junction destinations before resolve() collapses the chain;
             # alias -> .env -> ordinary.txt must still be a hard deny.
             pending = [candidate]
             visited: set[Path] = set()
             while pending:
                 current = pending.pop()
                 for component in (current, *current.parents):
-                    if component in visited or not component.is_symlink():
+                    if component in visited:
+                        continue
+                    is_junction_fn = getattr(component, "is_junction", None)
+                    is_junction = bool(is_junction_fn()) if callable(is_junction_fn) else False
+                    is_reparse = False
+                    try:
+                        st = os.lstat(component)
+                        is_reparse = bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+                    except OSError:
+                        st = None
+                    if not (component.is_symlink() or is_junction or is_reparse):
                         continue
                     visited.add(component)
-                    destination = component.parent / os.readlink(component)
+                    try:
+                        link_target = os.readlink(component)
+                    except OSError:
+                        return "Junction or reparse point escape outside the workspace is prohibited."
+                    destination = component.parent / link_target
                     if reason := denied_path_reason(destination):
                         return reason
                     if len(visited) > 40:
@@ -304,6 +320,11 @@ class SecurityPolicy:
             return PolicyDecision(risk=RiskLevel.SAFE, reason="Read-only repository operation.")
         if kind in TEST_ACTIONS:
             return PolicyDecision(risk=RiskLevel.SAFE, reason="Sandboxed pytest run (offline, time-limited).")
+        if kind in API_CHANGE_ACTIONS:
+            return PolicyDecision(
+                risk=RiskLevel.REQUIRES_APPROVAL,
+                reason="Public API change requires explicit human approval before mutation.",
+            )
         if kind in {"delete_file", "delete", "remove_file", "rename_file", "rename", "move_file"}:
             return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="File deletion or rename requires approval.")
         if kind in {"dependency_change", "pip", "uv", "git_commit", "git_push", "commit", "push"}:
