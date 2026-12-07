@@ -283,7 +283,10 @@ Examples:
         help="UC-07/UC-09: optional output directory for generated reports and artifacts",
     )
 
-    parser.add_argument("--dispatch", action="store_true",
+    routing = parser.add_mutually_exclusive_group()
+    routing.add_argument("--confirm-route", action="store_true",
+                         help="Show the proposed destination and ask before executing it.")
+    routing.add_argument("--dispatch", action="store_true",
                         help="Confirm dispatch of this issue ticket to its target agent (fix runs in a copy).")
     return parser
 
@@ -642,6 +645,10 @@ def _run_cli(
     parser = build_parser()
     parsed = parser.parse_args(args)
 
+    if parsed.resume and (parsed.dispatch or parsed.confirm_route):
+        sys.stderr.write("Resume the existing checkpoint before requesting a new dispatch.\n")
+        return EXIT_INPUT_ERROR
+
     if parsed.info:
         info = call_llm_info()
         if parsed.json_mode:
@@ -912,11 +919,19 @@ def _run_cli(
             result = followup_result
             request = new_request
 
-    if parsed.dispatch and request is not None:
+    if (parsed.dispatch or parsed.confirm_route) and request is not None:
         from agent_system.orchestrator.issue_routes import dispatch_ticket
         from agent_system.orchestrator.process import get_llm_client
 
-        routed = dispatch_ticket(request, result, llm=get_llm_client(), confirmed=True)
+        confirmed = parsed.dispatch
+        if (parsed.confirm_route and result.status == "completed" and result.ticket
+                and result.ticket.route in {"fix", "answer"} and not result.approval_requests):
+            print(f"Dispatch '{result.ticket.route}' for {request.repo_path}? [y/N]", file=sys.stderr)
+            try:
+                confirmed = input().strip().lower() in {"y", "yes"}
+            except (EOFError, KeyboardInterrupt):
+                confirmed = False
+        routed = dispatch_ticket(request, result, llm=get_llm_client(), confirmed=confirmed)
         if parsed.json_mode:
             print(routed.model_dump_json(indent=2))
         else:

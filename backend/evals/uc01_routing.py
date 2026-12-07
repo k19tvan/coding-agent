@@ -4,6 +4,7 @@ import argparse
 import csv
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -37,6 +38,8 @@ def main():
     traces = args.traces or ROOT / "traces/samples/uc01" / mode
     out.parent.mkdir(parents=True, exist_ok=True)
     traces.mkdir(parents=True, exist_ok=True)
+    # Retrieval stays reproducible with the locked dependencies even when the chat model is live.
+    embedder = os.environ.setdefault("RAG_EMBEDDER", "hash")
     llm = get_llm_client()
     rows = []
     with TemporaryDirectory() as tmp:
@@ -59,18 +62,19 @@ def main():
                        "reject": result.status == "rejected"}[expected]
             if expected not in ("fix", "answer"):
                 reached = reached and "route_dispatch" not in names
-            row = dict(case=case["id"], provider=config.LLM_PROVIDER, model=llm.model, target_sha=TARGET_COMMIT_SHA,
+            row = dict(case=case["id"], provider=config.LLM_PROVIDER, model=llm.model, embedder=embedder, target_sha=TARGET_COMMIT_SHA,
                        run_id=triage.run_id, expected_type=case["type"], actual_type=ticket.type if ticket else "",
                        expected_route=expected, actual_route=route, schema_valid=schema_ok, paths_valid=paths_ok,
-                       route_verified=reached and route == expected, status=result.status)
+                       route_verified=reached and route == expected, status=result.status,
+                       repair_stop=result.repair.stop_reason if result.repair else "")
             rows.append(row)
             # Publish event names and routing metadata only; full local traces may contain source text.
-            events = [{k: s[k] for k in ("seq", "step", "selected", "target", "status", "node") if k in s}
+            events = [{k: s[k] for k in ("seq", "step", "selected", "target", "status", "node", "stop_reason", "error_type") if k in s}
                       for s in steps]
             (traces / f"{case['id']}.json").write_text(json.dumps({"run_id": triage.run_id, "mode": mode,
                     "events": events}, indent=2) + "\n", encoding="utf-8")
     with out.open("w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=rows[0])
+        writer = csv.DictWriter(file, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     accuracy = sum(r["expected_type"] == r["actual_type"] for r in rows) / len(rows)

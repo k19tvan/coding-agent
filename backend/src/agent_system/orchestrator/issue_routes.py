@@ -30,7 +30,9 @@ def dispatch_ticket(request: IssueRequest, triage: IssueResult, *, llm: LLMClien
     route = ticket.route if ticket else None
     outcome = RouteOutcome(triage=triage, status=triage.status, message=triage.message)
     try:
-        if triage.approval_requests or triage.status == "failed":
+        if triage.approval_requests and triage.status != "failed":
+            outcome.status = "needs_user"
+        elif triage.status == "failed":
             pass  # Existing HITL and failure outcomes take precedence over ticket routing.
         elif ticket is None:
             if triage.status == "completed":
@@ -53,7 +55,7 @@ def dispatch_ticket(request: IssueRequest, triage: IssueResult, *, llm: LLMClien
             if route == "answer":
                 trace.add("route_dispatch", selected=route, target="qa_agent")
                 question = "\n".join(filter(None, [request.title, request.description, request.clarified_text]))
-                answer = query_codebase(question, request.repo_path, trace=trace, llm=llm)
+                answer = query_codebase(question, request.repo_path, top_k=15, trace=trace, llm=llm)
                 outcome.message, outcome.citations = answer["answer"], answer["citations"]
             elif route == "fix":
                 with Workspace.create(request.repo_path) as workspace:
@@ -67,6 +69,7 @@ def dispatch_ticket(request: IssueRequest, triage: IssueResult, *, llm: LLMClien
     except Exception as exc:
         trace.add("dispatch_error", error_type=type(exc).__name__)
         outcome.status, outcome.message = "failed", f"Dispatch failed ({type(exc).__name__})."
+    trace.steps[:] = [s for s in trace.steps if s["step"] != RUN_SUMMARY]
     trace.add("route_outcome", selected=route, status=outcome.status)
     trace.finish_run(outcome.status)
     trace.write()
