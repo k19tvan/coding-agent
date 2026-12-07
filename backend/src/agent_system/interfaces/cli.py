@@ -283,6 +283,8 @@ Examples:
         help="UC-07/UC-09: optional output directory for generated reports and artifacts",
     )
 
+    parser.add_argument("--dispatch", action="store_true",
+                        help="Confirm dispatch of this issue ticket to its target agent (fix runs in a copy).")
     return parser
 
 
@@ -908,6 +910,23 @@ def _run_cli(
             if followup_exit_code is not None or followup_result is None:
                 return followup_exit_code if followup_exit_code is not None else EXIT_FAILED
             result = followup_result
+            request = new_request
+
+    if parsed.dispatch and request is not None:
+        from agent_system.orchestrator.issue_routes import dispatch_ticket
+        from agent_system.orchestrator.process import get_llm_client
+
+        routed = dispatch_ticket(request, result, llm=get_llm_client(), confirmed=True)
+        if parsed.json_mode:
+            print(routed.model_dump_json(indent=2))
+        else:
+            render_human_result(routed.triage, show_trace=parsed.trace)
+            print(routed.message)
+            if routed.repair and routed.repair.diff:
+                print(routed.repair.diff)
+        if routed.status == "needs_user":
+            return EXIT_NEEDS_USER
+        return EXIT_SUCCESS if routed.status in {"completed", "rejected"} else EXIT_FAILED
 
     # Validate any citations attached to result against repo_path
     norm_res_dict = normalize_issue_result(result)
