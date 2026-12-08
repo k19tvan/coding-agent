@@ -5,6 +5,8 @@ import type {
   BrowseRepoResponse,
   DecisionType,
   MemoryResponse,
+  MemoryEntry,
+  FeatureTaskReport,
   RagQueryResponse,
   RepoFileResponse,
   RepoTreeResponse,
@@ -241,10 +243,25 @@ const memoryUrl = (repoPath: string, key?: string) =>
 export const listMemory = (repoPath: string) => request<MemoryResponse>(memoryUrl(repoPath));
 
 export const saveMemory = (repoPath: string, key: string, value: string) =>
-  request<MemoryResponse>("/api/memory", jsonRequest("PUT", { repo_path: repoPath, key, value }));
+  request<{ entry: MemoryEntry }>("/api/memory", jsonRequest("PUT", { repo_path: repoPath, key, value }));
 
 export const deleteMemory = (repoPath: string, key?: string) =>
-  request<MemoryResponse>(memoryUrl(repoPath, key), { method: "DELETE" });
+  request<{ deleted: number }>(memoryUrl(repoPath, key), { method: "DELETE" });
+
+const taskUrl = (id: string) => `/api/tasks/${encodeURIComponent(id)}`;
+
+export const createFeatureTask = (body: {
+  task_id: string;
+  repo_path: string;
+  title: string;
+  description: string;
+}) => request<FeatureTaskReport>("/api/tasks", jsonRequest("POST", body));
+
+export const getFeatureTask = (id: string, signal?: AbortSignal) =>
+  request<FeatureTaskReport>(taskUrl(id), { signal });
+
+export const resumeFeatureTask = (id: string) =>
+  request<FeatureTaskReport>(`${taskUrl(id)}/resume`, jsonRequest("POST", {}));
 
 export const browseRepoFolder = (initialDir?: string) =>
   request<BrowseRepoResponse>(
@@ -308,7 +325,7 @@ export const queryRag = (body: {
 }): Promise<RagQueryResponse> =>
   request<RagQueryResponse>("/api/rag/query", jsonRequest("POST", body));
 
-export const startRun = (kind: "rag" | "chat" | "fix", body: unknown, sessionId?: string) =>
+export const startRun = (kind: "rag" | "chat" | "fix" | "review", body: unknown, sessionId?: string) =>
   request<RunJob>("/api/runs", jsonRequest("POST", { kind, body, session_id: sessionId }));
 export const getRun = <T,>(id: string) => request<RunJob<T>>(`/api/runs/${encodeURIComponent(id)}`);
 export const getTrace = (id: string) => request<{ trace: TraceStep[] }>(`/api/runs/${encodeURIComponent(id)}/trace`);

@@ -7,6 +7,7 @@ export interface TicketCardProps {
   duplicateText?: string;
   onOpenFile?: (path: string, startLine?: number, endLine?: number) => void;
   onInspectDiff?: (diff: string) => void;
+  onReviewDiff?: (diff: string) => void;
 }
 
 const CITATION_REF_REGEX = /^([A-Za-z0-9_./\\-]+\.[A-Za-z0-9_]+)(?::L?(\d+)(?:-L?(\d+))?)?$/;
@@ -143,7 +144,7 @@ export function EvidenceRow({
   );
 }
 
-export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff }: TicketCardProps) {
+export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff, onReviewDiff }: TicketCardProps) {
   const ticket = result.ticket;
   const bugfix = result.bugfix_report;
   const evidenceItems = result.evidence ?? ticket?.evidence ?? [];
@@ -279,7 +280,12 @@ export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff }:
           )}
           {bugfix.diff ? (
             <>
-              <DiffViewer diff={bugfix.diff} defaultMode="unified" />
+              <DiffViewer diff={bugfix.diff} defaultMode="unified" allowSplitToggle />
+              {onReviewDiff && (
+                <button type="button" className="agy-action-btn" onClick={() => onReviewDiff(bugfix.diff!)}>
+                  Review patch
+                </button>
+              )}
               {onInspectDiff && (
                 <div className="agy-report-actions">
                   <button

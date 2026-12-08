@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReviewFinding } from "../types";
 
 interface DiffLine {
   type: "file" | "hunk" | "del" | "add" | "ctx";
   text: string;
   oldNum?: number | null;
   newNum?: number | null;
+  path?: string;
+  reviewLine?: number;
 }
 
 function parseUnifiedDiff(diff: string): DiffLine[] {
@@ -12,17 +15,23 @@ function parseUnifiedDiff(diff: string): DiffLine[] {
   const out: DiffLine[] = [];
   let oldLine = 0;
   let newLine = 0;
+  let path: string | undefined;
+  let oldRemaining = 0;
+  let newRemaining = 0;
+  let deletionOnly = false;
 
   for (let i = 0; i < rawLines.length; i++) {
     const line = rawLines[i];
     if (line.startsWith("diff --git ")) {
       continue;
     }
-    if (line.startsWith("--- ")) {
+    const inHunk = oldRemaining > 0 || newRemaining > 0;
+    if (!inHunk && line.startsWith("--- ")) {
       const next = rawLines[i + 1];
       if (next && next.startsWith("+++ ")) {
-        const oldPath = line.slice(4).trim().replace(/^a\//, "");
-        const newPath = next.slice(4).trim().replace(/^b\//, "");
+        const oldPath = line.slice(4).split("\t")[0].replace(/^a\//, "");
+        const newPath = next.slice(4).split("\t")[0].replace(/^b\//, "");
+        path = newPath === "/dev/null" ? oldPath : newPath;
         const display =
           oldPath === "/dev/null"
             ? `${newPath} (tệp mới)`
@@ -36,35 +45,43 @@ function parseUnifiedDiff(diff: string): DiffLine[] {
       out.push({ type: "file", text: line });
       continue;
     }
-    if (line.startsWith("+++ ")) {
-      out.push({ type: "file", text: line.slice(4).trim().replace(/^b\//, "") });
+    if (!inHunk && line.startsWith("+++ ")) {
+      out.push({ type: "file", text: line.slice(4).split("\t")[0].replace(/^b\//, "") });
       continue;
     }
-    const hunkMatch = /^@@\s+-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@(.*)$/.exec(line);
+    const hunkMatch = /^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@(.*)$/.exec(line);
     if (hunkMatch) {
       oldLine = Number.parseInt(hunkMatch[1], 10);
-      newLine = Number.parseInt(hunkMatch[2], 10);
+      newLine = Number.parseInt(hunkMatch[3], 10);
+      oldRemaining = Number(hunkMatch[2] ?? 1);
+      newRemaining = Number(hunkMatch[4] ?? 1);
+      deletionOnly = newRemaining === 0;
       out.push({ type: "hunk", text: line });
       continue;
     }
-    if (line.startsWith("-")) {
-      out.push({ type: "del", text: line.slice(1), oldNum: oldLine++, newNum: null });
+    if (inHunk && line.startsWith("-")) {
+      oldRemaining--;
+      out.push({ type: "del", text: line.slice(1), oldNum: oldLine, newNum: null,
+        path, reviewLine: deletionOnly ? oldLine : undefined });
+      oldLine++;
       continue;
     }
-    if (line.startsWith("+")) {
-      out.push({ type: "add", text: line.slice(1), oldNum: null, newNum: newLine++ });
+    if (inHunk && line.startsWith("+")) {
+      newRemaining--;
+      out.push({ type: "add", text: line.slice(1), oldNum: null, newNum: newLine, path, reviewLine: newLine });
+      newLine++;
       continue;
     }
-    if (line === "" && i === rawLines.length - 1) {
-      continue;
+    if (line === "\\ No newline at end of file" || (!line && i === rawLines.length - 1)) continue;
+    if (inHunk && line.startsWith(" ")) {
+      oldRemaining--;
+      newRemaining--;
+      out.push({ type: "ctx", text: line.slice(1), oldNum: oldLine++, newNum: newLine, path, reviewLine: newLine });
+      newLine++;
+    } else if (!inHunk) {
+      out.push({ type: "ctx", text: line });
     }
-    const ctxText = line.startsWith(" ") ? line.slice(1) : line;
-    out.push({
-      type: "ctx",
-      text: ctxText,
-      oldNum: oldLine > 0 ? oldLine++ : null,
-      newNum: newLine > 0 ? newLine++ : null,
-    });
+
   }
   return out;
 }
@@ -114,17 +131,63 @@ export function DiffViewer({
   diff,
   defaultMode = "unified",
   allowSplitToggle = false,
+  findings = [],
+  focusFinding,
+  onOpenFile,
 }: {
   diff: string;
   defaultMode?: "unified" | "split";
   allowSplitToggle?: boolean;
+  findings?: ReviewFinding[];
+  focusFinding?: ReviewFinding | null;
+  onOpenFile?: (path: string, first?: number, last?: number) => void;
 }) {
   const [mode, setMode] = useState<"unified" | "split">(defaultMode);
   const lines = useMemo(() => parseUnifiedDiff(diff), [diff]);
   const splitRows = useMemo(() => buildSideBySideRows(lines), [lines]);
 
+  const container = useRef<HTMLDivElement>(null);
+  const keyFor = (path: string, line: number) => `${path}:${line}`;
+  const keyForLine = (line: DiffLine | null) =>
+    line?.path && line.reviewLine !== undefined ? keyFor(line.path, line.reviewLine) : undefined;
+  const grouped = useMemo(() => {
+    const byLine = new Map<string, ReviewFinding[]>();
+    for (const finding of findings) {
+      const key = keyFor(finding.file, finding.line);
+      byLine.set(key, [...(byLine.get(key) ?? []), finding]);
+    }
+    return byLine;
+  }, [findings]);
+  const selected = focusFinding ? keyFor(focusFinding.file, focusFinding.line) : undefined;
+  useEffect(() => {
+    if (!selected) return;
+    const target = [...(container.current?.querySelectorAll<HTMLElement>("[data-review-line]") ?? [])]
+      .find(row => row.dataset.reviewLine === selected);
+    target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    target?.focus({ preventScroll: true });
+  }, [focusFinding, mode, selected]);
+
+  const anchor = (line: DiffLine | null) => {
+    const key = keyForLine(line);
+    return key && grouped.has(key) ? {
+      "data-review-line": key,
+      "data-review-selected": key === selected ? "true" : undefined,
+      tabIndex: -1,
+    } : {};
+  };
+  const notes = (line: DiffLine | null) => (grouped.get(keyForLine(line) ?? "") ?? []).map((finding, index) => (
+    <div className="agy-diff-review-note" key={index}>
+      <span><strong>{finding.severity}</strong> · {finding.message}</span>
+      {onOpenFile && line?.newNum && (
+        <button type="button" className="review-location" onClick={() => onOpenFile(finding.file, finding.line, finding.line)}>
+          Open source
+        </button>
+      )}
+    </div>
+  ));
+
   return (
-    <div className="agy-diff-viewer">
+    <div className="agy-diff-viewer" ref={container}>
       {allowSplitToggle && (
         <div className="agy-diff-toolbar">
           <div className="cc-trace-tabs" role="tablist" aria-label="Diff view mode">
@@ -164,15 +227,17 @@ export function DiffViewer({
                 </div>
               ) : (
                 <div key={idx} className="agy-diff-split-row">
-                  <div className={`agy-diff-cell is-${row.left?.type ?? "empty"}`}>
+                  <div className={`agy-diff-cell is-${row.left?.type ?? "empty"}`} {...(row.left?.type === "del" ? anchor(row.left) : {})}>
                     <span className="agy-diff-ln">{row.left?.oldNum ?? ""}</span>
                     <span className="agy-diff-sign">{row.left?.type === "del" ? "-" : ""}</span>
                     <code className="agy-diff-code">{row.left?.text ?? ""}</code>
+                    {row.left?.type === "del" && notes(row.left)}
                   </div>
-                  <div className={`agy-diff-cell is-${row.right?.type ?? "empty"}`}>
+                  <div className={`agy-diff-cell is-${row.right?.type ?? "empty"}`} {...anchor(row.right)}>
                     <span className="agy-diff-ln">{row.right?.newNum ?? ""}</span>
                     <span className="agy-diff-sign">{row.right?.type === "add" ? "+" : ""}</span>
                     <code className="agy-diff-code">{row.right?.text ?? ""}</code>
+                    {notes(row.right)}
                   </div>
                 </div>
               ),
@@ -182,13 +247,14 @@ export function DiffViewer({
       ) : (
         <div className="agy-diff-unified">
           {lines.map((line, idx) => (
-            <div key={idx} className={`agy-diff-line is-${line.type}`}>
+            <div key={idx} className={`agy-diff-line is-${line.type}`} {...anchor(line)}>
               <span className="agy-diff-ln">{line.oldNum ?? ""}</span>
               <span className="agy-diff-ln">{line.newNum ?? ""}</span>
               <span className="agy-diff-sign">
                 {line.type === "del" ? "-" : line.type === "add" ? "+" : ""}
               </span>
               <code className="agy-diff-code">{line.text || " "}</code>
+              {notes(line)}
             </div>
           ))}
         </div>

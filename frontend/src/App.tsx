@@ -715,6 +715,24 @@ export default function App() {
 
   const send = async (content: string, requestedMode?: ChatMode): Promise<boolean> => {
     const trimmed = content.trim();
+    const isReview = /^\/review(?:\s|$)/i.test(trimmed);
+    if (pendingText !== null) return false;
+    if (trimmed.toLowerCase() === "/memory") {
+      if (!repoPath.trim() || repoPath.startsWith("bridge://")) {
+        setError("Select a repository on the backend host to view memory.");
+        return false;
+      }
+      setError(null);
+      window.location.assign(`?${new URLSearchParams({ memory: repoPath })}`);
+      return true;
+    }
+    const taskCommand = /^\/plan(?:\s+(\S+))?$/i.exec(trimmed);
+    if (taskCommand) {
+      const params = new URLSearchParams({ task: taskCommand[1] ?? "" });
+      if (!repoPath.startsWith("bridge://")) params.set("repo", repoPath);
+      window.location.assign(`?${params}`);
+      return true;
+    }
     const isSlashAsk = trimmed.toLowerCase().startsWith("/ask ") || trimmed.toLowerCase().startsWith("/qa ");
     const isSlashIssue = trimmed.toLowerCase().startsWith("/issue ") || trimmed.toLowerCase().startsWith("/triage ");
     const effectiveMode: ChatMode = isSlashAsk ? "rag" : (isSlashIssue ? "triage" : (requestedMode ?? mode));
@@ -728,7 +746,7 @@ export default function App() {
 
     if (!queryText) return false;
 
-    setPendingText(content);
+    setPendingText(isReview ? "/review" : content);
     setLiveEvents([]);
     setError(null);
 
@@ -736,12 +754,14 @@ export default function App() {
       const session = active ?? (await api.createSession(repoPath));
       if (!active) setActive(session);
 
-      const body = effectiveMode === "rag"
+      const body = isReview
+        ? { diff: content.trimStart().slice(7).trimStart(), repo_path: repoPath.trim() || session.repo_path }
+        : effectiveMode === "rag"
         ? { query: queryText, repo_path: repoPath.trim() || session.repo_path || null, session_id: session.id }
         : { content: isSlashIssue ? queryText : content, ...(repoPath.trim() ? { repo_path: repoPath.trim() } : {}) };
-      const job = await api.startRun(effectiveMode === "rag" ? "rag" : "chat", body, session.id);
+      const job = await api.startRun(isReview ? "review" : effectiveMode === "rag" ? "rag" : "chat", body, session.id);
       localStorage.setItem("nhom20.pendingRun", JSON.stringify({ run_id: job.run_id, session_id: session.id, repo_path: repoPath }));
-      if (effectiveMode === "rag") {
+      if (isReview || effectiveMode === "rag") {
         await api.watchRun<RagQueryResponse>(job.run_id, setLiveEvents);
         setActive(await api.getSession(session.id));
         await refreshSessions();
