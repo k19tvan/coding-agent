@@ -1,0 +1,202 @@
+"""LLM-backed planner and step proposer; both validate model output before the host acts on it."""
+
+from __future__ import annotations
+
+import difflib
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from pydantic import ValidationError
+
+from agent_system.core.llm.client import LLMClient, parse_json_object
+from agent_system.core.llm.metered import complete_traced
+from agent_system.core.security.policy import denied_path_reason
+from agent_system.core.trace import TraceRecorder
+from agent_system.orchestrator.compaction import ChatMessage
+from agent_system.subagents.bugfix_agent.patches import inspect_diff, is_test_path, safe_path
+
+from .contracts import FeatureTaskRequest, PlanProposal, PlanStep, StepEdit, TaskPlan
+from .prompts import planner_messages, step_messages
+
+MAX_LISTED_FILES = 200
+MAX_EXCERPT_FILES = 3
+MAX_EXCERPT_CHARS = 6000
+MAX_FILE_CHARS = 40_000
+PLANNING_ATTEMPTS = 2
+_SKIPPED_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache",
+                 ".ruff_cache", ".agent_memory"}
+_LISTED_SUFFIXES = {".py", ".md", ".toml", ".cfg", ".ini", ".txt", ".yaml", ".yml", ".json"}
+
+
+class PlanningError(ValueError):
+    """The model did not return a usable plan."""
+
+
+class ProposalError(ValueError):
+    """The model did not return a usable edit for the step; the message is fed back to the model."""
+
+
+@dataclass(frozen=True)
+class ProposedStep:
+    diff: str
+    summary: str
+
+
+class Planner(Protocol):
+    def plan(self, request: FeatureTaskRequest, workspace: Path, trace: TraceRecorder) -> TaskPlan: ...
+
+
+class StepProposer(Protocol):
+    def propose(
+        self, plan: TaskPlan, step: PlanStep, workspace: Path, *,
+        summary: str, history: list[ChatMessage], feedback: str, trace: TraceRecorder,
+    ) -> ProposedStep: ...
+
+
+def list_repository_files(workspace: Path) -> list[str]:
+    files: list[str] = []
+    for directory, dirs, names in os.walk(workspace, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if d not in _SKIPPED_DIRS and not denied_path_reason(d)
+                         and not (Path(directory) / d).is_symlink())
+        for name in sorted(names):
+            path = Path(directory) / name
+            relative = path.relative_to(workspace).as_posix()
+            if path.suffix in _LISTED_SUFFIXES and not path.is_symlink() and not denied_path_reason(relative):
+                files.append(relative)
+                if len(files) >= MAX_LISTED_FILES:
+                    return files
+    return files
+
+
+def read_text_file(workspace: Path, name: str, limit: int = MAX_FILE_CHARS) -> str | None:
+    """Content of an existing regular workspace file, or None when it does not exist."""
+    path = safe_path(workspace, name)
+    if not path.exists():
+        return None
+    if not path.is_file():
+        raise ValueError(f"{name} is not a regular file")
+    with path.open(encoding="utf-8", newline="") as stream:
+        text = stream.read(limit + 1)
+    if len(text) > limit:
+        raise ValueError(f"{name} is too large for a whole-file edit")
+    return text
+
+
+def _check_plan_paths(plan: TaskPlan, workspace: Path) -> None:
+    for step in plan.steps:
+        if not step.files:
+            raise PlanningError(f"Step {step.id} must list the files it changes")
+        for name in step.files:
+            try:
+                safe_path(workspace, name)
+            except ValueError as exc:
+                raise PlanningError(f"Step {step.id}: {exc}") from exc
+            if is_test_path(name) and (workspace / name).exists():
+                raise PlanningError(f"Step {step.id}: existing tests cannot be edited ({name})")
+        for selector in step.tests:
+            if selector.startswith("-"):
+                raise PlanningError(f"Step {step.id}: test selectors cannot be pytest options")
+
+
+class LLMPlanner:
+    def __init__(self, llm: LLMClient) -> None:
+        self.llm = llm
+
+    def plan(self, request: FeatureTaskRequest, workspace: Path, trace: TraceRecorder) -> TaskPlan:
+        issue = request.issue
+        excerpts: dict[str, str] = {}
+        for name in request.affected_files[:MAX_EXCERPT_FILES]:
+            try:
+                text = read_text_file(workspace, name, MAX_EXCERPT_CHARS)
+            except (ValueError, OSError):
+                continue
+            if text is not None:
+                excerpts[name] = text
+        files = list_repository_files(workspace)
+        feedback = ""
+        for attempt in range(1, PLANNING_ATTEMPTS + 1):
+            response = complete_traced(
+                self.llm, trace,
+                planner_messages(
+                    issue.title, issue.clarified_text or issue.description, request.acceptance_criteria,
+                    request.affected_files, files, excerpts, feedback, request.conventions,
+                ),
+                PlanProposal.model_json_schema(),
+            )
+            try:
+                proposal = PlanProposal.model_validate(parse_json_object(response.text))
+                plan = proposal.to_plan()
+                _check_plan_paths(plan, workspace)
+                return plan
+            except (ValueError, ValidationError) as exc:
+                feedback = str(exc)[:1500]
+                trace.add("plan_rejected", attempt=attempt, error=feedback[:300])
+        raise PlanningError(f"No valid plan after {PLANNING_ATTEMPTS} attempts: {feedback[:300]}")
+
+
+def _render_diff(path: str, old: str | None, new: str) -> str:
+    if old is not None and "\r\n" in old:
+        new = new.replace("\r\n", "\n").replace("\n", "\r\n")
+    lines = difflib.unified_diff(
+        (old or "").splitlines(keepends=True), new.splitlines(keepends=True),
+        fromfile=f"a/{path}" if old is not None else "/dev/null", tofile=f"b/{path}",
+    )
+    return "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in lines)
+
+
+def build_step_diff(step: PlanStep, edit: StepEdit, workspace: Path) -> str:
+    """Turn whole-file edits into one validated unified diff against the current workspace."""
+    parts: list[str] = []
+    seen: set[str] = set()
+    for item in edit.edits:
+        if item.path not in step.files:
+            raise ProposalError(f"{item.path} is not one of the step's files: {', '.join(step.files)}")
+        if item.path in seen:
+            raise ProposalError(f"{item.path} was edited twice")
+        seen.add(item.path)
+        try:
+            old = read_text_file(workspace, item.path)
+        except (ValueError, OSError) as exc:
+            raise ProposalError(str(exc)) from exc
+        if old == item.content:
+            continue
+        if old == "":
+            raise ProposalError(f"{item.path} is an empty file, which a diff cannot extend; choose another file")
+        parts.append(_render_diff(item.path, old, item.content))
+    diff = "".join(parts)
+    if not diff:
+        raise ProposalError("The edit does not change any file")
+    try:
+        inspect_diff(diff, workspace)
+    except ValueError as exc:
+        raise ProposalError(str(exc)) from exc
+    return diff
+
+
+class LLMStepProposer:
+    def __init__(self, llm: LLMClient) -> None:
+        self.llm = llm
+
+    def propose(
+        self, plan: TaskPlan, step: PlanStep, workspace: Path, *,
+        summary: str, history: list[ChatMessage], feedback: str, trace: TraceRecorder,
+    ) -> ProposedStep:
+        contents: dict[str, str | None] = {}
+        for name in step.files:
+            try:
+                contents[name] = read_text_file(workspace, name)
+            except (ValueError, OSError) as exc:
+                raise ProposalError(str(exc)) from exc
+        response = complete_traced(
+            self.llm, trace,
+            step_messages(plan.model_dump(mode="json"), step.model_dump(mode="json"), contents, summary,
+                          history, feedback, plan.conventions),
+            StepEdit.model_json_schema(),
+        )
+        try:
+            edit = StepEdit.model_validate(parse_json_object(response.text))
+        except (ValueError, ValidationError) as exc:
+            raise ProposalError(f"Invalid step edit: {str(exc)[:500]}") from exc
+        return ProposedStep(build_step_diff(step, edit, workspace), edit.summary or step.title)

@@ -159,3 +159,24 @@ def test_overall_diagnosis_accuracy_meets_threshold(ci_agent: CIAgent):
     accuracy = correct / total
     assert accuracy >= 0.75, f"Accuracy {accuracy:.2f} is below 0.75 threshold"
     assert accuracy >= 0.875  # Target 100% or close
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Traceback (most recent call last):\n  File 'a.py', line 1, in f\nValueError: boom",
+        "============ FAILURES ============\n___ test_x ___\nE   AssertionError: no",
+        "FAILED tests/test_a.py::test_x - AssertionError",
+    ],
+)
+def test_raw_ci_logs_are_auto_routed(text: str) -> None:
+    from agent_system.orchestrator.process import _looks_like_ci_log
+
+    assert _looks_like_ci_log(text)
+
+
+def test_bug_report_with_embedded_traceback_is_not_a_ci_log() -> None:
+    from agent_system.orchestrator.process import _looks_like_ci_log
+
+    report = "ZeroDivisionError in divide\nCalling divide(10, 0) fails:\nTraceback (most recent call last):\nZeroDivisionError: x"
+    assert not _looks_like_ci_log(report)

@@ -107,7 +107,7 @@ def _prepare_context(state: OrchestratorState, runtime: Runtime[OrchestratorCont
     repo_path = request.repo_path if request else state["repo_path"]
     if repo_path:
         try:
-            conventions = RepoMemory(repo_path).load()
+            conventions = RepoMemory(repo_path).prompt_conventions()
         except (OSError, ValueError) as exc:
             trace.add("repo_memory_error", error_type=type(exc).__name__)
     return {

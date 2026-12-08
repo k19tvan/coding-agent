@@ -93,6 +93,12 @@ backend/
 | `GET`  | `/api/runs/<run_id>/trace` | Saved trace steps of a run `{run_id, trace}` (404 if unknown) |
 | `POST` | `/api/issues` | Send `{title, description, repo_path, clarified_text}`, get `IssueResult` |
 | `POST` | `/api/release-notes` | Send `{repo_path, base_ref?, head_ref?, issues?, version_tag?, release_date?, test_evidence?}`, get `ReleaseNotesReport` (UC-09) |
+| `POST` | `/api/tasks` | Send `{title, description?, repo_path, task_id?, acceptance_criteria?}`, plan and implement a feature step by step, get `FeatureTaskReport` (UC-04) |
+| `GET`  | `/api/tasks/<id>` | Saved plan, step statuses and workspace of a feature task |
+| `POST` | `/api/tasks/<id>/resume` | Continue a feature task from its last checkpoint |
+| `GET`  | `/api/memory?repo_path=` | Conventions learned for a repository, with `source_run_id` and `created_at` (UC-04) |
+| `PUT`  | `/api/memory` | Send `{repo_path, key, value}` to add or edit one convention |
+| `DELETE` | `/api/memory?repo_path=[&key=]` | Delete one convention, or all of them when `key` is omitted |
 | `GET`  | `/`, `/assets/<file>` | Built frontend (`.js`, `.css`, `.woff2` only), if present |
 
 ## Observability: tokens, cost and trace files

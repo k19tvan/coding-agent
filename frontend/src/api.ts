@@ -4,6 +4,7 @@ import type {
   ApprovalRespondResponse,
   BrowseRepoResponse,
   DecisionType,
+  MemoryResponse,
   RagQueryResponse,
   RepoFileResponse,
   RepoTreeResponse,
@@ -233,6 +234,17 @@ export const clearCiMemory = (repoPath?: string) => {
   const qs = repoPath && repoPath.trim() ? `?repo_path=${encodeURIComponent(repoPath.trim())}` : "";
   return request<{ ok: boolean }>(`/api/ci-memory${qs}`, { method: "DELETE" });
 };
+
+const memoryUrl = (repoPath: string, key?: string) =>
+  `/api/memory?repo_path=${encodeURIComponent(repoPath)}${key ? `&key=${encodeURIComponent(key)}` : ""}`;
+
+export const listMemory = (repoPath: string) => request<MemoryResponse>(memoryUrl(repoPath));
+
+export const saveMemory = (repoPath: string, key: string, value: string) =>
+  request<MemoryResponse>("/api/memory", jsonRequest("PUT", { repo_path: repoPath, key, value }));
+
+export const deleteMemory = (repoPath: string, key?: string) =>
+  request<MemoryResponse>(memoryUrl(repoPath, key), { method: "DELETE" });
 
 export const browseRepoFolder = (initialDir?: string) =>
   request<BrowseRepoResponse>(

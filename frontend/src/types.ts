@@ -268,3 +268,15 @@ export interface OpenFileTab {
   loading?: boolean;
   error?: string | null;
 }
+
+export interface MemoryEntry {
+  key: string;
+  value: string;
+  source_run_id: string;
+  created_at: string;
+}
+
+export interface MemoryResponse {
+  repo_path: string;
+  entries: MemoryEntry[];
+}
