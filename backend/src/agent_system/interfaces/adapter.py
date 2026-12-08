@@ -1018,3 +1018,46 @@ def call_task_status(task_id: str, *, agent: Any | None = None) -> dict[str, Any
     """Read the saved state of a UC-04 task without running anything."""
     runner = _feature_agent(agent)
     return _feature_call(lambda: runner.status(task_id))
+
+
+def _memory_for(repo_path: Any):
+    from agent_system.orchestrator.memory import RepoMemory
+
+    if not isinstance(repo_path, str) or not repo_path.strip() or not Path(repo_path.strip()).is_dir():
+        raise InvalidInputError(f"Repository path does not exist or is not a directory: '{repo_path}'.")
+    return RepoMemory(repo_path.strip())
+
+
+def _memory_call(action: Any) -> Any:
+    try:
+        return action()
+    except ValueError as exc:
+        raise InvalidInputError(str(exc)) from exc
+    except OSError as exc:
+        raise BackendExecutionError(f"Could not access repository memory: {exc}") from exc
+
+
+def call_memory_list(repo_path: Any) -> dict[str, Any]:
+    """List the conventions learned for a repository, with their source run and creation time."""
+    memory = _memory_for(repo_path)
+    entries = _memory_call(memory.entries)
+    return {"repo_path": str(memory.path.parents[1]), "entries": [entry.to_dict() for entry in entries]}
+
+
+def call_memory_set(repo_path: Any, key: Any, value: Any) -> dict[str, Any]:
+    """Add or edit one convention by hand; it is recorded with the source `manual`."""
+    memory = _memory_for(repo_path)
+    entry = _memory_call(lambda: memory.set(key, value, "manual"))
+    return {"entry": entry.to_dict()}
+
+
+def call_memory_delete(repo_path: Any, key: Any = None) -> dict[str, Any]:
+    """Delete one convention, or every convention when `key` is omitted."""
+    memory = _memory_for(repo_path)
+    if key is None:
+        return {"deleted": _memory_call(memory.clear)}
+    if not isinstance(key, str) or not key.strip():
+        raise InvalidInputError("Memory key must be a non-empty string.")
+    if not _memory_call(lambda: memory.delete(key.strip())):
+        raise NotFoundError(f"No memory entry named '{key.strip()}'.")
+    return {"deleted": 1}
