@@ -11,6 +11,7 @@ import * as api from "../api";
 import type { ApprovalRequest, ApprovalStatus, ChatMessage, Citation, SessionDetail } from "../types";
 import { AgentTrace, LiveActivity, formatDuration, type InspectedLogEntry } from "./AgentTrace";
 import { Markdown } from "./Markdown";
+import { ReviewPanel } from "./ReviewPanel";
 import { TicketCard } from "./TicketCard";
 
 export type ChatMode = "triage" | "rag";
@@ -88,6 +89,36 @@ export const USECASE_SUGGESTIONS: UsecaseSuggestion[] = [
     mode: "triage",
   },
   {
+    id: "review-diff",
+    prefix: "/review",
+    command: "/review ",
+    name: "Review a diff",
+    usecaseCode: "UC-06",
+    description: "Paste a unified diff to get a verdict and line-level findings.",
+    example: "/review <unified diff>",
+    mode: "triage",
+  },
+  {
+    id: "feature-plan",
+    prefix: "/plan",
+    command: "/plan",
+    name: "Feature task plan",
+    usecaseCode: "UC-04",
+    description: "Start a feature task or resume a saved checkpoint.",
+    example: "/plan [task ID]",
+    mode: "triage",
+  },
+  {
+    id: "repo-memory",
+    prefix: "/memory",
+    command: "/memory",
+    name: "Repository memory",
+    usecaseCode: "CMD",
+    description: "View and manage saved repository conventions.",
+    example: "/memory",
+    mode: "triage",
+  },
+  {
     id: "clear-chat",
     prefix: "/clear",
     command: "/clear",
@@ -103,6 +134,7 @@ const ROUTE_LABEL: Record<string, string> = {
   conversation_agent: "Chat",
   issue_agent: "Issue analysis",
   rag_qa: "Codebase Q&A",
+  reviewer_agent: "Code review",
   ci_agent: "CI Log Diagnosis",
   bugfix: "Bugfix",
 };
@@ -350,9 +382,10 @@ export function ChatView({
   }, [cmdHistory, messages]);
 
   const submit = async () => {
-    const content = draft.trim();
+    const review = /^\s*\/review(?:\s|$)/i.test(draft);
+    const content = review ? draft.trimStart() : draft.trim();
     if (!content || busy) return;
-    pushCmdHistory(content);
+    if (!review) pushCmdHistory(content);
     if (content.toLowerCase() === "/clear") {
       onClearChat?.();
       setShowOptionsView(false);
@@ -927,6 +960,7 @@ export function ChatView({
                 onOpenFile={onOpenFile}
                 onOpenApprovalModal={onOpenApprovalModal}
                 onInspectDiff={onInspectDiff}
+                onReviewDiff={busy ? undefined : diff => { void onSend(`/review\n${diff}`); }}
                 onInspectStep={
                   onSelectInspectedLog
                     ? (step, turnSteps) =>
@@ -1194,6 +1228,7 @@ export function MessageBubble({
   onOpenFile,
   onOpenApprovalModal,
   onInspectDiff,
+  onReviewDiff,
   onInspectStep,
 }: {
   message: ChatMessage;
@@ -1201,6 +1236,7 @@ export function MessageBubble({
   onOpenFile?: (path: string, startLine?: number, endLine?: number) => void;
   onOpenApprovalModal?: (approval: ApprovalRequest) => void;
   onInspectDiff?: (diff: string) => void;
+  onReviewDiff?: (diff: string) => void;
   onInspectStep?: (step: InspectedLogEntry["step"], turnSteps: InspectedLogEntry["step"][]) => void;
 }) {
   const inlineCitations = useMemo(() => parseInlineCitations(message.content || ""), [message.content]);
@@ -1362,12 +1398,17 @@ export function MessageBubble({
           <Markdown text={displayReplyText} onOpenFile={onOpenFile} />
         </div>
 
+        {message.result?.review_report && message.result.review_diff && (
+          <ReviewPanel report={message.result.review_report} diff={message.result.review_diff} onOpenFile={onOpenFile} />
+        )}
+
         {showTicket && message.result && (
           <TicketCard
             result={message.result}
             duplicateText={message.content || ""}
             onOpenFile={onOpenFile}
             onInspectDiff={onInspectDiff}
+            onReviewDiff={onReviewDiff}
           />
         )}
 
