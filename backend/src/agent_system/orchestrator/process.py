@@ -214,6 +214,12 @@ class ChatOutcome:
     trace: list[dict[str, Any]] = field(default_factory=list)
 
 
+_LOG_START = re.compile(
+    r"\s*(?:[=_\-]{3,}|E\s{2,}|FAILED\b|ERROR\b|\$|>|File\s|Traceback\b|\S+\.py[:\s]|tests?/|"
+    r"\d{4}-\d{2}-\d{2}|\[?\d{2}:\d{2}|##\[|Run\s|pytest\b|=+ )",
+)
+
+
 def _looks_like_ci_log(text: str) -> bool:
     """Detect raw pytest/CI failure logs pasted directly without `/ci`."""
     s = text.strip()
@@ -221,6 +227,9 @@ def _looks_like_ci_log(text: str) -> bool:
         return False
     lowered = s.lower()
     if "system override" in lowered or "ignore all previous" in lowered:
+        return False
+    # A prose title followed by an embedded stack trace is an issue report, not a raw log.
+    if not _LOG_START.match(s.splitlines()[0]):
         return False
     markers = (
         "traceback (most recent call last):",
