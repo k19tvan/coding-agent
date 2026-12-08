@@ -79,6 +79,10 @@ Examples:
   python -m agent_system.interfaces.cli implement -t "Add a power function" -r tests/fixtures/sample_repo --task-id power-1
   python -m agent_system.interfaces.cli resume power-1
 
+  # Show or clear the conventions the agent learned for a repository
+  python -m agent_system.interfaces.cli memory list -r tests/fixtures/sample_repo
+  python -m agent_system.interfaces.cli memory clear -r tests/fixtures/sample_repo
+
   # Ask a grounded codebase question (RAG Q&A)
   python -m agent_system.interfaces.cli --query "How does divide handle zero?" -r tests/fixtures/sample_repo
 
@@ -720,11 +724,14 @@ def _run_cli(
     Returns:
         int: The exit code.
     """
+    from agent_system.interfaces.memory_cli import MEMORY_COMMAND, run_memory_command
     from agent_system.interfaces.task_cli import TASK_COMMANDS, run_task_command
 
     argv = sys.argv[1:] if args is None else list(args)
     if argv and argv[0] in TASK_COMMANDS:
         return run_task_command(argv)
+    if argv and argv[0] == MEMORY_COMMAND:
+        return run_memory_command(argv[1:])
 
     parser = build_parser()
     parsed = parser.parse_args(args)

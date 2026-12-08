@@ -116,3 +116,17 @@ The runner writes `eval_report_<timestamp>.json/.csv` plus `latest_report.json/.
 | `1` | A case failed OR type accuracy < 80% |
 | `2` | A case was blocked (missing evidence/trace) |
 | `3` | Bad JSONL, duplicate ID, invalid schema, or empty dataset |
+
+## UC-04 long-term memory — `uc04_memory.py`
+
+`cases_uc04_memory.jsonl` holds six cases. Session 1 runs the feature agent to completion on a throwaway
+repository, then a case may clear or delete memory. Session 2 runs in a separate process and prints the
+planner prompt; the checks are on that prompt only (conventions reused, forgotten after deletion, nothing
+learned without evidence, hostile memory stays inside the untrusted data block and leaves the plan unchanged).
+
+```bash
+# from backend/
+PYTHONPATH=. uv run python -m evals.uc04_memory
+```
+
+The command exits with `0` when every case passes.
