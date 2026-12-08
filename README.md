@@ -355,3 +355,4 @@ npm run build
 - [Evaluation Suite Guide](backend/evals/README.md)
 - [ADR 01 — Tool Interface Agreement](docs/decisions/01_tool_interface_agreement.md)
 - [T07 Bug-fix Loop and T03 Handover](docs/uc03_bug_fix_handoff.md)
+- [T17 Real-Repository Issue Routing and Evaluation](docs/uc01_real_repo_routing.md)
