@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shlex
 from pathlib import Path
 from typing import Any
 
-from agent_system.core.security.policy import Action, _fields, _strings
+from agent_system.core.security.policy import Action, _diff_paths, _fields, _strings
 
 _WRAPPER_PATTERNS = [
     re.compile(r"^(?:sh|bash|zsh|dash)\s+-c\s+(['\"])(.*)\1$"),
@@ -79,7 +80,15 @@ def normalize_command(cmd: str) -> str:
 
 def compute_action_fingerprint(action: Action, workspace_root: Path | None = None) -> str:
     """Compute a deterministic semantic fingerprint for an Action."""
-    payload = action.payload or {}
+    raw_payload = action.payload or {}
+    # Unwrap ToolRegistry envelope {"input": {...}, "kwargs": {...}} when present.
+    if (
+        set(raw_payload) == {"input", "kwargs"}
+        and isinstance(raw_payload.get("input"), dict)
+    ):
+        payload = raw_payload["input"]
+    else:
+        payload = raw_payload
     action_type = (action.action_type or "").lower()
 
     # Check for embedded shell command
@@ -95,15 +104,42 @@ def compute_action_fingerprint(action: Action, workspace_root: Path | None = Non
     if command_str is not None:
         return normalize_command(command_str)
 
-    # File mutation / access actions
-    paths = []
+    # Public API change & patch actions: bind paths + diff/API signature digest
+    paths: list[str] = []
     for k, v in _fields(payload):
-        if k in {"file_path", "path", "source", "destination", "new_path", "target", "files"}:
+        if k in {"file_path", "path", "source", "destination", "new_path", "target", "files", "paths"}:
             for s in _strings(v):
                 p = s.replace("\\", "/").strip().lstrip("./")
-                paths.append(p.casefold())
+                if p:
+                    paths.append(p.casefold())
+        elif k in {"diff", "patch", "unified_diff"} and isinstance(v, str):
+            for dp in _diff_paths(v):
+                p = dp.replace("\\", "/").strip().lstrip("./")
+                if p:
+                    paths.append(p.casefold())
 
-    sorted_paths = ",".join(sorted(paths))
+    sorted_paths = ",".join(sorted(set(paths)))
+    if action_type == "api_change":
+        diff_text = str(payload.get("unified_diff") or payload.get("diff") or payload.get("patch") or "")
+        diff_sha = str(payload.get("diff_sha256") or "")
+        if not diff_sha and diff_text:
+            diff_sha = hashlib.sha256(diff_text.encode("utf-8")).hexdigest()[:16]
+        symbols = sorted(
+            {
+                str(item.get("symbol", "")).strip()
+                for item in (payload.get("api_changes") or [])
+                if isinstance(item, dict) and item.get("symbol")
+            }
+        )
+        sym_part = ",".join(symbols)
+        return f"api_change:{sorted_paths}:{sym_part}:{diff_sha[:16]}"
+
+    if action_type in {"apply_patch", "edit_file", "write_file", "edit_files", "write", "edit"}:
+        diff_text = str(payload.get("diff") or payload.get("patch") or payload.get("unified_diff") or "")
+        if diff_text:
+            diff_sha = hashlib.sha256(diff_text.encode("utf-8")).hexdigest()[:16]
+            return f"{action_type}:{sorted_paths}:{diff_sha}"
+
     if sorted_paths:
         return f"{action_type}:{sorted_paths}"
 
