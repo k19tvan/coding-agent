@@ -365,6 +365,11 @@ Examples:
         help="UC-10: retain owned temporary workspace after completion",
     )
 
+    routing = parser.add_mutually_exclusive_group()
+    routing.add_argument("--confirm-route", action="store_true",
+                         help="Show the proposed destination and ask before executing it.")
+    routing.add_argument("--dispatch", action="store_true",
+                        help="Confirm dispatch of this issue ticket to its target agent (fix runs in a copy).")
     return parser
 
 
@@ -731,6 +736,10 @@ def _run_cli(
     parser = build_parser()
     parsed = parser.parse_args(args)
 
+    if parsed.resume and (parsed.dispatch or parsed.confirm_route):
+        sys.stderr.write("Resume the existing checkpoint before requesting a new dispatch.\n")
+        return EXIT_INPUT_ERROR
+
     if parsed.info:
         info = call_llm_info()
         if parsed.json_mode:
@@ -1050,6 +1059,35 @@ def _run_cli(
             if followup_exit_code is not None or followup_result is None:
                 return followup_exit_code if followup_exit_code is not None else EXIT_FAILED
             result = followup_result
+            request = new_request
+
+    if (parsed.dispatch or parsed.confirm_route) and request is not None:
+        from agent_system.orchestrator.issue_routes import dispatch_ticket
+        from agent_system.orchestrator.process import get_llm_client
+
+        confirmed = parsed.dispatch
+        if (parsed.confirm_route and result.status == "completed" and result.ticket
+                and result.ticket.route in {"fix", "answer", "implement"} and not result.approval_requests):
+            print(f"Dispatch '{result.ticket.route}' for {request.repo_path}? [y/N]", file=sys.stderr)
+            try:
+                confirmed = input().strip().lower() in {"y", "yes"}
+            except (EOFError, KeyboardInterrupt):
+                confirmed = False
+        routed = dispatch_ticket(request, result, llm=get_llm_client(), confirmed=confirmed)
+        if parsed.json_mode:
+            print(routed.model_dump_json(indent=2))
+        else:
+            render_human_result(routed.triage, show_trace=parsed.trace)
+            print(routed.message)
+            if routed.task:
+                print(f"Feature task {routed.task.task_id}: {routed.task.status}")
+                for step in routed.task.next_steps:
+                    print(step)
+            if routed.repair and routed.repair.diff:
+                print(routed.repair.diff)
+        if routed.status in {"needs_user", "blocked", "running"}:
+            return EXIT_NEEDS_USER
+        return EXIT_SUCCESS if routed.status in {"completed", "rejected"} else EXIT_FAILED
 
     # Validate any citations attached to result against repo_path
     norm_res_dict = normalize_issue_result(result)
