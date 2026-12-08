@@ -146,6 +146,8 @@ _sessions: dict[str, "ChatSession"] = {}
 _approvals: dict[str, dict[str, Any]] = {}
 _sessions_lock = threading.RLock()
 _uc10_resume_lock = threading.RLock()
+_active_feature_tasks: set[str] = set()
+_feature_tasks_lock = threading.Lock()
 
 
 def set_test_processor(processor: Callable[[IssueRequest], IssueResult] | None) -> None:
@@ -1778,6 +1780,21 @@ def _task_id_from_path(path: str, suffix: str = "") -> str:
     return task_id
 
 
+def _run_feature_action(task_id: Any, action: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """Prevent simultaneous writes to a task checkpoint through the HTTP API."""
+    if not isinstance(task_id, str) or not task_id:
+        return action()
+    with _feature_tasks_lock:
+        if task_id in _active_feature_tasks:
+            raise ConflictError(f"Task {task_id} is already running.")
+        _active_feature_tasks.add(task_id)
+    try:
+        return action()
+    finally:
+        with _feature_tasks_lock:
+            _active_feature_tasks.remove(task_id)
+
+
 def _memory_repo(raw: Any) -> str:
     repo_path = resolve_repo_path(raw)
     if is_bridge_repo_path(repo_path):
@@ -2106,14 +2123,14 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/release-notes":
             self._run(lambda: handle_release_notes(body))
         elif path == "/api/tasks":
-            self._run(lambda: handle_create_task(body))
+            self._run(lambda: _run_feature_action(body.get("task_id"), lambda: handle_create_task(body)))
         elif is_task_resume_route:
             try:
                 task_id = _task_id_from_path(path, "/resume")
             except ApiError as exc:
                 self._send_json(exc.status, {"error": str(exc), "code": exc.code})
                 return
-            self._run(lambda: call_resume_task(task_id))
+            self._run(lambda: _run_feature_action(task_id, lambda: call_resume_task(task_id)))
         elif path == "/api/safe-refactor":
             self._run(lambda: handle_safe_refactor(body))
         elif path == "/api/safe-refactor/resume":
@@ -2221,16 +2238,17 @@ class Handler(BaseHTTPRequestHandler):
             raise InvalidInputError("body must be a JSON object")
         if kind == "rag":
             fn = lambda: handle_rag_query(data, store=self.store)
-        elif kind in {"chat", "fix"}:
+        elif kind in {"chat", "fix", "review"}:
             session_id = body.get("session_id")
             if not isinstance(session_id, str) or self.store.get(session_id) is None:
                 raise InvalidInputError("An existing session_id is required")
-            handler = handle_run_fix if kind == "fix" else handle_send_message
+            from .review import handle_review
+            handler = {"chat": handle_send_message, "fix": handle_run_fix, "review": handle_review}[kind]
             fn = lambda: handler(session_id, data, self.store)
         elif kind == "issue":
             fn = lambda: handle_issue(data, store=self.store)
         else:
-            raise InvalidInputError("kind must be rag, chat, issue or fix")
+            raise InvalidInputError("kind must be rag, chat, issue, fix or review")
         return {"run_id": submit_job(fn), "status": "running"}
 
     def _stream_events(self, run_id: str, query: dict) -> None:

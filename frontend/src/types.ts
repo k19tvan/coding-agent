@@ -112,6 +112,20 @@ export interface BugFixReport {
   iterations?: number;
 }
 
+export interface ReviewFinding {
+  file: string;
+  line: number;
+  severity: string;
+  rule: string;
+  message: string;
+  suggestion?: string | null;
+}
+
+export interface ReviewReport {
+  verdict: "approve" | "request_changes";
+  findings: ReviewFinding[];
+}
+
 export interface IssueResult {
   status: Status;
   message?: string;
@@ -123,6 +137,8 @@ export interface IssueResult {
   citations?: Citation[];
   evidence?: EvidenceItem[];
   bugfix_report?: BugFixReport | null;
+  review_report?: ReviewReport;
+  review_diff?: string;
   applied?: boolean;
   backup_id?: string;
 }
@@ -279,6 +295,26 @@ export interface MemoryEntry {
 export interface MemoryResponse {
   repo_path: string;
   entries: MemoryEntry[];
+}
+export interface FeatureTaskReport {
+  task_id: string;
+  status: "running" | "completed" | "failed" | "blocked" | "needs_user";
+  detail: string;
+  plan: {
+    goal: string;
+    constraints: string[];
+    acceptance_criteria: string[];
+    conventions: Record<string, string>;
+    steps: {
+      id: string;
+      title: string;
+      files: string[];
+      status: "todo" | "doing" | "done" | "failed";
+      result: string;
+    }[];
+  } | null;
+  diff: string;
+  next_steps: string[];
 }
 
 export interface EvalSuite {
