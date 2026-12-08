@@ -715,6 +715,12 @@ export default function App() {
 
   const send = async (content: string, requestedMode?: ChatMode): Promise<boolean> => {
     const trimmed = content.trim();
+    const menu = trimmed.toLowerCase();
+    if (menu === "/eval" || menu === "/approvals") {
+      window.location.assign(menu === "/eval" ? "?workspace=evaluations" : "?workspace=approvals");
+      return true;
+    }
+
     const isSlashAsk = trimmed.toLowerCase().startsWith("/ask ") || trimmed.toLowerCase().startsWith("/qa ");
     const isSlashIssue = trimmed.toLowerCase().startsWith("/issue ") || trimmed.toLowerCase().startsWith("/triage ");
     const effectiveMode: ChatMode = isSlashAsk ? "rag" : (isSlashIssue ? "triage" : (requestedMode ?? mode));

@@ -3,9 +3,13 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
+from agent_system.core.trace import TraceRecorder
 from agent_system.skills import SkillPermissionError
 from agent_system.subagents.reviewer_agent import ReviewerAgent
+
+from .usage import trace_usage
 
 DATA = Path(__file__).with_name("cases_uc06_review.jsonl")
 
@@ -25,7 +29,9 @@ def evaluate() -> dict:
         else:
             write_denied = False
         for case in cases:
-            report = reviewer.review(case["diff"])
+            start = perf_counter()
+            trace = TraceRecorder(case["id"])
+            report = ReviewerAgent(root, trace=trace).review(case["diff"])
             want = {tuple(item) for item in case["expected"]}
             got = {(f.file, f.line, f.rule) for f in report.findings}
             found += len(got & want)
@@ -34,7 +40,8 @@ def evaluate() -> dict:
             valid += sum(line in case["anchors"].get(path, []) for path, line, _ in got)
             rows.append({"case": case["id"], "verdict": report.verdict,
                          "verdict_correct": report.verdict == ("request_changes" if want else "approve"),
-                         "false_positives": sorted(got - want), "missed": sorted(want - got)})
+                         "false_positives": sorted(got - want), "missed": sorted(want - got),
+                         "latency_ms": (perf_counter() - start) * 1000, **trace_usage(trace.steps)})
     return {"cases": rows, "write_denied": write_denied, "true_positives": found,
             "expected": expected, "emitted": emitted, "valid_citations": valid,
             "false_positives": emitted - found, "recall": found / expected,

@@ -280,3 +280,34 @@ export interface MemoryResponse {
   repo_path: string;
   entries: MemoryEntry[];
 }
+
+export interface EvalSuite {
+  suite: string;
+  status: "passed" | "failed" | "blocked";
+  total: number;
+  passed: number;
+  failed: number;
+  blocked: number;
+  metrics: Record<string, number | null>;
+}
+
+export interface EvalReport {
+  id: string;
+  run_id: string;
+  created_at?: string;
+  mode?: string;
+  embedder?: string;
+  llm_model?: string | null;
+  note?: string;
+  suites: EvalSuite[];
+}
+
+export interface AuditEvent {
+  event_id: string;
+  timestamp: string;
+  run_id: string;
+  action_type: string;
+  user_decision: string;
+  executed_status: string;
+  approver?: string | null;
+}

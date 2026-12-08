@@ -25,6 +25,9 @@ Endpoints:
     POST   /api/runs                    Start an asynchronous chat, Q&A, or issue job
     GET    /api/runs/<run_id>/events    Replay and stream trace events
     GET    /api/runs/<run_id>/trace            Saved trace steps of a run -> {run_id, trace}
+    GET    /api/evals/reports                  List completed evaluation reports
+    GET    /api/evals/reports/<id>              Read one evaluation report
+    GET    /api/audit                          Read decision history metadata
     GET    /api/approvals                      List HITL approval requests -> {approvals}
     POST   /api/approvals/<id>/respond         {decision, payload?, session_id?, run_id?} -> resolve approval
     POST   /api/rag/query                      {query, repo_path?, session_id?, top_k?} -> grounded answer + citations
@@ -1972,6 +1975,15 @@ class Handler(BaseHTTPRequestHandler):
             self._run(handle_info)
         elif path == "/api/sessions":
             self._run(lambda: handle_list_sessions(self.store))
+        elif path == "/api/evals/reports":
+            from .dashboard import list_reports
+            self._run(list_reports)
+        elif path.startswith("/api/evals/reports/"):
+            from .dashboard import REPORT_PREFIX, read_report
+            self._run(lambda: read_report(urllib.parse.unquote(path[len(REPORT_PREFIX) + 1:])))
+        elif path == "/api/audit":
+            from .dashboard import read_audit
+            self._run(read_audit)
         elif path == "/api/approvals":
             session_param = query.get("session_id", [None])[0]
             status_param = query.get("status", ["pending"])[0]

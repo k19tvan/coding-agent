@@ -91,8 +91,8 @@ def _digest(record: dict[str, Any]) -> str:
 
 
 class AuditLogger:
-    def __init__(self, path: str | Path = "audit_log.jsonl") -> None:
-        self.path = Path(path).absolute()
+    def __init__(self, path: str | Path | None = None) -> None:
+        self.path = Path(path if path is not None else (os.environ.get("AGENT_AUDIT_LOG") or "audit_log.jsonl")).absolute()
 
     @contextmanager
     def _locked_file(self) -> Iterator[Any]:
