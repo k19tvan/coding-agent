@@ -243,7 +243,10 @@ def test_verification_failure_and_regression_fail_the_step(tmp_path, repo):
     assert [step.status for step in report.plan.steps][:2] == ["failed", "todo"]
 
 
-@pytest.mark.parametrize("selector", ["tests/test_base.py", "tests/test_base.py::test_ok", "tests.test_base::test_ok"])
+@pytest.mark.parametrize(
+    "selector",
+    ["tests/test_base.py", "tests/test_base.py::test_ok", "tests.test_base::test_ok", "pytest -q tests/test_base.py"],
+)
 def test_required_tests_match_path_and_dotted_ids(tmp_path, repo, selector):
     planner = ScriptedPlanner(1)
     plan_with_tests = planner.plan

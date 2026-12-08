@@ -111,6 +111,10 @@ def validate_task_id(task_id: str) -> str:
 
 def selector_variants(selector: str) -> tuple[str, ...]:
     """A test selector as a file path and as the dotted module id that the T03 backend reports."""
+    # Models sometimes paste a command such as "pytest -q tests/test_x.py"; keep the test target only.
+    targets = [token for token in selector.split() if ".py" in token or "::" in token]
+    if len(targets) == 1:
+        selector = targets[0]
     path, separator, node = selector.partition("::")
     if path.endswith(".py"):
         path = path[:-3]
