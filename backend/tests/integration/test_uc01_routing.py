@@ -27,7 +27,7 @@ def request_data(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(("route","expected"), [
     ("fix","needs_user"), ("answer","needs_user"), ("ask_user","needs_user"),
-    ("reject","rejected"), ("implement","unsupported")])
+    ("reject","rejected"), ("implement","needs_user")])
 def test_no_dispatch_without_authority(request_data, route, expected):
     out = dispatch_ticket(request_data, ticket(route), llm=FakeLLM(["unused"]))
     assert out.status == expected
@@ -96,3 +96,42 @@ def test_confirmed_fix_repairs_only_workspace_copy(request_data, monkeypatch):
     assert out.status == "completed", out.repair
     assert out.repair.diff == diff and out.repair.full_suite.passed
     assert (root / "calc.py").read_text() == source
+
+
+def test_confirmed_feature_can_be_inspected_and_resumed(tmp_path, monkeypatch, capsys):
+    from agent_system.subagents.feature_agent import FeatureAgent
+    from agent_system.subagents.bugfix_agent.backend import T03RepairBackend
+    from tests.feature_support import make_repo
+
+    repo = make_repo(tmp_path / "source")
+    monkeypatch.setenv("AGENT_TASK_WORKSPACES", str(tmp_path / "tasks"))
+    monkeypatch.setenv("AGENT_CHECKPOINT_DB", str(tmp_path / "tasks.db"))
+    monkeypatch.setattr("agent_system.subagents.feature_agent.agent.default_backend",
+                        lambda path, run_id: T03RepairBackend(path, run_id, require_network_namespace=False))
+    proposal = {"goal": "Add a constant", "constraints": [], "acceptance_criteria": ["Flag is true"],
+                "steps": [{"id": "set_flag", "title": "Define FLAG", "files": ["feature/flag.py"],
+                           "tests": ["tests/test_base.py"]}]}
+    llm = FakeLLM([proposal, {"edits": [{"path": "feature/flag.py", "content": "FLAG = True\n"}]}])
+    monkeypatch.setattr("agent_system.orchestrator.process.get_llm_client", lambda: llm)
+    monkeypatch.setattr("builtins.input", lambda: "yes")
+    code = run_cli(["-t", "Add a flag", "-d", "Expose FLAG", "--repo", str(repo),
+                    "--confirm-route", "--json"], processor=lambda req: ticket("implement"))
+    out = json.loads(capsys.readouterr().out)
+    assert code == 0 and out["status"] == "completed", out["message"]
+    task = out["task"]
+    assert task["files_changed"] == ["feature/flag.py"] and not (repo / "feature/flag.py").exists()
+    linked = next(s for s in out["triage"]["trace"] if s["step"] == "feature_task_result")
+    assert linked["child_run_id"] == task["run_id"] and linked["task_id"] == task["task_id"]
+    assert FeatureAgent(llm).resume(task["task_id"]).diff == task["diff"]
+
+
+def test_feature_outage_retains_blocked_status_and_checkpoint(request_data, tmp_path, monkeypatch):
+    from agent_system.core.llm.client import LLMConnectionError
+    from agent_system.subagents.feature_agent import FeatureAgent
+
+    monkeypatch.setenv("AGENT_TASK_WORKSPACES", str(tmp_path / "tasks"))
+    monkeypatch.setenv("AGENT_CHECKPOINT_DB", str(tmp_path / "tasks.db"))
+    llm = FakeLLM([LLMConnectionError("Provider unavailable")])
+    out = dispatch_ticket(request_data, ticket("implement"), llm=llm, confirmed=True)
+    assert out.status == "blocked" and out.message == "provider_unavailable"
+    assert FeatureAgent(llm).status(out.task.task_id).status == "blocked"

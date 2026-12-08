@@ -58,21 +58,28 @@ def main():
             reached = {"answer": "rag_qa_start" in names and bool(result.citations),
                        "fix": "bugfix_start" in names and result.repair is not None,
                        "ask_user": result.status == "needs_user" and bool(ticket and ticket.clarification_questions),
-                       "implement": result.status == "unsupported",
+                       "implement": bool(result.task and "feature_task_result" in names and any(
+                           s.get("step") == "feature_step" and s.get("node") == "plan_task"
+                           for s in result.task.trace)),
                        "reject": result.status == "rejected"}[expected]
-            if expected not in ("fix", "answer"):
+            if expected not in ("fix", "answer", "implement"):
                 reached = reached and "route_dispatch" not in names
             row = dict(case=case["id"], provider=config.LLM_PROVIDER, model=llm.model, embedder=embedder, target_sha=TARGET_COMMIT_SHA,
                        run_id=triage.run_id, expected_type=case["type"], actual_type=ticket.type if ticket else "",
                        expected_route=expected, actual_route=route, schema_valid=schema_ok, paths_valid=paths_ok,
                        route_verified=reached and route == expected, status=result.status,
+                       feature_task=result.task.task_id if result.task else "",
+                       feature_stop=result.task.stop_reason if result.task else "",
                        repair_stop=result.repair.stop_reason if result.repair else "")
             rows.append(row)
             # Publish event names and routing metadata only; full local traces may contain source text.
-            events = [{k: s[k] for k in ("seq", "step", "selected", "target", "status", "node", "stop_reason", "error_type") if k in s}
+            events = [{k: s[k] for k in ("seq", "step", "selected", "target", "status", "node", "stop_reason", "error_type", "child_run_id", "task_id") if k in s}
                       for s in steps]
             (traces / f"{case['id']}.json").write_text(json.dumps({"run_id": triage.run_id, "mode": mode,
-                    "events": events}, indent=2) + "\n", encoding="utf-8")
+                    "events": events, **({"feature_steps": [
+                        {"seq": s["seq"], "node": s["node"]} for s in result.task.trace
+                        if s["step"] == "feature_step"
+                    ]} if result.task else {})}, indent=2) + "\n", encoding="utf-8")
     with out.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()

@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 from agent_system.core.contracts import IssueRequest, IssueResult
 from agent_system.core.llm.client import LLMClient
 from agent_system.core.trace import RUN_SUMMARY, TraceRecorder
+from agent_system.orchestrator.feature import dispatch_implement
+from agent_system.subagents.feature_agent import FeatureTaskReport
 from agent_system.subagents.bugfix_agent import BugFixAgent, BugFixConfig, BugFixReport, BugFixRequest
 from agent_system.subagents.bugfix_agent.backend import create_backend
 from agent_system.subagents.issue_agent.tools.workspace import Workspace
@@ -16,9 +18,10 @@ from agent_system.subagents.rag_agent import query_codebase
 
 class RouteOutcome(BaseModel):
     triage: IssueResult
-    status: Literal["completed", "needs_user", "failed", "unsupported", "rejected"]
+    status: Literal["completed", "needs_user", "failed", "unsupported", "rejected", "running", "blocked"]
     message: str
     repair: BugFixReport | None = None
+    task: FeatureTaskReport | None = None
     citations: list[dict] = Field(default_factory=list)
 
 
@@ -44,8 +47,6 @@ def dispatch_ticket(request: IssueRequest, triage: IssueResult, *, llm: LLMClien
             pass
         elif route == "reject":
             outcome.status, outcome.message = "rejected", ticket.summary
-        elif route == "implement":
-            outcome.status, outcome.message = "unsupported", "Feature execution requires the T08 agent."
         elif not confirmed:
             outcome.status, outcome.message = "needs_user", f"Confirmation required for route {route}."
         else:
@@ -57,6 +58,15 @@ def dispatch_ticket(request: IssueRequest, triage: IssueResult, *, llm: LLMClien
                 question = "\n".join(filter(None, [request.title, request.description, request.clarified_text]))
                 answer = query_codebase(question, request.repo_path, top_k=15, trace=trace, llm=llm)
                 outcome.message, outcome.citations = answer["answer"], answer["citations"]
+            elif route == "implement":
+                trace.add("route_dispatch", selected=route, target="feature_agent")
+                routed = dispatch_implement(triage, request, llm=llm, confirmed=confirmed)
+                if routed.task is None:
+                    raise RuntimeError("Confirmed feature dispatch returned no task")
+                task = routed.task
+                outcome.task, outcome.status, outcome.message = task, task.status, routed.message
+                trace.add("feature_task_result", task_id=task.task_id, child_run_id=task.run_id,
+                          status=task.status, stop_reason=task.stop_reason)
             elif route == "fix":
                 with Workspace.create(request.repo_path) as workspace:
                     backend = create_backend(workspace.root, triage.run_id)

@@ -1060,7 +1060,7 @@ def _run_cli(
 
         confirmed = parsed.dispatch
         if (parsed.confirm_route and result.status == "completed" and result.ticket
-                and result.ticket.route in {"fix", "answer"} and not result.approval_requests):
+                and result.ticket.route in {"fix", "answer", "implement"} and not result.approval_requests):
             print(f"Dispatch '{result.ticket.route}' for {request.repo_path}? [y/N]", file=sys.stderr)
             try:
                 confirmed = input().strip().lower() in {"y", "yes"}
@@ -1072,9 +1072,13 @@ def _run_cli(
         else:
             render_human_result(routed.triage, show_trace=parsed.trace)
             print(routed.message)
+            if routed.task:
+                print(f"Feature task {routed.task.task_id}: {routed.task.status}")
+                for step in routed.task.next_steps:
+                    print(step)
             if routed.repair and routed.repair.diff:
                 print(routed.repair.diff)
-        if routed.status == "needs_user":
+        if routed.status in {"needs_user", "blocked", "running"}:
             return EXIT_NEEDS_USER
         return EXIT_SUCCESS if routed.status in {"completed", "rejected"} else EXIT_FAILED
 
