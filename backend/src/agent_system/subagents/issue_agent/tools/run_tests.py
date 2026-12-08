@@ -23,7 +23,6 @@ from functools import lru_cache
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
-from agent_system.core.redaction import redact_secrets
 from agent_system.core.contracts import FailedTest, RunTestsInput, RunTestsOutput
 from agent_system.core.redaction import redact_secrets
 from agent_system.core.security.policy import denied_path_reason

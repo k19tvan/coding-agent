@@ -119,6 +119,7 @@ EXPECTED_REPO_SKILLS: tuple[str, ...] = (
     "code-review",
     "gather_context",
     "release-note-generation",
+    "safe-refactor",
     "unit-test-generation",
 )
 
@@ -289,6 +290,8 @@ class TestGroup1ValidContracts:
                 assert {"apply_patch", "run_tests"} <= set(skill.allowed_tools)
             elif dir_name == "release-note-generation":
                 assert set(skill.allowed_tools) <= ROLE_TOOL_POLICIES["release_notes_agent"]
+            elif dir_name == "safe-refactor":
+                assert set(skill.allowed_tools) <= ROLE_TOOL_POLICIES["safe_refactor_agent"]
             else:
                 assert set(skill.allowed_tools) <= {"list_files", "read_file", "search_code"}
 
