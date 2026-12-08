@@ -19,7 +19,7 @@ Use `--dispatch` to approve the route in advance. An outstanding triage tool app
 | --- | --- |
 | `answer` | Calls T06 on the selected checkout. The outcome includes its answer and validated source citations when available. |
 | `fix` | Calls T07 with the T03 backend in a disposable copy. The outcome carries its repair report, stop reason, and any proposed diff. |
-| `implement` | Returns `unsupported` while the T08 executor is unavailable. Integrate T08 at the implement branch of `orchestrator/issue_routes.py` and replace the unsupported expectation in the evaluation when it becomes available. |
+| `implement` | After confirmation, delegates to T08 through `dispatch_implement`. The `task` field contains the durable task ID, plan, status, proposed diff, and any approval requests. Inspect with `issue-agent task-status <task_id>` or continue with `issue-agent resume <task_id>`. |
 | `ask_user` | Returns the outstanding clarification questions. |
 | `reject` | Returns the ticket summary and records rejection. |
 
@@ -35,4 +35,8 @@ LLM_PROVIDER=fake uv run pytest tests/integration/test_uc01_routing.py
 
 The hash embedder performs local retrieval with the locked dependencies. Live triage and answer generation use the configured chat provider. The CSV records type, route, schema, path checks, downstream status and repair stop reason per case. The gate requires at least 80% type accuracy and valid schema, paths and routing for every case. For `fix`, a T07 start event and repair report establish dispatch. The supplied crash report exercises routing on the clean target. The separate integration test exercises a reproducible defect, checks the resulting patch and verifies that the source checkout is intact.
 
-The [live CSV](evidence/live_eval_2026-12-07.csv) and [sample traces](../traces/samples/uc01/live/) share run IDs. The samples retain event names and routing metadata. Use `--out` and `--traces` to keep independent evaluation runs in separate locations.
+For `implement`, the gate checks both the parent handoff and entry into the actual child planning node. The CSV reports downstream status separately. A routed task may still be blocked, require approval, or fail during execution. The parent trace identifies the child run, and the exported feature sample lists the nodes it reached.
+
+The [T08 integration live CSV](evidence/live_eval_2026-12-08.csv) and [sample traces](../traces/samples/uc01/2026-12-08/) share run IDs. The [earlier run](evidence/live_eval_2026-12-07.csv) tested the pre-T08 fallback. The samples retain event names and routing metadata. Use `--out` and `--traces` to keep independent evaluation runs in separate locations.
+
+On 2026-12-08, UIT Gemma classified and routed all six cases correctly. For the formatter issue, T08 created a three-step plan and stopped at the first step with `patch_conflict`. The stack-trace issue reached T07 and ended with `not_reproduced`. The dedicated integration suite also exercises a completed feature, its persisted diff, and recovery of the task ID after a provider outage.
