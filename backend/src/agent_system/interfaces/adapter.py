@@ -937,3 +937,179 @@ def call_release_notes(
     if "trace" in out:
         out["trace"] = normalize_trace(out["trace"])
     return out
+
+
+def _feature_agent(agent: Any | None) -> Any:
+    if agent is not None:
+        return agent
+    try:
+        from agent_system.core.llm.client import create_llm_client
+        from agent_system.subagents.feature_agent import FeatureAgent
+    except ImportError as exc:
+        raise BackendMissingError(f"UC-04 feature agent backend is not available: {exc}") from exc
+    return FeatureAgent(create_llm_client())
+
+
+def _feature_call(action: Callable[[], Any]) -> dict[str, Any]:
+    try:
+        from agent_system.subagents.feature_agent import TaskIdConflict, TaskNotFound
+    except ImportError as exc:
+        raise BackendMissingError(f"UC-04 feature agent backend is not available: {exc}") from exc
+    try:
+        report = action()
+    except TaskNotFound as exc:
+        raise NotFoundError(str(exc)) from exc
+    except TaskIdConflict as exc:
+        raise ConflictError(str(exc)) from exc
+    except (InvalidInputError, BackendMissingError, BackendExecutionError):
+        raise
+    except ValueError as exc:
+        raise InvalidInputError(str(exc)) from exc
+    except Exception as exc:
+        raise BackendExecutionError(f"Error while running UC-04 feature task: {exc}") from exc
+    out = to_dict(report)
+    if not isinstance(out, dict):
+        raise BackendExecutionError("UC-04 backend returned an invalid report structure.")
+    return out
+
+
+def call_feature_task(payload: Mapping[str, Any], *, agent: Any | None = None) -> dict[str, Any]:
+    """Start UC-04 (plan -> step-by-step execution) in a persistent workspace copy."""
+    if not isinstance(payload, Mapping):
+        raise InvalidInputError("Feature task request must be a JSON object.")
+    title = payload.get("title")
+    if not isinstance(title, str) or not title.strip():
+        raise InvalidInputError("Field 'title' must be a non-empty string.")
+    description = payload.get("description")
+    description = description.strip() if isinstance(description, str) and description.strip() else title.strip()
+    raw_repo = payload.get("repo_path", ".")
+    if not isinstance(raw_repo, str) or not raw_repo.strip() or not Path(raw_repo.strip()).is_dir():
+        raise InvalidInputError(f"Repository path does not exist or is not a directory: '{raw_repo}'.")
+    task_id = payload.get("task_id")
+    if task_id is not None and not isinstance(task_id, str):
+        raise InvalidInputError("Field 'task_id' must be a string.")
+
+    try:
+        from pydantic import ValidationError as PydanticValidationError
+        from agent_system.subagents.feature_agent import FeatureTaskRequest
+
+        request = FeatureTaskRequest(
+            issue=IssueRequest(
+                title=title.strip(), description=description, repo_path=str(Path(raw_repo.strip()).resolve()),
+            ),
+            acceptance_criteria=payload.get("acceptance_criteria") or [],
+            affected_files=payload.get("affected_files") or [],
+        )
+    except ImportError as exc:
+        raise BackendMissingError(f"UC-04 feature agent backend is not available: {exc}") from exc
+    except PydanticValidationError as exc:
+        raise InvalidInputError(f"Invalid UC-04 request: {exc}") from exc
+    runner = _feature_agent(agent)
+    return _feature_call(lambda: runner.start(request, task_id or None))
+
+
+def call_resume_task(task_id: str, *, agent: Any | None = None) -> dict[str, Any]:
+    """Continue a UC-04 task from its last checkpoint."""
+    runner = _feature_agent(agent)
+    return _feature_call(lambda: runner.resume(task_id))
+
+
+def call_task_status(task_id: str, *, agent: Any | None = None) -> dict[str, Any]:
+    """Read the saved state of a UC-04 task without running anything."""
+    runner = _feature_agent(agent)
+    return _feature_call(lambda: runner.status(task_id))
+
+
+def call_safe_refactor(
+    payload: Mapping[str, Any],
+    *,
+    refactor_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Execute UC-10 behavior-preserving safe refactor through the adapter."""
+    if not isinstance(payload, Mapping):
+        raise InvalidInputError("Safe refactor request must be a JSON object.")
+
+    try:
+        from pydantic import ValidationError as PydanticValidationError
+        from agent_system.subagents.safe_refactor_agent import (
+            RefactorRequest,
+            run_safe_refactor,
+        )
+    except ImportError as exc:
+        raise BackendMissingError("UC-10 safe refactor backend (T15) is not available.") from exc
+
+    raw_repo = payload.get("repo_path", ".")
+    if not isinstance(raw_repo, str) or not raw_repo.strip():
+        raise InvalidInputError("Field 'repo_path' must be a non-empty string.")
+    repo_dir = Path(raw_repo.strip())
+    if not repo_dir.exists() or not repo_dir.is_dir():
+        raise InvalidInputError(
+            f"Repository path does not exist or is not a directory: '{raw_repo}'."
+        )
+
+    request_data = dict(payload)
+    request_data["repo_path"] = str(repo_dir.resolve())
+    try:
+        req = RefactorRequest.model_validate(request_data)
+    except (PydanticValidationError, ValueError, TypeError) as exc:
+        raise InvalidInputError(f"Invalid UC-10 request: {exc}") from exc
+
+    target_fn = refactor_fn if refactor_fn is not None else run_safe_refactor
+    try:
+        report = target_fn(req)
+    except (InvalidInputError, BackendMissingError, BackendExecutionError, NotFoundError, ConflictError):
+        raise
+    except Exception as exc:
+        raise BackendExecutionError(f"Error while running UC-10 safe refactor pipeline: {exc}") from exc
+
+    out = to_dict(report)
+    if not isinstance(out, dict):
+        raise BackendExecutionError("UC-10 backend returned an invalid report structure.")
+    if "trace" in out:
+        out["trace"] = normalize_trace(out["trace"])
+    return out
+
+
+def call_safe_refactor_resume(
+    payload: Mapping[str, Any],
+    *,
+    resume_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Resume a paused UC-10 Safe Refactor run with an explicit human decision."""
+    if not isinstance(payload, Mapping):
+        raise InvalidInputError("Safe refactor resume request must be a JSON object.")
+
+    try:
+        from pydantic import ValidationError as PydanticValidationError
+        from agent_system.subagents.safe_refactor_agent import (
+            ApprovalResumeRequest,
+            resume_safe_refactor,
+        )
+    except ImportError as exc:
+        raise BackendMissingError("UC-10 safe refactor backend (T15) is not available.") from exc
+
+    try:
+        resume_req = ApprovalResumeRequest.model_validate(dict(payload))
+    except (PydanticValidationError, ValueError, TypeError) as exc:
+        raise InvalidInputError(f"Invalid UC-10 resume request: {exc}") from exc
+
+    target_fn = resume_fn if resume_fn is not None else resume_safe_refactor
+    try:
+        report = (
+            target_fn(resume_req.thread_id, resume_req, checkpoint_db_path=resume_req.checkpoint_db_path)
+            if resume_fn is None
+            else target_fn(resume_req.thread_id, resume_req)
+        )
+    except KeyError as exc:
+        raise NotFoundError(f"UC-10 refactor thread not found or already finalized: {resume_req.thread_id}") from exc
+    except (InvalidInputError, BackendMissingError, BackendExecutionError, NotFoundError, ConflictError):
+        raise
+    except Exception as exc:
+        raise BackendExecutionError(f"Error while resuming UC-10 safe refactor: {exc}") from exc
+
+    out = to_dict(report)
+    if not isinstance(out, dict):
+        raise BackendExecutionError("UC-10 backend returned an invalid report structure.")
+    if "trace" in out:
+        out["trace"] = normalize_trace(out["trace"])
+    return out

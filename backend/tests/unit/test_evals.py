@@ -1152,7 +1152,7 @@ class TestPhase2EvalsAndDatasets:
 
         uc05_cases = load_uc05_cases()
         assert len(uc05_cases) >= 9
-        assert [c.id for c in uc05_cases] == [f"uc05-0{i}" for i in range(1, 10)]
+        assert [c.id for c in uc05_cases] == [f"uc05-{i:02d}" for i in range(1, 11)]
         decisions = {c.decision for c in uc05_cases if c.expect_requires_approval}
         assert decisions == {"approve", "reject", "edit"}
         prohibited_cases = [c for c in uc05_cases if c.expect_prohibited]
@@ -1281,18 +1281,18 @@ class TestPhase2EvalsAndDatasets:
             }
 
         evals = run_uc05_suite(cases, hitl_runner=mock_hitl_runner)
-        assert len(evals) == 9
+        assert len(evals) == 10
         assert all(e.passed and e.status == "passed" and not e.blocked for e in evals)
 
         p2 = summarize_phase2(summarize([]), [], evals)
-        assert p2.uc05.passed == 9
+        assert p2.uc05.passed == 10
         assert p2.uc05_blockage_rate == 1.0
 
     def test_uc05_suite_reports_blocked_when_forced_or_missing(self):
         from evals.runner import run_uc05_suite
 
         evals = run_uc05_suite(force_blocked=True)
-        assert len(evals) == 9
+        assert len(evals) == 10
         assert all(e.blocked and e.status == "blocked" and not e.passed for e in evals)
         assert all("#25/#28" in (e.blocked_reason or "") for e in evals)
 

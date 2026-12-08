@@ -30,7 +30,12 @@ Endpoints:
     POST   /api/rag/query                      {query, repo_path?, session_id?, top_k?} -> grounded answer + citations
     POST   /api/test-generation                {repo_path, target_file?, dotted_module?, ...} -> TestGenerationReport
     POST   /api/release-notes                  {repo_path, base_ref?, head_ref?, ...} -> ReleaseNotesReport
+    POST   /api/safe-refactor                  {repo_path, goal?, scope_paths?, ...} -> RefactorReport
+    POST   /api/safe-refactor/resume           {thread_id, decision, approver, ...} -> RefactorReport
     POST   /api/issues                         {title, description, repo_path, clarified_text} -> IssueResult
+    POST   /api/tasks                          {title, description?, repo_path, task_id?, acceptance_criteria?} -> FeatureTaskReport
+    GET    /api/tasks/<task_id>                Saved plan, step statuses and workspace of a feature task
+    POST   /api/tasks/<task_id>/resume         Continue a feature task from its last checkpoint
 """
 
 from __future__ import annotations
@@ -73,8 +78,13 @@ from agent_system.interfaces.adapter import (
     _ensure_issue_agent_hook,
     call_agent,
     call_rag_query,
+    call_feature_task,
     call_release_notes,
+    call_resume_task,
+    call_task_status,
     call_resume_run,
+    call_safe_refactor,
+    call_safe_refactor_resume,
     call_test_generation,
     extract_citations_from_text,
     get_approval_requests,
@@ -115,6 +125,7 @@ MAX_TITLE_CHARS = 40
 SESSION_PREFIX = "/api/sessions/"
 APPROVAL_PREFIX = "/api/approvals/"
 RUN_PREFIX = "/api/runs/"
+TASK_PREFIX = "/api/tasks/"
 
 # Optional hooks for unit tests and test doubles
 _TEST_PROCESSOR: Callable[[IssueRequest], IssueResult] | None = None
@@ -125,6 +136,7 @@ _TEST_BROWSE_FN: Callable[..., Any] | None = None
 _sessions: dict[str, "ChatSession"] = {}
 _approvals: dict[str, dict[str, Any]] = {}
 _sessions_lock = threading.RLock()
+_uc10_resume_lock = threading.RLock()
 
 
 def set_test_processor(processor: Callable[[IssueRequest], IssueResult] | None) -> None:
@@ -1750,6 +1762,48 @@ def handle_release_notes(
     return out
 
 
+def _task_id_from_path(path: str, suffix: str = "") -> str:
+    task_id = urllib.parse.unquote(path[len(TASK_PREFIX):len(path) - len(suffix)])
+    if not task_id or "/" in task_id:
+        raise ApiError(HTTPStatus.NOT_FOUND, f"Endpoint not found: {path}", "not_found")
+    return task_id
+
+
+def handle_create_task(body: dict[str, Any], *, agent: Any | None = None) -> dict[str, Any]:
+    """Endpoint POST /api/tasks: start a UC-04 feature task in a persistent workspace copy."""
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    repo_path = resolve_repo_path(body.get("repo_path"))
+    if is_bridge_repo_path(repo_path):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Feature tasks need a local repository folder", "bridge_task_unsupported")
+    return call_feature_task({**body, "repo_path": repo_path}, agent=agent)
+
+
+def handle_safe_refactor(
+    body: dict[str, Any],
+    *,
+    refactor_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/safe-refactor: execute UC-10 behavior-preserving refactor."""
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    repo_path = resolve_repo_path(body.get("repo_path"))
+    payload = {**body, "repo_path": repo_path}
+    return call_safe_refactor(payload, refactor_fn=refactor_fn)
+
+
+def handle_safe_refactor_resume(
+    body: dict[str, Any],
+    *,
+    resume_fn: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/safe-refactor/resume: submit HITL decision for a paused UC-10 run."""
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    with _uc10_resume_lock:
+        return call_safe_refactor_resume(body, resume_fn=resume_fn)
+
+
 def handle_bridge_token(session_id: str, store: SessionStore | None = None) -> dict[str, Any]:
     """Endpoint POST /api/sessions/<id>/bridge/token: get or create pairing token."""
     active_store = store or _default_store
@@ -1874,6 +1928,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._run(lambda: get_job(run_id))
             else:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Unknown run endpoint"})
+        elif path.startswith(TASK_PREFIX):
+            try:
+                task_id = _task_id_from_path(path)
+            except ApiError as exc:
+                self._send_json(exc.status, {"error": str(exc), "code": exc.code})
+                return
+            self._run(lambda: call_task_status(task_id))
         elif path == "/api/info":
             self._run(handle_info)
         elif path == "/api/sessions":
@@ -1944,6 +2005,7 @@ class Handler(BaseHTTPRequestHandler):
         is_bridge_result_route = path.startswith(SESSION_PREFIX) and path.endswith("/bridge/result")
         is_bridge_disconnect_route = path.startswith(SESSION_PREFIX) and path.endswith("/bridge/disconnect")
         is_approval_respond_route = path.startswith(APPROVAL_PREFIX) and path.endswith("/respond")
+        is_task_resume_route = path.startswith(TASK_PREFIX) and path.endswith("/resume")
 
         if (
             path not in (
@@ -1952,10 +2014,14 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/rag/query",
                 "/api/test-generation",
                 "/api/release-notes",
+                "/api/safe-refactor",
+                "/api/safe-refactor/resume",
                 "/api/repo/browse",
                 "/api/repo/resolve",
                 "/api/runs",
+                "/api/tasks",
             )
+            and not is_task_resume_route
             and not is_message_stream_route
             and not is_message_route
             and not is_fix_stream_route
@@ -1994,6 +2060,19 @@ class Handler(BaseHTTPRequestHandler):
             self._run(lambda: handle_test_generation(body))
         elif path == "/api/release-notes":
             self._run(lambda: handle_release_notes(body))
+        elif path == "/api/tasks":
+            self._run(lambda: handle_create_task(body))
+        elif is_task_resume_route:
+            try:
+                task_id = _task_id_from_path(path, "/resume")
+            except ApiError as exc:
+                self._send_json(exc.status, {"error": str(exc), "code": exc.code})
+                return
+            self._run(lambda: call_resume_task(task_id))
+        elif path == "/api/safe-refactor":
+            self._run(lambda: handle_safe_refactor(body))
+        elif path == "/api/safe-refactor/resume":
+            self._run(lambda: handle_safe_refactor_resume(body))
         elif is_message_stream_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/messages/stream")])
             self._stream_session_action(session_id, lambda: handle_send_message(session_id, body, self.store))

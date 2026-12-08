@@ -23,7 +23,7 @@ from .contracts import PatchCommand, PatchResult, TestCommand, TestRun
 from .patches import inspect_diff, validate_selector
 
 _IGNORED = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache",
-            ".mypy_cache", ".ruff_cache", ".target_cache"}
+            ".mypy_cache", ".ruff_cache", ".target_cache", ".agent_memory"}
 
 
 class WorkspaceSnapshot:

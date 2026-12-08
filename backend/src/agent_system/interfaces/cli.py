@@ -75,6 +75,10 @@ Examples:
   # Triage a bug
   python -m agent_system.interfaces.cli -t "Division by zero in calculator" -d "divide() crashes when b=0" -r tests/fixtures/sample_repo
 
+  # Plan and implement a feature step by step, then continue it after an interruption
+  python -m agent_system.interfaces.cli implement -t "Add a power function" -r tests/fixtures/sample_repo --task-id power-1
+  python -m agent_system.interfaces.cli resume power-1
+
   # Ask a grounded codebase question (RAG Q&A)
   python -m agent_system.interfaces.cli --query "How does divide handle zero?" -r tests/fixtures/sample_repo
 
@@ -204,7 +208,7 @@ Examples:
         dest="target_symbols",
         action="append",
         default=None,
-        help="UC-07: target public symbol name (repeatable)",
+        help="UC-07/UC-10: target symbol name (repeatable for UC-07; single symbol for UC-10 semantic rename)",
     )
     parser.add_argument(
         "--spec",
@@ -281,6 +285,80 @@ Examples:
         type=str,
         default=None,
         help="UC-07/UC-09: optional output directory for generated reports and artifacts",
+    )
+    parser.add_argument(
+        "--safe-refactor",
+        action="store_true",
+        dest="safe_refactor",
+        help="Run UC-10 behavior-preserving safe refactor agent",
+    )
+    parser.add_argument(
+        "--refactor-resume",
+        dest="refactor_resume",
+        type=str,
+        default=None,
+        help="UC-10: resume a paused safe refactor thread by thread_id",
+    )
+    parser.add_argument(
+        "--goal",
+        dest="refactor_goal",
+        type=str,
+        default=None,
+        help="UC-10: refactoring objective description",
+    )
+    parser.add_argument(
+        "--scope",
+        dest="refactor_scopes",
+        action="append",
+        default=[],
+        help="UC-10: relative path limiting refactor scope (repeatable)",
+    )
+    parser.add_argument(
+        "--new-name",
+        dest="refactor_new_name",
+        type=str,
+        default=None,
+        help="UC-10: replacement symbol name for semantic rename",
+    )
+    parser.add_argument(
+        "--allow-api-change",
+        action="store_true",
+        dest="allow_api_change",
+        help="UC-10: allow proposing public API changes for HITL approval",
+    )
+    parser.add_argument(
+        "--approver",
+        dest="approver",
+        type=str,
+        default=None,
+        help="UC-10: approver identity recorded in audit log",
+    )
+    parser.add_argument(
+        "--request-id",
+        dest="request_id",
+        type=str,
+        default=None,
+        help="UC-10: approval request_id for validation on resume",
+    )
+    parser.add_argument(
+        "--audit-log",
+        dest="audit_log_path",
+        type=str,
+        default=None,
+        help="UC-10: optional audit log JSONL path",
+    )
+    parser.add_argument(
+        "--checkpoint-db",
+        dest="checkpoint_db_path",
+        type=str,
+        default=None,
+        help="UC-10: optional SQLite checkpoint DB path",
+    )
+    parser.add_argument(
+        "--keep-workspace",
+        action="store_true",
+        dest="keep_workspace",
+        help="UC-10: retain owned temporary workspace after completion",
     )
 
     routing = parser.add_mutually_exclusive_group()
@@ -642,6 +720,12 @@ def _run_cli(
     Returns:
         int: The exit code.
     """
+    from agent_system.interfaces.task_cli import TASK_COMMANDS, run_task_command
+
+    argv = sys.argv[1:] if args is None else list(args)
+    if argv and argv[0] in TASK_COMMANDS:
+        return run_task_command(argv)
+
     parser = build_parser()
     parsed = parser.parse_args(args)
 
@@ -747,6 +831,57 @@ def _run_cli(
         if parsed.trace:
             rn_argv.append("--trace")
         return run_release_notes_cli(rn_argv)
+
+    # Handle UC-10 behavior-preserving safe refactor (--safe-refactor / --refactor-resume)
+    if parsed.safe_refactor or parsed.refactor_resume:
+        if parsed.safe_refactor and parsed.refactor_resume:
+            sys.stderr.write("Input error: --safe-refactor and --refactor-resume cannot be used together.\n")
+            return EXIT_INPUT_ERROR
+        from agent_system.subagents.safe_refactor_agent.__main__ import run_safe_refactor_cli
+
+        sr_argv: list[str] = []
+        if parsed.refactor_resume:
+            sr_argv.extend(["--resume", str(parsed.refactor_resume)])
+            if parsed.decision:
+                sr_argv.extend(["--decision", str(parsed.decision)])
+            if parsed.approver:
+                sr_argv.extend(["--approver", str(parsed.approver)])
+            if parsed.request_id:
+                sr_argv.extend(["--request-id", str(parsed.request_id)])
+            if parsed.edit_payload:
+                sr_argv.extend(["--edit-payload", str(parsed.edit_payload)])
+            if parsed.checkpoint_db_path:
+                sr_argv.extend(["--checkpoint-db", str(parsed.checkpoint_db_path)])
+        else:
+            sr_argv.extend(["--repo-path", str(repo_path)])
+            if parsed.refactor_goal:
+                sr_argv.extend(["--goal", str(parsed.refactor_goal)])
+            for sc in parsed.refactor_scopes or []:
+                sr_argv.extend(["--scope", str(sc)])
+            if parsed.target_symbols:
+                if len(parsed.target_symbols) > 1:
+                    sys.stderr.write("Input error: --safe-refactor accepts at most one --symbol.\n")
+                    return EXIT_INPUT_ERROR
+                sr_argv.extend(["--symbol", str(parsed.target_symbols[0])])
+            if parsed.refactor_new_name:
+                sr_argv.extend(["--new-name", str(parsed.refactor_new_name)])
+            if parsed.allow_api_change:
+                sr_argv.append("--allow-api-change")
+            if parsed.thread_id:
+                sr_argv.extend(["--thread-id", str(parsed.thread_id)])
+            if parsed.approver:
+                sr_argv.extend(["--approver", str(parsed.approver)])
+            if parsed.audit_log_path:
+                sr_argv.extend(["--audit-log", str(parsed.audit_log_path)])
+            if parsed.checkpoint_db_path:
+                sr_argv.extend(["--checkpoint-db", str(parsed.checkpoint_db_path)])
+            if parsed.keep_workspace:
+                sr_argv.append("--keep-workspace")
+        if parsed.json_mode:
+            sr_argv.append("--json")
+        if parsed.trace:
+            sr_argv.append("--trace")
+        return run_safe_refactor_cli(sr_argv)
 
     # Handle Phase-2 RAG Codebase Q&A (--query / -q)
     if parsed.query is not None:
