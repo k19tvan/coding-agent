@@ -243,6 +243,37 @@ def test_verification_failure_and_regression_fail_the_step(tmp_path, repo):
     assert [step.status for step in report.plan.steps][:2] == ["failed", "todo"]
 
 
+@pytest.mark.parametrize("selector", ["tests/test_base.py", "tests/test_base.py::test_ok", "tests.test_base::test_ok"])
+def test_required_tests_match_path_and_dotted_ids(tmp_path, repo, selector):
+    planner = ScriptedPlanner(1)
+    plan_with_tests = planner.plan
+
+    def plan(request, workspace, trace):
+        result = plan_with_tests(request, workspace, trace)
+        result.steps[0].tests = [selector]
+        return result
+
+    planner.plan = plan
+    # The T03 backend reports dotted module ids, not file paths.
+    backend = lambda workspace: LocalBackend(workspace, outcomes={"tests.test_base::test_ok": "passed"})
+    report = make_agent(tmp_path, planner=planner, backend=backend).start(request_for(repo), "task-sel")
+    assert report.status == "completed"
+
+
+def test_required_tests_that_never_ran_fail_the_step(tmp_path, repo):
+    planner = ScriptedPlanner(1)
+    plan_with_tests = planner.plan
+
+    def plan(request, workspace, trace):
+        result = plan_with_tests(request, workspace, trace)
+        result.steps[0].tests = ["tests/test_missing.py"]
+        return result
+
+    planner.plan = plan
+    report = make_agent(tmp_path, planner=planner).start(request_for(repo), "task-miss")
+    assert report.status == "failed" and "tests/test_missing.py" in report.detail
+
+
 def test_provider_outage_blocks_and_resume_continues(tmp_path, repo):
     class Flaky(ScriptedProposer):
         def propose(self, plan, step, *args, **kwargs):

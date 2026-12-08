@@ -109,6 +109,15 @@ def validate_task_id(task_id: str) -> str:
     return task_id
 
 
+def selector_variants(selector: str) -> tuple[str, ...]:
+    """A test selector as a file path and as the dotted module id that the T03 backend reports."""
+    path, separator, node = selector.partition("::")
+    if path.endswith(".py"):
+        path = path[:-3]
+    dotted = path.replace("\\", "/").strip("/").replace("/", ".")
+    return (selector, f"{dotted}{separator}{node}")
+
+
 class FeatureAgent:
     def __init__(
         self, llm: LLMClient, *, backend_factory: BackendFactory | None = None,
@@ -463,7 +472,8 @@ class _Flow:
         if run.failed_ids:
             return f"Failing tests: {', '.join(sorted(run.failed_ids)[:10])}"
         for selector in step.tests:
-            matching = [status for key, status in run.outcomes.items() if key.startswith(selector)]
+            variants = selector_variants(selector)
+            matching = [status for key, status in run.outcomes.items() if key.startswith(variants)]
             if not matching or any(status not in {"passed", "xfailed"} for status in matching):
                 return f"Required tests did not pass: {selector}"
         return ""
