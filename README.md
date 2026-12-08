@@ -180,6 +180,7 @@ Every `skills/<name>/SKILL.md` file must begin with YAML front matter parsed via
 - Generate scoped pytest unit tests (`UC-07`): `uv run issue-agent --generate-tests -r <repo_path> --target <module.py> --min-coverage-delta 20 --json`
 - Generate grounded PR description & Keep-a-Changelog entry (`UC-09`): `uv run issue-agent --release-notes -r <repo_path> --base HEAD~1 --head HEAD --json`
 - Implement a feature step by step and resume it after an interruption (`UC-04`): `uv run issue-agent implement -t "<title>" -r <repo_path> --task-id <id>`, then `uv run issue-agent resume <id>` (see [`docs/uc04_feature_agent.md`](docs/uc04_feature_agent.md)).
+- See, edit and clear what the agent learned about a repository (`UC-04`): `uv run issue-agent memory list|set|delete|clear -r <repo_path>`, `GET/PUT/DELETE /api/memory`, or open `?memory=<repo_path>` in the web UI (see [`docs/uc04_long_term_memory.md`](docs/uc04_long_term_memory.md)).
 - Inspect internal reasoning: `--trace` flag displays each LangGraph node and tool call.
 - Interactive mode: `--interactive` prompts the user in the terminal when `missing_info` is detected.
 - Automation mode: `--json` emits clean machine-readable JSON for CI/CD integration.

@@ -31,6 +31,7 @@ from agent_system.orchestrator.compaction import (
     compact_history,
     render_summary,
 )
+from agent_system.orchestrator.memory import RepoMemory
 from agent_system.subagents.bugfix_agent.backend import T03RepairBackend
 from agent_system.subagents.bugfix_agent.contracts import PatchCommand, TestCommand, TestRun, regression_ids
 from agent_system.subagents.bugfix_agent.ports import MissingDependency, RepairBackend
@@ -44,6 +45,7 @@ from .contracts import (
     PlanStep,
     TaskPlan,
 )
+from .conventions import extract_conventions
 from .idempotency import PatchConflict, pending_diff
 from .proposers import LLMPlanner, LLMStepProposer, Planner, ProposalError, StepProposer
 from .store import TaskStore
@@ -95,6 +97,7 @@ class FeatureState(TypedDict, total=False):
     history: list[ChatMessage]
     context_summary: dict[str, str]
     feedback: str
+    tests_passed: bool
     approvals: list[dict[str, Any]]
     trace_steps: list[dict[str, Any]]
 
@@ -120,6 +123,18 @@ def selector_variants(selector: str) -> tuple[str, ...]:
         path = path[:-3]
     dotted = path.replace("\\", "/").strip("/").replace("/", ".")
     return (selector, f"{dotted}{separator}{node}")
+
+
+def load_conventions(request: FeatureTaskRequest, trace: TraceRecorder) -> dict[str, str]:
+    """Load the repository's learned conventions, size-capped; an unreadable memory is skipped."""
+    try:
+        conventions = RepoMemory(request.issue.repo_path).prompt_conventions()
+    except (OSError, ValueError) as exc:
+        trace.add("repo_memory_error", error_type=type(exc).__name__)
+        return {}
+    if conventions:
+        trace.add("repo_memory_loaded", entries=len(conventions))
+    return conventions
 
 
 class FeatureAgent:
@@ -336,7 +351,9 @@ class _Flow:
         request = FeatureTaskRequest.model_validate(state["request"])
         workspace = Path(state["workspace"])
         store.log(f"task {state['task_id']} started: {request.issue.title}")
-        plan = self.rt.agent.planner.plan(request, workspace, trace)
+        conventions = load_conventions(request, trace)
+        plan = self.rt.agent.planner.plan(request.model_copy(update={"conventions": conventions}), workspace, trace)
+        plan.conventions = conventions
         baseline = self._baseline(state)
         trace.add("plan_created", steps=len(plan.steps))
         store.log(f"plan created with {len(plan.steps)} steps: goal={plan.goal}")
@@ -465,7 +482,7 @@ class _Flow:
         history = [*state.get("history", []), {"role": "assistant", "content": message}]
         store.log(f"step {step.id} done: {step.result}")
         trace.add("step_done", step_id=step.id)
-        return {"plan": self._dump(plan), "history": history, "feedback": "", "active": ""}
+        return {"plan": self._dump(plan), "history": history, "feedback": "", "active": "", "tests_passed": True}
 
     @staticmethod
     def _verification_problem(step: PlanStep, run: TestRun, baseline: dict[str, str]) -> str:
@@ -482,10 +499,34 @@ class _Flow:
                 return f"Required tests did not pass: {selector}"
         return ""
 
+    @staticmethod
+    def _learn(state: FeatureState, trace: TraceRecorder, store: TaskStore) -> None:
+        """Save conventions the original repository demonstrates; a memory failure never fails the task."""
+        repo_path = FeatureTaskRequest.model_validate(state["request"]).issue.repo_path
+        try:
+            found = extract_conventions(repo_path, tests_passed=bool(state.get("tests_passed")))
+            learned = RepoMemory(repo_path).learn(found, state["run_id"])
+        except (OSError, ValueError) as exc:
+            trace.add("repo_memory_error", error_type=type(exc).__name__)
+            store.log(f"repository memory not updated: {type(exc).__name__}")
+            return
+        if learned:
+            keys = ", ".join(entry.key for entry in learned)
+            trace.add("repo_memory_learned", keys=[entry.key for entry in learned])
+            store.log(f"learned repository conventions: {keys}")
+
     def finalize(self, state: FeatureState, trace: TraceRecorder, store: TaskStore) -> dict[str, Any]:
+        self._learn(state, trace, store)
         store.log("all steps done; task completed")
         trace.add("task_completed")
         return {"status": "completed", "stop_reason": "all_steps_done", "detail": "", "active": ""}
 
 
-__all__ = ["FeatureAgent", "FeatureAgentConfig", "TaskIdConflict", "TaskNotFound", "validate_task_id"]
+__all__ = [
+    "FeatureAgent",
+    "FeatureAgentConfig",
+    "TaskIdConflict",
+    "TaskNotFound",
+    "load_conventions",
+    "validate_task_id",
+]

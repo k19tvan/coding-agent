@@ -121,7 +121,7 @@ class LLMPlanner:
                 self.llm, trace,
                 planner_messages(
                     issue.title, issue.clarified_text or issue.description, request.acceptance_criteria,
-                    request.affected_files, files, excerpts, feedback,
+                    request.affected_files, files, excerpts, feedback, request.conventions,
                 ),
                 PlanProposal.model_json_schema(),
             )
@@ -192,7 +192,7 @@ class LLMStepProposer:
         response = complete_traced(
             self.llm, trace,
             step_messages(plan.model_dump(mode="json"), step.model_dump(mode="json"), contents, summary,
-                          history, feedback),
+                          history, feedback, plan.conventions),
             StepEdit.model_json_schema(),
         )
         try:

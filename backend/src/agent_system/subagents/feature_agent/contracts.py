@@ -38,6 +38,8 @@ class TaskPlan(Contract):
     constraints: list[str] = Field(default_factory=list, max_length=20)
     acceptance_criteria: list[str] = Field(min_length=1, max_length=20)
     steps: list[PlanStep] = Field(min_length=1, max_length=MAX_STEPS)
+    # Learned repository conventions loaded when the task started; untrusted data, not part of the contract.
+    conventions: dict[str, str] = Field(default_factory=dict, max_length=50)
 
     @field_validator("constraints", "acceptance_criteria")
     @classmethod
@@ -100,6 +102,7 @@ class FeatureTaskRequest(Contract):
     # Optional seeds from the UC-01 triage ticket.
     acceptance_criteria: list[str] = Field(default_factory=list, max_length=20)
     affected_files: list[str] = Field(default_factory=list, max_length=20)
+    conventions: dict[str, str] = Field(default_factory=dict, max_length=50)
 
 
 class FeatureTaskReport(Contract):

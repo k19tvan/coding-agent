@@ -36,6 +36,9 @@ Endpoints:
     POST   /api/tasks                          {title, description?, repo_path, task_id?, acceptance_criteria?} -> FeatureTaskReport
     GET    /api/tasks/<task_id>                Saved plan, step statuses and workspace of a feature task
     POST   /api/tasks/<task_id>/resume         Continue a feature task from its last checkpoint
+    GET    /api/memory?repo_path=              Conventions learned for a repository -> {repo_path, entries}
+    PUT    /api/memory                         {repo_path, key, value} -> add or edit one convention
+    DELETE /api/memory?repo_path=[&key=]       Delete one convention, or all when key is omitted -> {deleted}
 """
 
 from __future__ import annotations
@@ -79,6 +82,9 @@ from agent_system.interfaces.adapter import (
     call_agent,
     call_rag_query,
     call_feature_task,
+    call_memory_delete,
+    call_memory_list,
+    call_memory_set,
     call_release_notes,
     call_resume_task,
     call_task_status,
@@ -1769,6 +1775,30 @@ def _task_id_from_path(path: str, suffix: str = "") -> str:
     return task_id
 
 
+def _memory_repo(raw: Any) -> str:
+    repo_path = resolve_repo_path(raw)
+    if is_bridge_repo_path(repo_path):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Repository memory needs a local repository folder", "bridge_memory_unsupported")
+    return repo_path
+
+
+def handle_memory_list(raw_repo_path: Any = None) -> dict[str, Any]:
+    """Endpoint GET /api/memory: the conventions learned for a repository."""
+    return call_memory_list(_memory_repo(raw_repo_path))
+
+
+def handle_memory_set(body: dict[str, Any]) -> dict[str, Any]:
+    """Endpoint PUT /api/memory: add or edit one convention by hand."""
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    return call_memory_set(_memory_repo(body.get("repo_path")), body.get("key"), body.get("value"))
+
+
+def handle_memory_delete(raw_repo_path: Any = None, key: str | None = None) -> dict[str, Any]:
+    """Endpoint DELETE /api/memory: delete one convention, or all of them when no key is given."""
+    return call_memory_delete(_memory_repo(raw_repo_path), key)
+
+
 def handle_create_task(body: dict[str, Any], *, agent: Any | None = None) -> dict[str, Any]:
     """Endpoint POST /api/tasks: start a UC-04 feature task in a persistent workspace copy."""
     if not isinstance(body, dict):
@@ -1935,6 +1965,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(exc.status, {"error": str(exc), "code": exc.code})
                 return
             self._run(lambda: call_task_status(task_id))
+        elif path == "/api/memory":
+            repo_param = query.get("repo_path", [None])[0]
+            self._run(lambda: handle_memory_list(repo_param))
         elif path == "/api/info":
             self._run(handle_info)
         elif path == "/api/sessions":
@@ -2110,6 +2143,17 @@ class Handler(BaseHTTPRequestHandler):
             approval_id = urllib.parse.unquote(path[len(APPROVAL_PREFIX):-len("/respond")])
             self._run(lambda: handle_respond_approval(approval_id, body, self.store))
 
+    def do_PUT(self) -> None:  # noqa: N802
+        if urllib.parse.urlparse(self.path).path != "/api/memory":
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {self.path}"})
+            return
+        try:
+            body = self._read_json()
+        except ApiError as exc:
+            self._send_json(exc.status, {"error": str(exc), "code": exc.code})
+            return
+        self._run(lambda: handle_memory_set(body))
+
     def do_PATCH(self) -> None:  # noqa: N802
         path = urllib.parse.urlparse(self.path).path
         if not path.startswith(SESSION_PREFIX):
@@ -2137,6 +2181,12 @@ class Handler(BaseHTTPRequestHandler):
                 return {"ok": True}
 
             self._run(_clear_mem)
+            return
+        if path == "/api/memory":
+            query = urllib.parse.parse_qs(parsed.query)
+            repo_param = query.get("repo_path", [None])[0]
+            key_param = query.get("key", [None])[0]
+            self._run(lambda: handle_memory_delete(repo_param, key_param))
             return
         if not path.startswith(SESSION_PREFIX):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
