@@ -90,3 +90,34 @@ có thể khiến luật `missing-test` cảnh báo thừa vì nó tìm lời g�
 hunk test. Nhánh bảo vệ bên trong vòng lặp có thể khiến cảnh báo cận trên
 không áp dụng. Kết quả offline đo các lỗi đã gắn nhãn trong bộ này. Chạy lại
 cùng runner với provider triển khai để đo chất lượng finding do model bổ sung.
+
+## Kiểm tra ảnh hưởng tới nơi đang dùng API
+
+Reviewer dùng hai rule bổ sung khi review qua CLI hoặc màn hình review. Cả hai đọc
+code qua registry chỉ đọc. Finding trỏ vào dòng đổi tên trong diff, còn message
+chỉ ra file và dòng của nơi vẫn dùng hợp đồng cũ.
+
+| Rule | Khi nào reviewer báo |
+| --- | --- |
+| `response-field-rename` | Một GET endpoint Python đổi đúng một key trong JSON trả về. Client JS/TS gọi `fetch` tới cùng đường dẫn, đọc `.json()` và dùng key cũ. Hỗ trợ object literal và `flask.jsonify`, property access và chỉ số chuỗi. |
+| `broken-python-import` | Module Python đổi tên một hàm public cấp module và một module khác vẫn dùng `from ... import` tên cũ. Hỗ trợ import tuyệt đối, import tương đối và `as`. |
+
+Ví dụ, nếu `GET /api/review` đổi `findings` thành `review_findings` và
+`view.tsx` đọc `body.findings` từ chính response đó, finding ghi cả vị trí
+producer lẫn consumer. Giữ key cũ làm alias, hoặc sửa client trong cùng diff,
+sẽ xử lý finding. Khi review vòng hai, gửi toàn bộ diff so với cùng bản gốc.
+
+Để thử các mẫu trên checkout đang dùng, chạy từ `backend/`:
+
+```sh
+uv sync --frozen
+uv run pytest tests/unit/test_reviewer_consumer_impact.py -v
+```
+
+Phân tích này dựa trên cú pháp tĩnh. Bản hiện tại xét GET route literal, một
+lệnh return trực tiếp và binding `const` trong cùng block của client. Các
+wrapper HTTP tùy biến, URL động và import gián tiếp cần reviewer kiểm tra thêm.
+Mỗi lượt xét tối đa 12 file producer, 8 thay đổi endpoint và 24 file ứng viên
+cho mỗi phép tìm. Khi checkout chứa bản trước hoặc sau patch, reviewer đối
+chiếu hunk để đọc phiên bản mà diff đề xuất. File thiếu bằng chứng hoặc bị
+giới hạn đọc sẽ được bỏ qua trong phép kiểm tra này.
