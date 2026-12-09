@@ -4,6 +4,8 @@ import type {
   ApprovalRespondResponse,
   BrowseRepoResponse,
   DecisionType,
+  EvalReport,
+  AuditEvent,
   MemoryResponse,
   MemoryEntry,
   FeatureTaskReport,
@@ -373,3 +375,9 @@ export function watchRun<T>(id: string, onTrace: (trace: TraceStep[]) => void, s
     if (signal?.aborted) abort();
   });
 }
+
+export const listEvalReports = () => request<{ reports: EvalReport[] }>("/api/evals/reports");
+
+export const evalReportUrl = (id: string) => `/api/evals/reports/${encodeURIComponent(id)}`;
+
+export const getAudit = () => request<{ events: AuditEvent[] }>("/api/audit");

@@ -11,6 +11,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from .usage import trace_usage
+
 ROOT = Path(__file__).resolve().parent
 CITATION = re.compile(r"([A-Za-z0-9_./-]+):L(\d+)(?:-L?(\d+))?")
 
@@ -67,7 +69,7 @@ def run_uc02(target: Path) -> dict:
                 if case["category"] == "incremental":
                     stats = next(e for e in response["trace"] if e["step"] == "rag_index_stats")
                     passed = passed and "KHOI_REFRESH_SENTINEL" in response["answer"] and stats["indexed_paths"] == ["sqlparse/__init__.py"]
-                results.append({"id": case["id"], "category": case["category"], "status": "passed" if passed else "failed", "recall_at_5": recall, "expected": expected, "retrieved": retrieved, "citations": response["citations"], "emitted_citations": len(emitted), "valid_citations": len(valid), "indexed_paths": stats["indexed_paths"] if case["category"] == "incremental" else None, "insufficient_evidence": response["insufficient_evidence"], "latency_ms": (time.perf_counter() - started) * 1000, "run_id": response["run_id"]})
+                results.append({"id": case["id"], "category": case["category"], "status": "passed" if passed else "failed", "recall_at_5": recall, "expected": expected, "retrieved": retrieved, "citations": response["citations"], "emitted_citations": len(emitted), "valid_citations": len(valid), "indexed_paths": stats["indexed_paths"] if case["category"] == "incremental" else None, "insufficient_evidence": response["insufficient_evidence"], "latency_ms": (time.perf_counter() - started) * 1000, "run_id": response["run_id"], **trace_usage(response["trace"])})
             except Exception as exc:
                 results.append({"id": case["id"], "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
     latencies = [case["latency_ms"] for case in results if "latency_ms" in case]

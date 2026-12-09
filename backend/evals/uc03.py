@@ -69,12 +69,13 @@ def metrics(rows: list[dict]) -> dict:
 
 
 def run_case(case_id: str, backend_factory: Callable, llm, *,
-             config: BugFixConfig | None = None, monitor: bool = False) -> dict:
+             config: BugFixConfig | None = None, monitor: bool = False,
+             target_dir: Path | None = None) -> dict:
     if case_id not in bug_cases():
         raise ValueError("UC-03 accepts only registered bug case IDs")
     with tempfile.TemporaryDirectory(prefix=f"uc03-{case_id}-") as temp:
         workspace = Path(temp) / "workspace"
-        prepare_workspace(case_id, workspace, allow_network=False)
+        prepare_workspace(case_id, workspace, target_dir=target_dir, allow_network=False)
         # Only issue.md crosses the agent boundary. Never pass seed.patch, hidden
         # tests, meta.files_touched, expected outcomes or grader objects to it.
         issue_text = (ISSUES_ROOT / case_id / "issue.md").read_text(encoding="utf-8")
@@ -90,7 +91,7 @@ def run_case(case_id: str, backend_factory: Callable, llm, *,
         else:
             report = agent.run(request, TraceRecorder(run_id))
         # Grading happens only AFTER the agent returns, in T02's isolated grader.
-        grade = grade_workspace(case_id, workspace, allow_network=False)
+        grade = grade_workspace(case_id, workspace, target_dir=target_dir, allow_network=False)
         return {
             "case_id": case_id, "agent": report.model_dump(mode="json"),
             "grade": grade,

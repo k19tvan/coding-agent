@@ -717,6 +717,12 @@ export default function App() {
     const trimmed = content.trim();
     const isReview = /^\/review(?:\s|$)/i.test(trimmed);
     if (pendingText !== null) return false;
+    const menu = trimmed.toLowerCase();
+    if (menu === "/eval" || menu === "/approvals") {
+      window.location.assign(menu === "/eval" ? "?workspace=evaluations" : "?workspace=approvals");
+      return true;
+    }
+
     if (trimmed.toLowerCase() === "/memory") {
       if (!repoPath.trim() || repoPath.startsWith("bridge://")) {
         setError("Select a repository on the backend host to view memory.");
