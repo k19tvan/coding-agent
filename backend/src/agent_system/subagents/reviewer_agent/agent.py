@@ -17,6 +17,7 @@ from agent_system.subagents.issue_agent.tools.read_file import read_file
 from agent_system.subagents.issue_agent.tools.registry import ToolRegistry
 from agent_system.subagents.issue_agent.tools.search_code import search_code
 
+from .consumer_impact import consumer_findings
 from .checks import static_findings
 from .contracts import ReviewReport
 from .diff import ReviewError, parse_diff
@@ -92,9 +93,11 @@ class ReviewerAgent:
         event = {"round": round_number, "skill": "code-review", "version": self.skill.version}
         self.trace.add("review_request", **event)
         try:
-            changes = parse_diff(self.workspace_diff() if diff is None else diff, self.root)
+            diff = self.workspace_diff() if diff is None else diff
+            changes = parse_diff(diff, self.root)
             conventions = self._conventions()
             static = static_findings(changes, conventions)
+            static.extend(consumer_findings(self.registry, self.root, diff, changes))
             anchors = {path: change.anchors for path, change in changes.items()}
             if changes:
                 payload = sanitize_evidence(conventions, changes)
