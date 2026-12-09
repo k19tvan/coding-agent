@@ -1225,6 +1225,9 @@ h1, h2, h4, p { margin: 0; }
   background: #ffffff;
 }
 
+.syntax-token { color: var(--token-light); }
+[data-theme="dark"] .syntax-token { color: var(--token-dark); }
+
 .code-pre {
   margin: 0;
   font-family: inherit;
@@ -1238,46 +1241,6 @@ h1, h2, h4, p { margin: 0; }
 }
 
 /* Syntax Token Colors (GitHub Light / Modern Pro Palette) */
-.tok-keyword {
-  color: #cf222e;
-  font-weight: 600;
-}
-.tok-string {
-  color: #0a8554;
-}
-.tok-comment {
-  color: #6e7781;
-  font-style: italic;
-}
-.tok-number {
-  color: #0550ae;
-  font-weight: 500;
-}
-.tok-function {
-  color: #8250df;
-  font-weight: 600;
-}
-.tok-decorator {
-  color: #953800;
-  font-weight: 600;
-}
-.tok-boolean {
-  color: #0550ae;
-  font-weight: 600;
-}
-.tok-operator {
-  color: #24292f;
-}
-.tok-punctuation {
-  color: #57606a;
-}
-.tok-key {
-  color: #0550ae;
-  font-weight: 600;
-}
-.tok-plain {
-  color: #24292f;
-}
 
 /* Status Bar */
 .editor-status-bar {
@@ -3718,17 +3681,6 @@ body.is-resizing * {
 }
 
 /* VS Code Dark+ Syntax Tokens */
-.code-workspace .tok-keyword { color: #569cd6; font-weight: 500; }
-.code-workspace .tok-string { color: #ce9178; }
-.code-workspace .tok-comment { color: #6a9955; font-style: italic; }
-.code-workspace .tok-number { color: #b5cea8; }
-.code-workspace .tok-function { color: #dcdcaa; font-weight: 500; }
-.code-workspace .tok-decorator { color: #4ec9b0; font-weight: 500; }
-.code-workspace .tok-boolean { color: #569cd6; font-weight: 500; }
-.code-workspace .tok-operator { color: #d4d4d4; }
-.code-workspace .tok-punctuation { color: #808080; }
-.code-workspace .tok-key { color: #9cdcfe; font-weight: 500; }
-.code-workspace .tok-plain { color: #d4d4d4; }
 
 /* Empty Watermark Dark */
 .code-workspace .empty-viewer {
@@ -4992,17 +4944,6 @@ body.is-resizing * {
   color: #0066b8;
   border-left: 2px solid #007acc;
 }
-[data-theme="light"] .code-workspace .tok-keyword { color: #0000ff; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-string { color: #a31515; }
-[data-theme="light"] .code-workspace .tok-comment { color: #008000; font-style: italic; }
-[data-theme="light"] .code-workspace .tok-number { color: #098658; }
-[data-theme="light"] .code-workspace .tok-function { color: #795e26; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-decorator { color: #267f99; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-boolean { color: #0000ff; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-operator { color: #1f2937; }
-[data-theme="light"] .code-workspace .tok-punctuation { color: #6b7280; }
-[data-theme="light"] .code-workspace .tok-key { color: #0451a5; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-plain { color: #1f2937; }
 [data-theme="light"] .code-workspace .vscode-icon-badge { color: #e5e7eb; }
 [data-theme="light"] .code-workspace .viewer-watermark h3 { color: #374151; }
 [data-theme="light"] .code-workspace .viewer-watermark p,
