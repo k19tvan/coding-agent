@@ -23,6 +23,7 @@ from agent_system.core.trace import TraceRecorder
 from agent_system.subagents.base import Subagent
 from agent_system.subagents.rag_agent.chunking import CodeChunk
 from agent_system.subagents.rag_agent.indexer import IncrementalIndexer
+from agent_system.subagents.rag_agent.overview import is_project_overview
 from agent_system.subagents.rag_agent.prompts import (
     NOT_FOUND_MESSAGE,
     format_qa_prompt,
@@ -106,7 +107,14 @@ class QAAgent:
         query_identifiers = re.findall(r"\b[^\W\d]\w*\b", full_query, flags=re.UNICODE)
         explicit = {word for word in query_identifiers if "_" in word or (word.isupper() and len(word) >= 2) or re.search(r"[a-z][A-Z]|[A-Z]{2}[a-z]|[A-Za-z]\d", word)}
         missing = [word for word in explicit if word.casefold() not in self.indexer.vector_index.doc_freqs]
-        if missing:
+        overview = is_project_overview(full_query, repo_p)
+        readme = sorted(
+            (c for c in self.indexer.all_chunks() if c.file_path.casefold() == "readme.md"),
+            key=lambda c: c.start_line,
+        )[:self.top_k] if overview else []
+        if readme:
+            scored_chunks = [ScoredChunk(c, 1.0, 0.0, 0.0) for c in readme]
+        elif missing:
             trace.add("rag_missing_identifiers", count=len(missing))
             scored_chunks = []
         else:
@@ -116,7 +124,7 @@ class QAAgent:
             query=full_query,
             retrieved_count=len(scored_chunks),
             top_citations=[sc.citation for sc in scored_chunks],
-            fusion="rrf",
+            fusion="root_readme" if readme else "rrf",
             embedder=getattr(getattr(self.indexer.dense_store, "embedder", None), "name", None),
         )
 
@@ -145,9 +153,29 @@ class QAAgent:
         chunks = [sc.chunk for sc in scored_chunks]
         answer_text = ""
 
+        def source_answer() -> str:
+            if readme:
+                for chunk in readme:
+                    lines = []
+                    for line in chunk.content.splitlines():
+                        line = line.strip()
+                        if line.startswith(("```", "~~~", "|")):
+                            break
+                        if line and line[0] not in "#![<-":
+                            lines.append(line.removeprefix(">").strip())
+                        if len(lines) == 3:
+                            break
+                    if lines:
+                        return " ".join(lines) + f" (`{chunk.citation}`)"
+            return self._generate_offline_answer(full_query, scored_chunks)
+
         is_real_llm = self.llm is not None and getattr(self.llm, "name", "") not in ("fake", "offline")
         if is_real_llm:
             messages = format_qa_prompt(full_query, chunks)
+            if readme:
+                messages[0] = LLMMessage(role="system", content=messages[0].content +
+                    " Summarize the project purpose in the question's language in two sentences. "
+                    "Cite the supplied README source labels exactly.")
             started = time.perf_counter()
             trace.add("llm_request", provider=self.llm.name, model=getattr(self.llm, "model", ""))
             try:
@@ -156,9 +184,9 @@ class QAAgent:
                 answer_text = response.text.strip()
             except Exception as exc:
                 trace.add("rag_llm_error", error_type=type(exc).__name__)
-                answer_text = self._generate_offline_answer(full_query, scored_chunks)
+                answer_text = source_answer()
         else:
-            answer_text = self._generate_offline_answer(full_query, scored_chunks)
+            answer_text = source_answer()
 
         # All citations must belong to retrieved evidence and fit actual source lines.
         citations = validate_answer_citations(answer_text, repo_p)
@@ -170,7 +198,7 @@ class QAAgent:
         )
         if answer_text != NOT_FOUND_MESSAGE and not valid:
             trace.add("rag_citation_fallback", reason="Missing, invalid, or ungrounded citation")
-            answer_text = self._generate_offline_answer(full_query, scored_chunks)
+            answer_text = source_answer()
             citations = validate_answer_citations(answer_text, repo_p)
         cited_files = list(dict.fromkeys(c["file_path"] for c in citations))
 
