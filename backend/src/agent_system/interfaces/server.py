@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -145,6 +146,7 @@ _TEST_BROWSE_FN: Callable[..., Any] | None = None
 _sessions: dict[str, "ChatSession"] = {}
 _approvals: dict[str, dict[str, Any]] = {}
 _sessions_lock = threading.RLock()
+_patch_lock = threading.Lock()
 _uc10_resume_lock = threading.RLock()
 _active_feature_tasks: set[str] = set()
 _feature_tasks_lock = threading.Lock()
@@ -242,13 +244,15 @@ def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
-def _required_text(body: dict[str, Any], key: str, max_chars: int) -> str:
+def _required_text(body: dict[str, Any], key: str, max_chars: int, *, preserve_whitespace: bool = False) -> str:
     raw = body.get(key)
     if not isinstance(raw, str):
         raise ApiError(HTTPStatus.BAD_REQUEST, f"Field '{key}' must be a string", f"invalid_{key}")
     text = raw.strip()
     if not text:
         raise ApiError(HTTPStatus.BAD_REQUEST, f"Field '{key}' must not be empty", f"empty_{key}")
+    if preserve_whitespace:
+        text = raw
     if len(text) > max_chars:
         raise ApiError(HTTPStatus.BAD_REQUEST, f"Message exceeds {max_chars} characters", "message_too_long")
     return text
@@ -1169,9 +1173,9 @@ def handle_apply_patch(
     from agent_system.subagents.issue_agent.tools.registry import default_registry
 
     active_store = store or _default_store
-    diff = _required_text(body, "diff", 200_000)
+    diff = _required_text(body, "diff", 200_000, preserve_whitespace=True)
     requested_repo = _optional_repo_path(body)
-    confirmed = bool(body.get("confirmed", False))
+    confirmed = body.get("confirmed") is True
     if not confirmed:
         raise ApiError(HTTPStatus.BAD_REQUEST, "User confirmation is required before applying a patch", "confirmation_required")
 
@@ -1188,51 +1192,56 @@ def handle_apply_patch(
             "bridge_fix_unsupported",
         )
 
-    resolved_root = Path(resolve_repo_path(repo_path)).resolve()
-    run_id = uuid.uuid4().hex[:12]
-    diff_summary = inspect_diff(diff, resolved_root)
-    backup_files: dict[str, bytes | None] = {}
-    for rel_path in diff_summary.files:
-        target_file = (resolved_root / rel_path).resolve()
-        backup_files[rel_path] = target_file.read_bytes() if target_file.is_file() else None
+    with _patch_lock:
+        resolved_root = Path(resolve_repo_path(repo_path)).resolve()
+        run_id = uuid.uuid4().hex[:12]
+        diff_summary = inspect_diff(diff, resolved_root)
+        backup_files: dict[str, bytes | None] = {}
+        for rel_path in diff_summary.files:
+            target_file = (resolved_root / rel_path).resolve()
+            backup_files[rel_path] = target_file.read_bytes() if target_file.is_file() else None
 
-    bound_registry = default_registry.for_workspace(resolved_root, run_id=run_id)
-    apply_res = bound_registry.call(
-        "apply_patch",
-        ApplyPatchInput(repo_path=str(resolved_root), diff=diff, issue_says_test_is_wrong=False),
-    )
-    if not getattr(apply_res, "success", False):
-        raise ApiError(HTTPStatus.BAD_REQUEST, str(getattr(apply_res, "error", "Failed to apply patch")), "patch_failed")
+        bound_registry = default_registry.for_workspace(resolved_root, run_id=run_id)
+        apply_res = bound_registry.call(
+            "apply_patch",
+            ApplyPatchInput(repo_path=str(resolved_root), diff=diff, issue_says_test_is_wrong=False),
+        )
+        if not getattr(apply_res, "success", False):
+            raise ApiError(HTTPStatus.BAD_REQUEST, str(getattr(apply_res, "error", "Failed to apply patch")), "patch_failed")
 
-    backup_id = f"bak-{uuid.uuid4().hex[:10]}"
-    result_payload: dict[str, Any] = {
-        "status": "completed",
-        "applied": True,
-        "backup_id": backup_id,
-        "files": list(diff_summary.files),
-    }
-    assistant_message = _new_message(
-        "assistant",
-        f"Đã áp dụng bản vá vào `{resolved_root}` thành công ({len(diff_summary.files)} tệp).",
-        route="bugfix",
-        result=result_payload,
-    )
-    with active_store._lock:
-        session.patch_backups[backup_id] = {
-            "repo_path": str(resolved_root),
-            "files": backup_files,
+        backup_id = f"bak-{uuid.uuid4().hex[:10]}"
+        result_payload: dict[str, Any] = {
+            "status": "completed",
+            "applied": True,
+            "backup_id": backup_id,
+            "files": list(diff_summary.files),
         }
-        session.messages.append(assistant_message)
-        session.updated_at = _now()
-        active_store.save(session)
-        summary = session.summary(store=active_store)
+        assistant_message = _new_message(
+            "assistant",
+            f"Đã áp dụng bản vá vào `{resolved_root}` thành công ({len(diff_summary.files)} tệp).",
+            route="bugfix",
+            result=result_payload,
+        )
+        with active_store._lock:
+            session.patch_backups[backup_id] = {
+                "repo_path": str(resolved_root),
+                "files": backup_files,
+                "applied_sha256": {
+                    name: hashlib.sha256((resolved_root / name).read_bytes()).hexdigest()
+                    for name in backup_files
+                },
+            }
+            session.messages.append(assistant_message)
+            session.updated_at = _now()
+            active_store.save(session)
+            summary = session.summary(store=active_store)
 
-    return {
-        "applied": True,
-        "backup_id": backup_id,
-        "assistant_message": assistant_message,
-        "session": summary,
-    }
+        return {
+            "applied": True,
+            "backup_id": backup_id,
+            "assistant_message": assistant_message,
+            "session": summary,
+        }
 
 
 def handle_revert_patch(
@@ -1244,44 +1253,62 @@ def handle_revert_patch(
     active_store = store or _default_store
     backup_id = _required_text(body, "backup_id", 128)
 
-    with active_store._lock:
-        session = _get_session_locked(session_id, store=active_store)
-        backup = session.patch_backups.pop(backup_id, None)
+    with _patch_lock:
+        with active_store._lock:
+            session = _get_session_locked(session_id, store=active_store)
+            backup = session.patch_backups.get(backup_id)
 
-    if backup is None:
-        raise ApiError(HTTPStatus.NOT_FOUND, "Backup snapshot not found or already reverted", "backup_not_found")
+        if backup is None:
+            raise ApiError(HTTPStatus.NOT_FOUND, "Backup snapshot not found or already reverted", "backup_not_found")
 
-    root = Path(backup["repo_path"]).resolve()
-    restored: list[str] = []
-    for rel_path, orig_bytes in backup["files"].items():
-        target = (root / rel_path).resolve()
-        if not target.is_relative_to(root):
-            continue
-        if orig_bytes is None:
-            if target.is_file():
-                target.unlink()
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(orig_bytes)
-        restored.append(rel_path)
+        root = Path(backup["repo_path"]).resolve()
+        from agent_system.subagents.bugfix_agent.patches import safe_path
 
-    assistant_message = _new_message(
-        "assistant",
-        f"Đã khôi phục {len(restored)} tệp về trạng thái gốc trước khi Apply Patch: {', '.join(f'`{f}`' for f in restored)}.",
-        route="bugfix",
-    )
-    with active_store._lock:
-        session.messages.append(assistant_message)
-        session.updated_at = _now()
-        active_store.save(session)
-        summary = session.summary(store=active_store)
+        targets = {}
+        for rel_path in backup["files"]:
+            try:
+                target = safe_path(root, rel_path)
+                digest = hashlib.sha256(target.read_bytes()).hexdigest()
+            except (ValueError, OSError):
+                digest = None
+            if digest is None or digest != backup.get("applied_sha256", {}).get(rel_path):
+                raise ApiError(
+                    HTTPStatus.CONFLICT,
+                    f"Rollback cancelled: {rel_path} changed after Apply Patch. Review your edits before retrying.",
+                    "patch_conflict",
+                )
+            targets[rel_path] = target
 
-    return {
-        "reverted": True,
-        "files": restored,
-        "assistant_message": assistant_message,
-        "session": summary,
-    }
+        restored: list[str] = []
+        for rel_path, target in targets.items():
+            orig_bytes = backup["files"][rel_path]
+            if orig_bytes is None:
+                if target.is_file():
+                    target.unlink()
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(orig_bytes)
+            restored.append(rel_path)
+            del backup["files"][rel_path]
+
+        assistant_message = _new_message(
+            "assistant",
+            f"Đã khôi phục {len(restored)} tệp về trạng thái gốc trước khi Apply Patch: {', '.join(f'`{f}`' for f in restored)}.",
+            route="bugfix",
+        )
+        with active_store._lock:
+            del session.patch_backups[backup_id]
+            session.messages.append(assistant_message)
+            session.updated_at = _now()
+            active_store.save(session)
+            summary = session.summary(store=active_store)
+
+        return {
+            "reverted": True,
+            "files": restored,
+            "assistant_message": assistant_message,
+            "session": summary,
+        }
 
 
 def handle_send_message(
