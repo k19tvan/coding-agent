@@ -123,6 +123,12 @@ export default function App() {
   const [liveEvents, setLiveEvents] = useState<TraceStep[]>([]);
   const [pendingDiff, setPendingDiff] = useState<{ title: string; diff: string } | null>(null);
 
+  const [workspaceRevision, setWorkspaceRevision] = useState(0);
+  const selectWorkspaceFile = useCallback((path: string | null) => {
+    setPendingDiff(null);
+    setActiveFilePath(path);
+  }, []);
+
   const toggleTheme = useCallback(() => {
     setTheme((t) => (t === "light" ? "dark" : "light"));
   }, []);
@@ -359,6 +365,9 @@ export default function App() {
     dismissedApprovalIdsRef.current.clear();
     try {
       const detail = await api.getSession(id);
+      setActiveFilePath(null);
+      setHighlightRange(null);
+      setPendingDiff(null);
       setActive(detail);
       setRepoPath(detail.repo_path ?? info?.default_repo_path ?? "");
       setFetchedApprovals(detail.pending_approvals ?? []);
@@ -512,6 +521,7 @@ export default function App() {
           repo_path: targetRepo,
           confirmed: true,
         });
+        setWorkspaceRevision(value => value + 1);
         setActive((latest) =>
           latest?.id === sessionId
             ? { ...latest, messages: [...latest.messages, patchRes.assistant_message] }
@@ -534,6 +544,7 @@ export default function App() {
       setError(null);
       try {
         const res = await api.revertPatch(active.id, backupId);
+        setWorkspaceRevision(value => value + 1);
         setActive((latest) =>
           latest?.id === active.id
             ? { ...latest, messages: [...latest.messages, res.assistant_message] }
@@ -1008,6 +1019,8 @@ export default function App() {
             }}
           />
           <CodeWorkspace
+            key={JSON.stringify([workspaceRepoOverride ?? repoPath, active?.id])}
+            revision={workspaceRevision}
             repoPath={workspaceRepoOverride ?? repoPath}
             sessionId={active?.id ?? null}
             activeFilePath={activeFilePath}
@@ -1015,10 +1028,7 @@ export default function App() {
             pendingDiff={pendingDiff}
             isFullscreen={workspaceFullscreen}
             hasActiveChat={Boolean(active)}
-            onSelectFile={(path) => {
-              setPendingDiff(null);
-              setActiveFilePath(path);
-            }}
+            onSelectFile={selectWorkspaceFile}
             onCloseDiff={() => setPendingDiff(null)}
             onToggleFullscreen={() => setWorkspaceFullscreen((v) => !v)}
             onCloseWorkspace={() => {

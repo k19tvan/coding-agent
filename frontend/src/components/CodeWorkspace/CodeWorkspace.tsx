@@ -8,6 +8,7 @@ import { OpenFolderModal, saveRecentRepo } from "./OpenFolderModal";
 
 export interface CodeWorkspaceProps {
   repoPath: string;
+  revision: number;
   sessionId?: string | null;
   activeFilePath: string | null;
   highlightRange?: LineRange | null;
@@ -27,6 +28,7 @@ const normalizeRepoFilePath = (rawPath: string): string =>
 
 export function CodeWorkspace({
   repoPath,
+  revision,
   sessionId = null,
   activeFilePath,
   highlightRange = null,
@@ -55,21 +57,12 @@ export function CodeWorkspace({
   const tabsRef = useRef<OpenFileTab[]>(tabs);
   tabsRef.current = tabs;
 
-  const prevRepoPathRef = useRef<string>(repoPath.trim());
-
-  // Reset open tabs and selection when repoPath changes
-  useEffect(() => {
-    const normalizedRepo = repoPath.trim();
-    if (prevRepoPathRef.current !== normalizedRepo) {
-      prevRepoPathRef.current = normalizedRepo;
-      setTabs([]);
-      setActiveTabPath(null);
-      onSelectFile(null);
-    }
-  }, [repoPath, onSelectFile]);
+  const treeRequest = useRef(0);
+  const fileRequests = useRef(new Map<string, symbol>());
 
   // Load tree (when repoPath is empty, keep explorer empty instead of falling back to sample_repo)
   const loadTree = useCallback(async () => {
+    const request = ++treeRequest.current;
     const trimmed = repoPath.trim();
     if (!trimmed) {
       setTree([]);
@@ -82,34 +75,21 @@ export function CodeWorkspace({
     setTreeError(null);
     try {
       const res = await api.getRepoTree(trimmed, sessionId ?? undefined);
+      if (request !== treeRequest.current) return;
       setTree(res.tree);
       setRootName(res.root_name);
     } catch (e) {
+      if (request !== treeRequest.current) return;
       setTreeError(e instanceof Error ? e.message : String(e));
     } finally {
-      setTreeLoading(false);
+      if (request === treeRequest.current) setTreeLoading(false);
     }
-  }, [repoPath]);
+  }, [repoPath, sessionId]);
 
-  useEffect(() => {
-    void loadTree();
-  }, [loadTree]);
-
-  // Open file helper
-  const openFile = useCallback(
-    async (rawPath: string) => {
-      const path = normalizeRepoFilePath(rawPath);
-      if (!path) return;
-
-      onSelectFile(path);
-      setActiveTabPath(path);
-
-      // Check if already loaded
-      const existing = tabsRef.current.find((t) => t.path === path);
-      if (existing && existing.content !== undefined && !existing.error) {
-        return;
-      }
-
+  const readFile = useCallback(
+    async (path: string) => {
+      const request = Symbol(path);
+      fileRequests.current.set(path, request);
       const fileName = path.split("/").pop() || path;
       const initialTab: OpenFileTab = {
         path,
@@ -128,6 +108,7 @@ export function CodeWorkspace({
 
       try {
         const res = await api.getRepoFile(path, repoPath, sessionId ?? undefined);
+        if (fileRequests.current.get(path) !== request) return;
         setTabs((prev) =>
           prev.map((t) =>
             t.path === path
@@ -144,6 +125,7 @@ export function CodeWorkspace({
           )
         );
       } catch (e) {
+        if (fileRequests.current.get(path) !== request) return;
         setTabs((prev) =>
           prev.map((t) =>
             t.path === path
@@ -157,8 +139,27 @@ export function CodeWorkspace({
         );
       }
     },
-    [repoPath, onSelectFile]
+    [repoPath, sessionId]
   );
+
+  const refreshWorkspace = useCallback(() => {
+    void loadTree();
+    for (const tab of tabsRef.current) void readFile(tab.path);
+  }, [loadTree, readFile]);
+
+  useEffect(() => {
+    refreshWorkspace();
+  }, [refreshWorkspace, revision]);
+
+  const openFile = useCallback((rawPath: string) => {
+    const path = normalizeRepoFilePath(rawPath);
+    if (!path) return;
+    onSelectFile(path);
+    setActiveTabPath(path);
+    if (!fileRequests.current.has(path) || tabsRef.current.find(tab => tab.path === path)?.error) {
+      void readFile(path);
+    }
+  }, [onSelectFile, readFile]);
 
   // React to activeFilePath or highlightRange?.nonce updates
   useEffect(() => {
@@ -169,6 +170,7 @@ export function CodeWorkspace({
   }, [activeFilePath, highlightRange?.nonce, openFile]);
 
   const handleCloseTab = (path: string) => {
+    fileRequests.current.delete(path);
     const tabIndex = tabs.findIndex((t) => t.path === path);
     const nextTabs = tabs.filter((t) => t.path !== path);
     setTabs(nextTabs);
@@ -391,7 +393,7 @@ export function CodeWorkspace({
                 loading={treeLoading}
                 error={treeError}
                 onSelectFile={openFile}
-                onRefresh={loadTree}
+                onRefresh={refreshWorkspace}
                 onOpenFolder={() => setIsFolderModalOpen(true)}
                 onClearFolder={onClearFolder}
               />

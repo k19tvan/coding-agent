@@ -833,7 +833,6 @@ export function ChatView({
                 type="button"
                 className="cc-cli-opt is-approve"
                 onClick={() => {
-                  setDismissedPromptIds((prev) => new Set(prev).add(`revert:${lastAssistant.id}`));
                   onRevertPatch?.(lastAssistant.result!.backup_id!);
                 }}
               >
@@ -1193,7 +1192,6 @@ export function ChatView({
                 type="button"
                 className="cc-cli-opt is-approve"
                 onClick={() => {
-                  setDismissedPromptIds((prev) => new Set(prev).add(`revert:${lastAssistant.id}`));
                   onRevertPatch?.(lastAssistant.result!.backup_id!);
                 }}
               >
