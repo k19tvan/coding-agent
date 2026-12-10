@@ -23,6 +23,7 @@ from agent_system.orchestrator.compaction import (
 )
 from agent_system.orchestrator.memory import RepoMemory
 from agent_system.orchestrator.router import CONVERSATION, HISTORY_CONTEXT_MESSAGES, ISSUE, route_message
+from agent_system.orchestrator.specialists import SPECIALIST_ROUTES, run_specialist
 from agent_system.subagents.conversation_agent import ConversationAgent
 from agent_system.subagents.conversation_agent.agent import MAX_HISTORY_MESSAGES
 from agent_system.subagents.issue_agent import create_issue_agent
@@ -71,9 +72,12 @@ def build_orchestrator(checkpointer: BaseCheckpointSaver):
     graph.add_node(ISSUE, _run_issue)
     graph.add_node(CONVERSATION, _run_conversation)
     graph.add_node("clarify_issue", _clarify_issue)
+    for route in SPECIALIST_ROUTES:
+        graph.add_node(route, _specialist_node(route))
+        graph.add_edge(route, END)
     graph.add_edge(START, "prepare_context")
     graph.add_edge("prepare_context", "decide_route")
-    graph.add_conditional_edges("decide_route", _selected_route, [ISSUE, CONVERSATION])
+    graph.add_conditional_edges("decide_route", _selected_route, [ISSUE, CONVERSATION, *SPECIALIST_ROUTES])
     graph.add_conditional_edges(ISSUE, _after_issue, ["clarify_issue", END])
     graph.add_edge("clarify_issue", ISSUE)
     graph.add_edge(CONVERSATION, END)
@@ -253,6 +257,18 @@ def _run_conversation(state: OrchestratorState, runtime: Runtime[OrchestratorCon
         _prompt_history(state, MAX_HISTORY_MESSAGES), state["user_text"], trace
     )
     return {"reply": reply, "trace_steps": list(trace.steps)}
+
+
+def _specialist_node(route: str):
+    def run(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
+        trace = _trace(state, runtime)
+        request = state.get("request")
+        repo_path = request.repo_path if request else state["repo_path"]
+        outcome = run_specialist(route, state["user_text"], repo_path, runtime.context.llm, trace)
+        return {"result": outcome.result, "reply": outcome.reply, "trace_steps": list(trace.steps)}
+
+    run.__name__ = f"_run_{route}"
+    return run
 
 
 def _title_from(text: str) -> str:
