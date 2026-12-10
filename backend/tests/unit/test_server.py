@@ -842,3 +842,20 @@ class TestRagQueryEndpoint:
         handler.do_POST()
         assert handler.response_status == HTTPStatus.SERVICE_UNAVAILABLE
         assert handler.get_response_json()["code"] == "backend_missing"
+
+
+def test_cancelled_folder_request_cannot_undo_newer_session_change(tmp_path):
+    store = SessionStore()
+    created = handle_create_session({"repo_path": str(tmp_path)}, store)
+    edited = server.handle_update_session(created["id"], {"title": "Keep this chat"}, store)
+
+    with pytest.raises(ApiError) as stale_delete:
+        handle_delete_session(created["id"], store, expected_updated_at=created["updated_at"])
+    assert stale_delete.value.status == 409
+
+    with pytest.raises(ApiError) as stale_update:
+        server.handle_update_session(created["id"], {
+            "expected_updated_at": created["updated_at"], "repo_path": None,
+        }, store)
+    assert stale_update.value.status == 409
+    assert handle_get_session(created["id"], store)["repo_path"] == edited["repo_path"]

@@ -31,3 +31,28 @@ def test_confirmed_patch_roundtrip_and_conflict_retry(tmp_path, ending):
     paths[1].write_bytes(patched)
     assert handle_revert_patch(session_id, rollback, store)["reverted"]
     assert [p.read_bytes() for p in paths] == [b"x = 1" + ending] * 2
+
+
+def test_restart_preserves_rollback_and_keep_decision(tmp_path):
+    from agent_system.interfaces.server import handle_update_session
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    source = repo / "item.py"
+    source.write_bytes(b"x = 1\r\n")
+    db_path = str(tmp_path / "sessions.sqlite")
+    store = SessionStore(db_path=db_path)
+    session_id = handle_create_session({"repo_path": str(repo)}, store)["id"]
+    diff = "--- a/item.py\n+++ b/item.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n"
+    patch = handle_apply_patch(session_id, {"diff": diff, "confirmed": True}, store)
+    bid = patch["backup_id"]
+    handle_update_session(session_id, {"dismiss_rollback": bid}, store)
+    reopened = SessionStore(db_path=db_path)
+    receipt = reopened.get(session_id).detail(store=reopened)
+    assert receipt["messages"][-1]["result"]["rollback_dismissed"] is True
+    assert "patch_backups" not in receipt
+    assert handle_revert_patch(session_id, {"backup_id": bid}, reopened)["reverted"]
+    assert source.read_bytes() == b"x = 1\r\n"
+    with pytest.raises(ApiError) as consumed:
+        handle_revert_patch(session_id, {"backup_id": bid}, SessionStore(db_path=db_path))
+    assert consumed.value.status == 404

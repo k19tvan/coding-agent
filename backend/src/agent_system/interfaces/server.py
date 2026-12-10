@@ -47,6 +47,7 @@ Endpoints:
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import hashlib
 import json
@@ -241,7 +242,7 @@ def get_llm_info() -> dict[str, Any]:
 
 
 def _now() -> str:
-    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="microseconds")
 
 
 def _required_text(body: dict[str, Any], key: str, max_chars: int, *, preserve_whitespace: bool = False) -> str:
@@ -389,11 +390,17 @@ class SessionStore:
                         repo_path=data.get("repo_path"),
                         created_at=data.get("created_at") or _now(),
                         updated_at=data.get("updated_at") or _now(),
+                        patch_backups=data.get("patch_backups") or {},
                         messages=list(data.get("messages") or []),
                         archived_messages=list(data.get("archived_messages") or []),
                         pending=data.get("pending"),
                         pending_approvals=list(data.get("pending_approvals") or []),
                     )
+                    # Older databases persisted receipts but did not store the undo data.
+                    for message in sess.messages:
+                        result = message.get("result") or {}
+                        if result.get("applied") and result.get("backup_id") not in sess.patch_backups:
+                            result.pop("backup_id", None)
                     self._sessions_map[sess.id] = sess
                 except Exception:
                     continue
@@ -403,6 +410,7 @@ class SessionStore:
         if self._db_path is None:
             return
         payload = {
+            "patch_backups": session.patch_backups,
             "id": session.id,
             "title": session.title,
             "repo_path": session.repo_path,
@@ -918,6 +926,11 @@ def handle_create_session(body: dict[str, Any], store: SessionStore | None = Non
     return session.detail(store=active_store)
 
 
+def _check_session_version(session: ChatSession, expected: str | None) -> None:
+    if expected is not None and session.updated_at != expected:
+        raise ApiError(HTTPStatus.CONFLICT, "Session changed during folder selection", "session_changed")
+
+
 def handle_update_session(
     session_id: str,
     body: dict[str, Any],
@@ -927,6 +940,16 @@ def handle_update_session(
     active_store = store or _default_store
     with active_store._lock:
         session = _get_session_locked(session_id, store=active_store)
+        _check_session_version(session, body.get("expected_updated_at"))
+        if "dismiss_rollback" in body:
+            backup_id = _required_text(body, "dismiss_rollback", 128)
+            for message in reversed(session.messages):
+                result = message.get("result") or {}
+                if result.get("applied") and result.get("backup_id") == backup_id:
+                    result["rollback_dismissed"] = True
+                    break
+            else:
+                raise ApiError(HTTPStatus.NOT_FOUND, "Patch receipt not found", "receipt_not_found")
         if "title" in body and isinstance(body.get("title"), str):
             cleaned_title = body["title"].strip()
             if cleaned_title:
@@ -949,11 +972,12 @@ def handle_get_session(session_id: str, store: SessionStore | None = None) -> di
         return _get_session_locked(session_id, store=active_store).detail(store=active_store)
 
 
-def handle_delete_session(session_id: str, store: SessionStore | None = None) -> dict[str, Any]:
+def handle_delete_session(session_id: str, store: SessionStore | None = None, *, expected_updated_at: str | None = None) -> dict[str, Any]:
     """Endpoint DELETE /api/sessions/<id>."""
     active_store = store or _default_store
     with active_store._lock:
         session = _get_session_locked(session_id, store=active_store)
+        _check_session_version(session, expected_updated_at)
         if session.busy:
             raise ApiError(HTTPStatus.CONFLICT, "Chat is still processing a message, try again later", "session_busy")
         active_store.delete(session_id)
@@ -1225,7 +1249,10 @@ def handle_apply_patch(
         with active_store._lock:
             session.patch_backups[backup_id] = {
                 "repo_path": str(resolved_root),
-                "files": backup_files,
+                "files": {
+                    path: base64.b64encode(content).decode("ascii") if content is not None else None
+                    for path, content in backup_files.items()
+                },
                 "applied_sha256": {
                     name: hashlib.sha256((resolved_root / name).read_bytes()).hexdigest()
                     for name in backup_files
@@ -1281,13 +1308,13 @@ def handle_revert_patch(
 
         restored: list[str] = []
         for rel_path, target in targets.items():
-            orig_bytes = backup["files"][rel_path]
-            if orig_bytes is None:
+            original = backup["files"][rel_path]
+            if original is None:
                 if target.is_file():
                     target.unlink()
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(orig_bytes)
+                target.write_bytes(base64.b64decode(original, validate=True))
             restored.append(rel_path)
             del backup["files"][rel_path]
 
@@ -2255,7 +2282,8 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) != 1:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Endpoint not found: {path}"})
             return
-        self._run(lambda: handle_delete_session(parts[0], self.store))
+        expected = urllib.parse.parse_qs(parsed.query).get("expected_updated_at", [None])[0]
+        self._run(lambda: handle_delete_session(parts[0], self.store, expected_updated_at=expected))
 
     def _start_job(self, body: dict) -> dict:
         from .jobs import submit_job
