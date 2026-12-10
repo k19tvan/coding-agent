@@ -133,11 +133,10 @@ export default function App() {
     setTheme((t) => (t === "light" ? "dark" : "light"));
   }, []);
 
+  const navigationVersion = useRef(0);
+
   const handleRepoChange = useCallback((newRepo: string) => {
     setRepoPath(newRepo);
-    if (newRepo.trim()) {
-      saveRecentRepo(newRepo);
-    }
   }, []);
 
   const refreshSessions = useCallback(async () => {
@@ -145,19 +144,36 @@ export default function App() {
     setSessions(res.sessions);
   }, []);
 
-  const handleOpenBrowserFolder = useCallback(
-    async (openInNewChat = true) => {
-      if (pendingText !== null) return;
-      const dirHandle = await pickBrowserDirectory();
-      const virtualRepo = `bridge://${dirHandle.name}`;
-      let targetSession: SessionDetail;
-      if (openInNewChat || !active) {
-        targetSession = await api.createSession(virtualRepo);
-        setActive(targetSession);
+  // A cancelled request can already have committed on the server. Undo only its own revision.
+  const discardFolderSelection = useCallback(async (next: SessionDetail, previous?: SessionDetail) => {
+    try {
+      if (previous) {
+        await api.updateSession(next.id, { repo_path: previous.repo_path, expected_updated_at: next.updated_at });
       } else {
-        targetSession = await api.updateSession(active.id, { repo_path: virtualRepo });
-        setActive(targetSession);
+        await api.deleteSession(next.id, next.updated_at);
       }
+    } catch (err) {
+      setError(errorText(err));
+    }
+    await refreshSessions().catch(err => setError(errorText(err)));
+  }, [refreshSessions]);
+
+  const handleOpenBrowserFolder = useCallback(
+    async (openInNewChat = true, signal?: AbortSignal) => {
+      if (pendingText !== null) return;
+      const version = ++navigationVersion.current;
+      const dirHandle = await pickBrowserDirectory();
+      if (signal?.aborted || version !== navigationVersion.current) return;
+      const virtualRepo = `bridge://${dirHandle.name}`;
+      const previous = openInNewChat ? undefined : active ?? undefined;
+      const targetSession = previous
+        ? await api.updateSession(previous.id, { repo_path: virtualRepo })
+        : await api.createSession(virtualRepo);
+      if (signal?.aborted || version !== navigationVersion.current) {
+        await discardFolderSelection(targetSession, previous);
+        return;
+      }
+      setActive(targetSession);
       browserBridgeStopRef.current?.();
       browserBridgeStopRef.current = startBrowserBridge(
         targetSession.id,
@@ -168,69 +184,66 @@ export default function App() {
       setActiveFilePath(null);
       setHighlightRange(null);
       setShowWorkspace(true);
-      await refreshSessions();
+      void refreshSessions().catch(err => setError(errorText(err)));
     },
-    [pendingText, active, refreshSessions],
+    [pendingText, active, refreshSessions, discardFolderSelection],
   );
 
-  const handleCreateLocalBridge = useCallback(async () => {
-    let targetId = active?.id;
-    if (!targetId) {
-      const created = await api.createSession(repoPath || undefined);
-      setActive(created);
-      targetId = created.id;
-      await refreshSessions();
+  const handleCreateLocalBridge = useCallback(async (signal?: AbortSignal) => {
+    const created = active ? null : await api.createSession(repoPath || undefined);
+    const targetId = created?.id ?? active!.id;
+    if (signal?.aborted) {
+      if (created) await discardFolderSelection(created);
+      return null;
     }
     const { token } = await api.createBridgeToken(targetId);
+    if (signal?.aborted) {
+      if (created) await discardFolderSelection(created);
+      return null;
+    }
+    if (created) {
+      setActive(created);
+      void refreshSessions().catch(err => setError(errorText(err)));
+    }
     const origin = window.location.origin;
     const command = `curl -fsSL "${origin}/api/bridge/script" -o opencubex_bridge.py && python opencubex_bridge.py --server "${origin}" --session "${targetId}" --token "${token}" --repo .`;
     return { sessionId: targetId, token, command };
-  }, [active?.id, repoPath, refreshSessions]);
+  }, [active, repoPath, refreshSessions, discardFolderSelection]);
 
   const handleOpenFolderSelect = useCallback(
-    async (newRepo: string, openInNewChat = true) => {
+    async (newRepo: string, openInNewChat = true, signal?: AbortSignal) => {
       if (pendingText !== null) return;
+      const path = newRepo.trim();
+      if (!path) return;
+      const version = ++navigationVersion.current;
+      const previous = openInNewChat ? undefined : active ?? undefined;
+      const next = previous
+        ? await api.updateSession(previous.id, { repo_path: path })
+        : await api.createSession(path);
+      if (signal?.aborted || version !== navigationVersion.current) {
+        await discardFolderSelection(next, previous);
+        return;
+      }
       browserBridgeStopRef.current?.();
       browserBridgeStopRef.current = null;
       setBridgeConnected(false);
-      const trimmed = newRepo.trim();
-      if (!trimmed) return;
-
+      setError(null);
+      setActiveApproval(null);
+      setFetchedApprovals(next.pending_approvals ?? []);
+      setApprovalModalOpen(false);
+      setApprovalError(null);
+      dismissedApprovalIdsRef.current.clear();
       setActiveFilePath(null);
       setHighlightRange(null);
-      setRepoPath(trimmed);
-      saveRecentRepo(trimmed);
+      setWorkspaceRepoOverride(null);
+      setPendingDiff(null);
+      setActive(next);
+      setRepoPath(next.repo_path ?? path);
+      saveRecentRepo(next.repo_path ?? path);
       setShowWorkspace(true);
-
-      if (openInNewChat || !active) {
-        // Opening a folder creates a new independent chat session in the sidebar
-        setError(null);
-        setFetchedApprovals([]);
-        setActiveApproval(null);
-        setApprovalModalOpen(false);
-        setApprovalError(null);
-        dismissedApprovalIdsRef.current.clear();
-        try {
-          const created = await api.createSession(trimmed);
-          setActive(created);
-          setRepoPath(created.repo_path ?? trimmed);
-          await refreshSessions();
-        } catch {
-          setActive(null);
-        }
-      } else {
-        // Replace folder in the currently open chat session & persist on backend
-        try {
-          const updated = await api.updateSession(active.id, { repo_path: trimmed });
-          setActive(updated);
-          setRepoPath(updated.repo_path ?? trimmed);
-          await refreshSessions();
-        } catch {
-          setActive((prev) => (prev ? { ...prev, repo_path: trimmed } : prev));
-        }
-      }
+      void refreshSessions().catch(err => setError(errorText(err)));
     },
-    [pendingText, active, refreshSessions],
+    [pendingText, active, refreshSessions, discardFolderSelection],
   );
 
   const handleClearFolder = useCallback(async () => {
@@ -292,9 +305,10 @@ export default function App() {
   const dismissedApprovalIdsRef = useRef<Set<string>>(new Set());
 
   const syncSessionApprovals = useCallback(async (sessionId: string) => {
+    const version = navigationVersion.current;
     try {
       const res = await api.listApprovals(sessionId, "all");
-      setFetchedApprovals(res.approvals ?? []);
+      if (version === navigationVersion.current) setFetchedApprovals(res.approvals ?? []);
     } catch {
       // Endpoint may not be mounted yet or session has no approvals
     }
@@ -358,6 +372,7 @@ export default function App() {
 
   const openSession = async (id: string) => {
     if (pendingText !== null) return;
+    const version = ++navigationVersion.current;
     setError(null);
     setApprovalError(null);
     setInspectedLog(null);
@@ -365,6 +380,9 @@ export default function App() {
     dismissedApprovalIdsRef.current.clear();
     try {
       const detail = await api.getSession(id);
+      if (version !== navigationVersion.current) return;
+      setActiveApproval(null);
+      setApprovalModalOpen(false);
       setActiveFilePath(null);
       setHighlightRange(null);
       setPendingDiff(null);
@@ -373,7 +391,7 @@ export default function App() {
       setFetchedApprovals(detail.pending_approvals ?? []);
       void syncSessionApprovals(id);
     } catch (e) {
-      setError(errorText(e));
+      if (version === navigationVersion.current) setError(errorText(e));
     }
   };
 
@@ -414,6 +432,7 @@ export default function App() {
 
   const newChat = () => {
     if (pendingText !== null) return;
+    ++navigationVersion.current;
     setActive(null);
     setInspectedLog(null);
     setWorkspaceRepoOverride(null);
@@ -536,6 +555,20 @@ export default function App() {
     },
     [refreshSessions],
   );
+
+  const handleKeepPatch = async (backupId: string) => {
+    if (!active) return;
+    setError(null);
+    setPendingText("Đang lưu lựa chọn…");
+    try {
+      const updated = await api.updateSession(active.id, { dismiss_rollback: backupId });
+      setActive(current => current?.id === updated.id ? updated : current);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setPendingText(null);
+    }
+  };
 
   const handleRevertPatch = useCallback(
     async (backupId: string) => {
@@ -985,6 +1018,7 @@ export default function App() {
         onOpenApprovalModal={handleOpenApprovalModal}
         onRunBugFix={handleRequestRunBugFix}
         onApplyPatch={handleRequestApplyPatch}
+        onKeepPatch={handleKeepPatch}
         onRevertPatch={handleRevertPatch}
         onInspectDiff={(diff) => {
           setPendingDiff({ title: "So sánh Trước / Sau thay đổi (Patch Diff)", diff });

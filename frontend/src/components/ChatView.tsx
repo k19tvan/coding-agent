@@ -188,6 +188,7 @@ export interface ChatViewProps {
   onOpenApprovalModal?: (approval: ApprovalRequest) => void;
   onRunBugFix?: (title: string, description: string, direct?: boolean) => void;
   onApplyPatch?: (diff: string, direct?: boolean) => void;
+  onKeepPatch?: (backupId: string) => void;
   onRevertPatch?: (backupId: string) => void;
   onInspectDiff?: (diff: string) => void;
   onOpenFolder?: () => void;
@@ -270,6 +271,7 @@ export function ChatView({
   onOpenApprovalModal,
   onRunBugFix,
   onApplyPatch,
+  onKeepPatch,
   onRevertPatch,
   onInspectDiff,
   onOpenFolder,
@@ -700,7 +702,7 @@ export function ChatView({
     !showPatchPrompt &&
     Boolean(onRevertPatch) &&
     Boolean(lastAssistant?.result?.applied && lastAssistant?.result?.backup_id) &&
-    !dismissedPromptIds.has(`revert:${lastAssistant?.id}`);
+    !lastAssistant?.result?.rollback_dismissed;
 
   if (showOptionsView) {
 
@@ -825,7 +827,7 @@ export function ChatView({
             <div className="cc-inline-approval-q">
               <span className="cc-inline-prompt-mark">↺</span>
               <span>
-                Đã áp dụng bản vá vào repo. Bạn có muốn <strong>khôi phục lại code gốc trước khi Approve</strong> để test lại không?
+                Đã áp dụng bản vá vào repo. Bạn có muốn <strong>hoàn tác bản vá này</strong> không?
               </span>
             </div>
             <div className="cc-inline-approval-opts">
@@ -841,7 +843,7 @@ export function ChatView({
               <button
                 type="button"
                 className="cc-cli-opt is-reject"
-                onClick={() => setDismissedPromptIds((prev) => new Set(prev).add(`revert:${lastAssistant.id}`))}
+                onClick={() => onKeepPatch?.(lastAssistant.result!.backup_id!)}
               >
                 <span className="cc-cli-num">2.</span> Giữ nguyên bản vá
               </button>
@@ -1184,7 +1186,7 @@ export function ChatView({
             <div className="cc-inline-approval-q">
               <span className="cc-inline-prompt-mark">↺</span>
               <span>
-                Đã áp dụng bản vá vào repo. Bạn có muốn <strong>khôi phục lại code gốc trước khi Approve</strong> để test lại không?
+                Đã áp dụng bản vá vào repo. Bạn có muốn <strong>hoàn tác bản vá này</strong> không?
               </span>
             </div>
             <div className="cc-inline-approval-opts">
@@ -1200,7 +1202,7 @@ export function ChatView({
               <button
                 type="button"
                 className="cc-cli-opt is-reject"
-                onClick={() => setDismissedPromptIds((prev) => new Set(prev).add(`revert:${lastAssistant.id}`))}
+                onClick={() => onKeepPatch?.(lastAssistant.result!.backup_id!)}
               >
                 <span className="cc-cli-num">2.</span> Giữ nguyên bản vá
               </button>

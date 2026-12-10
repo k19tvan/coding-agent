@@ -141,6 +141,7 @@ export interface IssueResult {
   review_diff?: string;
   applied?: boolean;
   backup_id?: string;
+  rollback_dismissed?: boolean;
 }
 
 export interface Outcome {

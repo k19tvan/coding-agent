@@ -4,7 +4,7 @@ import type { FileNode, LineRange, OpenFileTab } from "../../types";
 import { CodeViewer } from "./CodeViewer";
 import { DiffViewer } from "../DiffViewer";
 import { FileExplorer } from "./FileExplorer";
-import { OpenFolderModal, saveRecentRepo } from "./OpenFolderModal";
+import { OpenFolderModal } from "./OpenFolderModal";
 
 export interface CodeWorkspaceProps {
   repoPath: string;
@@ -19,7 +19,7 @@ export interface CodeWorkspaceProps {
   onCloseDiff?: () => void;
   onToggleFullscreen?: () => void;
   onCloseWorkspace?: () => void;
-  onRepoChange?: (newRepoPath: string, openInNewChat?: boolean) => void;
+  onRepoChange?: (newRepoPath: string, openInNewChat?: boolean, signal?: AbortSignal) => Promise<void> | void;
   onClearFolder?: () => void;
 }
 
@@ -247,8 +247,11 @@ export function CodeWorkspace({
       const file = e.dataTransfer.files[0];
       const rawPath = (file as unknown as { path?: string }).path;
       if (rawPath) {
-        if (onRepoChange) onRepoChange(rawPath);
-        saveRecentRepo(rawPath);
+        try {
+          await onRepoChange?.(rawPath);
+        } catch {
+          setIsFolderModalOpen(true);
+        }
         return;
       }
       droppedName = file.name;
@@ -258,8 +261,7 @@ export function CodeWorkspace({
       try {
         const res = await api.resolveRepoFolder({ name: droppedName });
         if (res.path) {
-          if (onRepoChange) onRepoChange(res.path);
-          saveRecentRepo(res.path);
+          await onRepoChange?.(res.path);
           return;
         }
       } catch {
@@ -443,10 +445,7 @@ export function CodeWorkspace({
         isOpen={isFolderModalOpen}
         currentRepoPath={repoPath}
         hasActiveChat={hasActiveChat}
-        onSelectRepo={(newPath, openInNewChat) => {
-          if (onRepoChange) onRepoChange(newPath, openInNewChat);
-          saveRecentRepo(newPath);
-        }}
+        onSelectRepo={(newPath, openInNewChat, signal) => onRepoChange?.(newPath, openInNewChat, signal)}
         onClose={() => setIsFolderModalOpen(false)}
       />
     </div>
