@@ -211,3 +211,27 @@ def test_qa_agent_subagent_protocol_compliance():
     assert "calculator.py:L22-L26" in result.message
     assert "calculator.py" in result.ticket.affected_files
     assert any(step["step"] == "rag_qa_finish" for step in trace.steps)
+
+
+@pytest.mark.parametrize("query", [
+    "project làm gì trong này?",
+    "ý tưởng project code gì trong project {root}",
+    "what does this repository do?",
+    "Hãy mô tả tổng quan về dự án này",
+    "Mục đích của dự án này là gì?",
+])
+def test_project_overview_uses_root_readme(tmp_path, query):
+    root = tmp_path / "NAM_3" / "robot"
+    root.mkdir(parents=True)
+    (root / "README.md").write_text("# Rover\n\nMaps rocky terrain.\n", encoding="utf-8")
+    result = QAAgent().run(IssueRequest(title=query.format(root=root), description="", repo_path=str(root)),
+                           TraceRecorder("overview"))
+    assert "Maps rocky terrain." in result.message
+    assert "README.md:L1-L3" in result.message
+
+
+def test_feature_question_does_not_use_overview(tmp_path):
+    (tmp_path / "README.md").write_text("# Rover\nMaps rocky terrain.\n", encoding="utf-8")
+    result = QAAgent().run(IssueRequest(title="Project này có OAuth2 không?", description="", repo_path=str(tmp_path)),
+                           TraceRecorder("feature"))
+    assert result.message == NOT_FOUND_MESSAGE
