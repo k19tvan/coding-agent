@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import type { LineRange, OpenFileTab } from "../../types";
 import { FileIcon } from "./FileExplorer";
-import { tokenizeLine } from "./syntaxHighlighter";
+import { fileLanguage, highlightFile } from "./syntaxHighlighter";
 
 export interface CodeViewerProps {
   tabs: OpenFileTab[];
@@ -37,6 +38,28 @@ export function CodeViewer({
     if (activeTab?.content === undefined) return [];
     return activeTab.content.split("\n");
   }, [activeTab?.content]);
+
+  const language = activeTab && fileLanguage(activeTab.path, activeTab.language);
+  const content = activeTab?.content;
+  const [highlight, setHighlight] = useState<{
+    content: string;
+    language: string;
+    rows: Awaited<ReturnType<typeof highlightFile>>;
+  } | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    if (language && content !== undefined) {
+      highlightFile(content, language).then(
+        (rows) => { if (current) setHighlight({ content, language, rows }); },
+        () => { if (current) setHighlight(null); },
+      );
+    }
+    return () => { current = false; };
+  }, [content, language]);
+
+  const coloredRows = highlight && highlight.content === content && highlight.language === language
+    ? highlight.rows : undefined;
 
   const rangeState = useMemo(() => {
     if (
@@ -309,7 +332,7 @@ export function CodeViewer({
                       !rangeState.outOfBounds &&
                       lineNum >= rangeState.effectiveStartLine &&
                       lineNum <= rangeState.effectiveEndLine;
-                    const tokens = tokenizeLine(line, activeTab.language);
+                    const tokens = coloredRows?.[lineIdx];
                     return (
                       <div
                         key={lineIdx}
@@ -317,11 +340,14 @@ export function CodeViewer({
                         data-line-number={lineNum}
                         data-highlighted={isHighlighted ? "true" : undefined}
                       >
-                        {tokens.map((token, tokenIdx) => (
-                          <span key={tokenIdx} className={`tok-${token.type}`}>
-                            {token.text}
+                        {tokens ? tokens.map((token, tokenIdx) => (
+                          <span key={tokenIdx} className="syntax-token" style={{
+                            "--token-light": token.variants.light.color,
+                            "--token-dark": token.variants.dark.color,
+                          } as CSSProperties}>
+                            {token.content}
                           </span>
-                        ))}
+                        )) : line}
                         {line.length === 0 && <br />}
                       </div>
                     );
@@ -346,7 +372,7 @@ export function CodeViewer({
         <div className="status-right">
           <span className="status-item">Spaces: 4</span>
           <span className="status-item">UTF-8</span>
-          <span className="status-item language-tag">{activeTab.language.toUpperCase()}</span>
+          <span className="status-item language-tag">{(language || activeTab.language).toUpperCase()}</span>
         </div>
       </div>
     </section>

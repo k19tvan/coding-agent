@@ -65,10 +65,13 @@ export const createSession = (repoPath?: string) =>
 
 export const getSession = (id: string) => request<SessionDetail>(sessionUrl(id));
 
-export const updateSession = (id: string, body: { title?: string; repo_path?: string | null }) =>
+export const updateSession = (id: string, body: { title?: string; repo_path?: string | null; dismiss_rollback?: string; expected_updated_at?: string }) =>
   request<SessionDetail>(sessionUrl(id), jsonRequest("PATCH", body));
 
-export const deleteSession = (id: string) => request<{ ok: boolean }>(sessionUrl(id), { method: "DELETE" });
+export const deleteSession = (id: string, expectedUpdatedAt?: string) => {
+  const query = expectedUpdatedAt ? "?" + new URLSearchParams({ expected_updated_at: expectedUpdatedAt }) : "";
+  return request<{ ok: boolean }>(sessionUrl(id) + query, { method: "DELETE" });
+};
 
 export const deleteSessionLog = (sessionId: string, messageId: string) =>
   request<{ session: SessionDetail }>(

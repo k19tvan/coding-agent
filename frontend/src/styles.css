@@ -1225,6 +1225,9 @@ h1, h2, h4, p { margin: 0; }
   background: #ffffff;
 }
 
+.syntax-token { color: var(--token-light); }
+[data-theme="dark"] .syntax-token { color: var(--token-dark); }
+
 .code-pre {
   margin: 0;
   font-family: inherit;
@@ -1238,46 +1241,6 @@ h1, h2, h4, p { margin: 0; }
 }
 
 /* Syntax Token Colors (GitHub Light / Modern Pro Palette) */
-.tok-keyword {
-  color: #cf222e;
-  font-weight: 600;
-}
-.tok-string {
-  color: #0a8554;
-}
-.tok-comment {
-  color: #6e7781;
-  font-style: italic;
-}
-.tok-number {
-  color: #0550ae;
-  font-weight: 500;
-}
-.tok-function {
-  color: #8250df;
-  font-weight: 600;
-}
-.tok-decorator {
-  color: #953800;
-  font-weight: 600;
-}
-.tok-boolean {
-  color: #0550ae;
-  font-weight: 600;
-}
-.tok-operator {
-  color: #24292f;
-}
-.tok-punctuation {
-  color: #57606a;
-}
-.tok-key {
-  color: #0550ae;
-  font-weight: 600;
-}
-.tok-plain {
-  color: #24292f;
-}
 
 /* Status Bar */
 .editor-status-bar {
@@ -2443,15 +2406,19 @@ h3.md-heading { font-size: 17px; }
 
 /* Claude Code / CLI-style Live Execution Stream */
 .cc-live-stream {
+  --stream-success: #166534;
+  --stream-error: #b91c1c;
+  --stream-running: #92400e;
+  --stream-accent: #4338ca;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
   user-select: text;
   -webkit-user-select: text;
-  background: #0d1117;
-  color: #e6edf3;
-  border: 1px solid #262d3a;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 15px;
   font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
@@ -2460,6 +2427,10 @@ h3.md-heading { font-size: 17px; }
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
 }
 [data-theme="dark"] .cc-live-stream {
+  --stream-success: #4ade80;
+  --stream-error: #f87171;
+  --stream-running: #fbbf24;
+  --stream-accent: #a5b4fc;
   background: #0b0f17;
   border-color: #2b3245;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
@@ -2487,44 +2458,44 @@ h3.md-heading { font-size: 17px; }
   line-height: 1;
 }
 .cc-live-dot.is-thought {
-  color: #8b949e;
+  color: var(--muted);
 }
 .cc-live-dot.is-ok {
-  color: #4ade80;
+  color: var(--stream-success);
 }
 .cc-live-dot.is-err {
-  color: #f87171;
+  color: var(--stream-error);
 }
 .cc-live-dot.is-running {
-  color: #facc15;
+  color: var(--stream-running);
   animation: livePulseDot 1.2s ease-in-out infinite;
 }
 .cc-live-text {
   min-width: 0;
   word-break: break-word;
-  color: #cbd5e1;
+  color: var(--text-2);
 }
 .cc-live-verb {
   font-weight: 700;
-  color: #4ade80;
+  color: var(--stream-success);
 }
 .cc-live-verb.is-err {
-  color: #f87171;
+  color: var(--stream-error);
 }
 .cc-live-row.is-done .cc-live-dot.is-thought + .cc-live-text .cc-live-verb {
-  color: #cbd5e1;
+  color: var(--text-2);
   font-weight: 600;
 }
 .cc-live-verb.is-running {
-  color: #fbbf24;
+  color: var(--stream-running);
 }
 .cc-live-detail {
-  color: #8b949e;
+  color: var(--muted);
 }
 .cc-live-timer {
   margin-left: 8px;
   font-size: 11px;
-  color: #7d8590;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .cc-live-subrow {
@@ -2538,12 +2509,12 @@ h3.md-heading { font-size: 17px; }
   flex: none;
   width: 12px;
   text-align: center;
-  color: #818cf8;
+  color: var(--stream-accent);
   font-weight: 700;
 }
 .cc-live-shimmer {
   font-weight: 500;
-  background: linear-gradient(90deg, #94a3b8 0%, #e2e8f0 40%, #60a5fa 55%, #94a3b8 100%);
+  background: linear-gradient(90deg, var(--muted) 0%, var(--text) 40%, var(--stream-accent) 55%, var(--muted) 100%);
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2559,18 +2530,18 @@ h3.md-heading { font-size: 17px; }
   align-items: baseline;
   gap: 8px;
   padding-left: 2px;
-  color: #7d8590;
+  color: var(--muted);
   font-size: 11.5px;
 }
 .cc-live-tree {
   flex: none;
   width: 12px;
   text-align: center;
-  color: #4b5563;
+  color: var(--muted);
 }
 .cc-live-tip code {
   background: rgba(148, 163, 184, 0.14);
-  color: #c4b5fd;
+  color: var(--stream-accent);
   padding: 0 5px;
   border-radius: 4px;
   font-size: 11px;
@@ -2849,16 +2820,24 @@ h3.md-heading { font-size: 17px; }
 
 /* Inline CLI-style HITL Prompt inside Chat */
 .cc-inline-approval {
+  --approval-mark: #92400e;
+  --approval-positive: #166534;
+  --approval-negative: #b91c1c;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 13px 16px;
   border-radius: 12px;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #e6edf3;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
+}
+[data-theme="dark"] .cc-inline-approval {
+  --approval-mark: #fbbf24;
+  --approval-positive: #86efac;
+  --approval-negative: #fca5a5;
 }
 .cc-inline-approval-q {
   display: flex;
@@ -2868,7 +2847,7 @@ h3.md-heading { font-size: 17px; }
   font-weight: 500;
 }
 .cc-inline-prompt-mark {
-  color: #fbbf24;
+  color: var(--approval-mark);
   font-weight: 800;
   font-family: var(--mono);
 }
@@ -2890,9 +2869,9 @@ h3.md-heading { font-size: 17px; }
   gap: 9px;
   width: 100%;
   text-align: left;
-  border: 1px solid #262d3a;
-  background: #161b22;
-  color: #e2e8f0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-2);
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
@@ -2903,25 +2882,25 @@ h3.md-heading { font-size: 17px; }
 }
 .cc-cli-num {
   font-family: var(--mono);
-  color: #94a3b8;
+  color: currentColor;
   font-weight: 700;
 }
 .cc-cli-opt:hover {
-  border-color: #60a5fa;
-  color: #ffffff;
+  border-color: var(--brand-a);
+  color: var(--text);
 }
 .cc-cli-opt.is-approve {
-  border-color: rgba(74, 222, 128, 0.45);
-  background: rgba(34, 197, 94, 0.16);
-  color: #86efac;
+  border-color: var(--approval-positive);
+  background: color-mix(in srgb, var(--approval-positive) 10%, var(--bg));
+  color: var(--approval-positive);
 }
 .cc-cli-opt.is-approve:hover {
-  background: rgba(34, 197, 94, 0.28);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--approval-positive) 18%, var(--bg));
+  color: var(--text);
 }
 .cc-cli-opt.is-reject:hover {
-  border-color: rgba(248, 113, 113, 0.5);
-  color: #fca5a5;
+  border-color: var(--approval-negative);
+  color: var(--approval-negative);
 }
 
 /* Before / After Colored Diff Viewer (TicketCard & CodeWorkspace) */
@@ -3702,17 +3681,6 @@ body.is-resizing * {
 }
 
 /* VS Code Dark+ Syntax Tokens */
-.code-workspace .tok-keyword { color: #569cd6; font-weight: 500; }
-.code-workspace .tok-string { color: #ce9178; }
-.code-workspace .tok-comment { color: #6a9955; font-style: italic; }
-.code-workspace .tok-number { color: #b5cea8; }
-.code-workspace .tok-function { color: #dcdcaa; font-weight: 500; }
-.code-workspace .tok-decorator { color: #4ec9b0; font-weight: 500; }
-.code-workspace .tok-boolean { color: #569cd6; font-weight: 500; }
-.code-workspace .tok-operator { color: #d4d4d4; }
-.code-workspace .tok-punctuation { color: #808080; }
-.code-workspace .tok-key { color: #9cdcfe; font-weight: 500; }
-.code-workspace .tok-plain { color: #d4d4d4; }
 
 /* Empty Watermark Dark */
 .code-workspace .empty-viewer {
@@ -4976,17 +4944,6 @@ body.is-resizing * {
   color: #0066b8;
   border-left: 2px solid #007acc;
 }
-[data-theme="light"] .code-workspace .tok-keyword { color: #0000ff; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-string { color: #a31515; }
-[data-theme="light"] .code-workspace .tok-comment { color: #008000; font-style: italic; }
-[data-theme="light"] .code-workspace .tok-number { color: #098658; }
-[data-theme="light"] .code-workspace .tok-function { color: #795e26; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-decorator { color: #267f99; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-boolean { color: #0000ff; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-operator { color: #1f2937; }
-[data-theme="light"] .code-workspace .tok-punctuation { color: #6b7280; }
-[data-theme="light"] .code-workspace .tok-key { color: #0451a5; font-weight: 500; }
-[data-theme="light"] .code-workspace .tok-plain { color: #1f2937; }
 [data-theme="light"] .code-workspace .vscode-icon-badge { color: #e5e7eb; }
 [data-theme="light"] .code-workspace .viewer-watermark h3 { color: #374151; }
 [data-theme="light"] .code-workspace .viewer-watermark p,

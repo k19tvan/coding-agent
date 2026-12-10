@@ -120,7 +120,7 @@ def apply_patch(tool_input: ApplyPatchInput) -> ApplyPatchOutput:
                 if not target.is_file():
                     raise PatchError(f"Cannot patch '{pf.path}': file does not exist")
                 try:
-                    original = target.read_text(encoding="utf-8")
+                    original = target.read_bytes().decode("utf-8")
                 except UnicodeDecodeError as exc:
                     raise PatchError(f"Cannot patch '{pf.path}': not a UTF-8 text file") from exc
                 try:
@@ -141,8 +141,8 @@ def apply_patch(tool_input: ApplyPatchInput) -> ApplyPatchOutput:
 
 def _commit(planned: dict[Path, str | None]) -> None:
     """Write all planned contents; restore every touched file if any write fails."""
-    backups: dict[Path, str | None] = {
-        p: (p.read_text(encoding="utf-8") if p.exists() else None) for p in planned
+    backups: dict[Path, bytes | None] = {
+        p: (p.read_bytes() if p.exists() else None) for p in planned
     }
     try:
         for path, content in planned.items():
@@ -157,5 +157,5 @@ def _commit(planned: dict[Path, str | None]) -> None:
             if old is None:
                 path.unlink(missing_ok=True)
             else:
-                path.write_text(old, encoding="utf-8")
+                path.write_bytes(old)
         raise PatchError(f"Write failed, changes rolled back: {exc}") from exc

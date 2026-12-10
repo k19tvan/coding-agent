@@ -5,9 +5,9 @@ interface OpenFolderModalProps {
   isOpen: boolean;
   currentRepoPath: string;
   hasActiveChat?: boolean;
-  onSelectRepo: (newPath: string, openInNewChat: boolean) => void;
-  onOpenBrowserFolder?: (openInNewChat: boolean) => Promise<void> | void;
-  onCreateLocalBridge?: () => Promise<{ sessionId: string; token: string; command: string } | null>;
+  onSelectRepo: (newPath: string, openInNewChat: boolean, signal: AbortSignal) => Promise<void> | void;
+  onOpenBrowserFolder?: (openInNewChat: boolean, signal: AbortSignal) => Promise<void> | void;
+  onCreateLocalBridge?: (signal: AbortSignal) => Promise<{ sessionId: string; token: string; command: string } | null>;
   onClose: () => void;
 }
 
@@ -93,64 +93,92 @@ export function OpenFolderModal({
     }
   }, [isOpen, currentRepoPath, hasActiveChat]);
 
+  const operation = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (isOpen) setIsBrowsing(false);
+    return () => {
+      operation.current?.abort();
+      operation.current = null;
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
-  const commitSelection = (path: string) => {
-    saveRecentRepo(path);
-    onSelectRepo(path, hasActiveChat ? targetMode === "new" : false);
+  const close = () => {
+    operation.current?.abort();
+    operation.current = null;
     onClose();
   };
 
-  const handleBrowse = async () => {
+  const runSelection = async (action: (signal: AbortSignal) => Promise<void>) => {
+    if (operation.current) return;
+    const controller = new AbortController();
+    operation.current = controller;
     setIsBrowsing(true);
     setBrowseError(null);
+    try {
+      await action(controller.signal);
+    } catch (err) {
+      if (!controller.signal.aborted) setBrowseError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (operation.current === controller) {
+        operation.current = null;
+        setIsBrowsing(false);
+      }
+    }
+  };
+
+  const selectPath = async (path: string, signal: AbortSignal) => {
+    if (signal.aborted) return;
+    await onSelectRepo(path, hasActiveChat && targetMode === "new", signal);
+    if (!signal.aborted) onClose();
+  };
+  const commitSelection = (path: string) => runSelection(signal => selectPath(path, signal));
+
+  const handleBrowse = () => runSelection(async signal => {
     setBridgeCmd(null);
     const isLocalHost =
       typeof window !== "undefined" &&
       (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
-    try {
-      if (isLocalHost) {
-        try {
-          const res = await api.browseRepoFolder(folderPath || currentRepoPath);
-          if (res.path) {
-            setFolderPath(res.path);
-            commitSelection(res.path);
-            return;
-          }
-        } catch (localErr) {
-          if (!onOpenBrowserFolder && !onCreateLocalBridge) {
-            throw localErr;
-          }
-        }
+    if (isLocalHost) {
+      let pickedPath: string | null = null;
+      try {
+        const res = await api.browseRepoFolder(folderPath || currentRepoPath);
+        pickedPath = res.path ?? null;
+      } catch (localErr) {
+        if (!onOpenBrowserFolder && !onCreateLocalBridge) throw localErr;
       }
-
-      if (onOpenBrowserFolder) {
-        try {
-          await onOpenBrowserFolder(hasActiveChat ? targetMode === "new" : false);
-          onClose();
-          return;
-        } catch (pickerErr) {
-          if (pickerErr instanceof Error && pickerErr.name === "AbortError") {
-            return;
-          }
-          if (!onCreateLocalBridge) throw pickerErr;
-        }
+      if (signal.aborted) return;
+      if (pickedPath) {
+        setFolderPath(pickedPath);
+        await selectPath(pickedPath, signal);
+        return;
       }
-
-      if (onCreateLocalBridge) {
-        const info = await onCreateLocalBridge();
-        if (info) {
-          setBridgeCmd(info.command);
-          return;
-        }
-      }
-    } catch (e) {
-      setBrowseError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setIsBrowsing(false);
     }
-  };
+
+    if (signal.aborted) return;
+    if (onOpenBrowserFolder) {
+      try {
+        await onOpenBrowserFolder(hasActiveChat ? targetMode === "new" : false, signal);
+        if (!signal.aborted) onClose();
+        return;
+      } catch (pickerErr) {
+        if (pickerErr instanceof Error && pickerErr.name === "AbortError") {
+          return;
+        }
+        if (!onCreateLocalBridge) throw pickerErr;
+      }
+    }
+
+    if (!signal.aborted && onCreateLocalBridge) {
+      const info = await onCreateLocalBridge(signal);
+      if (info && !signal.aborted) {
+        setBridgeCmd(info.command);
+        return;
+      }
+    }
+  });
 
   const handleSelectRecent = (path: string) => {
     setFolderPath(path);
@@ -190,19 +218,13 @@ export function OpenFolderModal({
     }
 
     if (droppedName) {
-      try {
+      await runSelection(async signal => {
         const res = await api.resolveRepoFolder({ name: droppedName });
-        if (res.path) {
-          setFolderPath(res.path);
-          commitSelection(res.path);
-          return;
-        }
-      } catch {
-        // Fallback below
-      }
-      setBrowseError(
-        `Trình duyệt ẩn đường dẫn đầy đủ của thư mục "${droppedName}" khi kéo thả. Hãy bấm "Browse Local Folder" ở trên hoặc dán đường dẫn đầy đủ vào ô Folder Path.`,
-      );
+        if (signal.aborted) return;
+        if (!res.path) throw new Error("Hãy chọn Browse Folder hoặc nhập đường dẫn đầy đủ.");
+        setFolderPath(res.path);
+        await selectPath(res.path, signal);
+      });
     }
   };
 
@@ -212,7 +234,7 @@ export function OpenFolderModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="open-folder-title"
-      onClick={onClose}
+      onClick={close}
     >
       <div
         className="modal-card open-folder-modal-card"
@@ -234,7 +256,7 @@ export function OpenFolderModal({
           <button
             type="button"
             className="modal-close"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close"
           >
             ✕
@@ -320,7 +342,7 @@ export function OpenFolderModal({
                     e.preventDefault();
                     handleConfirm();
                   } else if (e.key === "Escape") {
-                    onClose();
+                    close();
                   }
                 }}
                 spellCheck={false}
@@ -436,7 +458,7 @@ export function OpenFolderModal({
         </div>
 
         <footer className="modal-footer">
-          <button type="button" className="btn-cancel" onClick={onClose}>
+          <button type="button" className="btn-cancel" onClick={close}>
             Cancel
           </button>
           <button
