@@ -12,10 +12,9 @@ import re
 import time
 from pathlib import Path
 
-from agent_system.core.contracts import (
-    ApplyPatchInput, GitOutput, GitReadInput, RunTestsInput, RunTestsOutput,
-)
+from agent_system.core.contracts import GitOutput, GitReadInput
 from agent_system.core.security.policy import denied_path_reason
+from agent_system.subagents.issue_agent.tools.execution import ExecutionService
 from agent_system.subagents.issue_agent.tools.registry import default_registry
 from agent_system.subagents.issue_agent.tools.workspace import Workspace
 
@@ -104,6 +103,7 @@ class T03RepairBackend:
             raise ValueError("Workspace must exist")
         self.run_id = run_id
         self.registry = (registry or default_registry).for_workspace(self.workspace_root, run_id=run_id)
+        self.execution = ExecutionService(self.workspace_root, self.registry)
         self.snapshot = WorkspaceSnapshot(Workspace(self.workspace_root))
         self.require_network_namespace = require_network_namespace
         self._diff_timeout = 5.0
@@ -120,11 +120,11 @@ class T03RepairBackend:
 
     def run_tests(self, command: TestCommand) -> TestRun:
         validate_selector(command.selector, self.workspace_root)
-        result = RunTestsOutput.model_validate(self.registry.call("run_tests", RunTestsInput(
-            repo_path=str(self.workspace_root), selector=command.selector,
+        result = self.execution.run_tests(
+            command.selector,
             timeout=min(command.timeout, 1800),
             require_network_namespace=self.require_network_namespace,
-        )))
+        )
         status = ("completed" if result.status in {"passed", "failed"} else result.status)
         if status == "completed" and not result.outcomes:
             status = "error"
@@ -149,10 +149,7 @@ class T03RepairBackend:
     def apply_patch(self, command: PatchCommand) -> PatchResult:
         # Defense in depth for direct host callers and resumed operations.
         inspect_diff(command.diff, self.workspace_root)
-        result = self.registry.call("apply_patch", ApplyPatchInput(
-            repo_path=str(self.workspace_root), diff=command.diff,
-            issue_says_test_is_wrong=False,
-        ))
+        result = self.execution.apply_patch(command.diff)
         return PatchResult(applied=result.success, error=result.error or "")
 
     def get_diff(self, *, timeout: float) -> str:
