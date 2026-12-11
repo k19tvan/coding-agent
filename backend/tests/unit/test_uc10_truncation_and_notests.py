@@ -111,3 +111,71 @@ def test_api_oversize_source_is_incomplete(tmp_path, monkeypatch):
     monkeypatch.setattr(api_guard, "_MAX_SOURCE_BYTES", 100)
     snap = api_guard.snapshot_workspace_api(tmp_path)
     assert api_guard.evaluate_api_invariant(snap, snap).analysis_truncated
+
+
+@pytest.mark.parametrize("exit_code,status,failed,errors,text,expected", [
+    (5,"error",0,0,"no tests ran","no_tests"),
+    (1,"failed",1,0,"1 failed","failed"),
+    (2,"error",0,1,"ERROR collecting ImportError","blocked"),
+    (3,"error",0,0,"INTERNALERROR","blocked"),
+    (4,"error",0,0,"usage: pytest","blocked"),
+    (5,"timeout",0,0,"timed out","timeout"),
+    (5,"error",0,1,"SyntaxError","error"),
+    (5,"error",0,0,"SyntaxError","error"),
+])
+def test_no_tests_exit_code_classification(tmp_path, monkeypatch, exit_code, status, failed, errors, text, expected):
+    from types import SimpleNamespace
+    from agent_system.core.contracts import RunTestsOutput
+    from agent_system.subagents.safe_refactor_agent import verification
+    output = RunTestsOutput(success=False, status=status, exit_code=exit_code, failed=failed, errors=errors, output_tail=text)
+    monkeypatch.setattr(verification, "ExecutionService", lambda *args: SimpleNamespace(run_tests=lambda *args, **kwargs: output))
+    record = verification.run_baseline_verification(None, tmp_path)
+    assert record.status == expected
+    assert not record.success
+    assert record.no_tests_collected is (expected == "no_tests")
+    assert record.exit_code == exit_code
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+def test_no_tests_baseline_requires_review(tmp_path, decision):
+    repo, agent, paused = _start(tmp_path, tests=False)
+    assert paused.status == "awaiting_approval", paused.reason
+    assert paused.baseline_tests.status == "no_tests"
+    assert not paused.baseline_tests.success
+    assert "0 tests" in paused.pending_approval.reason
+    workspace = Path(paused.owned_workspace_path)
+    before = (workspace / "mod.py").read_bytes()
+    final = agent.resume(paused.thread_id, _decision(paused, decision))
+    assert final.status == ("completed" if decision == "approve" else "rejected"), final.reason
+    if decision == "approve":
+        assert "without automated test verification (no tests collected: pytest exit code 5)" in final.reason
+        assert final.final_tests.status == "no_tests"
+        assert not final.final_tests.success
+        assert final.steps[0].status == "applied"
+    else:
+        assert (workspace / "mod.py").read_bytes() == before
+    assert b"def _old" in (repo / "mod.py").read_bytes()
+    safe_rmtree(workspace)
+
+
+def test_no_tests_post_apply_collection_error_rolls_back(tmp_path, monkeypatch):
+    from agent_system.subagents.safe_refactor_agent import agent as agent_module
+    repo, agent, paused = _start(tmp_path, tests=False)
+    assert paused.status == "awaiting_approval", paused.reason
+    workspace = Path(paused.owned_workspace_path)
+    before = (workspace / "mod.py").read_bytes()
+    original = agent_module._execute_approved_patch_via_tool
+    def apply_with_collection_fault(*args, **kwargs):
+        output = original(*args, **kwargs)
+        root = Path(kwargs["workspace_root"])
+        (root / "mod.py").write_text("def broken(:\n", encoding="utf-8")
+        (root / "test_fault.py").write_text("import mod\n", encoding="utf-8")
+        return output
+    monkeypatch.setattr(agent_module, "_execute_approved_patch_via_tool", apply_with_collection_fault)
+    final = agent.resume(paused.thread_id, _decision(paused))
+    assert final.status == "reverted", final.reason
+    assert (workspace / "mod.py").read_bytes() == before
+    assert not (workspace / "test_fault.py").exists()
+    assert final.steps[0].rollback.inventory_verified
+    assert (repo / "mod.py").read_bytes() == before
+    safe_rmtree(workspace)

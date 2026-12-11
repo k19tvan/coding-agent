@@ -245,7 +245,9 @@ class TestRunRecord(BaseModel):
 
     phase: Literal["baseline", "step_selector", "step_full", "rollback_verify", "final_full"]
     selector: str | None = None
-    status: Literal["passed", "failed", "timeout", "error", "blocked"]
+    status: Literal["passed", "failed", "timeout", "error", "blocked", "no_tests"]
+    no_tests_collected: bool = False
+    exit_code: int | None = None
     success: bool = False
     passed: int = Field(default=0, ge=0)
     failed: int = Field(default=0, ge=0)

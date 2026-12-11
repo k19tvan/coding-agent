@@ -85,6 +85,19 @@ def _run_pytest_phase(
     )
 
     combined = f"{output.error or ''}\n{output.output_tail or ''}"
+    exit_code = getattr(output, "exit_code", None)
+    no_tests = (
+        (exit_code == 5 or (getattr(output, "no_tests_collected", False) and exit_code in (None, 5)))
+        and output.failed == 0 and output.errors == 0 and output.passed == 0
+        and output.status not in {"timeout", "blocked"}
+        and not any(marker.casefold() in combined.casefold() for marker in (*_BLOCKED_BASELINE_MARKERS, "SyntaxError", "IndentationError", "collection error"))
+    )
+    if no_tests:
+        return TestRunRecord(
+            phase=phase, selector=selector, status="no_tests", success=False,
+            no_tests_collected=True, exit_code=5, duration_seconds=output.duration,
+            error=output.error, output_tail=output.output_tail,
+        )
     status: Literal["passed", "failed", "timeout", "error", "blocked"] = output.status
     if output.status == "error":
         if "No module named pytest" in combined:
@@ -97,6 +110,7 @@ def _run_pytest_phase(
         selector=selector,
         status=status,
         success=(status == "passed"),
+        exit_code=exit_code,
         passed=output.passed,
         failed=output.failed,
         errors=output.errors,
@@ -136,7 +150,7 @@ def run_step_verification(
             timeout=timeout,
         )
         records.append(sel_record)
-        if not sel_record.success:
+        if not sel_record.success and sel_record.status != "no_tests":
             return records
 
     full_record = _run_pytest_phase(

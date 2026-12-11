@@ -324,6 +324,7 @@ class SafeRefactorState(TypedDict, total=False):
     known_checkpoints: list[str]
     initial_untracked: list[str]
     baseline_tests: dict[str, Any]
+    baseline_no_tests: bool
     baseline_api_paths: list[str]
     baseline_api_snapshot: dict[str, Any]
     baseline_reexports: dict[str, list[str]]
@@ -481,7 +482,7 @@ class SafeRefactorAgent:
             baseline_api_snap = snapshot_workspace_api(workspace.root, api_paths, scope_paths=req.scope_paths or None)
             baseline_reexports = extract_package_reexports(workspace.root, api_paths)
 
-            if not baseline_rec.success:
+            if not baseline_rec.success and baseline_rec.status != "no_tests":
                 term_status: RefactorStatus = "blocked" if baseline_rec.status == "blocked" else "failed"
                 reason = (
                     f"Baseline verification {baseline_rec.status}: "
@@ -533,6 +534,11 @@ class SafeRefactorAgent:
                 "known_checkpoints": sorted(workspace.known_checkpoints),
                 "initial_untracked": sorted(workspace.initial_untracked),
                 "baseline_tests": baseline_rec.model_dump(mode="json"),
+                "baseline_no_tests": baseline_rec.status == "no_tests",
+                "limitations": [*(state.get("limitations") or []), *(
+                    ["Baseline pytest collected 0 tests (exit code 5); refactoring is not verified by automated tests."]
+                    if baseline_rec.status == "no_tests" else []
+                )],
                 "baseline_api_paths": api_paths,
                 "baseline_api_snapshot": baseline_api_snap.model_dump(mode="json"),
                 "baseline_reexports": baseline_reexports,
@@ -1134,12 +1140,15 @@ class SafeRefactorAgent:
                     or touches_test
                     or policy_requires_approval
                     or analysis_truncated
+                    or state.get("baseline_no_tests")
                 )
 
                 pending_dict: dict[str, Any] | None = None
                 if needs_approval:
                     all_changes = [*api_check.breaking_changes, *api_check.non_breaking_changes]
                     gate_reasons: list[str] = list(truncation_notes)
+                    if state.get("baseline_no_tests"):
+                        gate_reasons.append("Baseline pytest collected 0 tests (exit code 5); explicit approval is required without automated test verification.")
                     if api_check.requires_approval:
                         gate_reasons.append(api_check.summary)
                     if policy_requires_approval:
@@ -1362,7 +1371,8 @@ class SafeRefactorAgent:
             failure_reasons: list[str] = []
             if not apply_ok:
                 failure_reasons.append(str(state.get("apply_error") or "apply_patch failed"))
-            failed_tests = [tr for tr in test_runs if not tr.success]
+            approved_no_tests = bool(state.get("baseline_no_tests") and state.get("needs_approval") and state.get("approval_authorized"))
+            failed_tests = [tr for tr in test_runs if not tr.success and not (approved_no_tests and tr.status == "no_tests")]
             if failed_tests:
                 failure_reasons.append(
                     f"Verification tests {failed_tests[0].status} in phase '{failed_tests[0].phase}'"
@@ -1417,7 +1427,7 @@ class SafeRefactorAgent:
                         selector=step.test_selector,
                         timeout=req.test_timeout_seconds,
                     )
-                    return bool(rb_tests) and all(tr.success for tr in rb_tests)
+                    return bool(rb_tests) and all(tr.success or (state.get("baseline_no_tests") and tr.status == "no_tests") for tr in rb_tests)
 
                 rollback_rec: RollbackRecord = workspace.rollback_to_checkpoint(
                     pre_snap.checkpoint_sha,
@@ -1481,7 +1491,7 @@ class SafeRefactorAgent:
                     reference_check=ref_check,
                     test_runs=test_runs,
                     approval=approval_binding,
-                    status="verified",
+                    status="applied" if approved_no_tests and any(tr.status == "no_tests" for tr in test_runs) else "verified",
                 ).model_dump(mode="json")
             )
             return {
@@ -1555,11 +1565,17 @@ class SafeRefactorAgent:
                         workspace.root,
                         timeout=req.test_timeout_seconds,
                     )
-                    if final_tests.success:
-                        final_snap = workspace.create_checkpoint("final", "UC-10 final verified checkpoint")
+                    approved_no_tests = bool(state.get("baseline_no_tests") and final_tests.status == "no_tests"
+                                             and any(a.get("decision") == "approve" for a in (state.get("approvals") or [])))
+                    if final_tests.success or approved_no_tests:
+                        final_snap = workspace.create_checkpoint("final", "UC-10 final reviewer-approved checkpoint" if approved_no_tests else "UC-10 final verified checkpoint")
                         final_checkpoint_sha = final_snap.checkpoint_sha
                         status = "completed"
-                        reason = f"Completed {len(step_records)} verified refactor step(s); final test suite passed ({final_tests.passed} passed)."
+                        reason = (
+                            f"Applied {len(step_records)} refactor step(s) with reviewer approval without automated test verification (no tests collected: pytest exit code 5)."
+                            if approved_no_tests else
+                            f"Completed {len(step_records)} verified refactor step(s); final test suite passed ({final_tests.passed} passed)."
+                        )
                     else:
                         status = "failed"
                         reason = f"Final verification failed: {final_tests.error or final_tests.status}."
