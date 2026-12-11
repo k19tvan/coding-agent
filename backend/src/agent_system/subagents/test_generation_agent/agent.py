@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, TypedDict
@@ -87,10 +88,15 @@ def resolve_llm_client(llm: LLMClient | None = None) -> LLMClient:
     return create_llm_client()
 
 
-def _merge_generated_test_modules(sources: list[str]) -> str:
-    """Merge multiple generated pytest module strings cleanly via AST without losing imports or tests."""
-    if len(sources) == 1:
-        return sources[0]
+def _merge_generated_test_modules(
+    sources: list[str],
+    *,
+    draft_ids: Sequence[str] | None = None,
+    warnings_out: list[str] | None = None,
+) -> str:
+    """Merge multiple generated pytest module strings cleanly via AST, recording dropped invalid drafts."""
+    if not sources:
+        raise ValueError("No generated test drafts provided to merge.")
 
     future_imports: list[str] = []
     seen_future: set[str] = set()
@@ -100,12 +106,36 @@ def _merge_generated_test_modules(sources: list[str]) -> str:
     seen_helpers: set[str] = set()
     tests: list[str] = []
     seen_test_names: set[str] = set()
+    parsed_entries: list[tuple[int, str, ast.Module]] = []
 
     for group_idx, src in enumerate(sources, start=1):
+        draft_id = (
+            str(draft_ids[group_idx - 1])
+            if draft_ids is not None and group_idx - 1 < len(draft_ids)
+            else f"group_{group_idx}"
+        )
         try:
             tree = ast.parse(src)
-        except SyntaxError:
+        except (SyntaxError, ValueError) as exc:
+            raw_msg = getattr(exc, "msg", None) or str(exc) or "syntax error"
+            safe_reason = redact_canary_and_secrets(" ".join(str(raw_msg).splitlines()).strip())[:120]
+            lineno = getattr(exc, "lineno", None)
+            line_part = f" at line {lineno}" if lineno else ""
+            if warnings_out is not None:
+                warnings_out.append(
+                    f"Dropped unparseable generated test draft '{draft_id}': "
+                    f"{type(exc).__name__}{line_part} ({safe_reason})."
+                )
             continue
+        parsed_entries.append((group_idx, src, tree))
+
+    if not parsed_entries:
+        raise ValueError(f"All {len(sources)} generated test draft(s) failed Python AST parsing.")
+
+    if len(sources) == 1 and len(parsed_entries) == 1:
+        return sources[0]
+
+    for group_idx, _src, tree in parsed_entries:
         for stmt in tree.body:
             if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
                 continue
@@ -148,7 +178,7 @@ def _merge_generated_test_modules(sources: list[str]) -> str:
     if tests:
         sections.append("\n\n".join(tests))
     if not sections:
-        return sources[0]
+        return parsed_entries[0][1]
     return "\n\n\n".join(sections) + "\n"
 
 
@@ -485,6 +515,7 @@ class TestGenerationAgent:
         repair_history = list(state.get("repair_history") or [])
         repair_trigger = state.get("repair_trigger")
 
+        merge_warnings: list[str] = []
         try:
             if repair_trigger is None:
                 groups = list(analysis.symbol_groups or [])[:MAX_SYMBOL_GROUPS_PER_RUN]
@@ -504,7 +535,11 @@ class TestGenerationAgent:
                         resp = rt.llm.complete(msgs, response_schema=generation_response_schema())
                         draft = GeneratedTestFileDraft.model_validate(parse_json_object(resp.text))
                         draft_sources.append(draft.test_file_content)
-                    merged_source = _merge_generated_test_modules(draft_sources)
+                    merged_source = _merge_generated_test_modules(
+                        draft_sources,
+                        draft_ids=[g.group_id for g in groups],
+                        warnings_out=merge_warnings,
+                    )
                 else:
                     single_group = groups[0] if groups else None
                     msgs = build_generation_messages(
@@ -541,6 +576,9 @@ class TestGenerationAgent:
                 draft = GeneratedTestFileDraft.model_validate(parse_json_object(resp.text))
                 merged_source = draft.test_file_content
         except LLMError as exc:
+            for warn in merge_warnings:
+                if warn not in rt.warnings:
+                    rt.warnings.append(warn)
             return {
                 "terminal_status": "failed",
                 "terminal_error_code": f"llm_{exc.kind}",
@@ -548,6 +586,10 @@ class TestGenerationAgent:
                 "next_action": "verify_coverage_and_invariance",
             }
         except (ValueError, ValidationError) as exc:
+            for warn in merge_warnings:
+                if warn not in rt.warnings:
+                    rt.warnings.append(warn)
+                rt.trace.add("draft_parse_warning", warning=warn)
             err_text = redact_canary_and_secrets(str(exc))
             if retries_used < req.max_retries:
                 next_retry = retries_used + 1
@@ -574,11 +616,17 @@ class TestGenerationAgent:
                 "next_action": "verify_coverage_and_invariance",
             }
 
+        for warn in merge_warnings:
+            if warn not in rt.warnings:
+                rt.warnings.append(warn)
+            rt.trace.add("draft_parse_warning", warning=warn)
+
         rt.trace.add(
             "tests_generated",
             attempt=retries_used + 1,
             char_count=len(merged_source),
             chunked_groups=len(analysis.symbol_groups),
+            dropped_drafts=len(merge_warnings),
         )
         return {
             "generated_test_source": merged_source,
