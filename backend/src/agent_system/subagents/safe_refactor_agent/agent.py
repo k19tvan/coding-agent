@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 import json
 import logging
@@ -108,6 +109,8 @@ from agent_system.subagents.safe_refactor_agent.verification import (
     run_final_verification,
     run_step_verification,
 )
+
+from .session_store import connect_checkpoint_db, resolve_default_checkpoint_db_path
 
 logger = logging.getLogger(__name__)
 
@@ -323,6 +326,9 @@ class SafeRefactorState(TypedDict, total=False):
     baseline_sha: str
     known_checkpoints: list[str]
     initial_untracked: list[str]
+    initial_links: list[str]
+    checkpoint_db_path: str | None
+    source_repo_identity: str
     baseline_tests: dict[str, Any]
     baseline_no_tests: bool
     baseline_api_paths: list[str]
@@ -506,6 +512,7 @@ class SafeRefactorAgent:
                     "baseline_sha": workspace.baseline_sha,
                     "known_checkpoints": sorted(workspace.known_checkpoints),
                     "initial_untracked": sorted(workspace.initial_untracked),
+                "initial_links": sorted(workspace._initial_links),
                     "baseline_tests": baseline_rec.model_dump(mode="json"),
                     "baseline_api_paths": api_paths,
                     "baseline_api_snapshot": baseline_api_snap.model_dump(mode="json"),
@@ -533,6 +540,7 @@ class SafeRefactorAgent:
                 "baseline_sha": workspace.baseline_sha,
                 "known_checkpoints": sorted(workspace.known_checkpoints),
                 "initial_untracked": sorted(workspace.initial_untracked),
+                "initial_links": sorted(workspace._initial_links),
                 "baseline_tests": baseline_rec.model_dump(mode="json"),
                 "baseline_no_tests": baseline_rec.status == "no_tests",
                 "limitations": [*(state.get("limitations") or []), *(
@@ -1790,16 +1798,23 @@ class SafeRefactorAgent:
         owns_checkpointer = False
         if checkpointer is not None:
             active_cp = checkpointer
-        elif req.checkpoint_db_path:
-            db_path = Path(req.checkpoint_db_path).expanduser().resolve()
-            db_path.parent.mkdir(parents=True, exist_ok=True)
-            sqlite_conn = sqlite3.connect(db_path, check_same_thread=False)
+        else:
+            db_path = resolve_default_checkpoint_db_path(req.checkpoint_db_path)
+            req = req.model_copy(update={"checkpoint_db_path": str(db_path)})
+            sqlite_conn = connect_checkpoint_db(db_path)
             active_cp = SqliteSaver(sqlite_conn)
             owns_checkpointer = True
-        else:
-            active_cp = InMemorySaver()
 
-        compiled = self._build_graph(checkpointer=active_cp)
+        try:
+            compiled = self._build_graph(checkpointer=active_cp)
+            if owns_checkpointer:
+                existing = compiled.get_state({"configurable": {"thread_id": thread_id}})
+                if existing and existing.values:
+                    raise ValueError("UC-10 thread_id already exists; resume it or choose a new thread_id for a new run.")
+        except Exception:
+            if sqlite_conn is not None:
+                sqlite_conn.close()
+            raise
         session: dict[str, Any] = {
             "agent": self,
             "request": req,
@@ -1826,6 +1841,8 @@ class SafeRefactorAgent:
             "consumed_request_ids": [],
             "audit_event_ids": [],
             "limitations": [],
+            "checkpoint_db_path": req.checkpoint_db_path,
+            "source_repo_identity": hashlib.sha256(str(Path(req.repo_path).resolve()).encode("utf-8")).hexdigest(),
         }
 
         try:
@@ -1885,8 +1902,19 @@ class SafeRefactorAgent:
             baseline_sha=baseline_sha,
             known_checkpoints=list(graph_state.get("known_checkpoints") or []),
             initial_untracked=list(graph_state.get("initial_untracked") or []),
+            initial_links=list(graph_state.get("initial_links") or []),
             source_repo=req.repo_path,
         )
+        source_identity = hashlib.sha256(str(Path(req.repo_path).resolve()).encode("utf-8")).hexdigest()
+        if graph_state.get("source_repo_identity", source_identity) != source_identity:
+            raise WorkspaceBoundaryError("Checkpoint source repository identity mismatch.")
+        pending = graph_state.get("pending_approval")
+        if pending:
+            binding = ApprovalBinding.model_validate(pending)
+            _, _, tree_sha = workspace.snapshot_inventory()
+            head_sha = workspace._git(["rev-parse", "HEAD"]).strip()
+            if tree_sha != binding.source_tree_sha256 or head_sha != binding.checkpoint_sha:
+                raise WorkspaceBoundaryError("Paused workspace changed after approval was requested.")
         audit_path = validate_audit_path(str(graph_state["audit_log_path"]))
         audit_logger = AuditLogger(audit_path)
         hitl_gate = HITLGate(SecurityPolicy(workspace.root), audit_logger)
@@ -1952,10 +1980,14 @@ class SafeRefactorAgent:
                 checkpoint_db_path is not None or session.get("checkpoint_db_path")
             ):
                 raw_db = checkpoint_db_path or session.get("checkpoint_db_path")
-                db_path = Path(str(raw_db)).expanduser().resolve()
-                sqlite_conn = sqlite3.connect(db_path, check_same_thread=False)
-                active_cp = SqliteSaver(sqlite_conn)
-                compiled = self._build_graph(checkpointer=active_cp)
+                db_path = resolve_default_checkpoint_db_path(str(raw_db))
+                sqlite_conn = connect_checkpoint_db(db_path)
+                try:
+                    active_cp = SqliteSaver(sqlite_conn)
+                    compiled = self._build_graph(checkpointer=active_cp)
+                except Exception:
+                    sqlite_conn.close()
+                    raise
                 session["checkpointer"] = active_cp
                 session["compiled"] = compiled
                 session["sqlite_conn"] = sqlite_conn
@@ -1964,45 +1996,71 @@ class SafeRefactorAgent:
             if checkpointer is not None:
                 active_cp = checkpointer
                 resolved_db: str | None = str(checkpoint_db_path) if checkpoint_db_path else None
-            elif checkpoint_db_path is not None:
-                db_path = Path(checkpoint_db_path).expanduser().resolve()
+            else:
+                db_path = resolve_default_checkpoint_db_path(checkpoint_db_path)
                 if not db_path.exists():
                     raise KeyError(f"Checkpoint DB does not exist for thread_id='{thread_id}': {db_path}")
-                sqlite_conn = sqlite3.connect(db_path, check_same_thread=False)
+                sqlite_conn = connect_checkpoint_db(db_path)
                 active_cp = SqliteSaver(sqlite_conn)
                 owns_checkpointer = True
                 resolved_db = str(db_path)
-            else:
-                raise KeyError(f"No active UC-10 session found for thread_id='{thread_id}'.")
 
-            compiled = self._build_graph(checkpointer=active_cp)
-            snapshot = compiled.get_state(cfg)
-            if not snapshot or not snapshot.values or not snapshot.values.get("request"):
+            try:
+                compiled = self._build_graph(checkpointer=active_cp)
+                snapshot = compiled.get_state(cfg)
+            except Exception:
+                if sqlite_conn is not None:
+                    sqlite_conn.close()
+                raise
+            if not snapshot or not snapshot.values or not snapshot.values.get("request") or not snapshot.next:
                 if owns_checkpointer and sqlite_conn is not None:
                     sqlite_conn.close()
                 raise KeyError(f"No paused UC-10 checkpoint found for thread_id='{thread_id}'.")
 
-            session = self._rehydrate_session(
-                thread_id=thread_id,
-                graph_state=dict(snapshot.values),
-                checkpointer=active_cp,
-                compiled=compiled,
-                sqlite_conn=sqlite_conn,
-                owns_checkpointer=owns_checkpointer,
-                checkpoint_db_path=resolved_db,
-                llm_client=llm_client,
-            )
+            try:
+                session = self._rehydrate_session(
+                    thread_id=thread_id,
+                    graph_state=dict(snapshot.values),
+                    checkpointer=active_cp,
+                    compiled=compiled,
+                    sqlite_conn=sqlite_conn,
+                    owns_checkpointer=owns_checkpointer,
+                    checkpoint_db_path=resolved_db,
+                    llm_client=llm_client,
+                )
+            except (WorkspaceBoundaryError, CheckpointIdentityError, OSError, ValueError, RuntimeError) as exc:
+                if sqlite_conn is not None:
+                    sqlite_conn.close()
+                values = dict(snapshot.values)
+                return RefactorReport(
+                    run_id=str(values["run_id"]), thread_id=thread_id,
+                    source_repo_path=str(values["request"]["repo_path"]),
+                    owned_workspace_path=values.get("workspace_root"),
+                    status="blocked", reason=f"Cannot safely restore paused workspace: {_scrub_text(str(exc))}",
+                    limitations=list(values.get("limitations") or []),
+                )
+            except Exception:
+                if sqlite_conn is not None:
+                    sqlite_conn.close()
+                raise
             _set_session(thread_id, session)
             req = session["request"]
 
-        payload = (
-            resume_decision.model_dump(mode="json")
-            if isinstance(resume_decision, ApprovalResumeRequest)
-            else dict(resume_decision)
-        )
-        cfg = {"configurable": {"thread_id": thread_id}, "recursion_limit": max(40, req.max_steps * 8 + 16)}
+        try:
+            snapshot = compiled.get_state(cfg)
+            if not snapshot or not snapshot.values or not snapshot.next:
+                raise KeyError(f"No pending UC-10 approval for thread_id='{thread_id}'.")
+        except Exception:
+            self._cleanup_session(thread_id)
+            raise
 
         try:
+            payload = (
+                resume_decision.model_dump(mode="json")
+                if isinstance(resume_decision, ApprovalResumeRequest)
+                else dict(resume_decision)
+            )
+            cfg = {"configurable": {"thread_id": thread_id}, "recursion_limit": max(40, req.max_steps * 8 + 16)}
             result_state = compiled.invoke(Command(resume=payload), cfg)
             if result_state.get("__interrupt__"):
                 interrupt_val = result_state["__interrupt__"][0].value
