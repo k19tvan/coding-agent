@@ -41,6 +41,18 @@ COMMIT_A_SHA = "a1b2c3d4e5f6" + "1" * 28
 COMMIT_B_SHA = "b2c3d4e5f6a7" + "2" * 28
 
 
+def test_offline_provenance_is_metadata_only() -> None:
+    _, draft = _make_valid_bundle_and_draft()
+    original = draft.model_dump()
+    offline = render_release_notes_markdown(draft, is_offline=True, llm_provider="fake", llm_model="deterministic")
+    assert "[OFFLINE TEST DOUBLE]" in offline[0]
+    assert "fake/deterministic" in offline[0]
+    assert "[OFFLINE TEST DOUBLE]" not in offline[1]
+    assert "[OFFLINE TEST DOUBLE]" not in render_release_notes_markdown(draft, is_offline=False)[0]
+    assert offline == render_release_notes_markdown(draft, is_offline=True, llm_provider="fake", llm_model="deterministic")
+    assert draft.model_dump() == original
+
+
 def _make_valid_bundle_and_draft() -> tuple[ReleaseEvidenceBundle, ReleaseNotesDraft]:
     """Construct a clean, 100%-grounded baseline (bundle, draft) pair for targeted mutation tests."""
     bundle = ReleaseEvidenceBundle(

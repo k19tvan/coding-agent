@@ -724,6 +724,7 @@ class ReleaseNotesAgent:
                 api_diff=bundle.api_diff,
                 base_sha=bundle.effective_base_sha,
                 head_sha=bundle.resolved_head_sha,
+                is_offline=is_offline, llm_provider=provider_name, llm_model=model_name,
             )
             trace.add(
                 "render_markdown",
