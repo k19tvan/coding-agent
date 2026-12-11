@@ -234,6 +234,8 @@ class CandidateChange(BaseModel):
     dynamic_warnings: list[str] = Field(default_factory=list)
     unsupported_reasons: list[str] = Field(default_factory=list)
     allow_rename_test_updates: bool = False
+    analysis_truncated: bool = False
+    truncation_notes: list[str] = Field(default_factory=list)
 
 
 class TestRunRecord(BaseModel):
@@ -284,6 +286,9 @@ class ReferenceCheckReport(BaseModel):
     dynamic_warnings: list[str] = Field(default_factory=list)
     unsupported_reasons: list[str] = Field(default_factory=list)
     zero_old_symbol_references: bool = False
+    truncated: bool = False
+    total_matches: int | None = None
+    truncation_notes: list[str] = Field(default_factory=list)
 
 
 class APIChangeSummary(BaseModel):
@@ -307,6 +312,8 @@ class APICheckResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     invariant_status: APIInvariantStatus
+    analysis_truncated: bool = False
+    truncation_notes: list[str] = Field(default_factory=list)
     requires_approval: bool = False
     has_breaking_changes: bool = False
     has_unknown_changes: bool = False

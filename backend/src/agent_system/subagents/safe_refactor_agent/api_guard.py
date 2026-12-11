@@ -268,6 +268,7 @@ def _collect_non_test_python_files(workspace_root: Path) -> list[str]:
 def discover_api_surface_paths(
     workspace_root: Path,
     scope_paths: list[str] | None = None,
+    *, diagnostics: list[str] | None = None,
 ) -> list[str]:
     """Discover non-test `.py`/`.pyi` paths forming the relevant public API surface."""
     all_files = _collect_non_test_python_files(workspace_root)
@@ -339,6 +340,9 @@ def discover_api_surface_paths(
                 break
             propagated.update(newly_reached)
             target_modules.update(_derive_candidate_module_names(newly_reached))
+        else:
+            if newly_reached and diagnostics is not None:
+                diagnostics.append(f"API surface discovery reached {_MAX_DISCOVERY_ITERS} iterations with a nonempty frontier; analysis is incomplete.")
 
     return sorted(selected)
 
@@ -1176,11 +1180,21 @@ class _WorkspaceReexportResolver:
 def snapshot_workspace_api(
     workspace_root: Path,
     paths: list[str] | None = None,
+    *, scope_paths: list[str] | None = None,
 ) -> PublicAPISnapshot:
     """Build a `PublicAPISnapshot` for `workspace_root` using T14 plus static re-export resolution."""
     paths_to_scan = discover_api_surface_paths(workspace_root) if paths is None else list(paths)
     snapshot = public_api_snapshot(paths_to_scan, root=workspace_root)
-    return _WorkspaceReexportResolver(workspace_root).resolve_snapshot(snapshot)
+    snapshot = _WorkspaceReexportResolver(workspace_root).resolve_snapshot(snapshot)
+    notes: list[str] = []
+    discover_api_surface_paths(workspace_root, scope_paths, diagnostics=notes)
+    for rel in _collect_non_test_python_files(workspace_root):
+        if _read_python_text(Path(workspace_root) / rel) is None:
+            notes.append(f"API source {rel!r} was unreadable or exceeded {_MAX_SOURCE_BYTES} bytes; analysis is incomplete.")
+    for mod in snapshot.modules.values():
+        notes.extend(w for w in mod.warnings if "exceeded max depth" in w)
+    snapshot.warnings.extend("UC10_ANALYSIS_TRUNCATED: " + note for note in dict.fromkeys(notes))
+    return snapshot
 
 
 def _extract_package_reexports(
@@ -1425,7 +1439,14 @@ def evaluate_api_invariant(
         f"({len(breaking)} breaking, {len(non_breaking)} non-breaking, {len(unknown)} unknown)."
     )
 
+    truncation_notes = list(dict.fromkeys(
+        warning.removeprefix("UC10_ANALYSIS_TRUNCATED: ")
+        for snap in (before, after) for warning in snap.warnings
+        if warning.startswith("UC10_ANALYSIS_TRUNCATED: ")
+    ))
+    truncation_notes.extend(c.reason for c in unknown if "exceeded max depth" in c.reason and c.reason not in truncation_notes)
     return APICheckResult(
+        analysis_truncated=bool(truncation_notes), truncation_notes=truncation_notes,
         invariant_status=invariant_status,
         requires_approval=requires_approval,
         has_breaking_changes=has_breaking,

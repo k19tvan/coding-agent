@@ -478,7 +478,7 @@ class SafeRefactorAgent:
                 timeout=req.test_timeout_seconds,
             )
             api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
-            baseline_api_snap = snapshot_workspace_api(workspace.root, api_paths)
+            baseline_api_snap = snapshot_workspace_api(workspace.root, api_paths, scope_paths=req.scope_paths or None)
             baseline_reexports = extract_package_reexports(workspace.root, api_paths)
 
             if not baseline_rec.success:
@@ -657,7 +657,7 @@ class SafeRefactorAgent:
                 f"UC-10 pre-step checkpoint {step.step_id}: {step.title}",
             )
             pre_api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
-            pre_api_snap = snapshot_workspace_api(workspace.root, pre_api_paths)
+            pre_api_snap = snapshot_workspace_api(workspace.root, pre_api_paths, scope_paths=req.scope_paths or None)
             pre_reexports = extract_package_reexports(workspace.root, pre_api_paths)
             trace.add(
                 "prepare_step",
@@ -1034,7 +1034,7 @@ class SafeRefactorAgent:
                 # Evaluate AST public API invariant between pre-step active workspace and staging clone
                 pre_api_snap = PublicAPISnapshot.model_validate(state["current_pre_api_snapshot"])
                 post_stage_api_paths = discover_api_surface_paths(staging_root, req.scope_paths or None)
-                snap_after = snapshot_workspace_api(staging_root, post_stage_api_paths)
+                snap_after = snapshot_workspace_api(staging_root, post_stage_api_paths, scope_paths=req.scope_paths or None)
                 api_check = evaluate_api_invariant(
                     pre_api_snap,
                     snap_after,
@@ -1043,7 +1043,9 @@ class SafeRefactorAgent:
                     strict_no_new_public_symbols=req.strict_api_invariance,
                 )
 
-                if api_check.invariant_status == "unknown":
+                truncation_notes = list(dict.fromkeys([*candidate.truncation_notes, *api_check.truncation_notes]))
+                analysis_truncated = candidate.analysis_truncated or api_check.analysis_truncated
+                if api_check.invariant_status == "unknown" and not api_check.analysis_truncated:
                     reason = (
                         f"Public API invariant status is unknown for step '{step.step_id}'; "
                         "failing closed without mutating workspace."
@@ -1078,7 +1080,7 @@ class SafeRefactorAgent:
                         "terminal_reason": reason,
                     }
 
-                if api_check.requires_approval and not req.allow_api_change:
+                if api_check.requires_approval and not req.allow_api_change and not analysis_truncated:
                     api_block_reason = (
                         f"Public API change detected while allow_api_change=False: {api_check.summary} "
                         "Failing closed without mutating workspace."
@@ -1131,12 +1133,13 @@ class SafeRefactorAgent:
                     or touches_many
                     or touches_test
                     or policy_requires_approval
+                    or analysis_truncated
                 )
 
                 pending_dict: dict[str, Any] | None = None
                 if needs_approval:
                     all_changes = [*api_check.breaking_changes, *api_check.non_breaking_changes]
-                    gate_reasons: list[str] = []
+                    gate_reasons: list[str] = list(truncation_notes)
                     if api_check.requires_approval:
                         gate_reasons.append(api_check.summary)
                     if policy_requires_approval:
@@ -1173,6 +1176,7 @@ class SafeRefactorAgent:
                     "llm_calls": llm_calls,
                     "candidate": candidate.model_dump(mode="json"),
                     "candidate_api_check": api_check.model_dump(mode="json"),
+                    "limitations": list(dict.fromkeys([*(state.get("limitations") or []), *truncation_notes])),
                     "needs_approval": needs_approval,
                     "pending_approval": pending_dict,
                     "approval_authorized": not needs_approval,
@@ -1266,7 +1270,7 @@ class SafeRefactorAgent:
             # Re-evaluate AST public API invariant after real mutation
             post_api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
             pre_api_snap = PublicAPISnapshot.model_validate(state["current_pre_api_snapshot"])
-            post_api_snap = snapshot_workspace_api(workspace.root, post_api_paths)
+            post_api_snap = snapshot_workspace_api(workspace.root, post_api_paths, scope_paths=req.scope_paths or None)
             post_api_check = evaluate_api_invariant(
                 pre_api_snap,
                 post_api_snap,
@@ -1365,10 +1369,12 @@ class SafeRefactorAgent:
                     + (f": {failed_tests[0].error}" if failed_tests[0].error else "")
                 )
             if post_api_check is not None:
-                if post_api_check.invariant_status == "unknown":
+                approved_truncation = bool(state.get("approval_authorized") and state.get("needs_approval") and
+                                           (candidate.analysis_truncated or (staged_api_check and staged_api_check.analysis_truncated)))
+                if post_api_check.invariant_status == "unknown" and not (approved_truncation and post_api_check.analysis_truncated):
                     failure_reasons.append("Post-apply public API invariant is unknown.")
                 elif post_api_check.requires_approval and (
-                    not req.allow_api_change or not state.get("needs_approval")
+                    (not req.allow_api_change and not approved_truncation) or not state.get("needs_approval")
                 ):
                     failure_reasons.append("Unexpected public API change introduced during apply.")
                 elif (
@@ -1376,7 +1382,14 @@ class SafeRefactorAgent:
                     and post_api_check.invariant_status != staged_api_check.invariant_status
                 ):
                     failure_reasons.append("Post-apply public API diff diverged from staged approval.")
-            if ref_check is not None and not ref_check.zero_old_symbol_references:
+            approved_bounded_search = bool(
+                ref_check is not None and ref_check.truncated and state.get("needs_approval")
+                and state.get("approval_authorized") and candidate.analysis_truncated
+                and not ref_check.remaining_symbol_references
+                and ref_check.unsupported_reasons
+                and all("truncated at max_results=200" in reason for reason in ref_check.unsupported_reasons)
+            )
+            if ref_check is not None and not ref_check.zero_old_symbol_references and not approved_bounded_search:
                 failure_reasons.append(
                     f"Remaining references to '{ref_check.old_symbol}': "
                     f"{len(ref_check.remaining_symbol_references)} reference(s)."
@@ -1387,7 +1400,7 @@ class SafeRefactorAgent:
 
                 def _verify_api_restored() -> bool:
                     cur_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
-                    cur_snap = snapshot_workspace_api(workspace.root, cur_paths)
+                    cur_snap = snapshot_workspace_api(workspace.root, cur_paths, scope_paths=req.scope_paths or None)
                     res = evaluate_api_invariant(
                         pre_api_snap,
                         cur_snap,
@@ -1563,7 +1576,7 @@ class SafeRefactorAgent:
                 if state.get("baseline_api_snapshot"):
                     cur_api_paths = discover_api_surface_paths(workspace.root, req.scope_paths or None)
                     base_snap = PublicAPISnapshot.model_validate(state["baseline_api_snapshot"])
-                    cur_snap = snapshot_workspace_api(workspace.root, cur_api_paths)
+                    cur_snap = snapshot_workspace_api(workspace.root, cur_api_paths, scope_paths=req.scope_paths or None)
                     api_invariants = evaluate_api_invariant(
                         base_snap,
                         cur_snap,
@@ -1734,6 +1747,7 @@ class SafeRefactorAgent:
                 else None
             ),
             pending_approval=binding,
+            limitations=list(graph_state.get("limitations") or []),
             approvals=[ApprovalBinding.model_validate(a) for a in (graph_state.get("approvals") or [])],
             audit_log_path=str(audit.path) if audit is not None else graph_state.get("audit_log_path"),
             audit_event_ids=audit_event_ids,
