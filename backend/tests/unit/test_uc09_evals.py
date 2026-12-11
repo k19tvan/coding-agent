@@ -26,6 +26,40 @@ from evals.uc09_evals import (
 )
 
 
+def test_validator_claim_benchmark_rejects_all_ungrounded_claims() -> None:
+    from evals.uc09_validator_benchmark import run_benchmark
+    report = run_benchmark()
+    assert len(report["cases"]) >= 12
+    assert report["grounded_total"] >= 5
+    assert report["ungrounded_rejection_rate"] == 1.0
+    assert report["grounded_accepted"] + report["grounded_false_rejections"] == report["grounded_total"]
+
+
+@pytest.mark.parametrize("content", [None, "", '{"case_id":"x","verified_by_human":false}\n'])
+def test_validator_human_reference_pending(tmp_path, content) -> None:
+    from evals.uc09_validator_benchmark import compare_against_human_references
+    ref = tmp_path / "human.jsonl"
+    if content is not None:
+        ref.write_text(content, encoding="utf-8")
+    assert compare_against_human_references(tmp_path / "not-needed.jsonl", ref) == {
+        "status": "pending_human_reference", "human_metrics": None,
+    }
+
+
+def test_validator_verified_reference_comparison_and_missing_case(tmp_path) -> None:
+    from evals.uc09_validator_benchmark import compare_against_human_references
+    generated = tmp_path / "generated.jsonl"
+    ref = tmp_path / "human.jsonl"
+    generated.write_text(json.dumps({"case_id":"x", "claims":["Update divide", "Extra"]}), encoding="utf-8")
+    ref.write_text(json.dumps({"case_id":"x", "verified_by_human":True, "annotator":"reviewer", "expected_claims":["update divide"]}), encoding="utf-8")
+    metrics = compare_against_human_references(generated, ref)["human_metrics"]
+    assert metrics["precision"] == 0.5
+    assert metrics["recall"] == 1.0
+    generated.write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing annotated cases"):
+        compare_against_human_references(generated, ref)
+
+
 def test_load_default_uc09_cases_validates_all_five_mandatory_scenarios() -> None:
     cases = load_uc09_cases(DEFAULT_UC09_CASES_PATH)
     assert len(cases) == 5

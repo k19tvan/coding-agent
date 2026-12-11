@@ -135,3 +135,43 @@ LLM_PROVIDER=fake uv run --frozen python -m evals.runner --uc09 --output-dir eva
 | `UC09-03` | `docs_only_change` | `uc09-suite-aa9917339e29-uc09-03` | 2 | `added,changed` -> `added,changed` | `not_verified` | `inferred_from_diff` | `False -> False` | `100%` | `0` | `0` | **PASS** |
 | `UC09-04` | `breaking_api_change` | `uc09-suite-aa9917339e29-uc09-04` | 1 | `changed,removed` -> `changed,removed` | `not_verified` | `grounded` (`AUTH-42`) | `True -> True` | `100%` | `0` | `0` | **PASS** |
 | `UC09-05` | `vague_commit_messages` | `uc09-suite-aa9917339e29-uc09-05` | 2 | `added` -> `added` | `not_verified` | `inferred_from_diff` | `False -> False` | `100%` | `0` | `0` | **PASS** |
+# Post-MVP collection and validation
+
+`collector.py` remains the public facade. `collector_git.py`, `collector_diff.py`,
+`collector_api.py`, and `collector_tests.py` own Git pagination/root discovery,
+diff parsing/redaction, historical API snapshots, and issue/test evidence respectively.
+Helpers read facade limits and `PatchSet` at call time, preserving existing monkeypatch
+hooks. The full normalized evidence bundle is locked by a multi-commit characterization
+fixture, including renames, API changes, citations, redaction, and truncation flags.
+
+Calls from nested directories resolve the Git worktree root using an argument-list
+subprocess. An existing registry boundary cannot be widened to a parent repository.
+Non-Git directories produce `invalid_request`. Offline generation adds
+`[OFFLINE TEST DOUBLE]` to PR metadata, with provider/model provenance; changelog
+claims and the Keep-a-Changelog format are unchanged.
+
+Run the synthetic validator benchmark from `backend/`:
+
+```text
+python -m evals.uc09_validator_benchmark --output-dir <external-artifact-directory>
+```
+
+The fixed 14 cases cover grounded SHAs, hunks/symbols, API breaking changes, test
+execution and multiple citations, plus nonexistent SHAs/files/symbols/evidence IDs,
+invented test passes, invented breaking changes and unsupported issues. Reports count
+false rejections and ungrounded rejections separately. CLI exit 1 means at least one
+ungrounded claim was accepted; this does not redefine the validator algorithm.
+Fixtures are synthetic and do not measure live LLM quality.
+
+Human references use JSONL `HumanReferenceAnnotation` records:
+
+```json
+{"case_id":"release-1","verified_by_human":true,"annotator":"reviewer-name","expected_claims":["Update divide guard"],"notes":"Reviewed against the commit and diff"}
+```
+
+Generated JSONL uses `{"case_id":"release-1","claims":["Update divide guard"]}`.
+Pass `--generated <jsonl> --human-reference <jsonl>` to compare exact normalized claim
+agreement (precision/recall). Only explicitly verified annotations with a named
+annotator and expected claims qualify. Missing, empty or unverified references return
+`pending_human_reference` with `human_metrics: null`. This metric is lexical agreement,
+not semantic equivalence; no human measurements exist until reviewed data is supplied.
