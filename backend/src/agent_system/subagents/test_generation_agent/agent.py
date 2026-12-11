@@ -39,6 +39,7 @@ from agent_system.subagents.test_generation_agent.contracts import (
     CoverageSnapshot,
     GeneratedTestFileDraft,
     ModuleASTAnalysis,
+    MutationSummary,
     RepairAttempt,
     TestGenerationError,
     TestGenerationReport,
@@ -48,6 +49,7 @@ from agent_system.subagents.test_generation_agent.contracts import (
     WorkspaceInvarianceProof,
     validate_request_id,
 )
+from agent_system.subagents.test_generation_agent.mutation import run_mutation_check
 from agent_system.subagents.test_generation_agent.offline_llm import (
     OfflineTestGenerationLLM,
 )
@@ -220,6 +222,7 @@ class _GraphState(TypedDict, total=False):
     repair_trigger: Literal["assertion_quality", "test_failure", "insufficient_coverage", "schema_error"] | None
     repair_errors: list[str]
     invariance: WorkspaceInvarianceProof | None
+    mutation: MutationSummary | None
     terminal_status: TestGenerationStatus | None
     terminal_error_code: str | None
     terminal_message: str | None
@@ -1052,6 +1055,7 @@ class TestGenerationAgent:
                 min_required_delta=rt.request.min_coverage_delta,
             )
 
+        invariance_ok = True
         if rt.snapshot is not None and analysis is not None:
             invariance = rt.snapshot.verify_invariance(
                 analysis.target_file,
@@ -1066,9 +1070,47 @@ class TestGenerationAgent:
                 unexpected=invariance.unexpected_new_files,
             )
             if not invariance.verified:
+                invariance_ok = False
                 updates["terminal_status"] = "blocked"
                 updates["terminal_error_code"] = "workspace_invariance_violated"
                 updates["terminal_message"] = "Workspace invariance check detected unauthorized workspace mutations."
+
+        final_status = updates.get("terminal_status") or state.get("terminal_status")
+        if (
+            rt.request.enable_mutation_check
+            and final_status == "completed"
+            and invariance_ok
+            and rt.workspace is not None
+            and analysis is not None
+            and (rt.workspace.root / analysis.generated_test_path).is_file()
+        ):
+            try:
+                mutation_summary = run_mutation_check(
+                    rt.workspace.root,
+                    target_file=analysis.target_file,
+                    test_rel_path=analysis.generated_test_path,
+                    max_mutants=rt.request.max_mutants,
+                    mutant_timeout_seconds=rt.request.mutant_timeout_seconds,
+                    total_timeout_seconds=rt.request.mutation_total_timeout_seconds,
+                    extra_pythonpath=analysis.pythonpath_entries,
+                )
+            except Exception as exc:
+                rt.warnings.append(
+                    redact_canary_and_secrets(f"Optional mutation check failed: {type(exc).__name__}: {exc}")
+                )
+            else:
+                updates["mutation"] = mutation_summary
+                rt.trace.add(
+                    "mutation_check_finished",
+                    status=mutation_summary.status,
+                    killed=mutation_summary.killed,
+                    survived=mutation_summary.survived,
+                    invalid=mutation_summary.invalid,
+                    timeout=mutation_summary.timeout,
+                    error=mutation_summary.error,
+                    evaluated_denominator=mutation_summary.evaluated_denominator,
+                    mutation_score=mutation_summary.mutation_score,
+                )
 
         return updates
 
@@ -1101,6 +1143,7 @@ class TestGenerationAgent:
             bug_reports=list(state.get("bug_reports") or []),
             repair_history=list(state.get("repair_history") or []),
             invariance=state.get("invariance"),
+            mutation=state.get("mutation"),
             warnings=warnings,
             trace=list(rt.trace.steps),
         )

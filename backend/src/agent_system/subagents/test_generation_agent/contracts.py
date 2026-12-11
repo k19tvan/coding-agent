@@ -194,6 +194,28 @@ class TestGenerationRequest(BaseModel):
         default=None,
         description="Optional correlation ID (validated strictly; never used directly in audit paths)",
     )
+    enable_mutation_check: bool = Field(
+        default=False,
+        description="Opt-in lightweight pure-AST mutation check executed in an isolated workspace copy",
+    )
+    max_mutants: int = Field(
+        default=10,
+        ge=1,
+        le=50,
+        description="Maximum number of AST mutants evaluated when enable_mutation_check is True",
+    )
+    mutant_timeout_seconds: int = Field(
+        default=15,
+        ge=2,
+        le=120,
+        description="Per-mutant pytest timeout in seconds",
+    )
+    mutation_total_timeout_seconds: int = Field(
+        default=90,
+        ge=5,
+        le=300,
+        description="Total wall-clock time budget in seconds for optional mutation checking",
+    )
 
     @field_validator("repo_path", mode="before")
     @classmethod
@@ -638,6 +660,51 @@ class WorkspaceInvarianceProof(BaseModel):
         return self
 
 
+MutantOutcome = Literal["killed", "survived", "invalid", "timeout", "error"]
+
+
+class MutantRecord(BaseModel):
+    """Execution outcome for a single pure-AST source mutant."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mutant_id: str = Field(min_length=1)
+    lineno: int = Field(ge=1)
+    operator: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    outcome: MutantOutcome
+    exit_code: int | None = None
+    duration_seconds: float = Field(default=0.0, ge=0.0)
+
+
+class MutationSummary(BaseModel):
+    """Aggregate result of an opt-in, bounded pure-AST mutation check."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    status: Literal[
+        "completed",
+        "budget_exhausted",
+        "skipped_invalid_baseline",
+        "skipped_no_mutants",
+        "disabled",
+    ]
+    target_file: str
+    total_generated: int = Field(default=0, ge=0)
+    killed: int = Field(default=0, ge=0)
+    survived: int = Field(default=0, ge=0)
+    invalid: int = Field(default=0, ge=0)
+    timeout: int = Field(default=0, ge=0)
+    error: int = Field(default=0, ge=0)
+    evaluated_denominator: int = Field(default=0, ge=0)
+    score_formula: str = Field(default="killed / (killed + survived)")
+    mutation_score: float | None = Field(default=None, ge=0.0, le=1.0)
+    duration_seconds: float = Field(default=0.0, ge=0.0)
+    notes: list[str] = Field(default_factory=list)
+    mutants: list[MutantRecord] = Field(default_factory=list)
+
+
 class TestGenerationReport(BaseModel):
     """Final structured output returned by TestGenerationAgent and entry points."""
 
@@ -663,6 +730,7 @@ class TestGenerationReport(BaseModel):
     bug_reports: list[BugReport] = Field(default_factory=list)
     repair_history: list[RepairAttempt] = Field(default_factory=list)
     invariance: WorkspaceInvarianceProof | None = None
+    mutation: MutationSummary | None = None
     summary_markdown: str = ""
     warnings: list[str] = Field(default_factory=list)
     trace: list[dict[str, Any]] = Field(default_factory=list)

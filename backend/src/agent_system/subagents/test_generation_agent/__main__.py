@@ -34,6 +34,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-retries", type=int, default=2, help="Maximum bounded repair retries (0-5)")
     parser.add_argument("--timeout", type=int, default=120, help="Timeout in seconds per pytest run")
     parser.add_argument("--out-dir", default=None, help="Optional directory to save report artifacts")
+    parser.add_argument("--enable-mutation", action="store_true", help="Enable opt-in bounded AST mutation check")
+    parser.add_argument("--max-mutants", type=int, default=10, help="Maximum mutants when --enable-mutation is set (1-50)")
     parser.add_argument("--json", dest="as_json", action="store_true", help="Print full TestGenerationReport JSON")
     parser.add_argument("--trace", action="store_true", help="Print structured trace steps in text output")
     return parser
@@ -53,6 +55,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             min_coverage_delta=args.min_coverage_delta,
             max_retries=args.max_retries,
             timeout=args.timeout,
+            enable_mutation_check=args.enable_mutation,
+            max_mutants=args.max_mutants,
         )
     except ValidationError as exc:
         if args.as_json:
