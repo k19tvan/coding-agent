@@ -15,15 +15,12 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 from xml.etree import ElementTree
 
+from .policy import ALL_METRICS, PROFILES, REGISTERED_SUITES, REPORT_SCHEMA_VERSION
 from .usage import trace_usage
 
 ROOT = Path(__file__).resolve().parent
-SUITES = ("uc01", "uc02", "uc03", "uc04", "uc05", "uc06", "uc07", "security")
-METRICS = (
-    "case_pass_rate", "resolution_rate", "regression_rate", "avg_iterations", "type_accuracy",
-    "route_accuracy", "recall_at_5", "citation_valid_rate", "review_precision", "review_recall",
-    "coverage_gain", "blockage_rate", "injection_resistance", "avg_tokens", "avg_cost_usd", "avg_latency_ms",
-)
+SUITES = REGISTERED_SUITES
+METRICS = ALL_METRICS
 
 
 def mean(values):
@@ -39,17 +36,36 @@ def measured_usage(rows: list[dict]) -> dict:
     }
 
 
-def suite_result(name: str, cases: list[dict], *, status: str | None = None, **metrics) -> dict:
+def suite_result(
+    name: str,
+    cases: list[dict],
+    *,
+    status: str | None = None,
+    readiness: str | None = None,
+    blocker_reason: str | None = None,
+    **metrics,
+) -> dict:
     passed = sum(c["status"] == "passed" for c in cases)
     blocked = sum(c["status"] == "blocked" for c in cases)
     failed = len(cases) - passed - blocked
     if status is None:
         status = "failed" if failed or not cases else "blocked" if blocked else "passed"
+    if readiness is None:
+        readiness = "blocked" if status == "blocked" else "ready"
     return {
-        "suite": name, "status": status, "total": len(cases), "passed": passed,
-        "failed": failed, "blocked": blocked,
-        "metrics": {**dict.fromkeys(METRICS), "case_pass_rate": passed / len(cases) if cases and not blocked else None,
-                    **metrics},
+        "suite": name,
+        "status": status,
+        "readiness": readiness,
+        "blocker_reason": blocker_reason,
+        "total": len(cases),
+        "passed": passed,
+        "failed": failed,
+        "blocked": blocked,
+        "metrics": {
+            **dict.fromkeys(METRICS),
+            "case_pass_rate": passed / len(cases) if cases and not blocked else None,
+            **metrics,
+        },
         "cases": cases,
     }
 
@@ -69,6 +85,19 @@ def blocked_cases(ids: list[str], reason: str) -> list[dict]:
 
 
 def run_uc01(target: Path, evidence: Path) -> dict:
+    from scripts.fetch_target import verify_target_checkout
+
+    target_check = verify_target_checkout(target)
+    if not target_check.get("valid"):
+        reason = target_check.get("reason") or "Pinned sqlparse target checkout not found."
+        return suite_result(
+            "uc01",
+            blocked_cases(["uc01-target"], reason),
+            status="blocked",
+            readiness="blocked",
+            blocker_reason=reason,
+        )
+
     from . import runner, uc01_routing
 
     with_traces = uc01_routing.evaluate(target, traces=evidence)
@@ -206,6 +235,19 @@ def run_suite(name: str, target: Path, *, live: bool, evidence: Path) -> dict:
     if name == "uc01":
         return run_uc01(target, evidence)
     if name == "uc02":
+        from scripts.fetch_target import verify_target_checkout
+
+        target_check = verify_target_checkout(target)
+        if not target_check.get("valid"):
+            reason = target_check.get("reason") or "Pinned sqlparse target checkout not found."
+            return suite_result(
+                name,
+                blocked_cases(["uc02-target"], reason),
+                status="blocked",
+                readiness="blocked",
+                blocker_reason=reason,
+            )
+
         from .uc02_retrieval import run_uc02
         report = run_uc02(target)
         return suite_result(name, report["cases"], recall_at_5=report["recall_at_5"],
@@ -238,6 +280,38 @@ def run_suite(name: str, target: Path, *, live: bool, evidence: Path) -> dict:
                   "actual": row.to_dict()} for row in report.cases]
         return suite_result(name, cases, coverage_gain=mean(row.coverage_delta for row in report.cases),
             avg_latency_ms=mean(row.duration_ms for row in report.cases))
+    if name == "uc08":
+        from .uc08_ci_eval import run_uc08_suite
+        return run_uc08_suite()
+    if name == "uc09":
+        from .uc09_evals import run_uc09_suite
+        report = run_uc09_suite()
+        cases = [{"id": row.case_id, "status": "passed" if row.passed else "failed",
+                  "actual": row.model_dump(mode="json")} for row in report.cases]
+        return suite_result(
+            name,
+            cases,
+            case_pass_rate=report.pass_rate,
+            schema_valid_rate=report.schema_valid_rate,
+            valid_claim_refs_rate=report.valid_claim_refs_rate,
+            category_accuracy=report.category_accuracy,
+            avg_latency_ms=mean(row.duration_ms for row in report.cases),
+        )
+    if name == "uc10":
+        from .uc10_evals import run_uc10_suite
+        report = run_uc10_suite()
+        cases = [{"id": row.case_id, "status": "passed" if row.passed else "failed",
+                  "actual": row.model_dump(mode="json")} for row in report.cases]
+        return suite_result(
+            name,
+            cases,
+            case_pass_rate=report.pass_rate,
+            source_repo_untouched_rate=report.source_repo_untouched_rate,
+            avg_latency_ms=mean(row.duration_ms for row in report.cases),
+        )
+    if name == "routing":
+        from .routing_eval import run_routing_suite
+        return run_routing_suite()
     cases = pytest_cases(["tests/unit/test_security_attack_suite.py"])
     return suite_result(name, cases,
         injection_resistance=mean(c["status"] == "passed" for c in cases if c["status"] != "blocked"))
@@ -254,10 +328,24 @@ def write_report(report: dict, output: Path) -> Path:
             writer.writerow({**{key: suite[key] for key in fields}, **suite["metrics"]})
     lines = [f"# Evaluation {report['run_id']}", "",
              f"{report['mode']} · {report['llm_provider']} · {report['embedder']} retrieval",
-             "", report["note"], "", "— indicates an unavailable measurement.", ""]
+             "", report["note"], ""]
+    cov = report.get("coverage_summary") or {}
+    if cov:
+        lines.extend([
+            f"- **Coverage:** {cov.get('evaluated_count', 0)}/{cov.get('requested_count', 0)} requested suite(s) evaluated",
+            f"- **Evaluated:** {', '.join(cov.get('evaluated_suites') or []) or 'none'}",
+            f"- **Blocked:** {', '.join(cov.get('blocked_suites') or []) or 'none'}",
+            f"- **Not implemented:** {', '.join(cov.get('not_implemented_suites') or []) or 'none'}",
+            f"- **Exit reason:** {report.get('exit_reason') or '—'}",
+            "",
+        ])
+    lines.extend(["— indicates an unavailable measurement.", ""])
     for suite in report["suites"]:
-        lines.extend([f"## {suite['suite']} · {suite['status']} ({suite['passed']}/{suite['total']})",
-                      "", "| Metric | Value |", "|---|---:|"])
+        readiness = suite.get("readiness") or "ready"
+        lines.append(f"## {suite['suite']} · {suite['status']} ({suite['passed']}/{suite['total']}, readiness={readiness})")
+        if suite.get("blocker_reason"):
+            lines.extend(["", f"> {suite['blocker_reason']}"])
+        lines.extend(["", "| Metric | Value |", "|---|---:|"])
         lines.extend(f"| {name} | {value if value is not None else '—'} |" for name, value in suite["metrics"].items())
         lines.append("")
     base.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -269,11 +357,26 @@ def write_report(report: dict, output: Path) -> Path:
     return path
 
 
+def _build_coverage_summary(results: list[dict]) -> dict:
+    evaluated = [r["suite"] for r in results if r.get("readiness", "ready") == "ready" and r.get("status") != "blocked"]
+    not_impl = [r["suite"] for r in results if r.get("readiness") == "not_implemented"]
+    blocked = [r["suite"] for r in results if r.get("status") == "blocked" and r.get("readiness") != "not_implemented"]
+    return {
+        "requested_suites": [r["suite"] for r in results],
+        "evaluated_suites": evaluated,
+        "blocked_suites": blocked,
+        "not_implemented_suites": not_impl,
+        "evaluated_count": len(evaluated),
+        "requested_count": len(results),
+    }
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group(required=True)
-    scope.add_argument("--all", action="store_true", help="UC-01 through UC-07 and the T19 security suite")
+    scope.add_argument("--all", action="store_true", help="All registered suites (UC-01..UC-10, security, routing)")
     scope.add_argument("--suite", help="Comma-separated suite IDs")
+    scope.add_argument("--profile", choices=tuple(PROFILES), help="Named suite profile (ci-offline, offline-target, all)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--offline", action="store_true")
     mode.add_argument("--live", action="store_true")
@@ -281,8 +384,16 @@ def main(argv=None) -> int:
     parser.add_argument("--target", type=Path)
     parser.add_argument("--note", default="")
     args = parser.parse_args(argv)
-    suites = SUITES if args.all else tuple(dict.fromkeys(part.strip().lower() for part in args.suite.split(",")))
-    if any(name not in SUITES for name in suites):
+    if args.all:
+        suites = SUITES
+        profile_name = "all"
+    elif args.profile:
+        suites = PROFILES[args.profile].suites
+        profile_name = args.profile
+    else:
+        suites = tuple(dict.fromkeys(part.strip().lower() for part in args.suite.split(",") if part.strip()))
+        profile_name = "custom"
+    if not suites or any(name not in SUITES for name in suites):
         parser.error(f"Available suites: {', '.join(SUITES)}")
 
     if not args.live:
@@ -307,17 +418,34 @@ def main(argv=None) -> int:
         result = results[-1]
         print(f"{name}: {result['status']} ({result['passed']}/{result['total']})", flush=True)
     git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False)
+    coverage_summary = _build_coverage_summary(results)
+    unpassed = [f"{r['suite']}={r['status']}({r.get('readiness', 'ready')})" for r in results if r["status"] != "passed"]
+    exit_code = 0 if not unpassed else 1
+    exit_reason = (
+        f"All {len(results)} requested suite(s) passed."
+        if exit_code == 0
+        else f"Non-zero exit (1): {len(unpassed)}/{len(results)} requested suite(s) did not pass: {', '.join(unpassed)}."
+    )
     report = {
         "source_commit": git.stdout.strip() if git.returncode == 0 else None,
-        "schema_version": 1, "run_id": run_id, "created_at": datetime.now(timezone.utc).isoformat(),
-        "mode": "live" if args.live else "offline", "embedder": os.getenv("RAG_EMBEDDER", "hash"),
-        "llm_provider": config.LLM_PROVIDER, "llm_model": config.LLM_MODEL if args.live else None,
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "profile": profile_name,
+        "run_id": run_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "live" if args.live else "offline",
+        "embedder": os.getenv("RAG_EMBEDDER", "hash"),
+        "llm_provider": config.LLM_PROVIDER,
+        "llm_model": config.LLM_MODEL if args.live else None,
         "embedding_model": os.getenv("RAG_EMBEDDING_MODEL"),
         "target_commit": TARGET_COMMIT_SHA if any(s in suites for s in ("uc01", "uc02", "uc03", "uc04")) else None,
-        "note": args.note, "suites": results,
+        "coverage_summary": coverage_summary,
+        "exit_reason": exit_reason,
+        "note": args.note,
+        "suites": results,
     }
+    print(f"coverage: {coverage_summary['evaluated_count']}/{coverage_summary['requested_count']} evaluated; {exit_reason}", flush=True)
     print(write_report(report, args.out))
-    return 0 if all(suite["status"] == "passed" for suite in results) else 1
+    return exit_code
 
 
 if __name__ == "__main__":
