@@ -135,3 +135,94 @@ def test_comparison_preserves_missing_cases_and_failed_regressions():
     report = compare.compare({"run_id": "a", "suites": [a]}, {"run_id": "b", "suites": [b]})
     assert report["missing_cases"] == ["uc01:missing"]
     assert report["regressions"] == ["uc01:regressed"]
+
+
+def _valid_suite(name: str, **metrics):
+    return run.suite_result(name, [{"id": f"{name}-1", "status": "passed"}], case_pass_rate=1.0, **metrics)
+
+
+def test_compare_detects_missing_suite_added_case_and_metric_directions():
+    a = {
+        "run_id": "base",
+        "mode": "offline",
+        "embedder": "hash",
+        "suites": [
+            _valid_suite("uc05", blockage_rate=1.0),
+            _valid_suite("uc06", review_recall=0.9, citation_valid_rate=1.0),
+            _valid_suite("uc03", regression_rate=0.0, resolution_rate=0.6),
+        ],
+    }
+    b = {
+        "run_id": "cand",
+        "mode": "offline",
+        "embedder": "hash",
+        "suites": [
+            # uc05 missing!
+            run.suite_result(
+                "uc06",
+                [{"id": "uc06-1", "status": "passed"}, {"id": "uc06-new", "status": "passed"}],
+                review_recall=0.65,  # regressed AND violates threshold 0.70
+                citation_valid_rate=1.0,
+            ),
+            # lower_is_better metric regression_rate increased!
+            _valid_suite("uc03", regression_rate=0.2, resolution_rate=0.6),
+        ],
+    }
+    res = compare.compare(a, b, profile="ci-offline")
+    assert res["passed"] is False
+    assert res["missing_suites"] == ["uc05"]
+    assert "uc05" in res["missing_required_suites"]
+    assert res["added_cases"] == ["uc06:uc06-new"]
+    reg_metrics = {(r["suite"], r["metric"]) for r in res["metric_regressions"]}
+    assert ("uc06", "review_recall") in reg_metrics
+    assert ("uc03", "regression_rate") in reg_metrics
+    viol_metrics = {(v["suite"], v["metric"]) for v in res["threshold_violations"]}
+    assert ("uc06", "review_recall") in viol_metrics
+    assert ("uc03", "regression_rate") in viol_metrics
+
+
+def test_compare_rejects_offline_vs_live_and_malformed_reports(tmp_path: Path):
+    offline_rep = {"run_id": "r1", "mode": "offline", "embedder": "hash", "suites": [_valid_suite("uc05", blockage_rate=1.0)]}
+    live_rep = {"run_id": "r2", "mode": "live", "embedder": "hash", "suites": [_valid_suite("uc05", blockage_rate=1.0)]}
+    p1 = tmp_path / "r1.json"
+    p2 = tmp_path / "r2.json"
+    p1.write_text(json.dumps(offline_rep), encoding="utf-8")
+    p2.write_text(json.dumps(live_rep), encoding="utf-8")
+
+    assert compare.main([str(p1), str(p2)]) == compare.EXIT_INVALID_OR_INCOMPATIBLE
+
+    # Empty report / duplicate case ID / NaN metric / corrupted JSON
+    assert compare.validate_report({"run_id": "x", "suites": []})
+    dup_suite = run.suite_result("uc07", [{"id": "c1", "status": "passed"}, {"id": "c1", "status": "passed"}])
+    assert any("duplicate case ID" in e for e in compare.validate_report({"run_id": "x", "suites": [dup_suite]}))
+    nan_suite = run.suite_result("uc07", [{"id": "c1", "status": "passed"}], case_pass_rate=float("nan"))
+    assert any("non-finite" in e for e in compare.validate_report({"run_id": "x", "suites": [nan_suite]}))
+
+    corrupt = tmp_path / "corrupt.json"
+    corrupt.write_text("{bad json", encoding="utf-8")
+    assert compare.main(["--check-policy", str(corrupt)]) == compare.EXIT_INVALID_OR_INCOMPATIBLE
+
+
+def test_check_policy_cli_exit_codes(tmp_path: Path):
+    good = {
+        "run_id": "good",
+        "mode": "offline",
+        "profile": "ci-offline",
+        "suites": [
+            _valid_suite("uc05", blockage_rate=1.0),
+            _valid_suite("uc06", review_recall=0.8, citation_valid_rate=1.0),
+            _valid_suite("uc07"),
+            _valid_suite("uc09", schema_valid_rate=1.0, valid_claim_refs_rate=1.0),
+            _valid_suite("uc10", source_repo_untouched_rate=1.0),
+            _valid_suite("security", injection_resistance=1.0),
+        ],
+    }
+    good_path = tmp_path / "good.json"
+    good_path.write_text(json.dumps(good), encoding="utf-8")
+    assert compare.main(["--check-policy", str(good_path), "--profile", "ci-offline"]) == compare.EXIT_OK
+
+    # Drop one required suite -> exit 1
+    missing_req = {**good, "suites": good["suites"][:-1]}
+    miss_path = tmp_path / "miss.json"
+    miss_path.write_text(json.dumps(missing_req), encoding="utf-8")
+    assert compare.main(["--check-policy", str(miss_path), "--profile", "ci-offline"]) == compare.EXIT_REGRESSION_OR_POLICY_FAIL
