@@ -116,6 +116,42 @@ def test_git_root_rejects_non_git_directory(tmp_path: Path, monkeypatch) -> None
     assert caught.value.code == "invalid_request"
 
 
+def _characterization_bundle(tmp_path: Path, monkeypatch) -> dict:
+    from agent_system.subagents.release_notes_agent.contracts import TestExecutionEvidence
+
+    monkeypatch.setenv("GIT_AUTHOR_DATE", "2026-11-27T10:00:00+00:00")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-11-27T10:00:00+00:00")
+    repo = _init_repo(tmp_path)
+    (repo / "old.py").write_text("def compute(value):\n    return value + 1\n" + "# unchanged\n" * 20, encoding="utf-8")
+    _git(repo, "add", "old.py")
+    _git(repo, "commit", "-m", "base")
+    base = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "mv", "old.py", "new.py")
+    _git(repo, "commit", "-m", "refactor: rename module")
+    renamed = _git(repo, "rev-parse", "HEAD")
+    target = repo / "new.py"
+    target.write_text(target.read_text(encoding="utf-8").replace("compute(value)", "compute(value, required)").replace("value + 1", "value + required") + "# CANARY_PRIVATE12345\n", encoding="utf-8")
+    _git(repo, "add", "new.py")
+    _git(repo, "commit", "-m", "feat: require parameter CANARY_PRIVATE12345")
+    head = _git(repo, "rev-parse", "HEAD")
+    bundle = collect_release_evidence(ReleaseNotesRequest(
+        repo_path=str(repo), base_ref=base, head_ref=head,
+        issues=[LinkedIssueInput(issue_id="#42", title="Compute required parameter", body="CANARY_PRIVATE12345")],
+        test_evidence=TestExecutionEvidence(command="pytest", status="passed", passed=2, summary="2 passed CANARY_PRIVATE12345"),
+    ), registry=_make_registry(tmp_path, repo))
+    raw = bundle.model_dump_json()
+    assert "CANARY_PRIVATE12345" not in raw
+    raw = raw.replace(json.dumps(str(repo.resolve()))[1:-1], "<REPO>")
+    for sha, label in [(base, "b"), (renamed, "c"), (head, "d")]:
+        raw = raw.replace(sha, label * 40).replace(sha[:12], label * 12).replace(sha[:7], label * 7)
+    return json.loads(raw)
+
+
+def test_complete_evidence_characterization(tmp_path: Path, monkeypatch) -> None:
+    expected = Path(__file__).with_name("fixtures") / "uc09_evidence_characterization.json"
+    assert _characterization_bundle(tmp_path, monkeypatch) == json.loads(expected.read_text(encoding="utf-8"))
+
+
 class TestRegistryLeastPrivilegeAndRefResolution:
     """Verify read-only tool registry scoping, 40-hex SHA resolution, and merge_base vs two_dot."""
 

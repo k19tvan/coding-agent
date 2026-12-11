@@ -1,0 +1,233 @@
+{
+  "repo_path": "<REPO>",
+  "requested_base_ref": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "requested_head_ref": "dddddddddddddddddddddddddddddddddddddddd",
+  "resolved_base_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "effective_base_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "resolved_head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "comparison_mode": "merge_base",
+  "include_uncommitted": "none",
+  "version_tag": "Unreleased",
+  "release_date": null,
+  "commits": [
+    {
+      "sha": "dddddddddddddddddddddddddddddddddddddddd",
+      "short_sha": "ddddddd",
+      "subject": "feat: require parameter [REDACTED]",
+      "body": "",
+      "author_name": "Test Engineer",
+      "authored_date": "2026-11-27T10:00:00Z",
+      "files_touched": [
+        "new.py"
+      ]
+    },
+    {
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "short_sha": "ccccccc",
+      "subject": "refactor: rename module",
+      "body": "",
+      "author_name": "Test Engineer",
+      "authored_date": "2026-11-27T10:00:00Z",
+      "files_touched": [
+        "new.py"
+      ]
+    }
+  ],
+  "changed_files": [
+    {
+      "path": "new.py",
+      "old_path": "old.py",
+      "status": "renamed",
+      "is_binary": false,
+      "is_doc": false,
+      "is_test": false,
+      "is_python": true,
+      "lines_added": 3,
+      "lines_removed": 2,
+      "hunks": [
+        {
+          "header": "@@ -1,5 +1,5 @@",
+          "old_start": 1,
+          "old_count": 5,
+          "new_start": 1,
+          "new_count": 5,
+          "added_lines": [
+            "def compute(value, required):",
+            "    return value + required"
+          ],
+          "removed_lines": [
+            "def compute(value):",
+            "    return value + 1"
+          ],
+          "snippet": "-def compute(value):\n-    return value + 1\n+def compute(value, required):\n+    return value + required\n # unchanged\n # unchanged\n # unchanged",
+          "snippet_truncated": false
+        },
+        {
+          "header": "@@ -20,3 +20,4 @@ def compute(value):",
+          "old_start": 20,
+          "old_count": 3,
+          "new_start": 20,
+          "new_count": 4,
+          "added_lines": [
+            "# [REDACTED]"
+          ],
+          "removed_lines": [],
+          "snippet": " # unchanged\n # unchanged\n # unchanged\n+# [REDACTED]",
+          "snippet_truncated": false
+        }
+      ],
+      "commit_shas": [
+        "dddddddddddddddddddddddddddddddddddddddd",
+        "cccccccccccccccccccccccccccccccccccccccc"
+      ],
+      "symbols_touched": [
+        "compute",
+        "old -> new",
+        "old",
+        "new"
+      ],
+      "truncated": false,
+      "preview_truncated": false
+    }
+  ],
+  "issues": [
+    {
+      "issue_id": "#42",
+      "title": "Compute required parameter",
+      "body": "[REDACTED]"
+    }
+  ],
+  "test_evidence": {
+    "command": "pytest",
+    "status": "passed",
+    "passed": 2,
+    "failed": 0,
+    "summary": "2 passed [REDACTED]"
+  },
+  "api_diff": {
+    "has_breaking_changes": true,
+    "has_unknown_changes": false,
+    "breaking_changes": [
+      {
+        "change_type": "module_renamed",
+        "classification": "breaking",
+        "symbol": "old -> new",
+        "symbol_kind": "module",
+        "file_path": "new.py",
+        "old_file_path": "old.py",
+        "before_signature": null,
+        "after_signature": null,
+        "reason": "Public module 'old' ('old.py') was renamed to 'new' ('new.py'), breaking existing imports.",
+        "evidence_refs": [
+          "dddddddddddddddddddddddddddddddddddddddd",
+          "cccccccccccccccccccccccccccccccccccccccc"
+        ]
+      },
+      {
+        "change_type": "incompatible_signature_change",
+        "classification": "breaking",
+        "symbol": "compute",
+        "symbol_kind": "function",
+        "file_path": "new.py",
+        "old_file_path": "old.py",
+        "before_signature": "def compute(value)",
+        "after_signature": "def compute(value, required)",
+        "reason": "Added required positional parameter 'required'.",
+        "evidence_refs": [
+          "dddddddddddddddddddddddddddddddddddddddd",
+          "cccccccccccccccccccccccccccccccccccccccc"
+        ]
+      }
+    ],
+    "non_breaking_changes": [],
+    "unknown_changes": [],
+    "summary": "Detected 2 breaking, 0 non-breaking, and 0 indeterminate public API change(s)."
+  },
+  "evidence_items": [
+    {
+      "evidence_id": "EV-COMMIT-1",
+      "kind": "commit",
+      "refs": [
+        "dddddddddddddddddddddddddddddddddddddddd"
+      ],
+      "files": [
+        "new.py"
+      ],
+      "summary": "ddddddd: feat: require parameter [REDACTED]"
+    },
+    {
+      "evidence_id": "EV-COMMIT-2",
+      "kind": "commit",
+      "refs": [
+        "cccccccccccccccccccccccccccccccccccccccc"
+      ],
+      "files": [
+        "new.py"
+      ],
+      "summary": "ccccccc: refactor: rename module"
+    },
+    {
+      "evidence_id": "EV-DIFF-1",
+      "kind": "file_diff",
+      "refs": [
+        "dddddddddddddddddddddddddddddddddddddddd",
+        "cccccccccccccccccccccccccccccccccccccccc"
+      ],
+      "files": [
+        "new.py",
+        "old.py"
+      ],
+      "summary": "renamed new.py (+3/-2) [symbols: compute, old -> new, old, new]"
+    },
+    {
+      "evidence_id": "EV-API-1",
+      "kind": "api_change",
+      "refs": [
+        "dddddddddddddddddddddddddddddddddddddddd",
+        "cccccccccccccccccccccccccccccccccccccccc"
+      ],
+      "files": [
+        "new.py",
+        "old.py"
+      ],
+      "summary": "[breaking] module_renamed 'old -> new' in new.py: Public module 'old' ('old.py') was renamed to 'new' ('new.py'), breaking existing imports."
+    },
+    {
+      "evidence_id": "EV-API-2",
+      "kind": "api_change",
+      "refs": [
+        "dddddddddddddddddddddddddddddddddddddddd",
+        "cccccccccccccccccccccccccccccccccccccccc"
+      ],
+      "files": [
+        "new.py",
+        "old.py"
+      ],
+      "summary": "[breaking] incompatible_signature_change 'compute' in new.py: Added required positional parameter 'required'."
+    },
+    {
+      "evidence_id": "EV-ISSUE-1",
+      "kind": "issue",
+      "refs": [
+        "#42"
+      ],
+      "files": [],
+      "summary": "#42: Compute required parameter"
+    },
+    {
+      "evidence_id": "EV-TEST-1",
+      "kind": "test_run",
+      "refs": [
+        "dddddddddddddddddddddddddddddddddddddddd"
+      ],
+      "files": [],
+      "summary": "Command 'pytest' -> passed (passed=2, failed=0)"
+    }
+  ],
+  "repo_conventions_excerpt": "",
+  "truncated": false,
+  "truncation_notes": [],
+  "preview_truncated": false,
+  "preview_truncation_notes": [],
+  "warnings": []
+}
