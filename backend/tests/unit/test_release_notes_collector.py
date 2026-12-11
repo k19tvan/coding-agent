@@ -78,6 +78,44 @@ def _make_registry(tmp_path: Path, repo: Path, run_id: str = "test-run"):
     )
 
 
+@pytest.mark.parametrize("relative", [".", "src/pkg/sub", "sub folder"])
+def test_git_root_from_subdirectory(tmp_path: Path, relative: str) -> None:
+    repo = _init_repo(tmp_path, "my repo dir")
+    nested = repo / relative
+    nested.mkdir(parents=True, exist_ok=True)
+    (repo / "module.py").write_text("VALUE = 1\n", encoding="utf-8")
+    _git(repo, "add", "module.py")
+    _git(repo, "commit", "-m", "initial")
+    (repo / "module.py").write_text("VALUE = 2\n", encoding="utf-8")
+    _git(repo, "add", "module.py")
+    _git(repo, "commit", "-m", "fix: change value")
+    bundle = collect_release_evidence(ReleaseNotesRequest(
+        repo_path=str(nested), base_ref="HEAD~1", head_ref="HEAD",
+    ))
+    assert bundle.resolved_head_sha == _git(repo, "rev-parse", "HEAD")
+
+
+def test_git_root_respects_prebound_workspace(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    nested = repo / "sub"
+    nested.mkdir()
+    registry = _make_registry(tmp_path, nested)
+    with pytest.raises(ReleaseNotesError) as caught:
+        collect_release_evidence(ReleaseNotesRequest(
+            repo_path=str(nested), base_ref="HEAD", head_ref="HEAD",
+        ), registry=registry)
+    assert caught.value.code == "invalid_request"
+
+
+def test_git_root_rejects_non_git_directory(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    with pytest.raises(ReleaseNotesError) as caught:
+        collect_release_evidence(ReleaseNotesRequest(
+            repo_path=str(tmp_path), base_ref="HEAD", head_ref="HEAD",
+        ))
+    assert caught.value.code == "invalid_request"
+
+
 class TestRegistryLeastPrivilegeAndRefResolution:
     """Verify read-only tool registry scoping, 40-hex SHA resolution, and merge_base vs two_dot."""
 

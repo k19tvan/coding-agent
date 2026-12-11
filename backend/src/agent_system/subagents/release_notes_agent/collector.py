@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections import defaultdict
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 from typing import Any
 from uuid import uuid4
@@ -150,7 +151,34 @@ __all__ = [
     "RELEASE_NOTES_SKILL_TOOLS",
     "build_release_notes_registry",
     "collect_release_evidence",
+    "resolve_git_worktree_root",
 ]
+
+
+def resolve_git_worktree_root(
+    repo_path: str | Path, *, boundary_root: Path | None = None,
+) -> Path:
+    """Resolve a Git worktree without widening a preconfigured workspace boundary."""
+    try:
+        candidate = Path(repo_path).expanduser().resolve()
+        if not candidate.is_dir():
+            raise ValueError("Repository path is not an existing directory.")
+        proc = subprocess.run(
+            ["git", "-C", str(candidate), "-c", "core.hooksPath=/dev/null",
+             "--no-pager", "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=15, check=False, shell=False,
+        )
+        if proc.returncode or not proc.stdout.strip():
+            raise ValueError("Repository path is not inside a Git worktree.")
+        git_root = Path(proc.stdout.strip()).resolve()
+        if candidate != git_root and git_root not in candidate.parents:
+            raise ValueError("Resolved Git root does not contain repository path.")
+        if boundary_root is not None and not git_root.is_relative_to(boundary_root.resolve()):
+            raise ValueError("Resolved Git root escapes configured workspace boundary.")
+        return git_root
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        raise ReleaseNotesError(str(exc), code="invalid_request") from exc
 
 
 def _redact_evidence_text(text: str) -> str:
@@ -1264,7 +1292,9 @@ def collect_release_evidence(
             raise ReleaseNotesError(f"Invalid ReleaseNotesRequest: {exc}", code="invalid_request") from exc
 
     try:
-        repo_root = Path(request.repo_path).expanduser().resolve()
+        configured_root = getattr(registry, "workspace_root", None)
+        boundary = Path(configured_root).resolve() if isinstance(configured_root, (str, Path)) else None
+        repo_root = resolve_git_worktree_root(request.repo_path, boundary_root=boundary)
     except (OSError, RuntimeError, ValueError) as exc:
         raise ReleaseNotesError(
             f"Invalid repository path '{request.repo_path}': {exc}",

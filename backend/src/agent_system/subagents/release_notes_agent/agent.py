@@ -337,10 +337,12 @@ class ReleaseNotesAgent:
             req = state["validated_request"]
             assert req is not None
 
-            repo_root = Path(req.repo_path).expanduser().resolve()
             base_registry = active_registry_holder["registry"]
             if base_registry is None:
                 try:
+                    from .collector import resolve_git_worktree_root
+
+                    repo_root = resolve_git_worktree_root(req.repo_path)
                     base_registry = build_release_notes_registry(
                         workspace_root=repo_root,
                         run_id=trace.run_id,
