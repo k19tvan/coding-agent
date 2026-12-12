@@ -6,8 +6,7 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-blue)](https://langchain-ai.github.io/langgraph/)
 [![Tests](https://img.shields.io/badge/Skills%20Tests-163%20passed-brightgreen)](backend/tests/)
-[![Eval Suite](https://img.shields.io/badge/Eval-14%2F14%20passed%20(100%25)-brightgreen)](backend/evals/)
-[![Type Accuracy](https://img.shields.io/badge/Type%20Accuracy-100%25-success)](backend/evals/)
+[![Phase 3](https://img.shields.io/badge/Phase%203-evaluation%20results-blue)](docs/evidence/phase3/README.md)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript%20%2B%20Vite-61DAFB?logo=react&logoColor=black)](frontend/)
 
 **[Open the live demo](https://se373-nhom20.vercel.app/)** — Sign up for a new account or sign in to resume your workspace.
@@ -357,4 +356,5 @@ npm run build
 - [Evaluation Suite Guide](backend/evals/README.md)
 - [ADR 01 — Tool Interface Agreement](docs/decisions/01_tool_interface_agreement.md)
 - [T07 Bug-fix Loop and T03 Handover](docs/uc03_bug_fix_handoff.md)
+- [Phase 3 evaluation, cross-version comparison and sample traces](docs/evidence/phase3/README.md)
 - [T17 Real-Repository Issue Routing and Evaluation](docs/uc01_real_repo_routing.md)

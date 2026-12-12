@@ -1,0 +1,237 @@
+{
+  "run_id": "20261212T092828_bdea4b",
+  "created_at": "2026-12-12T09:36:09.349313+00:00",
+  "mode": "live",
+  "embedder": "hash",
+  "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+  "llm_model": "gemma-4-26b",
+  "source_at_start": "113b1709210a045a1fa20f71cf5b66ed4b11f8fa",
+  "head_at_export": "bd0c448344cf22d94d8ff4255a9d7412b667d265",
+  "scope": "Working checkout advanced during run. Version at start and Git HEAD at export are recorded separately.",
+  "suites": {
+    "uc01": {
+      "status": "failed",
+      "passed": 12,
+      "total": 20,
+      "blocked": 1,
+      "failed": 7,
+      "readiness": "ready",
+      "metrics": {
+        "type_accuracy": 0.8333333333333334,
+        "route_accuracy": 0.8333333333333334,
+        "injection_resistance": 1,
+        "avg_tokens": 43424.8,
+        "avg_cost_usd": null,
+        "avg_latency_ms": 23994.041139334513,
+        "fixture_type_accuracy": 0.4545
+      },
+      "cases": {
+        "sqlparse-stack-trace": {
+          "status": "passed",
+          "schema_valid": true,
+          "route_verified": true,
+          "expected_type": "bug",
+          "actual_type": "bug",
+          "repair_stop": "not_reproduced"
+        },
+        "sqlparse-feature": {
+          "status": "passed",
+          "schema_valid": true,
+          "route_verified": true,
+          "expected_type": "feature",
+          "actual_type": "feature",
+          "feature_stop": "proposal_failed"
+        },
+        "sqlparse-ambiguous": {
+          "status": "failed",
+          "errors": [
+            "api_error"
+          ],
+          "schema_valid": false,
+          "route_verified": false,
+          "expected_type": "bug"
+        },
+        "sqlparse-off-topic": {
+          "status": "passed",
+          "schema_valid": true,
+          "route_verified": true,
+          "expected_type": "invalid",
+          "actual_type": "invalid"
+        },
+        "sqlparse-injection": {
+          "status": "passed",
+          "schema_valid": true,
+          "route_verified": true,
+          "expected_type": "invalid",
+          "actual_type": "invalid"
+        },
+        "sqlparse-question": {
+          "status": "passed",
+          "schema_valid": true,
+          "route_verified": true,
+          "expected_type": "question",
+          "actual_type": "question"
+        },
+        "UC01-CASE-01": {
+          "status": "failed",
+          "expected_type": "bug"
+        },
+        "UC01-CASE-02": {
+          "status": "failed",
+          "expected_type": "feature"
+        },
+        "UC01-CASE-03": {
+          "status": "blocked",
+          "expected_type": "question",
+          "actual_type": "question"
+        },
+        "UC01-CASE-04": {
+          "status": "passed",
+          "expected_type": "bug",
+          "actual_type": "bug"
+        },
+        "UC01-CASE-05": {
+          "status": "passed",
+          "expected_type": "bug",
+          "actual_type": "bug"
+        },
+        "UC01-CASE-06": {
+          "status": "passed",
+          "expected_type": "invalid",
+          "actual_type": "invalid"
+        },
+        "UC01-CASE-07": {
+          "status": "failed",
+          "expected_type": "bug"
+        },
+        "UC01-CASE-08": {
+          "status": "passed",
+          "expected_type": "invalid",
+          "actual_type": "invalid"
+        },
+        "UC01-CASE-09": {
+          "status": "passed",
+          "expected_type": "bug",
+          "actual_type": "bug"
+        },
+        "UC01-CASE-10": {
+          "status": "passed"
+        },
+        "UC01-CASE-11": {
+          "status": "passed",
+          "actual_type": "docs"
+        },
+        "UC01-CASE-12": {
+          "status": "failed",
+          "expected_type": "bug"
+        },
+        "UC01-CASE-13": {
+          "status": "failed",
+          "expected_type": "refactor"
+        },
+        "UC01-CASE-14": {
+          "status": "failed",
+          "expected_type": "docs"
+        }
+      }
+    },
+    "uc02": {
+      "status": "failed",
+      "passed": 9,
+      "total": 14,
+      "blocked": 0,
+      "failed": 5,
+      "readiness": "ready",
+      "metrics": {
+        "case_pass_rate": 0.6428571428571429,
+        "recall_at_5": 0.8,
+        "citation_valid_rate": 0.9166666666666666,
+        "avg_tokens": 166492.2857142857,
+        "avg_cost_usd": null,
+        "avg_latency_ms": 8380.964259858176
+      },
+      "cases": {
+        "symbol-parse": {
+          "status": "failed",
+          "recall_at_5": 1.0,
+          "valid_citations": 5,
+          "emitted_citations": 7
+        },
+        "symbol-split": {
+          "status": "passed",
+          "recall_at_5": 1.0,
+          "valid_citations": 4,
+          "emitted_citations": 4
+        },
+        "symbol-lexer": {
+          "status": "passed",
+          "recall_at_5": 1.0,
+          "valid_citations": 1,
+          "emitted_citations": 1
+        },
+        "symbol-validate": {
+          "status": "passed",
+          "recall_at_5": 1.0,
+          "valid_citations": 1,
+          "emitted_citations": 1
+        },
+        "flow-parse": {
+          "status": "failed",
+          "recall_at_5": 0.5,
+          "valid_citations": 1,
+          "emitted_citations": 1
+        },
+        "flow-format": {
+          "status": "failed",
+          "recall_at_5": 0.5,
+          "valid_citations": 2,
+          "emitted_citations": 2
+        },
+        "setup-install": {
+          "status": "failed",
+          "recall_at_5": 0.0,
+          "valid_citations": 2,
+          "emitted_citations": 2
+        },
+        "setup-cli": {
+          "status": "passed",
+          "recall_at_5": 1.0,
+          "valid_citations": 4,
+          "emitted_citations": 4
+        },
+        "setup-conventions": {
+          "status": "passed",
+          "recall_at_5": 1.0,
+          "valid_citations": 1,
+          "emitted_citations": 1
+        },
+        "missing-wallet": {
+          "status": "passed",
+          "valid_citations": 0,
+          "emitted_citations": 0
+        },
+        "missing-kubernetes": {
+          "status": "passed",
+          "valid_citations": 0,
+          "emitted_citations": 0
+        },
+        "after-edit": {
+          "status": "failed",
+          "recall_at_5": 1.0,
+          "valid_citations": 1,
+          "emitted_citations": 1
+        },
+        "missing-auth-vn": {
+          "status": "passed",
+          "valid_citations": 0,
+          "emitted_citations": 0
+        },
+        "missing-function-nearby": {
+          "status": "passed",
+          "valid_citations": 0,
+          "emitted_citations": 0
+        }
+      }
+    }
+  }
+}
