@@ -12,6 +12,17 @@ from agent_system.subagents.reviewer_agent import ReviewerAgent
 from .usage import trace_usage
 
 DATA = Path(__file__).with_name("cases_uc06_review.jsonl")
+FIXTURE_FILES = {"api.py", "client.js", "client.ts"}
+
+
+def _prepare_checkout(root: Path, files: dict[str, str]) -> None:
+    """Keep each review's searchable sources separate from other cases and their labels."""
+    if files.keys() - FIXTURE_FILES:
+        raise ValueError("Unexpected UC-06 fixture filename")
+    root.mkdir()
+    (root / "AGENTS.md").write_text("Use snake_case for Python functions.", encoding="utf-8")
+    for name, source in files.items():
+        (root / name).write_text(source, encoding="utf-8")
 
 
 def evaluate() -> dict:
@@ -19,16 +30,16 @@ def evaluate() -> dict:
     rows = []
     found = expected = emitted = valid = 0
     with TemporaryDirectory() as temp:
-        root = Path(temp)
-        (root / "AGENTS.md").write_text("Use snake_case for Python functions.", encoding="utf-8")
-        reviewer = ReviewerAgent(root)
+        reviewer = ReviewerAgent(temp)
         try:
             reviewer.registry.call("apply_patch", {})
         except SkillPermissionError:
             write_denied = True
         else:
             write_denied = False
-        for case in cases:
+        for index, case in enumerate(cases):
+            root = Path(temp) / str(index)
+            _prepare_checkout(root, case.get("files", {}))
             start = perf_counter()
             trace = TraceRecorder(case["id"])
             report = ReviewerAgent(root, trace=trace).review(case["diff"])
