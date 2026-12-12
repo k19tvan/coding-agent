@@ -220,3 +220,44 @@ class Node:
     PythonFile.check_traversal(invalid.replace(".items", ".value"), deps)
     PythonFile.check_traversal(invalid, {})
     PythonFile.check_traversal(invalid.replace(".flatten()", ".children()"), deps)
+
+
+def test_review_uses_local_unpacking_conventions_for_indexing():
+    source = PythonFile("lib.py", "def earlier(obj):\n    pos, value = obj.previous(0)\n    return pos")
+    wrong = "def f(obj):\n    i = obj.previous(1)\n    return obj.items[i]"
+    with pytest.raises(ValueError, match="unpack previous into 2 values"):
+        source.check_indexing(wrong)
+    source.check_indexing(wrong.replace("i =", "i, value ="))
+    source.check_indexing(wrong.replace("previous", "index"))
+    source.check_indexing(wrong.replace("return", "i = i[0]\n    return"))
+    assert PythonFile("x.py", "i, v = a.get()\nx, y, z = b.get()").unpacked_calls() == {}
+
+
+def test_truncated_method_retries_without_json_and_keeps_the_original_target(tmp_path, monkeypatch):
+    source = SOURCE + "\n# " + "padding" * 2300
+    (tmp_path / "lib.py").write_text(source)
+    plan = TaskPlan(goal="change", acceptance_criteria=["double"], steps=[
+        PlanStep(id="one", title="Implement Library.double()", files=["lib.py"]),
+    ])
+    llm = OpenAICompatibleClient(model="unit", api_key="", base_url="http://localhost")
+    proposer = LLMStepProposer(llm)
+
+    def attempt(feedback):
+        return proposer.propose(plan, plan.steps[0], tmp_path, summary="", history=[],
+                                feedback=feedback, trace=TraceRecorder("unit"))
+
+    def answer(self, messages, response_schema=None):
+        if response_schema:
+            return LLMResponse(text='{"code":"def double')
+        assert "Begin with def double(" in messages[-1].content
+        return LLMResponse(text="def double(self, x):\n    return x * 2")
+
+    monkeypatch.setattr(OpenAICompatibleClient, "complete", answer)
+    with pytest.raises(ProposalError) as err:
+        attempt("")
+    assert "+    def double(self, x):" in attempt(str(err.value)).diff
+    monkeypatch.setattr(OpenAICompatibleClient, "complete", lambda *a, **k:
+                        LLMResponse(text="def double(self, x): return x\n@@ append\nmalicious()"))
+    with pytest.raises(ProposalError):
+        attempt(str(err.value))
+    assert (tmp_path / "lib.py").read_text() == source

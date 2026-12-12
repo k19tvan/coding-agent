@@ -150,29 +150,71 @@ class PythonFile:
             for name, objects in refs.items() if len(objects) > 1
         }
 
+    def unpacked_calls(self):
+        """Discover multi-value conventions from calls already present in the edited file."""
+        shapes = {}
+        for node in ast.walk(self.module):
+            if not (isinstance(node, ast.Assign) and len(node.targets) == 1 and
+                    isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)):
+                continue
+            target = node.targets[0]
+            if isinstance(target, ast.Tuple) and all(isinstance(t, ast.Name) for t in target.elts):
+                shapes.setdefault(node.value.func.attr, set()).add(len(target.elts))
+        return {key: next(iter(sizes)) for key, sizes in shapes.items() if len(sizes) == 1}
+
+    def check_indexing(self, code):
+        shapes = self.unpacked_calls()
+        if not shapes:
+            return
+        module = ast.parse(dedent(code))
+        for function in ast.walk(module):
+            if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            assigned = Counter(n.id for n in ast.walk(function)
+                               if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+            indexes = {n.slice.id for n in ast.walk(function)
+                       if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Name)}
+            for node in ast.walk(function):
+                if not (isinstance(node, ast.Assign) and len(node.targets) == 1
+                        and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Call)
+                        and isinstance(node.value.func, ast.Attribute)):
+                    continue
+                variable = node.targets[0].id
+                method = node.value.func.attr
+                if variable in indexes and assigned[variable] == 1 and method in shapes:
+                    raise ValueError(
+                        f"Existing calls unpack {method} into {shapes[method]} values. "
+                        "Unpack the result before using its index, or use direct list operations."
+                    )
+
     def review_hints(self, examples, proposal):
         """Review recursive edits against the actual renderer and names in the dependencies."""
         if not self.source or not proposal.startswith(("@@ replace ", "@@ append", "@@ method ")):
             return ""
         if not any("def flatten(" in text for text in examples.values()):
             return ""
-        notes = []
+        notes = [f"Existing calls to {method} unpack {size} values. Never use the whole tuple as an index."
+                 for method, size in self.unpacked_calls().items()]
         for name, variants in self._qualified_variants().items():
             if name in proposal:
                 notes.append("The draft must support BOTH " + " and ".join(variants)
                              + ". A group-only isinstance check misses raw input. Check membership "
                              "in the corresponding raw type as well. Keep unrelated whitespace intact. "
                              "Resolve indices before modifying a list. Use a single slice assignment "
-                             "to replace a contiguous span including surrounding whitespace, rather than "
-                             "multiple remove/insert calls with stale indices. Avoid guessed helper APIs.")
-        if "flatten(" in proposal or any("get_sublists(" in text for text in examples.values()):
+                             "to replace a contiguous span including surrounding whitespace. Avoid "
+                             "stale indices and guessed helper APIs.")
+        if "flatten(" in proposal or "get_sublists(" in proposal:
             notes.append(
+                "When updating a composite child, do NOT write child.value directly. "
+                "The __str__ implementation consumes individual leaf values. "
+                "For a last component, use leaf = list(child.flatten())[-1] and "
+                "check quoting before changing the rendered leaf. "
                 "A flattened iterable only yields leaves. Do NOT scan root.flatten() to find groups. "
                 "Use this traversal pattern when transforming groups: "
                 "1. At method entry check isinstance(root, target_class) on the argument itself. "
                 "2. For a matching node select the requested child. It can be a composite. "
                 "Only flatten that child to access the real leaves (e.g. leaves = list(child.flatten())). "
-                "Mutate the relevant leaf, not the container. "
+                "Mutate the relevant leaf. "
                 "3. Independently recurse on each direct child group, including inside a match. "
                 "No second traversal. Return a single short definition without comments."
             )
