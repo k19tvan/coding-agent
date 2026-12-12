@@ -69,7 +69,6 @@ TEST QUALITY & ANTI-CHEATING INVARIANTS:
 - Track state changes separately from return values. An early return may signal a failed operation without modifying any state. Do not chain unrelated operations in one test.
 - Prefer one representative positive example plus one boundary or error per public symbol. Avoid redundant tests and comments.
 - Use simple, exact examples. Compute expected values independently from the specification. For decimals use small round inputs and pytest.approx. Do not guess boundary behavior or undocumented exception messages.
-- For a function combining multiple calculations, isolate one effect per test. Set unrelated rates and optional adjustments to neutral values and use inputs below unrelated thresholds. Check intermediate arithmetic before asserting a final number. Do not combine several adjustments unless required by a concrete example.
 - If a specification gives a numeric example or formula, test it literally. Never infer expected behavior from the buggy expression. Focus on the stated contract instead of speculative edge cases.
 - For invalid inputs use one specific exception type per with block. Always bind the exception and verify its documented type or attribute. Patch external I/O at the lookup site in the module under test.
 
@@ -375,7 +374,6 @@ def build_triage_messages(
     ast_payload = _compact_ast_payload(analysis)
     failure_payload = {
         "generated_test_path": analysis.generated_test_path,
-        "test_source": test_source[:MAX_PREVIOUS_TEST_CHARS],
         "test_run": {
             "status": test_run.status,
             "exit_code": test_run.exit_code,
@@ -384,6 +382,7 @@ def build_triage_messages(
             "errors": test_run.errors,
             "failures": [f.model_dump(mode="json") for f in test_run.failures],
         },
+        "test_source": test_source[:MAX_PREVIOUS_TEST_CHARS],
     }
     oracle_payload = {
         "oracle_entries": oracle_entries,
@@ -414,6 +413,14 @@ def build_triage_messages(
     if skill_prompt_block:
         parts.extend(["", skill_prompt_block])
 
+    parts.append(
+        "Read the traceback and identify the exact failing check. Cite an exact excerpt from "
+        "oracle_evidence only if it establishes the expected result for these inputs. A broad "
+        "docstring about purpose alone does not specify arithmetic, output shape, boundary values "
+        "or exception text. If the test assumes an undocumented result, classify wrong_test. "
+        "When a concrete requirement contradicts the implementation, report genuine_source_bug "
+        "with its original source and verbatim excerpt. Return only the required JSON object."
+    )
     return [
         LLMMessage(role="system", content=_TRIAGE_SYSTEM_PROMPT),
         LLMMessage(role="user", content="\n".join(parts)),

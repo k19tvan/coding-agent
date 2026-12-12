@@ -317,10 +317,14 @@ def classify_test_failure(
     )
 
     # 4. Call LLM-assisted triage.
+    # Keep the failed tests in view even when a long module exceeds the prompt budget.
+    failed_sources = dict.fromkeys(
+        _extract_test_function_source(test_source, failure.name) for failure in test_run.failures[:10]
+    )
     triage_messages = build_triage_messages(
         analysis,
         source_code=source_code,
-        test_source=test_source,
+        test_source="\n\n".join(failed_sources),
         test_run=test_run,
         oracle_entries=oracle_pool,
         specification_text=resolved_specification_text,
