@@ -87,6 +87,10 @@ class TraceRecorder:
         self.steps: list[dict[str, Any]] = []
 
     def add(self, step: str, **data: Any) -> dict[str, Any]:
+        # A parent may continue a trace already finalized by a subagent.
+        # The interim summary is replaced, not a numbered step in the final trace.
+        if self.steps and self.steps[-1].get("step") == RUN_SUMMARY:
+            self.steps.pop()
         entry: dict[str, Any] = {
             "step": step,
             "seq": len(self.steps) + 1,

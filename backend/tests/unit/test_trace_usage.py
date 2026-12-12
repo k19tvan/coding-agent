@@ -79,3 +79,14 @@ def test_read_trace_file_roundtrip_and_unsafe_ids(tmp_path, monkeypatch):
     assert steps and steps[-1]["step"] == "run_summary"
     assert read_trace_file("missing") is None
     assert read_trace_file("../abc123") is None
+
+
+def test_review_after_subagent_summary_keeps_unique_sequence_numbers():
+    trace = TraceRecorder("review")
+    for step in ("bugfix_finish", "review_report", "specialist_end"):
+        trace.add(step)
+        trace.finish_run("completed")
+    assert [e["seq"] for e in trace.steps] == [1, 2, 3, 4]
+    assert [e["step"] for e in trace.steps] == [
+        "bugfix_finish", "review_report", "specialist_end", "run_summary"
+    ]
