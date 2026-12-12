@@ -261,3 +261,26 @@ def test_truncated_method_retries_without_json_and_keeps_the_original_target(tmp
     with pytest.raises(ProposalError):
         attempt(str(err.value))
     assert (tmp_path / "lib.py").read_text() == source
+
+
+def test_related_examples_are_read_only_bounded_and_confined(tmp_path):
+    from agent_system.subagents.feature_agent.proposers import _usage_example
+
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    code = "raise RuntimeError('never run examples')"
+    (examples / "read_reports.py").write_text(code)
+    (examples / "read_report_all.py").write_text("x" * 7000)
+    (examples / "read_report_all_files.py").symlink_to(tmp_path / "other.py")
+    (tmp_path / "other.py").write_text("not allowed")
+    (examples / "test_read_report_all_files.py").write_text("not allowed")
+    assert _usage_example(tmp_path, "read all report files") == {"examples/read_reports.py": code}
+    assert _usage_example(tmp_path, "write a report") == {}
+
+
+def test_planning_repair_instructions_keep_model_errors_untrusted():
+    from agent_system.subagents.feature_agent.prompts import planner_messages
+
+    messages = planner_messages("task", "do it", [], [], [], {}, "untrusted_failure")
+    assert "entire" in messages[0].content and "untrusted_failure" not in messages[0].content
+    assert "untrusted_failure" in messages[1].content

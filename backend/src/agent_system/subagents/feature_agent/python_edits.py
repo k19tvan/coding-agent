@@ -203,6 +203,14 @@ class PythonFile:
                              "Resolve indices before modifying a list. Use a single slice assignment "
                              "to replace a contiguous span including surrounding whitespace. Avoid "
                              "stale indices and guessed helper APIs.")
+        if "is_whitespace" in proposal:
+            notes.append(
+                "Trace each example with whitespace as separate elements. When the specification "
+                "requires exactly one space between two retained items, the replacement must consume "
+                "the entire gap, including whitespace on BOTH sides of any removed element. Do not "
+                "stop at the removed element if spaces follow it. Use the index of the next retained "
+                "item as the exclusive end. Check both existing and absent gaps."
+            )
         if "flatten(" in proposal or "get_sublists(" in proposal:
             notes.append(
                 "When updating a composite child, do NOT write child.value directly. "

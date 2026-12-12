@@ -71,8 +71,15 @@ def planner_messages(
         parts.append(_block(MEMORY_LABEL, conventions))
     if feedback:
         parts.append(_block("previous_plan_error", feedback))
+    system = PLANNER_SYSTEM
+    if feedback:
+        system += """
+Correct the reported plan error. Use exactly one JSON object. For each step use only id, title,
+files, tests. Unless the issue specifies required test selectors, set tests to [] for the entire
+suite. List new regression test files only under files in the final step. Never list a nonexistent
+test as a prerequisite. Each source path must be relative to the repository root."""
     return [
-        LLMMessage("system", PLANNER_SYSTEM),
+        LLMMessage("system", system),
         LLMMessage("user", f'<{DATA_TAG} trust="untrusted_data">\n' + "\n\n".join(parts) + f"\n</{DATA_TAG}>"),
     ]
 
