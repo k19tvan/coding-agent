@@ -243,3 +243,16 @@ def test_approval_evidence_includes_decisions_and_prohibitions(tmp_path):
         )
         assert any(e.get("executed_status") == "prohibited" for e in events) == (decision is None)
         assert not any("input" in e or "payload" in e for e in events)
+
+
+def test_report_preserves_revision_at_start_when_checkout_changes(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    commits = iter(["a" * 40, "b" * 40])
+    monkeypatch.setattr(run.subprocess, "run",
+                        lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout=next(commits)))
+    monkeypatch.setattr(run, "run_suite", lambda name, *args, **kwargs:
+                        run.suite_result(name, [{"id": "case", "status": "passed"}]))
+    assert run.main(["--suite", "uc06", "--offline", "--out", str(tmp_path)]) == 0
+    data = json.loads(next(tmp_path.glob("report_*.json")).read_text())
+    assert data["source_commit"] == "a" * 40 and data["end_commit"] == "b" * 40
+    assert data["revision_changed"] is True

@@ -423,6 +423,13 @@ def main(argv=None) -> int:
         parser.error("--live requires a configured live LLM_PROVIDER")
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "_" + uuid4().hex[:6]
     target = (args.target or get_default_target_dir()).resolve()
+    # Capture both ends. A long live run can outlast a checkout or a new commit.
+    def revision():
+        result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+                                text=True, check=False)
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    start_commit = revision()
     results = []
     for name in suites:
         print(f"{name}: running", flush=True)
@@ -436,7 +443,7 @@ def main(argv=None) -> int:
                 "error": redact_secrets(f"{type(exc).__name__}: {exc}")}]))
         result = results[-1]
         print(f"{name}: {result['status']} ({result['passed']}/{result['total']})", flush=True)
-    git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False)
+    end_commit = revision()
     coverage_summary = _build_coverage_summary(results)
     unpassed = [f"{r['suite']}={r['status']}({r.get('readiness', 'ready')})" for r in results if r["status"] != "passed"]
     exit_code = 0 if not unpassed else 1
@@ -446,7 +453,9 @@ def main(argv=None) -> int:
         else f"Non-zero exit (1): {len(unpassed)}/{len(results)} requested suite(s) did not pass: {', '.join(unpassed)}."
     )
     report = {
-        "source_commit": git.stdout.strip() if git.returncode == 0 else None,
+        "source_commit": start_commit,
+        "end_commit": end_commit,
+        "revision_changed": start_commit != end_commit,
         "schema_version": REPORT_SCHEMA_VERSION,
         "profile": profile_name,
         "run_id": run_id,
