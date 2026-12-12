@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_system.subagents.issue_agent.tools.registry import ToolRegistry, _build_default_registry
+from agent_system.core.security.audit_logger import AuditLogger
+from agent_system.subagents.issue_agent.tools.registry import ToolRegistry, _build_default_registry, default_registry
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +15,8 @@ def _isolated_trace_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: p
     """Runs write JSONL traces; keep them out of the repository during tests."""
     # A persistent production database must never be shared across test functions.
     monkeypatch.setenv("AGENT_AUDIT_LOG", str(tmp_path_factory.mktemp("audit") / "events.jsonl"))
+    # This singleton is created during collection, before any fixture sets the environment.
+    monkeypatch.setattr(default_registry, "audit_logger", AuditLogger())
     monkeypatch.setenv("UC10_CHECKPOINT_DB", str(tmp_path_factory.mktemp("uc10") / "sessions.sqlite"))
     monkeypatch.setenv("TRACE_DIR", str(tmp_path_factory.mktemp("traces")))
 
