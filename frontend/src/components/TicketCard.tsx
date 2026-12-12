@@ -262,6 +262,9 @@ export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff, o
       {bugfix && (
         <section className="agy-report-section">
           <h4 className="agy-report-heading">Bản vá đề xuất (Sandbox)</h4>
+          {bugfix.next_steps?.map((message, index) => (
+            <p key={index} className="ticket-note" style={{ whiteSpace: 'pre-wrap' }}>{message}</p>
+          ))}
           {bugfix.tests && bugfix.tests.length > 0 && (
             <div className="agy-test-runs">
               {bugfix.tests.map((t, idx) => {

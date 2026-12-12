@@ -97,6 +97,7 @@ export interface PendingClarification {
 }
 
 export interface BugFixReport {
+  next_steps?: string[];
   status: string;
   stop_reason?: string;
   root_cause?: string;
