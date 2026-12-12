@@ -6,6 +6,7 @@ import difflib
 import os
 import time
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from typing import Protocol
 
@@ -13,6 +14,7 @@ from pydantic import ValidationError
 
 from agent_system.core.llm.client import LLMAPIError, LLMClient, LLMMessage, LLMTimeoutError, OpenAICompatibleClient, parse_json_object
 from agent_system.core.llm.metered import complete_traced
+from agent_system.core.redaction import redact_secrets
 from agent_system.core.security.policy import denied_path_reason
 from agent_system.core.trace import TraceRecorder
 from agent_system.orchestrator.compaction import ChatMessage
@@ -20,7 +22,8 @@ from agent_system.subagents.bugfix_agent.patches import inspect_diff, is_test_pa
 
 from .contracts import FileEdit, FeatureTaskRequest, PlanProposal, PlanStep, StepEdit, TaskPlan
 from .line_edits import INSTRUCTION, numbered, parse_blocks
-from .prompts import planner_messages, step_messages
+from .prompts import planner_messages, revision_messages, step_messages
+from .python_edits import PROMPT, PythonFile
 
 MAX_LISTED_FILES = 200
 MAX_EXCERPT_FILES = 3
@@ -102,6 +105,7 @@ def read_text_file(workspace: Path, name: str, limit: int = MAX_FILE_CHARS) -> s
 
 
 def _check_plan_paths(plan: TaskPlan, workspace: Path) -> None:
+    created = set()
     for step in plan.steps:
         if not step.files:
             raise PlanningError(f"Step {step.id} must list the files it changes")
@@ -112,9 +116,17 @@ def _check_plan_paths(plan: TaskPlan, workspace: Path) -> None:
                 raise PlanningError(f"Step {step.id}: {exc}") from exc
             if is_test_path(name) and (workspace / name).exists():
                 raise PlanningError(f"Step {step.id}: existing tests cannot be edited ({name})")
+        created.update(step.files)
         for selector in step.tests:
             if selector.startswith("-"):
                 raise PlanningError(f"Step {step.id}: test selectors cannot be pytest options")
+            for word in selector.split():
+                path = word.partition("::")[0]
+                if path.endswith(".py") and path not in created and not safe_path(workspace, path).is_file():
+                    raise PlanningError(
+                        f"Step {step.id}: {path} does not exist yet. Use tests=[] to run the full suite "
+                        "or add a new test file to files in a separate step after implementation."
+                    )
 
 
 class LLMPlanner:
@@ -242,9 +254,88 @@ def parse_step_edit(text: str) -> StepEdit:
     return StepEdit.model_validate(raw)
 
 
+def _python_context(source: PythonFile, plan: TaskPlan, workspace: Path) -> dict[str, str]:
+    examples = {}
+    if not source.source:
+        for previous in plan.steps:
+            if previous.status != "done":
+                continue
+            for path in previous.files:
+                if not path.endswith(".py") or is_test_path(path):
+                    continue
+                try:
+                    text = read_text_file(workspace, path) or ""
+                except (ValueError, OSError):
+                    continue
+                imports = [line for line in text.splitlines() if line.startswith("from ")
+                           and any(name in plan.specification for name in line.split(" import ")[-1].split(", "))]
+                if imports:
+                    examples[path] = redact_secrets("\n".join(imports)[:600])
+                if len(examples) >= 4:
+                    return examples
+    for path in islice(source.dependencies(plan.specification), 2):
+        if is_test_path(path):
+            continue
+        try:
+            text = read_text_file(workspace, path)
+            if text:
+                examples[path] = redact_secrets(source.api_excerpt(text, plan.specification))
+        except (ValueError, OSError, SyntaxError):
+            continue
+    return examples
+
+
 class LLMStepProposer:
     def __init__(self, llm: LLMClient) -> None:
         self.llm = llm
+
+    def _python_edit(self, source: PythonFile, plan: TaskPlan, step: PlanStep, workspace: Path,
+                     summary: str, history: list[ChatMessage], feedback: str, trace: TraceRecorder) -> FileEdit:
+        target = step.model_dump(mode="json")
+        target["files"] = [source.path]
+        examples = _python_context(source, plan, workspace)
+        outline = source.new_method_context(step.title)
+        shown = {source.path: redact_secrets(outline[2] if outline else source.source) or None}
+        messages = step_messages(plan.model_dump(mode="json"), target, shown,
+                                 summary, history, feedback, plan.conventions, examples)
+        messages[0] = LLMMessage("system", PROMPT)
+        instructions = source.instructions(examples)
+        if outline:
+            owner, name, _ = outline
+            instructions = (
+                f"\nAvailable locations:\n@@ method {owner}\n"
+                f"Write def {name} exactly once. Use existing public methods in the outline. "
+                "Use one recursive walk and small helpers. Keep under 65 lines. No comments, "
+                "explanations or alternative algorithms. Finish with @@ END."
+            )
+        messages[-1] = LLMMessage("user", messages[-1].content + instructions)
+        try:
+            client = self.llm.with_timeout(90, max_output_tokens=3200)
+            response = _complete(client, trace, messages, None)
+            draft = source.edit(response.text)
+            hints = source.review_hints(examples, response.text)
+            if hints and not feedback and response.text.count("@@ ") == 2:
+                header, body = response.text.strip().split("\n", 1)
+                review = revision_messages(
+                    plan.specification, source.path, redact_secrets(body.removesuffix("@@ END")),
+                    {**examples, source.path: redact_secrets(source.source[:6000])}, hints,
+                )
+                schema = {"type": "object", "properties": {"code": {"type": "string"}},
+                          "required": ["code"], "additionalProperties": False}
+                revision = _complete(client, trace, review, schema)
+                code = parse_json_object(revision.text).get("code")
+                if not isinstance(code, str) or "@@ " in code:
+                    raise ValueError("Invalid revision")
+                draft = source.edit(f"{header}\n{code}\n@@ END")
+            return draft
+        except (ValueError, SyntaxError, LLMTimeoutError) as exc:
+            if isinstance(exc, ValidationError):
+                reason = "Response did not satisfy the file edit contract"
+            elif isinstance(exc, SyntaxError):
+                reason = f"Python syntax at line {exc.lineno}: {exc.msg}"
+            else:
+                reason = str(exc)
+            raise ProposalError(f"Invalid Python edit for {source.path}: {redact_secrets(reason)[:240]}") from exc
 
     def propose(
         self, plan: TaskPlan, step: PlanStep, workspace: Path, *,
@@ -256,6 +347,20 @@ class LLMStepProposer:
                 contents[name] = read_text_file(workspace, name)
             except (ValueError, OSError) as exc:
                 raise ProposalError(str(exc)) from exc
+        if (isinstance(self.llm, OpenAICompatibleClient) and contents
+                and all(path.endswith(".py") and (text is None or "def " in text or "__all__" in text)
+                        for path, text in contents.items())):
+            try:
+                sources = [PythonFile(path, text or "") for path, text in contents.items()]
+            except SyntaxError:
+                sources = []
+            if sources:
+                edits = []
+                for source in sources:
+                    edits.append(self._python_edit(
+                        source, plan, step, workspace, summary, history, feedback, trace,
+                    ))
+                return ProposedStep(build_step_diff(step, StepEdit(edits=edits), workspace), step.title)
         # An invalid range/indentation response should not be repeated verbatim.
         # Use the original JSON contract on the next attempt, still within the step budget.
         anchor_retry = isinstance(self.llm, OpenAICompatibleClient) and feedback.startswith("Invalid step edit:")
