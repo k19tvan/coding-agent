@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../../api";
+import { getDroppedFolder, isUploadedRepo } from "../../repoUpload";
 import type { FileNode, LineRange, OpenFileTab } from "../../types";
 import { CodeViewer } from "./CodeViewer";
 import { DiffViewer } from "../DiffViewer";
@@ -52,6 +53,7 @@ export function CodeWorkspace({
   const [showExplorerSidebar, setShowExplorerSidebar] = useState(true);
   const [explorerWidth, setExplorerWidth] = useState(224);
   const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
+  const [droppedFolder, setDroppedFolder] = useState<FileSystemDirectoryEntry | null>(null);
   const [isDraggingFolder, setIsDraggingFolder] = useState(false);
 
   const tabsRef = useRef<OpenFileTab[]>(tabs);
@@ -218,7 +220,7 @@ export function CodeWorkspace({
 
   const handleDragOverWorkspace = (e: React.DragEvent) => {
     e.preventDefault();
-    if (!isDraggingFolder) {
+    if (!isFolderModalOpen && !isDraggingFolder) {
       setIsDraggingFolder(true);
     }
   };
@@ -228,48 +230,15 @@ export function CodeWorkspace({
     setIsDraggingFolder(false);
   };
 
-  const handleDropWorkspace = async (e: React.DragEvent) => {
+  const handleDropWorkspace = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDraggingFolder(false);
-
-    const items = e.dataTransfer.items;
-    let droppedName = "";
-
-    if (items && items.length > 0) {
-      const item = items[0];
-      const entry = (item as unknown as { webkitGetAsEntry?: () => { isDirectory: boolean; name: string } | null }).webkitGetAsEntry?.();
-      if (entry) {
-        droppedName = entry.name;
-      }
-    }
-
-    if (!droppedName && e.dataTransfer.files.length > 0) {
-      const file = e.dataTransfer.files[0];
-      const rawPath = (file as unknown as { path?: string }).path;
-      if (rawPath) {
-        try {
-          await onRepoChange?.(rawPath);
-        } catch {
-          setIsFolderModalOpen(true);
-        }
-        return;
-      }
-      droppedName = file.name;
-    }
-
-    if (droppedName) {
-      try {
-        const res = await api.resolveRepoFolder({ name: droppedName });
-        if (res.path) {
-          await onRepoChange?.(res.path);
-          return;
-        }
-      } catch {
-        // Fallback
-      }
-      setIsFolderModalOpen(true);
-    }
+    if (isFolderModalOpen) return;
+    setDroppedFolder(getDroppedFolder(e.dataTransfer));
+    setIsFolderModalOpen(true);
   };
+
+  const isUploaded = isUploadedRepo(repoPath);
 
   return (
     <div
@@ -285,8 +254,8 @@ export function CodeWorkspace({
             <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
             </svg>
-            <h3>Drop folder to open</h3>
-            <p>Release to open this repository in Code Workspace</p>
+            <h3>Thả thư mục để xem trước</h3>
+            <p>Kiểm tra danh sách tệp trước khi tải lên máy chủ.</p>
           </div>
         </div>
       )}
@@ -322,6 +291,20 @@ export function CodeWorkspace({
         </div>
 
         <div className="workspace-top-right">
+          {isUploaded && (
+            <a
+              className="workspace-download"
+              href={api.downloadRepoUrl(repoPath)}
+              download
+              title="Tải bản sao hiện tại dưới dạng ZIP"
+              aria-label="Tải bản sao ZIP"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              ZIP
+            </a>
+          )}
           <button
             type="button"
             className="top-icon-btn open-folder-top-btn"
@@ -443,10 +426,14 @@ export function CodeWorkspace({
 
       <OpenFolderModal
         isOpen={isFolderModalOpen}
+        droppedFolder={droppedFolder}
         currentRepoPath={repoPath}
         hasActiveChat={hasActiveChat}
         onSelectRepo={(newPath, openInNewChat, signal) => onRepoChange?.(newPath, openInNewChat, signal)}
-        onClose={() => setIsFolderModalOpen(false)}
+        onClose={() => {
+          setIsFolderModalOpen(false);
+          setDroppedFolder(null);
+        }}
       />
     </div>
   );

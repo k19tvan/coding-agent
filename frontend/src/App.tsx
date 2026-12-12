@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
+import { isUploadedRepo } from "./repoUpload";
 import {
   pickBrowserDirectory,
   startBrowserBridge,
@@ -212,7 +213,7 @@ export default function App() {
 
   const handleOpenFolderSelect = useCallback(
     async (newRepo: string, openInNewChat = true, signal?: AbortSignal) => {
-      if (pendingText !== null) return;
+      if (pendingText !== null) throw new Error("Hãy đợi tác vụ trong chat hoàn tất rồi mở thư mục.");
       const path = newRepo.trim();
       if (!path) return;
       const version = ++navigationVersion.current;
@@ -747,7 +748,9 @@ export default function App() {
         action_type: "apply_patch",
         risk_level: "high",
         status: "pending",
-        reason: `Áp dụng bản vá (unified diff) trực tiếp vào thư mục thật '${targetRepo || "workspace"}'.`,
+        reason: isUploadedRepo(targetRepo)
+          ? "Áp dụng bản vá vào bản sao trên máy chủ. Thư mục trên máy bạn giữ nguyên."
+          : `Áp dụng bản vá (unified diff) trực tiếp vào thư mục thật '${targetRepo || "workspace"}'.`,
         payload: {
           diff,
           repo_path: targetRepo,

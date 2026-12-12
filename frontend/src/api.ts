@@ -384,3 +384,52 @@ export const listEvalReports = () => request<{ reports: EvalReport[] }>("/api/ev
 export const evalReportUrl = (id: string) => `/api/evals/reports/${encodeURIComponent(id)}`;
 
 export const getAudit = () => request<{ events: AuditEvent[] }>("/api/audit");
+
+export interface UploadedRepo {
+  repo_path: string;
+  name: string;
+  file_count: number;
+  skipped: number;
+}
+
+export function uploadRepo(
+  folder: import("./repoUpload").FolderUpload,
+  signal: AbortSignal,
+  onProgress: (percent: number) => void,
+): Promise<UploadedRepo> {
+  signal.throwIfAborted();
+  const data = new FormData();
+  data.append("manifest", JSON.stringify({ name: folder.name, paths: folder.files.map(file => file.path) }));
+  for (const file of folder.files) data.append("files", file.content, "file");
+
+  // Upload progress events are available on XMLHttpRequest.upload.
+  return new Promise((resolve, reject) => {
+    const req = new XMLHttpRequest();
+    const abort = () => req.abort();
+    req.open("POST", "/api/repo/upload");
+    req.responseType = "json";
+    req.timeout = 180_000;
+    req.upload.onprogress = event => {
+      if (event.lengthComputable) onProgress(Math.floor(event.loaded * 100 / event.total));
+    };
+    req.onload = () => {
+      if (req.status >= 200 && req.status < 300 && req.response?.repo_path) {
+        resolve(req.response);
+        return;
+      }
+      const message = req.status === 413
+        ? "Thư mục quá lớn. Hãy chọn thư mục con có dung lượng nhỏ hơn."
+        : req.response?.error || "Không thể tải thư mục lên máy chủ (HTTP " + req.status + ").";
+      reject(new ApiError(req.status, message, req.response?.code));
+    };
+    req.onerror = () => reject(new Error("Mất kết nối khi tải thư mục. Kiểm tra mạng và thử lại."));
+    req.ontimeout = () => reject(new Error("Tải thư mục quá lâu. Hãy thử lại với thư mục nhỏ hơn."));
+    req.onabort = () => reject(signal.reason);
+    req.onloadend = () => signal.removeEventListener("abort", abort);
+    signal.addEventListener("abort", abort, { once: true });
+    req.send(data);
+  });
+}
+
+export const downloadRepoUrl = (repoPath: string) =>
+  "/api/repo/download?" + new URLSearchParams({ repo_path: repoPath });

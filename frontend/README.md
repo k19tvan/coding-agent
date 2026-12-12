@@ -32,9 +32,33 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open `http://localhost:5173`. The dev server forwards `/api` through the tunnel, including the RAG request and the run event stream. The repository entered in the web app must be a path on the backend host. Keep the SSH session open while using the app.
+Open `http://localhost:5173`. The dev server forwards `/api` through the tunnel, including the RAG request and the run event stream. A typed repository path refers to a directory on the backend host. To use a folder on the browser machine, upload a copy as described below. Keep the SSH session open while using the app.
 
 If local port 8000 is occupied, map local port 18012 instead and start Vite with `VITE_API_BASE_URL=http://127.0.0.1:18012 npm --prefix frontend run dev`. The tunnel and dev server can run manually without a CI/CD workflow.
+
+## Working on a local folder through a hosted backend
+
+1. Open the folder menu by the composer. Select **Chọn thư mục từ máy** or drop one folder into the dialog. Review the file list before sending it. Only use repositories you trust and are allowed to share with the server and its configured model provider.
+2. Select **Tải lên và mở chat**. The app creates a separate copy and starts a new chat. Ask a project question in chat, use `/ask` to select codebase QA explicitly, or describe a reproducible bug and the expected result. For a repair, approve the sandbox run, review the diff, then approve the patch if it is correct.
+3. Use **ZIP** in Code Workspace to download the current source files. Copy the changes you want back into your working tree. The original local folder is untouched. The download omits filtered files and Git history.
+
+### What the model reads
+
+A live project question sends eligible source, configuration and documentation text to the configured model on each turn. The reader checks the current file contents, divides large repositories into batches and combines the model's observations. Each source identifier refers to a specific range of lines in the current batch. The answer includes file and line references checked against the repository. These checks establish where a passage came from. They cannot establish that every inference is correct.
+
+Up to six recent messages from the same session and repository help resolve follow-up questions. The run trace records the number of files and batches under `rag_retrieval` with `fusion=whole_repository`. Large repositories take more model requests. `RAG_BATCH_BYTES` controls source bytes per request (default 40,000, range 8,192 to 128,000). Choose a size within the provider's context window. The offline test provider keeps deterministic retrieval for evaluation.
+
+To enable hybrid ranking before full reading, set `RAG_LIVE_DENSE=1` and configure a local or API embedder. The hosted configuration uses `Qwen/Qwen3-Embedding-0.6B` with 1,024 dimensions on a private embeddings service. SQLite caches vectors for unchanged chunks. Look for `rag_dense_ranking` in the trace. A zero value for `embedded_chunks` on a repeat query means the corpus embeddings were reused. If embedding fails, `rag_dense_fallback` records the error type and the live reader still processes the eligible files.
+
+### Limits and privacy
+
+The upload accepts up to 3,000 UTF-8 text files, 2,000,000 bytes per file and 32,000,000 bytes total. Both the browser and server filter common secrets, binary files and dependency directories. Filtering is heuristic. Review the list and remove confidential data before uploading. Projects that require omitted files or extra dependencies may need a local setup to run their tests.
+
+The public demo enables `VITE_BROWSER_WORKSPACES=1` at build time. This requires a same-origin gateway implementing `POST /api/workspace`, which sets an HttpOnly browser cookie and returns HTTP 204 before the app mounts. Each visitor receives an isolated backend and persistent volumes. A new browser or cleared cookie creates a separate workspace. Leave the flag unset for a normal development build.
+
+On a server with `AGENT_ALLOWED_REPO_ROOT`, set `AGENT_UPLOAD_ROOT` to a separate writable, persistent directory to enable uploads. Restrict access to trusted collaborators. Sessions and uploaded copies are shared by everyone with access to that instance. Each upload consumes one of 64 slots until an administrator removes it. Deleting a chat does not delete its uploaded files. On an unrestricted local backend the default upload directory is `~/.local/share/nhom20/uploads`.
+
+Allow a 35,000,000-byte multipart request on `POST /api/repo/upload` in the reverse proxy. Keep the smaller JSON request limit on other routes. Only an exact published upload root can be exported with `GET /api/repo/download?repo_path=...`.
 
 ## Build
 

@@ -128,6 +128,7 @@ export interface ReviewReport {
 
 export interface IssueResult {
   status: Status;
+  repo_path?: string;
   message?: string;
   ticket?: Ticket | null;
   warnings?: string[];

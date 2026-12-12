@@ -2023,7 +2023,9 @@ dialog.approval-dialog[open] {
 
 @media (max-width: 920px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .app.has-workspace, .app.no-workspace { grid-template-columns: minmax(0, 1fr); }
+  /* Desktop panel widths are inline. On phones both resize handles must leave the grid. */
+  .app.has-workspace, .app.no-workspace { grid-template-columns: minmax(0, 1fr) !important; }
+  .app > .panel-resizer { display: none; }
   /* On narrow screens the open explorer occupies the chat row until closed. */
   .app.has-workspace > .main { display: none; }
   .sidebar { max-height: 34vh; padding: 14px 10px 10px; }
@@ -10156,3 +10158,95 @@ body.is-resizing * {
   .eval-grid, .eval-controls { grid-template-columns: minmax(0, 1fr); }
   .approval-queue-item { align-items: start; flex-direction: column; }
 }
+
+/* Folder import review and workspace export */
+.open-folder-modal-card {
+  max-height: calc(100dvh - 32px);
+}
+.open-folder-modal-body > *,
+.open-folder-modal-card .modal-header,
+.open-folder-modal-card .modal-footer {
+  flex-shrink: 0;
+}
+.open-folder-modal-card .modal-footer {
+  flex-wrap: wrap;
+}
+.open-folder-dropzone {
+  text-align: center;
+}
+.open-folder-dropzone small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.upload-preview,
+.upload-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.upload-status progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--brand-a);
+}
+.upload-preview strong {
+  font-size: 18px;
+}
+.upload-preview p {
+  margin: 0;
+}
+.upload-preview summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.upload-preview pre {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  font: 12px/1.6 var(--mono);
+  background: var(--surface);
+  color: var(--text);
+  white-space: pre-wrap;
+  max-height: 150px;
+  overflow: auto;
+  border-radius: 6px;
+}
+.upload-privacy {
+  border-left: 3px solid var(--warn);
+  background: rgba(245, 158, 11, 0.1);
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+.code-workspace .workspace-heading {
+  overflow: hidden;
+}
+.workspace-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: inherit;
+  background: var(--pastel);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.workspace-download:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 520px) {
+  .workspace-brand-pill,
+  .workspace-title-sep,
+  .has-explorer .viewer-watermark > :not(.workspace-bee-badge) {
+    display: none;
+  }
+  .open-folder-mode-picker {
+    grid-template-columns: 1fr;
+  }
+}
+
+.workspace-opening { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 12px; }
+.workspace-opening button { cursor: pointer; padding: 8px 16px; border-radius: 6px; }

@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import * as api from "../api";
+import { isUploadedRepo } from "../repoUpload";
 import type { ApprovalRequest, ApprovalStatus, ChatMessage, Citation, SessionDetail } from "../types";
 import { AgentTrace, LiveActivity, formatDuration, type InspectedLogEntry } from "./AgentTrace";
 import { Markdown } from "./Markdown";
@@ -681,15 +682,20 @@ export function ChatView({
     return "";
   }, [lastAssistantIdx, messages]);
 
+  const resultRepo = lastAssistant?.result?.repo_path;
+  const sameWorkspace = resultRepo === repoPath ||
+    (!isUploadedRepo(repoPath) && !isUploadedRepo(resultRepo ?? ""));
   const showFixPrompt =
     !busy &&
+    sameWorkspace &&
     Boolean(onRunBugFix) &&
-    lastAssistant?.result?.ticket?.route === "fix" &&
-    lastAssistant?.result?.status === "completed" &&
+    ((lastAssistant?.result?.ticket?.route === "fix" && lastAssistant.result.status === "completed") ||
+      (lastAssistant?.route === "bugfix_agent" && lastAssistant.result?.status === "needs_user")) &&
     !dismissedPromptIds.has(`fix:${lastAssistant.id}`);
 
   const showPatchPrompt =
     !busy &&
+    sameWorkspace &&
     !showFixPrompt &&
     Boolean(onApplyPatch) &&
     lastAssistant?.result?.status === "completed" &&
@@ -747,7 +753,7 @@ export function ChatView({
                 onClick={() => {
                   setDismissedPromptIds((prev) => new Set(prev).add(`fix:${lastAssistant.id}`));
                   onRunBugFix?.(
-                    lastAssistant.result?.ticket?.summary || "Fix reported bug",
+                    lastAssistant.result?.ticket?.summary || lastAssistantPrompt.slice(0, 100) || "Fix reported bug",
                     lastAssistantPrompt || lastAssistant.result?.ticket?.summary || "Fix reported bug",
                     true,
                   );
@@ -760,7 +766,7 @@ export function ChatView({
                 className="cc-cli-opt"
                 onClick={() =>
                   onRunBugFix?.(
-                    lastAssistant.result?.ticket?.summary || "Fix reported bug",
+                    lastAssistant.result?.ticket?.summary || lastAssistantPrompt.slice(0, 100) || "Fix reported bug",
                     lastAssistantPrompt || lastAssistant.result?.ticket?.summary || "Fix reported bug",
                     false,
                   )
@@ -784,7 +790,7 @@ export function ChatView({
             <div className="cc-inline-approval-q">
               <span className="cc-inline-prompt-mark">?</span>
               <span>
-                Áp dụng bản vá (diff) từ Sandbox vào <strong>thư mục repo thật</strong>?
+                Áp dụng bản vá từ sandbox vào <strong>{isUploadedRepo(repoPath) ? "bản sao trên máy chủ" : "thư mục dự án"}</strong>?
               </span>
             </div>
             <div className="cc-inline-approval-opts">
@@ -827,7 +833,9 @@ export function ChatView({
             <div className="cc-inline-approval-q">
               <span className="cc-inline-prompt-mark">↺</span>
               <span>
-                Đã áp dụng bản vá vào repo. Bạn có muốn <strong>hoàn tác bản vá này</strong> không?
+                {isUploadedRepo(repoPath)
+                  ? "Đã sửa bản sao trên máy chủ. Bạn có thể tải ZIP trong Code Workspace."
+                  : "Đã áp dụng bản vá vào repo."} Bạn có muốn <strong>hoàn tác bản vá này</strong> không?
               </span>
             </div>
             <div className="cc-inline-approval-opts">
@@ -1106,7 +1114,7 @@ export function ChatView({
                 onClick={() => {
                   setDismissedPromptIds((prev) => new Set(prev).add(`fix:${lastAssistant.id}`));
                   onRunBugFix?.(
-                    lastAssistant.result?.ticket?.summary || "Fix reported bug",
+                    lastAssistant.result?.ticket?.summary || lastAssistantPrompt.slice(0, 100) || "Fix reported bug",
                     lastAssistantPrompt || lastAssistant.result?.ticket?.summary || "Fix reported bug",
                     true,
                   );
@@ -1119,7 +1127,7 @@ export function ChatView({
                 className="cc-cli-opt"
                 onClick={() =>
                   onRunBugFix?.(
-                    lastAssistant.result?.ticket?.summary || "Fix reported bug",
+                    lastAssistant.result?.ticket?.summary || lastAssistantPrompt.slice(0, 100) || "Fix reported bug",
                     lastAssistantPrompt || lastAssistant.result?.ticket?.summary || "Fix reported bug",
                     false,
                   )
@@ -1143,7 +1151,7 @@ export function ChatView({
             <div className="cc-inline-approval-q">
               <span className="cc-inline-prompt-mark">?</span>
               <span>
-                Áp dụng bản vá (diff) từ Sandbox vào <strong>thư mục repo thật</strong>?
+                Áp dụng bản vá từ sandbox vào <strong>{isUploadedRepo(repoPath) ? "bản sao trên máy chủ" : "thư mục dự án"}</strong>?
               </span>
             </div>
             <div className="cc-inline-approval-opts">
@@ -1186,7 +1194,9 @@ export function ChatView({
             <div className="cc-inline-approval-q">
               <span className="cc-inline-prompt-mark">↺</span>
               <span>
-                Đã áp dụng bản vá vào repo. Bạn có muốn <strong>hoàn tác bản vá này</strong> không?
+                {isUploadedRepo(repoPath)
+                  ? "Đã sửa bản sao trên máy chủ. Bạn có thể tải ZIP trong Code Workspace."
+                  : "Đã áp dụng bản vá vào repo."} Bạn có muốn <strong>hoàn tác bản vá này</strong> không?
               </span>
             </div>
             <div className="cc-inline-approval-opts">

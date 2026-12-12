@@ -394,8 +394,46 @@ export function buildDisplaySteps(trace: TraceStep[]): DisplayStep[] {
         return;
       }
 
+      case "rag_dense_ranking":
+        push({
+          kind: "RAG",
+          icon: "search",
+          title: str(step.model) || "Semantic search",
+          detail: `${num(step.dimensions) ?? 0} dimensions · ${num(step.embedded_chunks) ?? 0} new vectors`,
+          tone: "ok",
+        });
+        return;
+      case "rag_dense_fallback":
+        push({
+          kind: "RAG",
+          icon: "alert",
+          title: "Semantic search unavailable",
+          detail: "Continuing with all eligible files",
+          tone: "warn",
+        });
+        return;
+      case "rag_batch":
+        push({
+          kind: "RAG",
+          icon: "db",
+          title: `Read source batch ${num(step.number) ?? ""}`,
+          detail: plural(num(step.sources) ?? 0, "source block"),
+          tone: "ok",
+        });
+        return;
+
       case "rag_retrieval": {
         const count = num(step.retrieved_count) ?? 0;
+        if (step.fusion === "whole_repository") {
+          push({
+            kind: "RAG",
+            icon: "search",
+            title: `Read ${plural(num(step.files_read) ?? 0, "file")}`,
+            detail: plural(count, "citation"),
+            tone: count ? "ok" : "warn",
+          });
+          return;
+        }
         push({
           kind: "RAG",
           icon: "search",
