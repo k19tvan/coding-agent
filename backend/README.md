@@ -23,7 +23,7 @@ LLM_PROVIDER=fake uv run pytest
 LLM_PROVIDER=fake uv run python -m evals.runner --output-dir evals/reports
 ```
 
-`LLM_PROVIDER=fake` uses an offline test double. For a real model, copy `.env_example` to `.env`, set
+`LLM_PROVIDER=fake` uses an offline test double. See the [security checklist](../docs/security_checklist.md) for model approvals. For a real model, copy `.env.example` to `.env`, set
 `LLM_API_KEY`, and run with `uv run --env-file .env ...`. The code does not read `.env` by itself.
 
 The server also serves the web UI at `/` when `../frontend/dist` exists

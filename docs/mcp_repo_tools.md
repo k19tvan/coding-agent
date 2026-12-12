@@ -11,14 +11,14 @@ The `repo-tools` MCP (Model Context Protocol) server exposes trusted repository 
 ---
 
 ## 2. Authentication & Scopes
-Every client call can supply a token via `client_token` or authorization headers. Tokens grant specific permission scopes:
+The in-process tool adapter binds the client token. Call arguments cannot replace it. The CLI launches with an empty token map. Its anonymous client has read permission only. The resource handlers expose a read-only view. No HTTP bearer authentication is implemented here.
 
 | Scope | Allowed Operations |
 |---|---|
-| `read` | `search_code`, `read_file`, `repo://tree`, `repo://agents_rule` |
+| `read` | `list_files`, `search_code`, `read_file`, `repo://tree`, `repo://agents_rule` |
 | `execute` | `run_tests` (sandboxed offline pytest execution) |
 
-### Built-in Token Mappings
+### In-process demonstration mappings only
 | Token | Client ID | Assigned Scopes |
 |---|---|---|
 | *(none / empty)* | `anonymous` | `["read"]` |
@@ -29,6 +29,10 @@ Every client call can supply a token via `client_token` or authorization headers
 ---
 
 ## 3. Tools Specification
+
+### `list_files`
+
+Requires read permission. Accepts `repo_path` (default `.`), `subdirectory` (default empty), optional `extensions` (string array), `max_results` (default 50) and optional `client_token`. Returns the list-files contract. Both the selected repository and the requested path must stay within the host workspace.
 
 ### 3.1. `search_code`
 Searches for symbols, keywords, or regular expressions across code files in the repository.
@@ -181,19 +185,46 @@ Executes `pytest` test suites in an offline, sandboxed process with network isol
 ---
 
 ## 5. Audit Logging & Tracing
-Every MCP tool and resource invocation is automatically recorded in:
-1. **Audit Log:** `audit_log.jsonl` with hash chaining, containing `run_id="mcp:<client_id>"`, `action_type="mcp:<tool>"`, redacted arguments, and decision/execution status.
-2. **Trace Logger:** Recorded with duration and event lifecycle.
+Each handled operation produces a redacted journal entry and a trace sharing a unique run ID. The application records the requesting client, scopes, action, decision and outcome. Invalid tool arguments are recorded without their values. Protocol negotiation and calls rejected before reaching the server are visible only in Inspector. Store the journal outside the source tree and restrict access to traces.
 
----
+## 6. Architectural decision and demo scope
 
-## 6. How to Run & Connect
-### Stdio Mode
+The MCP interface shares a schema and permission checks between the local adapter and an independent client. The Inspector exercise verifies discovery, a permitted file read, and denial of test execution from a read-only client. No additional registry provider is required.
+
+| Server | Transport | Decision for this demo |
+|---|---|---|
+| `repo-tools` | stdio, local fixture | Included. Four tools and two read-only resources |
+| `repo-tools` | HTTP | Excluded from the demo. Bind only to loopback during development |
+| Other servers | any | No approval recorded |
+
+The table describes the technical scope of this exercise. Formal approval for hosted access remains with the repository owners.
+
+## 7. Repeat the Inspector check
+
+From `backend/` on Linux, prepare a synthetic workspace and run the Inspector with a local stdio process.
+
 ```bash
-repo-tools-mcp --repo-path /path/to/repo --transport stdio
+uv sync --frozen
+demo=$(mktemp -d)
+mkdir "$demo/repo"
+printf 'def add(a, b):\n    return a + b\n' > "$demo/repo/calc.py"
+printf '# Project rules\nUse snake_case.\n' > "$demo/repo/AGENTS.md"
+python3 - "$demo" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+demo = Path(sys.argv[1])
+server = {
+    "command": str(Path.cwd() / ".venv/bin/python"),
+    "args": ["-m", "agent_system.interfaces.mcp_server", "--repo-path", str(demo / "repo")],
+    "env": {"AGENT_AUDIT_LOG": str(demo / "audit.jsonl"), "TRACE_DIR": str(demo / "traces"),
+            "PYTHONPATH": str(Path.cwd() / "src")},
+}
+(demo / "mcp.json").write_text(json.dumps({"mcpServers": {"repo-tools": server}}))
+PYTHON
+npx --yes @modelcontextprotocol/inspector@2.19.0 --web --config "$demo/mcp.json"
 ```
 
-### HTTP Mode
-```bash
-repo-tools-mcp --repo-path /path/to/repo --transport http --port 8000
-```
+Open the authenticated local URL printed by Inspector. Keep that URL private. Toggle the server to Connected. Check Resources and Tools. Run `read_file` with File Path set to `calc.py` and Repo Path set to `.`. Then run `run_tests` with Client Token blank. The tool should return a permission error even when the protocol reports a successful exchange.
+
+[Tools](evidence/security/mcp-tools.png) · [Resources](evidence/security/mcp-resources.png) · [Read result](evidence/security/mcp-read.png) · [Denied execution](evidence/security/mcp-denied.png) · [Audit records](evidence/security/mcp-audit.jsonl)

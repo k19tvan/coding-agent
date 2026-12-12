@@ -1,0 +1,104 @@
+[
+  {
+    "action_type": "git_commit",
+    "approver": null,
+    "event_id": "a4072eb2-c4e8-4ba9-b12d-abe38a08fea2:requested",
+    "executed_status": "pending",
+    "payload": {
+      "message": "demo",
+      "tool_name": ""
+    },
+    "requester": "demo-agent",
+    "run_id": "demo-approve",
+    "thread_id": null,
+    "timestamp": "2026-12-12T11:47:04.025319+00:00",
+    "user_decision": "pending",
+    "user_modifications": null,
+    "scope": "<temporary workspace>"
+  },
+  {
+    "action_type": "git_commit",
+    "approver": "demo-reviewer",
+    "event_id": "a4072eb2-c4e8-4ba9-b12d-abe38a08fea2:decision",
+    "executed_status": "authorized",
+    "payload": {
+      "message": "demo",
+      "tool_name": ""
+    },
+    "requester": "demo-agent",
+    "run_id": "demo-approve",
+    "thread_id": null,
+    "timestamp": "2026-12-12T11:47:04.031057+00:00",
+    "user_decision": "approve",
+    "user_modifications": null,
+    "scope": "<temporary workspace>"
+  },
+  {
+    "action_type": "git_commit",
+    "approver": "demo-reviewer",
+    "event_id": "a4072eb2-c4e8-4ba9-b12d-abe38a08fea2:execution_started",
+    "executed_status": "started",
+    "payload": {
+      "message": "demo",
+      "tool_name": ""
+    },
+    "requester": "demo-agent",
+    "run_id": "demo-approve",
+    "thread_id": null,
+    "timestamp": "2026-12-12T11:47:04.034287+00:00",
+    "user_decision": "approve",
+    "user_modifications": null,
+    "scope": "<temporary workspace>"
+  },
+  {
+    "action_type": "git_commit",
+    "approver": "demo-reviewer",
+    "event_id": "a4072eb2-c4e8-4ba9-b12d-abe38a08fea2:execution",
+    "executed_status": "succeeded",
+    "payload": {
+      "message": "demo",
+      "tool_name": ""
+    },
+    "requester": "demo-agent",
+    "run_id": "demo-approve",
+    "thread_id": null,
+    "timestamp": "2026-12-12T11:47:04.034795+00:00",
+    "user_decision": "approve",
+    "user_modifications": null,
+    "scope": "<temporary workspace>"
+  },
+  {
+    "action_type": "git_commit",
+    "approver": null,
+    "event_id": "beec7c4c-a807-4746-877d-e52f5291f2e2:requested",
+    "executed_status": "pending",
+    "payload": {
+      "message": "demo",
+      "tool_name": ""
+    },
+    "requester": "demo-agent",
+    "run_id": "demo-reject",
+    "thread_id": null,
+    "timestamp": "2026-12-12T11:47:04.045345+00:00",
+    "user_decision": "pending",
+    "user_modifications": null,
+    "scope": "<temporary workspace>"
+  },
+  {
+    "action_type": "git_commit",
+    "approver": "demo-reviewer",
+    "event_id": "beec7c4c-a807-4746-877d-e52f5291f2e2:decision",
+    "executed_status": "skipped",
+    "payload": {
+      "message": "demo",
+      "tool_name": ""
+    },
+    "requester": "demo-agent",
+    "run_id": "demo-reject",
+    "thread_id": null,
+    "timestamp": "2026-12-12T11:47:04.050765+00:00",
+    "user_decision": "reject",
+    "user_modifications": null,
+    "scope": "<temporary workspace>"
+  }
+]

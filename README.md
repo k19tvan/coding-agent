@@ -357,4 +357,5 @@ npm run build
 - [ADR 01 — Tool Interface Agreement](docs/decisions/01_tool_interface_agreement.md)
 - [T07 Bug-fix Loop and T03 Handover](docs/uc03_bug_fix_handoff.md)
 - [Phase 3 evaluation, cross-version comparison and sample traces](docs/evidence/phase3/README.md)
+- [Security and MCP checklist, permissions and verification evidence](docs/security_checklist.md)
 - [T17 Real-Repository Issue Routing and Evaluation](docs/uc01_real_repo_routing.md)
