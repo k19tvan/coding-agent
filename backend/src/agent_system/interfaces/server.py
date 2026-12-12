@@ -154,6 +154,8 @@ _patch_lock = threading.Lock()
 _uc10_resume_lock = threading.RLock()
 _active_feature_tasks: set[str] = set()
 _feature_tasks_lock = threading.Lock()
+_http_activity_lock = threading.Lock()
+_active_requests = 0
 
 
 def set_test_processor(processor: Callable[[IssueRequest], IssueResult] | None) -> None:
@@ -534,6 +536,11 @@ class SessionStore:
                 if app.get("request_id") == approval_id:
                     return dict(app)
         return None
+
+    def has_pending_approvals(self) -> bool:
+        """Live approval payloads must remain available until a decision is made."""
+        with self._lock:
+            return any(item.get("status") == "pending" for item in self._approvals_map.values())
 
     def list_approvals(
         self,
@@ -951,6 +958,7 @@ def handle_create_session(body: dict[str, Any], store: SessionStore | None = Non
     raw_title = body.get("title") if isinstance(body, dict) else None
     if isinstance(raw_title, str) and raw_title.strip():
         session.title = raw_title.strip()[:80]
+        active_store.save(session)
     return session.detail(store=active_store)
 
 
@@ -1656,6 +1664,7 @@ def handle_respond_approval(
             with active_store._lock:
                 session_obj.messages.append(assistant_msg)
                 session_obj.updated_at = _now()
+                active_store.save(session_obj)
 
     return {
         "approval": updated_approval,
@@ -2056,6 +2065,70 @@ class Handler(BaseHTTPRequestHandler):
 
     server_version = "IssueAgentWeb/1.0"
     store: SessionStore = _default_store
+    _desk: str | None = None
+
+    def handle(self) -> None:
+        """Count the entire connection, including uploads, streams and long polls."""
+        global _active_requests
+        self._desk = os.getenv("AGENT_WORKSPACE_NAME")
+        if self._desk is None:
+            return super().handle()
+        with _http_activity_lock:
+            _active_requests += 1
+        try:
+            super().handle()
+        finally:
+            with _http_activity_lock:
+                _active_requests -= 1
+
+    def _workspace_idle(self) -> bool:
+        from .jobs import has_active_jobs
+
+        # The broker has already reserved this workspace against new allocations.
+        # The only HTTP request allowed to be in flight is this loopback probe.
+        with _http_activity_lock:
+            if _active_requests != 1 or has_active_jobs() or self.store.has_pending_approvals():
+                return False
+            with _feature_tasks_lock:
+                if _active_feature_tasks:
+                    return False
+            return not bridge_hub.has_activity()
+
+    def _empty_response(self, status: HTTPStatus) -> None:
+        self.close_connection = True
+        self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        if status != HTTPStatus.NO_CONTENT:
+            self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def parse_request(self) -> bool:
+        """Reject a stale gateway destination before any handler reads user data."""
+        if not super().parse_request():
+            return False
+        if self._desk is None:
+            return True
+        assigned = self.headers.get_all("X-Assigned-Desk", [])
+        local_check = (self.command == "GET" and self.client_address[0] in ("127.0.0.1", "::1")
+                       and not assigned and bool(self._desk))
+        if self.path == "/_internal/idle":
+            status = HTTPStatus.FORBIDDEN
+            if local_check:
+                status = HTTPStatus.CONFLICT
+                try:
+                    if self._workspace_idle():
+                        status = HTTPStatus.NO_CONTENT
+                except Exception:
+                    logger.warning("Workspace idle check unavailable")
+            self._empty_response(status)
+            return False
+        if local_check and self.path == "/api/info":
+            return True
+        if not self._desk or assigned != [self._desk]:
+            self._empty_response(HTTPStatus.FORBIDDEN)
+            return False
+        return True
 
     def do_GET(self) -> None:  # noqa: N802
         parsed_url = urllib.parse.urlparse(self.path)
@@ -2409,7 +2482,16 @@ class Handler(BaseHTTPRequestHandler):
             return
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        logger.info("%s %s", self.address_string(), fmt % args)
+        # Hosted request URLs may include private file paths and bridge tokens.
+        if self._desk is None:
+            logger.info("%s %s", self.address_string(), fmt % args)
+
+    def _internal_error(self, exc: Exception) -> str:
+        if self._desk is not None:
+            logger.error("Hosted request failed")
+            return "Internal server error"
+        logger.exception("Error while handling request %s", self.path)
+        return f"{type(exc).__name__}: {exc}"
 
     def _run(self, fn: Callable[[], Any]) -> None:
         try:
@@ -2443,10 +2525,9 @@ class Handler(BaseHTTPRequestHandler):
                 {"error": str(exc), "code": getattr(exc, "code", "backend_error")},
             )
         except Exception as exc:
-            logger.exception("Error while handling request %s", self.path)
             self._send_json(
                 HTTPStatus.INTERNAL_SERVER_ERROR,
-                {"error": f"{type(exc).__name__}: {exc}", "code": "internal_error"},
+                {"error": self._internal_error(exc), "code": "internal_error"},
             )
 
     def _stream_session_action(self, session_id: str, fn: Callable[[], dict[str, Any]]) -> None:
@@ -2481,14 +2562,21 @@ class Handler(BaseHTTPRequestHandler):
                     {"type": "error", "status": int(HTTPStatus.INTERNAL_SERVER_ERROR), "error": str(exc), "code": getattr(exc, "code", "backend_error")}
                 )
             except Exception as exc:
-                logger.exception("Error while streaming message for session %s", session_id)
                 events.put(
-                    {"type": "error", "status": int(HTTPStatus.INTERNAL_SERVER_ERROR), "error": f"{type(exc).__name__}: {exc}", "code": "internal_error"}
+                    {"type": "error", "status": int(HTTPStatus.INTERNAL_SERVER_ERROR), "error": self._internal_error(exc), "code": "internal_error"}
                 )
 
         thread = threading.Thread(target=worker, daemon=True)
         thread.start()
+        try:
+            self._forward_session_events(thread, events)
+        finally:
+            # A disconnected client does not stop the worker. Keep the hosted
+            # request active until the final session write is complete.
+            if self._desk is not None:
+                thread.join()
 
+    def _forward_session_events(self, thread: threading.Thread, events: queue.Queue[dict[str, Any]]) -> None:
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")

@@ -5,11 +5,34 @@ import json
 import threading
 import uuid
 
-from agent_system.core.run_events import publish, read_events, redact_trace, run_path
+from agent_system.core.run_events import publish, read_events, redact_trace, run_path, trace_root
 from agent_system.core.trace import subscribe_trace
 
 _running: set[str] = set()
 _lock = threading.RLock()
+
+
+def has_active_jobs() -> bool:
+    """Check workers and operator-owned Linux repair locks without loading traces."""
+    with _lock:
+        if _running:
+            return True
+    try:
+        for marker in trace_root().iterdir():
+            if marker.suffix != ".owner":
+                continue
+            import fcntl
+
+            try:
+                with marker.open() as owner:
+                    fcntl.flock(owner, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except FileNotFoundError:
+                continue  # The repair completed during the check.
+            except BlockingIOError:
+                return True
+    except FileNotFoundError:
+        pass  # No journal directory before the first job.
+    return False
 
 
 def result_path(run_id: str):

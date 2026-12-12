@@ -76,6 +76,15 @@ class BridgeHub:
                 return False
             return (time.monotonic() - ch.last_seen) <= self._ttl
 
+    def has_activity(self) -> bool:
+        """Protect both recent bridge heartbeats and unfinished RPCs from eviction."""
+        with self._lock:
+            for channel in self._channels.values():
+                with channel.cond:
+                    if channel.waiters or self.is_connected(channel.session_id):
+                        return True
+        return False
+
     def status(self, session_id: str) -> dict[str, Any]:
         """Return bridge connection status for ``session_id``."""
         with self._lock:
