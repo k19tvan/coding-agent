@@ -1,6 +1,7 @@
-"""Review the consumers of changed Python imports and GET responses using read-only tools."""
+"""Review the consumers of changed Python imports and HTTP responses using read-only tools."""
 
 import ast
+import posixpath
 from functools import lru_cache
 from pathlib import PurePosixPath
 from itertools import islice
@@ -11,15 +12,18 @@ import tree_sitter_typescript
 from unidiff import PatchSet
 from unidiff.errors import UnidiffParseError
 
-from agent_system.core.contracts import ReadFileInput, SearchCodeInput
+from agent_system.core.contracts import ListFilesInput, ReadFileInput, SearchCodeInput
 
 from .contracts import Finding
+from .fetch_impact import consumer_line
 from .import_impact import import_line, module_name, renamed_function
 
 CLIENT_EXTENSIONS = (".js", ".jsx", ".ts", ".tsx")
 MAX_PRODUCERS = 12
 MAX_CLIENTS = 24
 MAX_ENDPOINTS = 8
+MAX_HELPERS = 12
+HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 
 
 def _images(content, patch):
@@ -45,25 +49,38 @@ def _images(content, patch):
     return None
 
 
-def _get_route(decorator):
-    if not (isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)
-            and decorator.func.attr in {"get", "route"} and len(decorator.args) == 1):
-        return None
-    if decorator.keywords:
-        if decorator.func.attr != "route" or len(decorator.keywords) != 1:
-            return None
-        methods = decorator.keywords[0]
-        if not (methods.arg == "methods" and isinstance(methods.value, (ast.List, ast.Tuple))
-                and len(methods.value.elts) == 1 and isinstance(methods.value.elts[0], ast.Constant)
-                and methods.value.elts[0].value == "GET"):
-            return None
-    arg = decorator.args[0]
-    if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and re.fullmatch(r"/[\w/-]+", arg.value):
-        return arg.value
-    return None
+def _routes(decorator):
+    """Return explicit (method, path) pairs. A Flask route defaults to GET."""
+    if not isinstance(decorator, ast.Call) or not isinstance(decorator.func, ast.Attribute):
+        return ()
+    rules = [*decorator.args, *(kw.value for kw in decorator.keywords if kw.arg == "rule")]
+    if len(rules) != 1:
+        return ()
+    arg = rules[0]
+    if not (isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+            and re.fullmatch(r"/[\w./~-]{0,510}", arg.value)):
+        return ()
+    attr = decorator.func.attr
+    if attr != "route" and attr not in {verb.lower() for verb in HTTP_METHODS}:
+        return ()
+    methods = ["GET" if attr == "route" else attr.upper()]
+    for kw in decorator.keywords:
+        if kw.arg is None:  # **kwargs could select different methods
+            return ()
+        if kw.arg != "methods":
+            continue
+        if attr != "route" or not isinstance(kw.value, (ast.List, ast.Tuple, ast.Set)):
+            return ()
+        if not all(isinstance(m, ast.Constant) and isinstance(m.value, str) for m in kw.value.elts):
+            return ()
+        methods = [m.value.upper() for m in kw.value.elts]
+    return tuple((method, arg.value) for method in dict.fromkeys(methods) if method in HTTP_METHODS)
 
 
 def _response_fields(value, jsonify_names):
+    # Flask permits (body, status) and (body, status, headers).
+    if isinstance(value, ast.Tuple) and len(value.elts) in (2, 3):
+        value = value.elts[0]
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id in jsonify_names:
         if not value.args and all(k.arg is not None for k in value.keywords):
             return {k.arg: k.lineno for k in value.keywords}
@@ -77,7 +94,7 @@ def _response_fields(value, jsonify_names):
 
 
 def _responses(source):
-    """Only unconditional, explicit JSON objects from statically named GET routes."""
+    """Only unconditional, explicit JSON objects from statically named routes."""
     try:
         module = ast.parse(source)
     except (SyntaxError, ValueError, RecursionError):
@@ -90,100 +107,13 @@ def _responses(source):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         returns = [node for node in ast.walk(fn) if isinstance(node, ast.Return)]
-        if len(returns) != 1 or returns[0] not in fn.body:
-            continue
+        fields = (_response_fields(returns[0].value, jsonify_names)
+                  if len(returns) == 1 and returns[0] in fn.body else {})
         for dec in fn.decorator_list:
-            route = _get_route(dec)
-            if route:
-                # Ambiguous duplicate declarations cannot establish one response shape.
-                routes[route] = {} if route in routes else _response_fields(returns[0].value, jsonify_names)
+            for endpoint in _routes(dec):
+                # Ambiguous duplicates only invalidate the matching HTTP method.
+                routes[endpoint] = {} if endpoint in routes else fields
     return routes
-
-
-def _nodes(root, stop_at=()):
-    stack = [root]
-    while stack:
-        node = stack.pop()
-        yield node
-        if node.type not in stop_at:
-            stack.extend(reversed(node.named_children))
-
-
-def _text(node):
-    return node.text.decode() if node is not None else ""
-
-
-def _awaited_call(node):
-    while node is not None and node.type in {"parenthesized_expression", "as_expression"}:
-        node = node.named_children[0]
-    if node is not None and node.type == "await_expression":
-        call = node.named_children[0]
-        if call.type == "call_expression":
-            return call
-    return None
-
-
-def _is_fetch(call, route):
-    if call is None or _text(call.child_by_field_name("function")) != "fetch":
-        return False
-    args = call.child_by_field_name("arguments").named_children
-    return len(args) == 1 and args[0].type == "string" and _text(args[0])[1:-1] == route
-
-
-def _field(node, receiver):
-    if node is None or _text(node.child_by_field_name("object")) != receiver:
-        return None
-    if node.type == "member_expression":
-        return _text(node.child_by_field_name("property"))
-    if node.type == "subscript_expression":
-        index = node.child_by_field_name("index")
-        if index is not None and index.type == "string":
-            return _text(index)[1:-1]
-    return None
-
-
-def _uses_replacement(expr, receiver, replacement):
-    parent = expr.parent
-    if parent is None or parent.type != "binary_expression":
-        return False
-    if _text(parent.child_by_field_name("operator")) not in {"??", "||"}:
-        return False
-    return any(_field(parent.child_by_field_name(side), receiver) == replacement for side in ("left", "right"))
-
-
-def _consumer_line(tree, route, key, replacement):
-    # Bind immutable variables within a single lexical block. Never pair names from
-    # sibling functions or infer data flow through callbacks, assignments or wrappers.
-    scopes = {"statement_block", "function_expression", "arrow_function", "class_body",
-              "function_declaration", "for_statement", "for_in_statement", "catch_clause"}
-    for block in _nodes(tree):
-        if block.type not in {"statement_block", "program"}:
-            continue
-        responses, payloads = set(), set()
-        for statement in block.named_children:
-            for expr in _nodes(statement, scopes):
-                if expr.type in {"member_expression", "subscript_expression"}:
-                    receiver = _text(expr.child_by_field_name("object"))
-                    if (receiver in payloads and _field(expr, receiver) == key
-                            and not _uses_replacement(expr, receiver, replacement)):
-                        return expr.end_point.row + 1
-            if statement.type != "lexical_declaration" or statement.children[0].type != "const":
-                continue
-            for decl in statement.named_children:
-                name = decl.child_by_field_name("name")
-                call = _awaited_call(decl.child_by_field_name("value"))
-                if name is None or name.type != "identifier" or call is None:
-                    continue
-                if _is_fetch(call, route):
-                    responses.add(_text(name))
-                    continue
-                method = call.child_by_field_name("function")
-                if method.type != "member_expression" or _text(method.child_by_field_name("property")) != "json":
-                    continue
-                owner = method.child_by_field_name("object")
-                if _text(owner) in responses or _is_fetch(_awaited_call(owner), route):
-                    payloads.add(_text(name))
-    return None
 
 
 def consumer_findings(registry, root, diff, changes):
@@ -218,13 +148,43 @@ def consumer_findings(registry, root, diff, changes):
         tree = Parser(Language(grammar())).parse(pair[1].encode()).root_node
         return None if tree.has_error else tree
 
+    @lru_cache(maxsize=1)
+    def module_paths():
+        listing = registry.call("list_files", ListFilesInput(
+            repo_path=repo, extensions=list(CLIENT_EXTENSIONS), max_results=500))
+        if not listing.success or listing.truncated:
+            return set()
+        return set(listing.files) | {p for p in changes if p.endswith(CLIENT_EXTENSIONS)}
+
+    helpers = set()
+
+    @lru_cache(maxsize=None)
+    def load_module(client, specifier):
+        # Resolve one relative import against the read-only registry's file list.
+        # Never use a string from a JS import as a filesystem read path.
+        if not specifier.startswith(("./", "../")) or "\\" in specifier:
+            return None
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(client), specifier))
+        if path.startswith(("../", "/")):
+            return None
+        paths = [path] if path.endswith(CLIENT_EXTENSIONS) else [path + ext for ext in CLIENT_EXTENSIONS]
+        matches = [p for p in paths if p in module_paths()]
+        if len(matches) != 1 or matches[0] == client:
+            return None
+        helper = matches[0]
+        if helper not in helpers and len(helpers) >= MAX_HELPERS:
+            return None
+        helpers.add(helper)
+        return client_tree(helper)
+
+    @lru_cache(maxsize=None)
     def candidate_paths(query, extensions):
         hits = registry.call("search_code", SearchCodeInput(repo_path=repo, query=query,
             file_extensions=list(extensions), case_sensitive=True, max_results=80, context_lines=0))
         paths = dict.fromkeys(p for p in changes if p.endswith(extensions))
         if hits.success:
             paths.update((m.file_path, None) for m in hits.matches)
-        return islice(paths, MAX_CLIENTS)
+        return tuple(islice(paths, MAX_CLIENTS))
 
     findings = []
     candidates = []
@@ -251,24 +211,29 @@ def consumer_findings(registry, root, diff, changes):
                         suggestion=f"Update the import and its references or keep '{original}' as an alias."))
                     break
         old = _responses(pair[0])
-        for route, fields in _responses(pair[1]).items():
-            if route not in old:
+        for endpoint, fields in _responses(pair[1]).items():
+            if endpoint not in old:
                 continue
-            removed, added = old[route].keys() - fields.keys(), fields.keys() - old[route].keys()
+            removed = old[endpoint].keys() - fields.keys()
+            added = fields.keys() - old[endpoint].keys()
             if len(removed) == len(added) == 1:
                 previous, current = removed.pop(), added.pop()
                 if (previous.isidentifier() and current.isidentifier()
                         and fields[current] in changes[path].added):
-                    candidates.append((path, route, previous, current, fields[current]))
+                    candidates.append((path, endpoint, previous, current, fields[current]))
 
-    for path, route, previous, current, line in candidates[:MAX_ENDPOINTS]:
+    for path, endpoint, previous, current, line in candidates[:MAX_ENDPOINTS]:
+        method, route = endpoint
         for client in candidate_paths(route, CLIENT_EXTENSIONS):
             tree = client_tree(client)
-            at = _consumer_line(tree, route, previous, current) if tree is not None else None
+            if tree is None:
+                continue
+            at = consumer_line(tree, endpoint, previous, current,
+                               load_module=lambda spec: load_module(client, spec))
             if at is not None:
                 findings.append(Finding(file=path, line=line, severity="high", rule="response-field-rename",
-                    message=f"GET {route} returns '{current}' in place of '{previous}'. "
-                            f"{client}:L{at} reads '{previous}' from this response; the value will be undefined.",
-                    suggestion=f"Update the consumer to read '{current}', or keep '{previous}' as an alias."))
+                    message=f"{method} {route} đã đổi trường '{previous}' thành '{current}'. "
+                            f"{client}:L{at} vẫn đọc '{previous}' nên nhận giá trị undefined.",
+                    suggestion=f"Cập nhật nơi sử dụng sang '{current}' hoặc giữ thêm trường '{previous}'."))
                 break
     return findings

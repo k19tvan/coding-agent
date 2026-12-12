@@ -203,8 +203,15 @@ def test_eval_acceptance(monkeypatch):
 
     monkeypatch.setattr(config, "LLM_PROVIDER", "fake")
     result = evaluate()
-    assert len(result["cases"]) == 5 and result["passed"]
-    assert result["valid_citations"] == result["true_positives"] == 4
+    assert result["passed"]
+    ids = {case["case"] for case in result["cases"]}
+    assert {"clean", "logic-boundary", "hardcoded-secret", "missing-test", "naming"} <= ids
+    assert {"http-get-default", "http-post", "http-put", "http-patch", "http-delete",
+            "http-post-alias", "http-patch-wrapper", "http-consumer-updated"} <= ids
+    assert result["expected"] >= 12
+    assert result["valid_citations"] == result["true_positives"] == result["expected"]
+    assert result["precision"] == result["recall"] == 1.0
+    assert result["write_denied"]
     assert result["false_positives"] == 0
 
 
