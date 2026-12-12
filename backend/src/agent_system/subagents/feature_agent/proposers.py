@@ -382,7 +382,7 @@ no markdown, no class wrapper, no alternatives. Aim for 40 lines with short help
                         "name. Use one ordered accumulator. Use short nested helpers."
                     )
                 messages[-1] = LLMMessage("user", messages[-1].content + prompt + (
-                    " Start with def. Output only Python." if feedback else ' Return JSON only: {"code":"def ..."}'
+                    f" Output only Python. Begin with def {name}(" if feedback else ' Return JSON only: {"code":"def ..."}'
                 ))
                 if feedback:
                     messages[0] = LLMMessage("system", """[FEATURE_STEP]

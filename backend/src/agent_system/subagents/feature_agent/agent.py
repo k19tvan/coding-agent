@@ -482,18 +482,20 @@ class _Flow:
         problem = self._verification_problem(step, run, state.get("baseline", {}))
         if problem:
             client = self.rt.agent.llm
-            if (run.status == "completed" and run.failed_ids and not step.attempts
+            if (run.status == "completed" and run.failed_ids
                     and self.config.max_step_attempts > 1 and isinstance(client, OpenAICompatibleClient)
                     and isinstance(self.rt.agent.proposer, LLMStepProposer)):
                 original = Path(FeatureTaskRequest.model_validate(state["request"]).issue.repo_path)
                 try:
-                    fix = propose_correction(client, plan, Path(state["workspace"]), original, run, trace)
+                    fix = propose_correction(client, plan, Path(state["workspace"]), original, run, trace,
+                                             active=step, limit=self.config.max_step_attempts)
                 except (ValueError, SyntaxError, OSError, LLMError, ProposalError) as exc:
                     trace.add("correction_rejected", step_id=step.id, error_type=type(exc).__name__)
                 else:
                     if fix:
-                        step.attempts += 1
-                        trace.add("correction_planned", step_id=step.id, file=fix["file"])
+                        charged = next(item for item in plan.steps if item.id == fix["charged"])
+                        charged.attempts += 1
+                        trace.add("correction_planned", step_id=step.id, file=fix["file"], charged=charged.id)
                         return {"correction": fix, "plan": self._dump(plan)}
             return self._fail_step(plan, step, "verification_failed", problem, store)
         step.status = "done"

@@ -137,3 +137,18 @@ def test_class_outline_exposes_attribute_names_without_values():
     outline = module.new_method_context("Add Tree.walk")[2]
     assert "Instance fields: children, label" in outline
     assert all(term not in outline for term in ("_hidden", "private value", "example"))
+
+
+def test_newly_generated_regression_can_use_only_unspent_source_retry():
+    from agent_system.subagents.feature_agent.contracts import PlanStep
+
+    active = PlanStep(id="check", title="test", files=["tests/test_api.py"], attempts=1)
+    owner = PlanStep(id="api", title="implement", files=["api.py"], status="done")
+    failures = {"tests.test_api::test_result"}
+    assert correction.correction_budget(active, owner, failures, 2) is owner
+    assert correction.correction_budget(active, owner, {"tests.test_other::test_result"}, 2) is None
+    assert correction.correction_budget(active, owner, failures, 1) is None
+    owner.attempts = 1
+    assert correction.correction_budget(active, owner, failures, 2) is None
+    active.attempts = 0
+    assert correction.correction_budget(active, owner, failures, 2) is active

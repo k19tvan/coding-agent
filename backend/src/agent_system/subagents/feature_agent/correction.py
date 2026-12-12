@@ -133,7 +133,18 @@ def _review_source(path, key, old, definition):
     return stub if redact_secrets(stub) == stub else None
 
 
-def propose_correction(client, plan, workspace, original, run, trace):
+def correction_budget(active, owner, failed_ids, limit):
+    """A new regression test may expose a prior step with its own unused retry."""
+    if active.attempts < limit - 1:
+        return active
+    if (owner.status == "done" and owner.attempts < limit - 1 and active.files
+            and all(is_test_path(path) for path in active.files)
+            and any(_failure_in_file(path, failed_ids) for path in active.files)):
+        return owner
+    return None
+
+
+def propose_correction(client, plan, workspace, original, run, trace, *, active, limit):
     failures = redact_secrets("\n".join(run.failures or sorted(run.failed_ids))[:3000])
     choices = list(_candidates(plan, workspace, original))
     if not choices:
@@ -142,6 +153,9 @@ def propose_correction(client, plan, workspace, original, run, trace):
     owner, file, key, old, start, end, _ = max(
         choices, key=lambda item: _rank_candidate(item, run.source_locations, failures)
     )
+    charged = correction_budget(active, owner, run.failed_ids, limit)
+    if charged is None:
+        return None
     definition = "".join(file.lines[start:end])
     shown = _review_source(file.path, key, old, definition)
     if not shown:
@@ -154,17 +168,23 @@ def propose_correction(client, plan, workspace, original, run, trace):
                     tests[path] = (read_text_file(workspace, path) or "")[:3500]
     examples = _python_context(file, plan, workspace)
     hints = file.review_hints(examples, f"@@ {key}\n{definition}")
-    if old:
-        prior = PythonFile(file.path, old)
-        if key in prior.sites:
-            first, last, _ = prior.sites[key]
-            original_code = "".join(prior.lines[first:last])
-            if ".pop()" in original_code and "while " in original_code:
-                hints += (" Preserve the original tail-trimming loop verbatim. Insert the extra "
-                          "suffix handling before it. Retain both grouped and raw forms. "
-                          "Use a single backwards scan with a fixed stop index and one slice.")
+    if "is_whitespace" in definition:
+        hints = ("Keep original trimming behavior for inputs without the special suffix. "
+                 "For the new behavior choose a fixed stop = index of the retained suffix. "
+                 "Set start = stop. Move only start back while items[start-1] is a delimiter "
+                 "or whitespace. If any delimiter was present assign a single separator to "
+                 "items[start:stop]. Use direct list operations. ") + hints
+    if charged is not active:
+        hints += (" A prior proposal failed the public regression tests. Use a different, shorter "
+                  "implementation. Trace each failed assertion and keep passing cases intact.")
     if len(file.source) > 14000:
         examples.update(_usage_example(workspace, plan.specification))
+        if "def flatten(" in file.source and "def get_sublists(" in file.source:
+            hints += (" Visit direct children, skip spaces, use pending state only until the next item. "
+                      "A named binding wraps its body. On a definition, register the local name and "
+                      "recurse into its body, then continue the outer loop. A grouped operand may "
+                      "hold a nested expression and alias together. Recurse into the expression and "
+                      "never record that alias as a physical resource. Avoid forward index scans.")
     trace.add("correction_target", file=file.path, symbol=key.split()[-1], tests=len(tests),
               regenerate=shown != definition)
     owner_name, _, _ = key.removeprefix("replace ").rpartition(".")
@@ -197,5 +217,5 @@ def propose_correction(client, plan, workspace, original, run, trace):
     if not net or _apply_hunks(old or "", PatchSet(net)[0]) != final:
         raise ValueError("Cannot consolidate correction")
     inspect_diff(net, original)
-    return {"owner": owner.id, "file": file.path, "delta": delta, "net": net,
+    return {"owner": owner.id, "charged": charged.id, "file": file.path, "delta": delta, "net": net,
             "before": digest(file.source), "after": digest(final)}

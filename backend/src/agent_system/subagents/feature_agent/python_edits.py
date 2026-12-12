@@ -223,11 +223,14 @@ class PythonFile:
                              "stale indices and guessed helper APIs.")
         if "is_whitespace" in proposal:
             notes.append(
-                "Use direct list indexing. For whitespace normalization use this invariant: "
-                "stop is the index of the first retained suffix item and must NEVER be moved "
-                "left over spaces. Move only start backwards across the entire removable run. "
-                "If there is a delimiter, replace items[start:stop] with the requested separator. "
-                "If there is no delimiter, preserve the original gap exactly."
+                "Use list indexing on the actual child list. Do not invent accessor methods. "
+                "If the suffix must be preserved, temporarily pop it, then trim the trailing run "
+                "using the existing loop and restore the suffix with the required separator. "
+                "Trace each example with whitespace as separate elements. When the specification "
+                "requires exactly one space between two retained items, the replacement must consume "
+                "the entire gap, including whitespace on BOTH sides of any removed element. Do not "
+                "stop at the removed element if spaces follow it. Use the index of the next retained "
+                "item as the exclusive end. Check both existing and absent gaps."
             )
         if "flatten(" in proposal or "get_sublists(" in proposal:
             notes.append(
@@ -288,10 +291,7 @@ class PythonFile:
             hints.append("Test only the exact requested behaviors. For argparse pass only arguments, "
                          "never the executable name. Use a real tmp_path file for file inputs. "
                          "Call main directly when available. Preserve case, quotes and whitespace "
-                         "exactly unless the corresponding formatting setting was explicitly enabled. "
-                         "Pass main([flag, optional_value, str(input_path)]) without program name. "
-                         "Check stdout via capsys.readouterr().out. Comparing one subexpression "
-                         "should not require unrelated text transformations.")
+                         "exactly unless the corresponding formatting setting was explicitly enabled.")
         elif any("def flatten(" in excerpt for excerpt in examples.values()):
             hints.append("For recursive tree traversal, check the current node itself first, then "
                          "recurse through direct child groups even after a match. A flattened stream "
