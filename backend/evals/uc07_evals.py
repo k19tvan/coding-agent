@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import ast
 import csv
 import datetime
@@ -41,6 +42,7 @@ from agent_system.subagents.test_generation_agent.contracts import (
 )
 
 DEFAULT_UC07_CASES_PATH = _EVALS_DIR / "cases_uc07_test_generation.jsonl"
+EXTENDED_UC07_CASES_PATH = _EVALS_DIR / "cases_uc07_extended.jsonl"
 DEFAULT_UC07_REPORTS_DIR = _EVALS_DIR / "reports"
 
 VALID_UC07_SCENARIOS = frozenset(
@@ -97,6 +99,7 @@ class UC07EvalCase:
     max_retries: int = 2
     max_symbols_per_group: int = 5
     hidden_fix_files: dict[str, str] = field(default_factory=dict)
+    provenance: dict[str, Any] | None = None
 
 
 @dataclass
@@ -364,6 +367,7 @@ def parse_uc07_cases(lines: Iterable[str]) -> list[UC07EvalCase]:
                 max_symbols_per_group=int(data.get("max_symbols_per_group", 5)),
                 files=files,
                 hidden_fix_files=hidden_fix_files,
+                provenance=data.get("provenance") if isinstance(data.get("provenance"), dict) else None,
                 expected=expected,
             )
         )
@@ -373,13 +377,30 @@ def parse_uc07_cases(lines: Iterable[str]) -> list[UC07EvalCase]:
     return cases
 
 
-def load_uc07_cases(cases_path: Path | None = None) -> list[UC07EvalCase]:
-    """Load and validate UC-07 eval cases from JSONL."""
+def load_uc07_cases(
+    cases_path: Path | None = None,
+    *,
+    include_extended: bool = False,
+) -> list[UC07EvalCase]:
+    """Load and validate UC-07 eval cases from JSONL, optionally appending extended fixtures."""
     path = cases_path or DEFAULT_UC07_CASES_PATH
     if not path.exists() or not path.is_file():
         raise UC07DatasetError(f"UC-07 dataset file does not exist: {path}")
     with open(path, "r", encoding="utf-8") as handle:
-        return parse_uc07_cases(handle)
+        cases = parse_uc07_cases(handle)
+    if include_extended:
+        ext_path = EXTENDED_UC07_CASES_PATH
+        if not ext_path.exists() or not ext_path.is_file():
+            raise UC07DatasetError(f"Extended UC-07 dataset file does not exist: {ext_path}")
+        with open(ext_path, "r", encoding="utf-8") as handle:
+            ext_cases = parse_uc07_cases(handle)
+        existing_ids = {c.id for c in cases}
+        for ext_case in ext_cases:
+            if ext_case.id in existing_ids:
+                raise UC07DatasetError(f"Duplicate ID '{ext_case.id}' across base and extended datasets")
+            existing_ids.add(ext_case.id)
+        cases.extend(ext_cases)
+    return cases
 
 
 def materialize_uc07_repo(case: UC07EvalCase, dest_dir: Path) -> Path:
@@ -799,9 +820,10 @@ def run_uc07_suite(
     cases_path: Path | None = None,
     *,
     llm: Any | None = None,
+    include_extended: bool = False,
 ) -> UC07SuiteSummary:
     """Load and run all UC-07 evaluation cases and return a `UC07SuiteSummary`."""
-    cases = load_uc07_cases(cases_path)
+    cases = load_uc07_cases(cases_path, include_extended=include_extended)
     suite_run_id = f"uc07-suite-{uuid4().hex[:10]}"
     generated_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     head_sha = _get_git_head_sha(_BACKEND_ROOT)
@@ -966,10 +988,12 @@ def export_uc07_reports(summary: UC07SuiteSummary, output_dir: Path | None = Non
 def run_uc07_evals_cli(
     cases_path: Path | None = None,
     output_dir: Path | None = None,
+    *,
+    include_extended: bool = False,
 ) -> int:
     """CLI entry point for UC-07 evals: returns 0 iff all cases pass, 1 on failure, 3 on dataset error."""
     try:
-        summary = run_uc07_suite(cases_path=cases_path)
+        summary = run_uc07_suite(cases_path=cases_path, include_extended=include_extended)
     except UC07DatasetError as exc:
         sys.stderr.write(f"\nUC-07 EVAL DATASET ERROR: {exc}\n\n")
         return 3
@@ -977,3 +1001,24 @@ def run_uc07_evals_cli(
     print(format_uc07_console_table(summary))
     export_uc07_reports(summary, output_dir=output_dir)
     return 0 if summary.all_passed else 1
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m evals.uc07_evals", description="Run UC-07 offline evaluation suite")
+    parser.add_argument("--cases", type=Path, default=None, help="Optional JSONL dataset path")
+    parser.add_argument("-o", "--output-dir", type=Path, default=None, help="Output directory for UC-07 reports")
+    parser.add_argument(
+        "--include-extended",
+        action="store_true",
+        help="Include pinned-provenance extended offline fixtures from cases_uc07_extended.jsonl",
+    )
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    return run_uc07_evals_cli(
+        cases_path=args.cases,
+        output_dir=args.output_dir,
+        include_extended=args.include_extended,
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

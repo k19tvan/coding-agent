@@ -133,6 +133,15 @@ LLM_PROVIDER=fake uv run --frozen --no-sync python -m evals.runner --output-dir 
 
 ---
 
+## 4A. Post-MVP Reliability & Evaluation Enhancements
+
+- **Draft Merge Warnings**: When merging chunked test drafts across symbol groups, unparseable drafts are dropped individually with redacted parse warnings attached to `TestGenerationReport.warnings` instead of discarding valid sibling groups (`test_uc07_draft_merge.py`).
+- **Low-Coverage Module Advisor** *(on `improve/uc07-coverage-suggestions`)*: Non-executing `suggest_low_coverage_modules` helper ranks up to 3 uncovered source modules from existing coverage reports while distinguishing `0.0%` coverage from `no_coverage_data`.
+- **Opt-In AST Mutation Check (`enable_mutation_check=False` default)**: When enabled via request or `--enable-mutation`, `mutation.py` creates an isolated secondary `Workspace` copy, verifies baseline tests pass first, evaluates bounded single-site AST mutants (`max_mutants`, `mutant_timeout_seconds`, `mutation_total_timeout_seconds`), and reports `MutationSummary` using `mutation_score = killed / (killed + survived)` (`invalid`, `timeout`, and infra/collection `error` runs are excluded from the denominator and never counted as `killed`). Does not alter `TestGenerationReport.status` or modify the source repository.
+- **Extended Offline Fixtures (`cases_uc07_extended.jsonl`, `--include-extended`)**: Two multi-branch Python utility fixtures (`UC07-EXT-01`, `UC07-EXT-02`) adapted offline with BSD-3-Clause attribution from `andialbrecht/sqlparse` commit `09dbe1eec31ed1b3cd05366748865f11ba427d32`. These deterministic fixtures supplement the 5 core cases without network cloning and do not claim exhaustive coverage across arbitrary third-party repositories.
+
+---
+
 ## 5. Verification & Evaluation Results (HEAD `0300841`)
 
 Verification executed on branch `feature/uc07-unit-test-generation` commit `0300841` with `LLM_PROVIDER=fake`:

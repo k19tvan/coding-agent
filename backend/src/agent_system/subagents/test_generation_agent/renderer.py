@@ -106,6 +106,25 @@ def render_test_generation_markdown(report: TestGenerationReport) -> str:
         if inv.unexpected_new_files:
             lines.append(f"- **Unexpected New Files:** {', '.join(inv.unexpected_new_files)}")
 
+    if report.mutation is not None and report.mutation.enabled:
+        mut = report.mutation
+        score_text = f"{mut.mutation_score:.2%}" if mut.mutation_score is not None else "N/A"
+        lines.extend(
+            [
+                "",
+                "## Mutation Check (Opt-In)",
+                f"- **Status:** `{mut.status}`",
+                f"- **Score:** {score_text} (`{mut.score_formula}`, denominator={mut.evaluated_denominator})",
+                (
+                    f"- **Counts:** total={mut.total_generated}, killed={mut.killed}, "
+                    f"survived={mut.survived}, invalid={mut.invalid}, "
+                    f"timeout={mut.timeout}, error={mut.error}"
+                ),
+            ]
+        )
+        for note in mut.notes:
+            lines.append(f"- **Note:** {note}")
+
     if report.warnings:
         lines.extend(["", "## Warnings"])
         for warning in report.warnings:

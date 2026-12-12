@@ -16,6 +16,7 @@ from agent_system.subagents.test_generation_agent.offline_llm import (
 from evals import runner
 from evals.uc07_evals import (
     DEFAULT_UC07_CASES_PATH,
+    EXTENDED_UC07_CASES_PATH,
     UC07CaseResult,
     UC07DatasetError,
     UC07SuiteSummary,
@@ -300,3 +301,29 @@ def test_offline_triage_distinguishes_wrong_test_from_oracle_match() -> None:
     )
     assert matched_oracle["classification"] == "genuine_source_bug"
     assert matched_oracle["target_symbol"] == "apply_discount"
+
+
+class TestUC07ExtendedFixtures:
+    def test_load_extended_fixtures_with_provenance_keeps_default_at_five(self) -> None:
+        base_cases = load_uc07_cases(DEFAULT_UC07_CASES_PATH)
+        assert len(base_cases) == 5
+
+        ext_only = load_uc07_cases(EXTENDED_UC07_CASES_PATH)
+        assert [c.id for c in ext_only] == ["UC07-EXT-01", "UC07-EXT-02"]
+        for case in ext_only:
+            assert case.provenance is not None
+            assert case.provenance["repo"] == "andialbrecht/sqlparse"
+            assert case.provenance["commit"] == "09dbe1eec31ed1b3cd05366748865f11ba427d32"
+            assert case.provenance["license"] == "BSD-3-Clause"
+            assert case.provenance["offline_only"] is True
+
+        combined = load_uc07_cases(include_extended=True)
+        assert len(combined) == 7
+
+    def test_evaluate_extended_sqlparse_fixtures_offline(self) -> None:
+        ext_cases = load_uc07_cases(EXTENDED_UC07_CASES_PATH)
+        for case in ext_cases:
+            res = evaluate_uc07_case(case, llm=OfflineTestGenerationLLM())
+            assert res.passed is True, res.failures
+            assert res.invariance_verified is True
+            assert (res.coverage_delta or 0.0) >= case.expected.min_coverage_delta
