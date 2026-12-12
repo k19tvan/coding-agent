@@ -175,3 +175,12 @@ def test_short_definition_stays_with_body_across_block_boundary(project):
     (project / "total.py").write_text("# module\n" * 23 + "def invoice_total():\n    return 42\n")
     result, _ = ask(project, "Returns 42 [S1]")
     assert "total.py:L24-L25" in result.message
+
+
+def test_multi_symbol_question_rechecks_incomplete_answer(project):
+    (project / "run.py").write_text("def compute():\n    return invoice_total()\n")
+    result, model = ask(project, "Calls invoice_total [S1]", "Calls invoice_total [S1] returning 42 [S2]",
+                        query="How does compute call invoice_total?")
+    assert model.call_count == 2
+    assert "total.py:L1-L2" in result.message and "run.py:L1-L2" in result.message
+    assert steps(result, "rag_citation_fallback")

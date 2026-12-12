@@ -192,6 +192,27 @@ def _no_evidence(text: str) -> bool:
     return text.strip().strip('"').rstrip(".") in {"NO_EVIDENCE", NOT_FOUND_MESSAGE.rstrip(".")}
 
 
+def _named_definitions(query: str, evidence: Sequence[Evidence]) -> list[int]:
+    """Locate unambiguous function definitions named together in a question."""
+    names = set(re.findall(r"\w+", query.casefold()))
+    matches: dict[str, list[int]] = {}
+    for i, item in enumerate(evidence):
+        if not item.source or not item.ranges[0][0].endswith(".py"):
+            continue
+        for name in re.findall(r"(?m)^\d+\|[ \t]*(?:async )?def (\w+)\(", item.text):
+            if name.casefold() in names:
+                matches.setdefault(name, []).append(i)
+    unique = [idx[0] for idx in matches.values() if len(idx) == 1]
+    return sorted(set(unique)) if len(unique) >= 2 else []
+
+
+def _covers_passages(evidence: Sequence[Evidence], indexes: list[int], refs: Sequence[Range]) -> bool:
+    return all(
+        any(path == p and start <= hi and lo <= end for p, lo, hi in refs)
+        for i in indexes for path, start, end in evidence[i].ranges
+    )
+
+
 class RepositoryReader:
     def __init__(
         self, llm: LLMClient, trace: TraceRecorder, query: str,
@@ -229,12 +250,20 @@ class RepositoryReader:
                 "Never infer absence from these excerpts."
             )
         if retry:
-            instructions += "\nYour previous citations were invalid. Use only the supplied labels."
+            instructions += "\nYour previous citations were incomplete or invalid. Use only the supplied labels."
         data = "\n\n".join(item.text for item in evidence)
         references = {}
         if all(item.source for item in evidence):
             references = {f"[S{i}]": _label(item.ranges[0]) for i, item in enumerate(evidence, 1)}
             data = "\n\n".join(f"{key} {item.text}" for key, item in zip(references, evidence))
+            named = _named_definitions(self.search_query, evidence)
+            if named:
+                instructions += (
+                    "\nThe question names functions defined in "
+                    + ", ".join(f"[S{i + 1}]" for i in named[:8])
+                    + ". Explain each relevant definition with its own citation. For a call "
+                    "describe what is passed at the call site and what the callee does with it."
+                )
             hints = []
             for key, item in zip(references, evidence):
                 path, start, end = item.ranges[0]
@@ -354,6 +383,15 @@ class RepositoryReader:
                 text = normalize_citation_brackets(self._ask(batch, notes=False))
                 refs = _ranges(text, batch)
                 if refs and not _no_evidence(text) and not needs_more_evidence(text):
+                    named = _named_definitions(self.search_query, batch)
+                    if len(named) <= self.top_k and not _covers_passages(batch, named, refs):
+                        # Validate a second answer instead of inserting citations the
+                        # model never used. Expand the context if it still lacks a link.
+                        self.trace.add("rag_citation_fallback", reason="partial symbol coverage")
+                        text = normalize_citation_brackets(self._ask(batch, notes=False, retry=True))
+                        refs = _ranges(text, batch)
+                        if not _covers_passages(batch, named, refs) or needs_more_evidence(text):
+                            continue
                     self.trace.add("rag_retrieval", fusion="adaptive",
                                    files_read=len({b.ranges[0][0] for b in batch}),
                                    source_batches=self.batches, retrieved_count=len(refs),
