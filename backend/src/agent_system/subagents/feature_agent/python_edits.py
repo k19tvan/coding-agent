@@ -224,7 +224,9 @@ class PythonFile:
         names = [s.strip().strip("'\",") for s in code.splitlines() if s.strip()]
         if not names or not all(s.isidentifier() for s in names) or len(set(names)) != len(names):
             raise ValueError("export requires unique Python identifiers")
-        if any(isinstance(n, ast.Constant) and n.value in names for n in self.exports.elts):
+        existing = {n.value for n in self.exports.elts}
+        names = [name for name in names if name not in existing]
+        if not names:
             raise ValueError("Name already exported")
         lines = self.lines[start:stop]
         # AST column offsets refer to bytes, not Unicode code points.
