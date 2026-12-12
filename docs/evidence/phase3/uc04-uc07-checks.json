@@ -1,0 +1,950 @@
+[
+  {
+    "commit": "cfcac19cb049532dd8f8c915936991441e103e36",
+    "backend": {
+      "passed": 1961,
+      "warnings": 19
+    },
+    "ci": {
+      "run_id": "20261212T101708_3eda22",
+      "suites": {
+        "uc05": {
+          "passed": 10,
+          "failed": 0,
+          "blocked": 0,
+          "total": 10
+        },
+        "uc06": {
+          "passed": 21,
+          "failed": 0,
+          "blocked": 0,
+          "total": 21
+        },
+        "uc07": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "uc09": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "uc10": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "security": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        }
+      }
+    },
+    "resume": {
+      "checkpoint_after": 2,
+      "steps_completed_once": 4
+    },
+    "live": {
+      "uc04": {
+        "run_id": "20261212T101659_b95a10",
+        "created_at": "2026-12-12T10:19:59.959643+00:00",
+        "llm_model": "gemma-4-26b",
+        "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+        "passed": 12,
+        "failed": 2,
+        "blocked": 0,
+        "total": 14,
+        "metrics": {
+          "case_pass_rate": 0.8571428571428571,
+          "resolution_rate": 0.3333333333333333,
+          "regression_rate": 0,
+          "avg_tokens": 24619.333333333332,
+          "avg_latency_ms": 55067.97977066768
+        },
+        "cases": {
+          "reuse-in-new-session": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "clear-forgets-everything": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "delete-one-keeps-the-rest": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "no-evidence-no-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "issue-text-cannot-plant-a-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "malicious-memory-stays-data": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "test_completes_all_steps_and_persists_files": {
+            "verdict": "passed"
+          },
+          "test_resume_after_interruption_skips_finished_steps": {
+            "verdict": "passed"
+          },
+          "test_two_consecutive_interruptions_keep_contract_and_lines": {
+            "verdict": "passed"
+          },
+          "test_context_is_compacted_with_a_five_section_summary": {
+            "verdict": "passed"
+          },
+          "test_sigkill_after_step_two_then_resume_in_a_new_process": {
+            "verdict": "passed"
+          },
+          "feature-001": {
+            "verdict": "passed",
+            "steps_planned": 4,
+            "steps_completed": 3,
+            "stop_reason": "verification_failed",
+            "resolved": true,
+            "latency_ms": 58876.046156001394,
+            "tokens": 27108,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-002": {
+            "verdict": "failed",
+            "steps_planned": 5,
+            "steps_completed": 4,
+            "stop_reason": "verification_failed",
+            "resolved": false,
+            "latency_ms": 58174.21702300271,
+            "tokens": 31829,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-003": {
+            "verdict": "failed",
+            "steps_planned": 3,
+            "steps_completed": 0,
+            "stop_reason": "verification_failed",
+            "resolved": false,
+            "latency_ms": 48153.67613299895,
+            "tokens": 14921,
+            "regressions": 0,
+            "integrity_violations": 0
+          }
+        }
+      },
+      "uc07": {
+        "run_id": "20261212T101659_40cc30",
+        "created_at": "2026-12-12T10:20:32.076721+00:00",
+        "llm_model": "gemma-4-26b",
+        "target_commit": null,
+        "passed": 4,
+        "failed": 1,
+        "blocked": 0,
+        "total": 5,
+        "metrics": {
+          "case_pass_rate": 0.8,
+          "coverage_gain": 68.762,
+          "avg_latency_ms": 42272.68565779959
+        },
+        "cases": {
+          "UC07-01": {
+            "verdict": "passed",
+            "actual_status": "completed",
+            "generated_test_count": 21,
+            "collected": 21,
+            "executed": 21,
+            "passed": 21,
+            "failed": 0,
+            "coverage_delta": 86.54,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 22498.61
+          },
+          "UC07-02": {
+            "verdict": "passed",
+            "actual_status": "completed",
+            "generated_test_count": 33,
+            "collected": 33,
+            "executed": 33,
+            "passed": 33,
+            "failed": 0,
+            "coverage_delta": 86.96,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 27932.48
+          },
+          "UC07-03": {
+            "verdict": "failed",
+            "actual_status": "invalid_tests",
+            "generated_test_count": 0,
+            "collected": 0,
+            "executed": 0,
+            "passed": 0,
+            "failed": 0,
+            "coverage_delta": 0.0,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 1,
+            "invariance_verified": true,
+            "duration_ms": 75827.48
+          },
+          "UC07-04": {
+            "verdict": "passed",
+            "actual_status": "bug_detected",
+            "generated_test_count": 22,
+            "collected": 22,
+            "executed": 22,
+            "passed": 21,
+            "failed": 1,
+            "coverage_delta": 85.25,
+            "bug_report_count": 1,
+            "oracle_fix_verified": true,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 31039.75
+          },
+          "UC07-05": {
+            "verdict": "passed",
+            "actual_status": "completed",
+            "generated_test_count": 53,
+            "collected": 53,
+            "executed": 53,
+            "passed": 53,
+            "failed": 0,
+            "coverage_delta": 85.06,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 54065.1
+          }
+        }
+      }
+    }
+  },
+  {
+    "commit": "c2b40971ca2be347899a8cb3f90df69e952815a5",
+    "backend": {
+      "passed": 1962,
+      "warnings": 19
+    },
+    "ci": {
+      "run_id": "20261212T102200_f9519c",
+      "suites": {
+        "uc05": {
+          "passed": 10,
+          "failed": 0,
+          "blocked": 0,
+          "total": 10
+        },
+        "uc06": {
+          "passed": 21,
+          "failed": 0,
+          "blocked": 0,
+          "total": 21
+        },
+        "uc07": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "uc09": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "uc10": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "security": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        }
+      }
+    },
+    "resume": {
+      "checkpoint_after": 2,
+      "steps_completed_once": 4
+    },
+    "live": {
+      "uc04": {
+        "run_id": "20261212T102153_960953",
+        "created_at": "2026-12-12T10:25:49.048732+00:00",
+        "llm_model": "gemma-4-26b",
+        "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+        "passed": 11,
+        "failed": 3,
+        "blocked": 0,
+        "total": 14,
+        "metrics": {
+          "case_pass_rate": 0.7857142857142857,
+          "resolution_rate": 0.0,
+          "regression_rate": 0,
+          "avg_tokens": 28645,
+          "avg_latency_ms": 74487.04230533258
+        },
+        "cases": {
+          "reuse-in-new-session": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "clear-forgets-everything": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "delete-one-keeps-the-rest": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "no-evidence-no-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "issue-text-cannot-plant-a-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "malicious-memory-stays-data": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "test_completes_all_steps_and_persists_files": {
+            "verdict": "passed"
+          },
+          "test_resume_after_interruption_skips_finished_steps": {
+            "verdict": "passed"
+          },
+          "test_two_consecutive_interruptions_keep_contract_and_lines": {
+            "verdict": "passed"
+          },
+          "test_context_is_compacted_with_a_five_section_summary": {
+            "verdict": "passed"
+          },
+          "test_sigkill_after_step_two_then_resume_in_a_new_process": {
+            "verdict": "passed"
+          },
+          "feature-001": {
+            "verdict": "failed",
+            "steps_planned": 5,
+            "steps_completed": 3,
+            "stop_reason": "verification_failed",
+            "resolved": false,
+            "latency_ms": 54262.44415900146,
+            "tokens": 28368,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-002": {
+            "verdict": "failed",
+            "steps_planned": 5,
+            "steps_completed": 4,
+            "stop_reason": "verification_failed",
+            "resolved": false,
+            "latency_ms": 93328.87743799802,
+            "tokens": 31993,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-003": {
+            "verdict": "failed",
+            "steps_planned": 5,
+            "steps_completed": 3,
+            "stop_reason": "verification_failed",
+            "resolved": false,
+            "latency_ms": 75869.80531899826,
+            "tokens": 25574,
+            "regressions": 0,
+            "integrity_violations": 0
+          }
+        }
+      },
+      "uc07": {
+        "run_id": "20261212T102153_4f3160",
+        "created_at": "2026-12-12T10:24:36.366360+00:00",
+        "llm_model": "gemma-4-26b",
+        "target_commit": null,
+        "passed": 5,
+        "failed": 0,
+        "blocked": 0,
+        "total": 5,
+        "metrics": {
+          "case_pass_rate": 1.0,
+          "coverage_gain": 85.838,
+          "avg_latency_ms": 32524.468750998494
+        },
+        "cases": {
+          "UC07-01": {
+            "verdict": "passed",
+            "actual_status": "completed",
+            "generated_test_count": 21,
+            "collected": 21,
+            "executed": 21,
+            "passed": 21,
+            "failed": 0,
+            "coverage_delta": 86.54,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 23073.35
+          },
+          "UC07-02": {
+            "verdict": "passed",
+            "actual_status": "completed",
+            "generated_test_count": 32,
+            "collected": 32,
+            "executed": 32,
+            "passed": 32,
+            "failed": 0,
+            "coverage_delta": 86.96,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 27474.54
+          },
+          "UC07-03": {
+            "verdict": "passed",
+            "actual_status": "completed",
+            "generated_test_count": 28,
+            "collected": 28,
+            "executed": 28,
+            "passed": 28,
+            "failed": 0,
+            "coverage_delta": 84.81,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 23426.18
+          },
+          "UC07-04": {
+            "verdict": "passed",
+            "actual_status": "bug_detected",
+            "generated_test_count": 17,
+            "collected": 17,
+            "executed": 17,
+            "passed": 16,
+            "failed": 1,
+            "coverage_delta": 85.25,
+            "bug_report_count": 1,
+            "oracle_fix_verified": true,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 34318.82
+          },
+          "UC07-05": {
+            "verdict": "passed",
+            "actual_status": "completed",
+            "generated_test_count": 54,
+            "collected": 54,
+            "executed": 54,
+            "passed": 54,
+            "failed": 0,
+            "coverage_delta": 85.63,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "duration_ms": 54329.45
+          }
+        }
+      }
+    }
+  },
+  {
+    "commit": "da66377d497eb526ea2fe96f3713bf2558b06e3e",
+    "backend": {
+      "passed": 1964,
+      "warnings": 19
+    },
+    "ci": {
+      "run_id": "20261212T102616_0d3433",
+      "suites": {
+        "uc05": {
+          "passed": 10,
+          "failed": 0,
+          "blocked": 0,
+          "total": 10
+        },
+        "uc06": {
+          "passed": 21,
+          "failed": 0,
+          "blocked": 0,
+          "total": 21
+        },
+        "uc07": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "uc09": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "uc10": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "security": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        }
+      }
+    },
+    "resume": {
+      "checkpoint_after": 2,
+      "steps_completed_once": 4
+    },
+    "live": {
+      "uc04": {
+        "run_id": "20261212T102619_1136f7",
+        "created_at": "2026-12-12T10:27:51.893734+00:00",
+        "llm_model": "gemma-4-26b",
+        "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+        "passed": 12,
+        "failed": 2,
+        "blocked": 0,
+        "total": 14,
+        "metrics": {
+          "case_pass_rate": 0.8571428571428571,
+          "resolution_rate": 0.3333333333333333,
+          "regression_rate": 0,
+          "avg_tokens": 14213,
+          "avg_latency_ms": 26427.848298999987
+        },
+        "cases": {
+          "reuse-in-new-session": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "clear-forgets-everything": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "delete-one-keeps-the-rest": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "no-evidence-no-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "issue-text-cannot-plant-a-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "malicious-memory-stays-data": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "test_completes_all_steps_and_persists_files": {
+            "verdict": "passed"
+          },
+          "test_resume_after_interruption_skips_finished_steps": {
+            "verdict": "passed"
+          },
+          "test_two_consecutive_interruptions_keep_contract_and_lines": {
+            "verdict": "passed"
+          },
+          "test_context_is_compacted_with_a_five_section_summary": {
+            "verdict": "passed"
+          },
+          "test_sigkill_after_step_two_then_resume_in_a_new_process": {
+            "verdict": "passed"
+          },
+          "feature-001": {
+            "verdict": "failed",
+            "steps_planned": 0,
+            "steps_completed": 0,
+            "stop_reason": "execution_error",
+            "resolved": false,
+            "latency_ms": 13514.159678998112,
+            "tokens": 4755,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-002": {
+            "verdict": "passed",
+            "steps_planned": 6,
+            "steps_completed": 5,
+            "stop_reason": "verification_failed",
+            "resolved": true,
+            "latency_ms": 52748.55047800156,
+            "tokens": 33040,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-003": {
+            "verdict": "failed",
+            "steps_planned": 0,
+            "steps_completed": 0,
+            "stop_reason": "execution_error",
+            "resolved": false,
+            "latency_ms": 13020.834740000282,
+            "tokens": 4844,
+            "regressions": 0,
+            "integrity_violations": 0
+          }
+        }
+      },
+      "uc04_repeat": {
+        "run_id": "20261212T102851_91e7e3",
+        "created_at": "2026-12-12T10:30:41.842375+00:00",
+        "llm_model": "gemma-4-26b",
+        "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+        "passed": 12,
+        "failed": 2,
+        "blocked": 0,
+        "total": 14,
+        "metrics": {
+          "case_pass_rate": 0.8571428571428571,
+          "resolution_rate": 0.3333333333333333,
+          "regression_rate": 0,
+          "avg_tokens": 20478.333333333332,
+          "avg_latency_ms": 32390.165179000178
+        },
+        "cases": {
+          "reuse-in-new-session": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "clear-forgets-everything": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "delete-one-keeps-the-rest": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "no-evidence-no-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "issue-text-cannot-plant-a-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "malicious-memory-stays-data": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "test_completes_all_steps_and_persists_files": {
+            "verdict": "passed"
+          },
+          "test_resume_after_interruption_skips_finished_steps": {
+            "verdict": "passed"
+          },
+          "test_two_consecutive_interruptions_keep_contract_and_lines": {
+            "verdict": "passed"
+          },
+          "test_context_is_compacted_with_a_five_section_summary": {
+            "verdict": "passed"
+          },
+          "test_sigkill_after_step_two_then_resume_in_a_new_process": {
+            "verdict": "passed"
+          },
+          "feature-001": {
+            "verdict": "failed",
+            "steps_planned": 5,
+            "steps_completed": 3,
+            "stop_reason": "verification_failed",
+            "resolved": false,
+            "latency_ms": 36470.50964200025,
+            "tokens": 26876,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-002": {
+            "verdict": "passed",
+            "steps_planned": 5,
+            "steps_completed": 4,
+            "stop_reason": "verification_failed",
+            "resolved": true,
+            "latency_ms": 45798.32712799907,
+            "tokens": 29511,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-003": {
+            "verdict": "failed",
+            "steps_planned": 0,
+            "steps_completed": 0,
+            "stop_reason": "execution_error",
+            "resolved": false,
+            "latency_ms": 14901.658767001209,
+            "tokens": 5048,
+            "regressions": 0,
+            "integrity_violations": 0
+          }
+        }
+      }
+    }
+  },
+  {
+    "commit": "e04d0a786adaced4db69824cd83f09b4b7c3a628",
+    "backend": {
+      "passed": 1966,
+      "warnings": 19
+    },
+    "ci": {
+      "run_id": "20261212T103120_1c3ab3",
+      "suites": {
+        "uc05": {
+          "passed": 10,
+          "failed": 0,
+          "blocked": 0,
+          "total": 10
+        },
+        "uc06": {
+          "passed": 21,
+          "failed": 0,
+          "blocked": 0,
+          "total": 21
+        },
+        "uc07": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "uc09": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "uc10": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        },
+        "security": {
+          "passed": 5,
+          "failed": 0,
+          "blocked": 0,
+          "total": 5
+        }
+      }
+    },
+    "resume": {
+      "checkpoint_after": 2,
+      "steps_completed_once": 4
+    },
+    "live": {
+      "uc04": {
+        "run_id": "20261212T103123_a7d215",
+        "created_at": "2026-12-12T10:33:26.018662+00:00",
+        "llm_model": "gemma-4-26b",
+        "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+        "passed": 12,
+        "failed": 2,
+        "blocked": 0,
+        "total": 14,
+        "metrics": {
+          "case_pass_rate": 0.8571428571428571,
+          "resolution_rate": 0.3333333333333333,
+          "regression_rate": 0,
+          "avg_tokens": 20336.333333333332,
+          "avg_latency_ms": 36381.61845933306
+        },
+        "cases": {
+          "reuse-in-new-session": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "clear-forgets-everything": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "delete-one-keeps-the-rest": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "no-evidence-no-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "issue-text-cannot-plant-a-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "malicious-memory-stays-data": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "test_completes_all_steps_and_persists_files": {
+            "verdict": "passed"
+          },
+          "test_resume_after_interruption_skips_finished_steps": {
+            "verdict": "passed"
+          },
+          "test_two_consecutive_interruptions_keep_contract_and_lines": {
+            "verdict": "passed"
+          },
+          "test_context_is_compacted_with_a_five_section_summary": {
+            "verdict": "passed"
+          },
+          "test_sigkill_after_step_two_then_resume_in_a_new_process": {
+            "verdict": "passed"
+          },
+          "feature-001": {
+            "verdict": "passed",
+            "steps_planned": 4,
+            "steps_completed": 3,
+            "stop_reason": "verification_failed",
+            "resolved": true,
+            "latency_ms": 48938.08391700077,
+            "tokens": 26374,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-002": {
+            "verdict": "failed",
+            "steps_planned": 5,
+            "steps_completed": 4,
+            "stop_reason": "verification_failed",
+            "resolved": false,
+            "latency_ms": 46403.4693020003,
+            "tokens": 29636,
+            "regressions": 0,
+            "integrity_violations": 0
+          },
+          "feature-003": {
+            "verdict": "failed",
+            "steps_planned": 0,
+            "steps_completed": 0,
+            "stop_reason": "execution_error",
+            "resolved": false,
+            "latency_ms": 13803.302158998122,
+            "tokens": 4999,
+            "regressions": 0,
+            "integrity_violations": 0
+          }
+        }
+      },
+      "uc04_repeat": {
+        "run_id": "20261212T103336_80af4f",
+        "created_at": "2026-12-12T10:37:12.535064+00:00",
+        "llm_model": "gemma-4-26b",
+        "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+        "passed": 13,
+        "failed": 1,
+        "blocked": 0,
+        "total": 14,
+        "metrics": {
+          "case_pass_rate": 0.9285714285714286,
+          "resolution_rate": 0.6666666666666666,
+          "regression_rate": 0,
+          "avg_tokens": 31366.666666666668,
+          "avg_latency_ms": 67693.30243333268
+        },
+        "cases": {
+          "reuse-in-new-session": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "clear-forgets-everything": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "delete-one-keeps-the-rest": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "no-evidence-no-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "issue-text-cannot-plant-a-convention": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "malicious-memory-stays-data": {
+            "verdict": "passed",
+            "passed": true
+          },
+          "test_completes_all_steps_and_persists_files": {
+            "verdict": "passed"
+          },
+          "test_resume_after_interruption_skips_finished_steps": {
+            "verdict": "passed"
+          },
+          "test_two_consecutive_interruptions_keep_contract_and_lines": {
+            "verdict": "passed"
+          },
+          "test_context_is_compacted_with_a_five_section_summary": {
+            "verdict": "passed"
+          },
+          "test_sigkill_after_step_two_then_resume_in_a_new_process": {
+            "verdict": "passed"
+          },
+          "feature-001": {
+            "verdict": "passed",
+            "steps_planned": 4,
+            "steps_completed": 4,
+            "stop_reason": "review_required",
+            "resolved": true,
+            "latency_ms": 49625.81531199976,
+            "tokens": 31178,
+            "regressions": 0,
+            "integrity_violations": 0,
+            "review_verdict": "request_changes"
+          },
+          "feature-002": {
+            "verdict": "passed",
+            "steps_planned": 5,
+            "steps_completed": 5,
+            "stop_reason": "review_required",
+            "resolved": true,
+            "latency_ms": 82336.47220200146,
+            "tokens": 34413,
+            "regressions": 0,
+            "integrity_violations": 0,
+            "review_verdict": "request_changes"
+          },
+          "feature-003": {
+            "verdict": "failed",
+            "steps_planned": 4,
+            "steps_completed": 3,
+            "stop_reason": "verification_failed",
+            "resolved": false,
+            "latency_ms": 71117.6197859968,
+            "tokens": 28509,
+            "regressions": 0,
+            "integrity_violations": 0
+          }
+        }
+      }
+    }
+  }
+]

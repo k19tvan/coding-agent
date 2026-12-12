@@ -89,3 +89,65 @@ UC04 đạt 11/14, gồm 11 ca quy trình và 0/3 yêu cầu phát triển tính
 Kết quả khôi phục tiến độ vẫn được chấm riêng. Không hạ ngưỡng 2/3, không sửa đề bài hoặc phép thử ẩn.
 
 Ở UC07, hai bài 01 và 02 đạt. Ca 03 thiếu câu lệnh assert trong một số phép thử, ca 04 trượt một phép thử của bộ đối chứng, ca 05 báo lỗi mã nguồn ngoài dự kiến và còn thiếu assert. Cả ba ca này cũng trượt trong lượt A. Không có ca nào chuyển từ đạt sang trượt trong ba bộ vừa chạy lại so với lượt A. Kết quả tổng hợp của lệnh chạy qua UIT vẫn là không đạt.
+
+## Kiểm tra lại UC04 và UC07 ngày 12/12/2026
+
+[Xem số đo từng ca và mã phiên chạy](uc04-uc07-checks.json). Mỗi lượt dùng một bản mã cố định. Bộ chấm độc lập và kho đích sqlparse không thay đổi. Các ca cần mô hình dùng Gemma qua UIT. Bộ CI chạy ngoại tuyến.
+
+| Bản mã | Backend | CI | UC04 trên sqlparse | UC07 |
+|---|---:|---:|---:|---:|
+| `cfcac19` | 1.961 | 51/51 | 1/3 | 4/5 |
+| `c2b4097` | 1.962 | 51/51 | 0/3 | 5/5 |
+| `da66377` | 1.964 | 51/51 | 1/3 và 1/3 | Không chạy lại |
+| `e04d0a7` | 1.966 | 51/51 | 1/3 và 2/3 | Không chạy lại |
+
+### UC07. Sinh và kiểm chứng test
+
+Bộ chấm yêu cầu câu lệnh `assert` ngay cả khi phép thử đã dùng `pytest.raises`. Với trường hợp đơn giản và loại ngoại lệ xuất hiện trong khai báo lỗi của mô-đun, tác tử kiểm tra thêm kiểu ngoại lệ thực tế. Các phép thử vẫn phải qua kiểm tra tĩnh, chạy pytest và đo độ bao phủ. Khi một test thất bại, tác tử nhận traceback và mã của hàm test đó. Cách lấy phần đầu của tệp trước đây có thể cắt mất hàm gây lỗi.
+
+| Ca | Test đạt / đã chạy | Độ bao phủ tăng (điểm phần trăm) | Kết quả ở `c2b4097` |
+|---|---:|---:|---|
+| 01. Tính giá | 21/21 | 86,54 | Đạt |
+| 02. Kiểm tra tài khoản | 32/32 | 86,96 | Đạt |
+| 03. Dữ liệu thời tiết và I/O | 28/28 | 84,81 | Đạt |
+| 04. Hoàn tiền | 16/17 | 85,25 | Phát hiện đúng lỗi, qua đối chứng |
+| 05. Quản lý kho | 54/54 | 85,63 | Đạt |
+
+Ở ca 04, công thức hoàn tiền cộng phí thay vì trừ phí. Một test thất bại trên mã có lỗi và vượt qua khi bộ chấm thay bằng bản sửa đối chứng. Cả năm ca đều giữ nguyên mã nguồn ban đầu. Kết quả 5/5 thuộc lượt chạy được ghi trong bảng. Các lượt trước có trường hợp suy diễn sai kết quả tính giá, nhầm giá trị trả về với số dư sau thao tác và sinh chuỗi JSON sai cú pháp.
+
+### UC04. Thực hiện yêu cầu nhiều bước
+
+Bộ UC04 có 11 ca kiểm tra bộ nhớ và quy trình cùng ba bài phát triển tính năng. Ngưỡng 2/3 chỉ tính trên ba bài tính năng. Cột `resolved` phản ánh kết quả của bộ chấm độc lập. Trạng thái `verification_failed` cho biết bước kiểm thử nội bộ của tác tử chưa qua. Chẳng hạn ở `cfcac19`, bài bỏ dấu chấm phẩy qua bộ chấm độc lập nhưng dừng ở bước kiểm thử thứ tư. Luồng tạm dừng và tiếp tục trong tiến trình mới được kiểm tra riêng bằng `scripts.demo_feature_resume`.
+
+Ở `da66377`, hai lần chạy riêng UC04 đều đạt 12/14. Cả hai đều giải được bài định dạng tên hàm theo bộ chấm độc lập nhưng chưa hoàn tất bước kiểm thử do tác tử sinh. Bài liệt kê bảng dừng khi lập kế hoạch. Bài bỏ dấu chấm phẩy dừng khi lập kế hoạch trong lượt thứ nhất và khi kiểm tra trong lượt thứ hai. Không có phép thử gốc nào của sqlparse chuyển từ đạt sang trượt.
+
+Khi sửa tệp Python, tác tử định vị hàm và lớp theo cây cú pháp của tệp gốc. Mô hình đề xuất mã, chương trình tính vị trí và thụt lề rồi kiểm tra phạm vi, cú pháp và vùng chồng lấn. Với hàm trả về nhiều giá trị, việc lấy cả kết quả làm chỉ số mảng có thể gây lỗi. Tác tử đối chiếu cách tách giá trị ở các lời gọi có sẵn. Đối với cấu trúc cây, nhóm chứa các phần tử con và phần tử lá có vai trò khác nhau. Trong sqlparse, sửa phần văn bản lưu tạm ở một nhóm có thể không thay đổi chuỗi đầu ra vì bộ kết xuất đọc giá trị ở các lá.
+
+Ở `e04d0a7`, khi thêm phương thức vào mô-đun lớn, tác tử có thể đọc một ví dụ trong kho nếu tên tệp có ít nhất hai từ liên quan đến yêu cầu. Các tệp ví dụ chỉ cung cấp ngữ cảnh. Tác tử không chạy chúng. Lần sửa kế hoạch có hướng dẫn phân biệt tệp kiểm thử cần tạo với tệp đã có. Bộ kiểm thử gốc vẫn chạy sau mỗi bước.
+
+Hai lượt chấm toàn bộ UC04 trên cùng bản `e04d0a7` dùng cùng đề bài và bộ chấm. Lượt đầu đạt 12/14, chỉ giải được bài bỏ dấu chấm phẩy. Lượt sau đạt 13/14, trong đó cả 11 ca quy trình đều qua và hai trong ba bài tính năng đạt. Ngưỡng 2/3 của đề tài được đáp ứng ở lượt sau. Lệnh chấm vẫn trả mã thoát 1 vì còn một ca thất bại. Hai lần chạy chưa đủ để kết luận tác tử đạt ngưỡng ổn định.
+
+| Tính năng trong lượt sau | Bước đã xong | Bộ chấm độc lập | Trạng thái tác tử |
+|---|---:|---|---|
+| Bỏ dấu chấm phẩy cuối câu lệnh | 4/4 | Đạt | Reviewer yêu cầu chỉnh sửa |
+| Định dạng chữ hoa, chữ thường của tên hàm | 5/5 | Đạt | Reviewer yêu cầu chỉnh sửa |
+| Liệt kê tên bảng | 3/4 | Trượt | Kiểm thử nội bộ ở bước 4 thất bại |
+
+Hai bản vá đạt kiểm thử vẫn dừng ở `review_required`. Kết quả chấm không thay thế quyết định phê duyệt. Ở bài thứ ba, phản hồi JSON đầu tiên bị lỗi định dạng. Lần thử tiếp theo nhận được mã Python hợp lệ và tác tử hoàn tất ba bước chỉnh sửa. Các kiểm thử ở bước thứ tư chưa qua. Bản ghi rút gọn không xác định được câu truy vấn cụ thể gây sai lệch. Không ghi nhận hồi quy hoặc vi phạm tính toàn vẹn trong ba bài.
+
+Hai bản sau `c2b4097` chỉ thay đổi phần thực hiện tính năng của UC04 và kiểm thử tương ứng. Mã UC07 giữ nguyên. Lượt chạy backend ở `e04d0a7` có 19 cảnh báo về API sắp ngừng hỗ trợ của thư viện Rope.
+
+### Cách chạy lại
+
+Chạy trong thư mục `backend/` với kho đích đã tải và cấu hình mô hình cấp riêng cho tiến trình. Hai lệnh chấm qua mô hình tạo hai báo cáo riêng.
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/fetch_target.py
+LLM_PROVIDER=fake RAG_EMBEDDER=hash uv run --frozen pytest -q
+OUT=$(mktemp -d)
+LLM_PROVIDER=fake RAG_EMBEDDER=hash uv run --frozen python -m evals.run --offline --profile ci-offline --out "$OUT/ci"
+RAG_EMBEDDER=hash uv run --frozen python -m evals.run --live --suite uc04 --out "$OUT/uc04"
+RAG_EMBEDDER=hash uv run --frozen python -m evals.run --live --suite uc07 --out "$OUT/uc07"
+uv run --frozen python -m scripts.demo_feature_resume --live
+```
