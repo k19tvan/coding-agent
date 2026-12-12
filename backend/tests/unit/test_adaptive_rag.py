@@ -161,3 +161,17 @@ def test_coverage_probe_requires_both_files():
     assert client.complete([system, LLMMessage(role="user", content=packet)]).text == "NO_EVIDENCE"
     packet += "\n[S2] [Source: b.py:L7-L9]"
     assert client.complete([system, LLMMessage(role="user", content=packet)]).text == "Visible [S1] [S2]"
+
+
+def test_exact_command_beats_generic_run_method(project):
+    (project / "cli.py").write_text("def run():\n    return 42\n")
+    (project / "README.md").write_text("# Getting started\n" + "\n" * 49 + "invoice --round --currency EUR\n")
+    result, _ = ask(project, "Use invoice --round --currency EUR [S1]",
+                    query="How do I run invoice with round and currency EUR?")
+    assert "README.md:L49-L51" in result.message
+
+
+def test_short_definition_stays_with_body_across_block_boundary(project):
+    (project / "total.py").write_text("# module\n" * 23 + "def invoice_total():\n    return 42\n")
+    result, _ = ask(project, "Returns 42 [S1]")
+    assert "total.py:L24-L25" in result.message
