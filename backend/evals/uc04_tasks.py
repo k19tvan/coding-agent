@@ -39,6 +39,8 @@ def run_case(case_id: str, target: Path, llm) -> dict:
         grade = grade_workspace(case_id, Path(task.workspace), target_dir=target, allow_network=False)
         return {
             "status": task.status, "stop_reason": task.stop_reason,
+            "files_changed": task.files_changed,
+            "steps_planned": len(task.plan.steps) if task.plan else 0,
             "steps_completed": sum(step.status == "done" for step in task.plan.steps) if task.plan else 0,
             "resolved": grade["resolved"], "regressions": grade["regressions"],
             "integrity_violations": grade.get("integrity_violations", []),

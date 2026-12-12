@@ -71,7 +71,7 @@ class TaskIdConflict(ValueError):
 
 @dataclass
 class FeatureAgentConfig:
-    max_step_attempts: int = 2
+    max_step_attempts: int = 3
     test_timeout_seconds: float = 120.0
     compaction: CompactionPolicy = field(default_factory=CompactionPolicy)
     workspaces_dir: Path | None = None
@@ -354,6 +354,7 @@ class _Flow:
         conventions = load_conventions(request, trace)
         plan = self.rt.agent.planner.plan(request.model_copy(update={"conventions": conventions}), workspace, trace)
         plan.conventions = conventions
+        plan.specification = (request.issue.clarified_text or request.issue.description or request.issue.title)[:16000]
         baseline = self._baseline(state)
         trace.add("plan_created", steps=len(plan.steps))
         store.log(f"plan created with {len(plan.steps)} steps: goal={plan.goal}")

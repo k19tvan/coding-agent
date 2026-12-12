@@ -38,6 +38,8 @@ class TaskPlan(Contract):
     constraints: list[str] = Field(default_factory=list, max_length=20)
     acceptance_criteria: list[str] = Field(min_length=1, max_length=20)
     steps: list[PlanStep] = Field(min_length=1, max_length=MAX_STEPS)
+    # Preserve the original specification across steps and process restarts.
+    specification: str = Field(default="", max_length=16000)
     # Learned repository conventions loaded when the task started; untrusted data, not part of the contract.
     conventions: dict[str, str] = Field(default_factory=dict, max_length=50)
 
@@ -87,9 +89,21 @@ class PlanProposal(Contract):
         )
 
 
+class Replacement(Contract):
+    old: str = Field(min_length=1, max_length=40000)
+    new: str = Field(max_length=40000)
+
+
 class FileEdit(Contract):
     path: str = Field(min_length=1, max_length=300)
-    content: str = Field(max_length=40_000, description="Complete new content of the file")
+    content: str | None = Field(default=None, max_length=40_000)
+    replacements: list[Replacement] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def one_edit_form(self):
+        if (self.content is None) == (not self.replacements):
+            raise ValueError("Provide complete content or nonempty replacements, never both")
+        return self
 
 
 class StepEdit(Contract):

@@ -10,14 +10,14 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
-from agent_system.core.llm.client import LLMClient, parse_json_object
+from agent_system.core.llm.client import LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object
 from agent_system.core.llm.metered import complete_traced
 from agent_system.core.security.policy import denied_path_reason
 from agent_system.core.trace import TraceRecorder
 from agent_system.orchestrator.compaction import ChatMessage
 from agent_system.subagents.bugfix_agent.patches import inspect_diff, is_test_path, safe_path
 
-from .contracts import FeatureTaskRequest, PlanProposal, PlanStep, StepEdit, TaskPlan
+from .contracts import FileEdit, FeatureTaskRequest, PlanProposal, PlanStep, StepEdit, TaskPlan
 from .prompts import planner_messages, step_messages
 
 MAX_LISTED_FILES = 200
@@ -146,6 +146,31 @@ def _render_diff(path: str, old: str | None, new: str) -> str:
     return "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in lines)
 
 
+def materialize(item: FileEdit, old: str | None) -> str:
+    """Resolve edits against one pre-image. Reject stale, ambiguous and overlapping spans."""
+    if item.content is not None:
+        return item.content
+    if old is None:
+        raise ProposalError(f"{item.path} is new, provide content")
+    source = old.replace("\r\n", "\n")
+    spans = []
+    for change in item.replacements:
+        anchor = change.old.replace("\r\n", "\n")
+        start = source.find(anchor)
+        if start < 0 or source.find(anchor, start + 1) >= 0:
+            raise ProposalError(f"Copy a unique exact anchor in {item.path}: {anchor[:100]!r}")
+        spans.append((start, start + len(anchor), change.new.replace("\r\n", "\n")))
+    boundary = len(source)
+    for start, end, replacement in sorted(spans, reverse=True):
+        if end > boundary:
+            raise ProposalError(f"Overlapping replacements in {item.path}")
+        source = source[:start] + replacement + source[end:]
+        boundary = start
+    if len(source) > MAX_FILE_CHARS:
+        raise ProposalError(f"Result too large for {item.path}")
+    return source
+
+
 def build_step_diff(step: PlanStep, edit: StepEdit, workspace: Path) -> str:
     """Turn whole-file edits into one validated unified diff against the current workspace."""
     parts: list[str] = []
@@ -160,11 +185,17 @@ def build_step_diff(step: PlanStep, edit: StepEdit, workspace: Path) -> str:
             old = read_text_file(workspace, item.path)
         except (ValueError, OSError) as exc:
             raise ProposalError(str(exc)) from exc
-        if old == item.content:
+        content = materialize(item, old)
+        if item.replacements and item.path.endswith(".py"):
+            try:
+                compile(content, item.path, "exec")
+            except (SyntaxError, ValueError) as exc:
+                raise ProposalError(f"Invalid Python syntax in {item.path}: {exc}") from exc
+        if old == content:
             continue
         if old == "":
             raise ProposalError(f"{item.path} is an empty file, which a diff cannot extend; choose another file")
-        parts.append(_render_diff(item.path, old, item.content))
+        parts.append(_render_diff(item.path, old, content))
     diff = "".join(parts)
     if not diff:
         raise ProposalError("The edit does not change any file")
@@ -189,12 +220,17 @@ class LLMStepProposer:
                 contents[name] = read_text_file(workspace, name)
             except (ValueError, OSError) as exc:
                 raise ProposalError(str(exc)) from exc
-        response = complete_traced(
-            self.llm, trace,
-            step_messages(plan.model_dump(mode="json"), step.model_dump(mode="json"), contents, summary,
-                          history, feedback, plan.conventions),
-            StepEdit.model_json_schema(),
-        )
+        messages = step_messages(plan.model_dump(mode="json"), step.model_dump(mode="json"), contents,
+                                 summary, history, feedback, plan.conventions)
+        client = self.llm
+        if isinstance(client, OpenAICompatibleClient):
+            client = client.with_timeout(90, max_output_tokens=2600)
+        try:
+            response = complete_traced(client, trace, messages, StepEdit.model_json_schema())
+        except LLMTimeoutError as exc:
+            if feedback:
+                raise
+            raise ProposalError("Previous generation timed out. Use short anchored replacements.") from exc
         try:
             edit = StepEdit.model_validate(parse_json_object(response.text))
         except (ValueError, ValidationError) as exc:
