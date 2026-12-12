@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "../../api";
+import { accountStorageKey, useAccount } from "../../authContext";
 import { getDroppedFolder, prepareFolder, type FolderUpload } from "../../repoUpload";
 
 interface OpenFolderModalProps {
@@ -21,7 +22,7 @@ export function normalizeDisplayPath(repoPath: string): string {
 
 export function getRecentRepos(): string[] {
   try {
-    const raw = window.localStorage.getItem(RECENT_REPOS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -47,7 +48,7 @@ export function saveRecentRepo(repoPath: string) {
   try {
     const existing = getRecentRepos().filter((p) => p !== clean);
     const updated = [clean, ...existing].slice(0, 8);
-    window.localStorage.setItem(RECENT_REPOS_STORAGE_KEY, JSON.stringify(updated));
+    window.localStorage.setItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY), JSON.stringify(updated));
   } catch {
     // Ignore storage errors
   }
@@ -57,7 +58,7 @@ export function removeRecentRepo(repoPath: string) {
   const clean = normalizeDisplayPath(repoPath);
   try {
     const updated = getRecentRepos().filter((p) => p !== clean);
-    window.localStorage.setItem(RECENT_REPOS_STORAGE_KEY, JSON.stringify(updated));
+    window.localStorage.setItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY), JSON.stringify(updated));
   } catch {
     // Ignore storage errors
   }
@@ -73,6 +74,7 @@ export function OpenFolderModal({
   onCreateLocalBridge,
   onClose,
 }: OpenFolderModalProps) {
+  const account = useAccount();
   const [folderPath, setFolderPath] = useState(currentRepoPath);
   const [targetMode, setTargetMode] = useState<"current" | "new">(hasActiveChat ? "new" : "current");
   const [isBrowsing, setIsBrowsing] = useState(false);
@@ -317,8 +319,8 @@ export function OpenFolderModal({
                 <pre>{draft.files.map(file => file.path).join("\n")}</pre>
               </details>
               <p className="upload-privacy">
-                {import.meta.env.VITE_BROWSER_WORKSPACES === "1"
-                  ? "Bản sao lưu trên máy chủ. Hãy dùng cùng trình duyệt và giữ cookie để mở lại dự án. "
+                {account
+                  ? "Bản sao và lịch sử trò chuyện được lưu theo tài khoản. Đăng nhập lại để tiếp tục làm việc. "
                   : "Bản sao lưu trên máy chủ dùng chung. Người có quyền truy cập có thể xem mã. "}
                 Khi bạn hỏi về dự án, hệ thống gửi nội dung các tệp đọc được đến mô hình đã cấu hình.
                 Hãy loại bỏ thông tin nhạy cảm trước khi tải lên. Mọi thay đổi chỉ áp dụng cho bản sao.

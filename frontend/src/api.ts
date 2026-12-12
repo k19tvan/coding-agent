@@ -1,3 +1,4 @@
+import { currentAccountId } from "./authContext";
 import type {
   AppInfo,
   ApprovalRequest,
@@ -30,8 +31,25 @@ export class ApiError extends Error {
   }
 }
 
+function checkSession(accountId: string | null, status: number) {
+  if (accountId && status === 401 && currentAccountId() === accountId) {
+    window.dispatchEvent(new Event("opencubex:session-expired"));
+  }
+}
+
+// Match this tab's account to the session cookie, which is shared between tabs.
+export async function workspaceFetch(url: string, init?: RequestInit): Promise<Response> {
+  const accountId = currentAccountId();
+  if (!accountId) return fetch(url, init);
+  const headers = new Headers(init?.headers);
+  headers.set("X-Workspace-Account", accountId);
+  const res = await fetch(url, { ...init, headers, mode: "same-origin", redirect: "error" });
+  checkSession(accountId, res.status);
+  return res;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await workspaceFetch(url, init);
   let data: unknown = null;
   try {
     data = await res.json();
@@ -90,7 +108,7 @@ async function readSseStream<T>(
   payload: Record<string, unknown>,
   onTraceEvent?: (event: TraceStep) => void,
 ): Promise<T | null> {
-  const res = await fetch(url, {
+  const res = await workspaceFetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -407,12 +425,15 @@ export function uploadRepo(
     const req = new XMLHttpRequest();
     const abort = () => req.abort();
     req.open("POST", "/api/repo/upload");
+    const accountId = currentAccountId();
+    if (accountId) req.setRequestHeader("X-Workspace-Account", accountId);
     req.responseType = "json";
     req.timeout = 180_000;
     req.upload.onprogress = event => {
       if (event.lengthComputable) onProgress(Math.floor(event.loaded * 100 / event.total));
     };
     req.onload = () => {
+      checkSession(accountId, req.status);
       if (req.status >= 200 && req.status < 300 && req.response?.repo_path) {
         resolve(req.response);
         return;

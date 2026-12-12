@@ -1,4 +1,5 @@
 import * as api from "./api";
+import { currentAccountId } from "./authContext";
 import type { FileNode } from "./types";
 
 const IGNORED_DIRS = new Set([
@@ -279,6 +280,7 @@ export function startBrowserBridge(
   dirHandle: FileSystemDirectoryHandle,
   onStatus?: (connected: boolean) => void,
 ): () => void {
+  const accountId = currentAccountId();
   const controller = new AbortController();
   let active = true;
 
@@ -293,7 +295,7 @@ export function startBrowserBridge(
             client_type: "browser",
             root_name: dirHandle.name,
           });
-          const res = await fetch(
+          const res = await api.workspaceFetch(
             `/api/sessions/${encodeURIComponent(sessionId)}/bridge/poll?${qs.toString()}`,
             { signal: controller.signal },
           );
@@ -305,11 +307,12 @@ export function startBrowserBridge(
             call?: { call_id: string; method: string; params?: Record<string, unknown> } | null;
           };
           const call = data.call;
+          if (!active || currentAccountId() !== accountId) break;
           if (!call) continue;
 
           try {
             const result = await dispatchBrowserRpc(dirHandle, call.method, call.params ?? {});
-            await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/bridge/result`, {
+            await api.workspaceFetch(`/api/sessions/${encodeURIComponent(sessionId)}/bridge/result`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -321,7 +324,7 @@ export function startBrowserBridge(
               signal: controller.signal,
             });
           } catch (err) {
-            await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/bridge/result`, {
+            await api.workspaceFetch(`/api/sessions/${encodeURIComponent(sessionId)}/bridge/result`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -349,6 +352,6 @@ export function startBrowserBridge(
     active = false;
     controller.abort();
     onStatus?.(false);
-    void api.disconnectBridge(sessionId).catch(() => {});
+    if (currentAccountId() === accountId) void api.disconnectBridge(sessionId).catch(() => {});
   };
 }

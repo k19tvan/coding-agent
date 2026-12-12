@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
+import { accountStorageKey, useAccount } from "./authContext";
 import { isUploadedRepo } from "./repoUpload";
 import {
   pickBrowserDirectory,
@@ -80,7 +81,33 @@ function collectApprovalsFromSession(
   return Array.from(map.values());
 }
 
+type PendingRun = { run_id: string; session_id: string; repo_path: string };
+
+function readPendingRun(key: string): PendingRun | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const value = raw ? JSON.parse(raw) : null;
+    if (typeof value?.run_id === "string" && typeof value.session_id === "string"
+        && typeof value.repo_path === "string") return value;
+  } catch {
+    // Malformed or unavailable browser storage must not block access to saved chats.
+  }
+  return null;
+}
+
+function forgetRun(key: string, runId: string) {
+  try {
+    // A second tab may already have started another run.
+    if (readPendingRun(key)?.run_id === runId) window.localStorage.removeItem(key);
+  } catch {
+    // Storage may be disabled.
+  }
+}
+
 export default function App() {
+  const accountId = useAccount()?.user.id;
+  const pendingRunKey = accountStorageKey("nhom20.pendingRun");
+  const workspaceSignal = useRef<AbortSignal | null>(null);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [connectError, setConnectError] = useState(false);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
@@ -136,13 +163,23 @@ export default function App() {
 
   const navigationVersion = useRef(0);
 
+  // A delayed startup request must never take over a new chat, draft or folder selection.
+  const skipInitialRestore = useRef(false);
+  const cancelInitialRestore = useCallback(() => {
+    skipInitialRestore.current = true;
+  }, []);
+
   const handleRepoChange = useCallback((newRepo: string) => {
+    ++navigationVersion.current;
     setRepoPath(newRepo);
   }, []);
 
+  const listVersion = useRef(0);
   const refreshSessions = useCallback(async () => {
+    const version = ++listVersion.current;
     const res = await api.listSessions();
-    setSessions(res.sessions);
+    if (version === listVersion.current) setSessions(res.sessions);
+    return res.sessions;
   }, []);
 
   // A cancelled request can already have committed on the server. Undo only its own revision.
@@ -248,6 +285,7 @@ export default function App() {
   );
 
   const handleClearFolder = useCallback(async () => {
+    ++navigationVersion.current;
     browserBridgeStopRef.current?.();
     browserBridgeStopRef.current = null;
     setBridgeConnected(false);
@@ -316,29 +354,78 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    api
-      .getInfo()
-      .then((data) => { setInfo(data); if (data.default_repo_path) setRepoPath(current => current || data.default_repo_path || ""); })
-      .catch(() => setConnectError(true));
-    refreshSessions().catch(() => setConnectError(true));
-  }, [refreshSessions]);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("nhom20.pendingRun");
-    if (!saved) return;
     const controller = new AbortController();
-    const recover = async () => {
-      try {
-        const pending = JSON.parse(saved) as { run_id: string; session_id: string; repo_path: string };
-        setPendingText("Recovering run…"); setRepoPath(pending.repo_path);
-        await api.watchRun(pending.run_id, setLiveEvents, controller.signal);
-        if (!controller.signal.aborted) { setActive(await api.getSession(pending.session_id)); await refreshSessions(); }
-      } catch (e) { if (!controller.signal.aborted) setError(errorText(e)); }
-      finally { if (!controller.signal.aborted) { localStorage.removeItem("nhom20.pendingRun"); setPendingText(null); } }
+    const { signal } = controller;
+    workspaceSignal.current = signal;
+    const pending = readPendingRun(pendingRunKey);
+    const canRestore = () =>
+      !signal.aborted && navigationVersion.current === 0 && !skipInitialRestore.current;
+    const restore = async (id: string) => {
+      const detail = await api.getSession(id);
+      if (!canRestore()) return;
+      setActive(detail);
+      setRepoPath(current => detail.repo_path ?? current);
+      // A narrow layout replaces the chat with the file tree. Keep the restored
+      // messages visible there and show both panes on a desktop.
+      if (accountId && isUploadedRepo(detail.repo_path ?? "") && window.matchMedia("(min-width: 921px)").matches) {
+        setShowWorkspace(true);
+      }
+      setFetchedApprovals(detail.pending_approvals ?? []);
+      void syncSessionApprovals(id);
     };
-    void recover();
-    return () => controller.abort();
-  }, [refreshSessions]);
+
+    api.getInfo().then(data => {
+      if (signal.aborted) return;
+      setInfo(data);
+      if (data.default_repo_path) setRepoPath(current => current || data.default_repo_path || "");
+    }).catch(() => { if (!signal.aborted) setConnectError(true); });
+
+    refreshSessions().then(items => {
+      // The server returns sessions newest first. A pending run takes precedence.
+      if (!pending && accountId && items.length && canRestore()) {
+        void restore(items[0].id).catch(e => { if (canRestore()) setError(errorText(e)); });
+      }
+    }).catch(() => { if (!signal.aborted) setConnectError(true); });
+
+    if (pending) {
+      setPendingText("Recovering run…");
+      setRepoPath(pending.repo_path);
+      const recover = async () => {
+        try {
+          await api.watchRun(pending.run_id, setLiveEvents, signal);
+        } catch (e) {
+          if (!signal.aborted) setError(errorText(e));
+        }
+        if (signal.aborted) return;
+        forgetRun(pendingRunKey, pending.run_id);
+        setPendingText(null);
+        setLiveEvents([]);
+        if (canRestore()) await restore(pending.session_id);
+        if (!signal.aborted) await refreshSessions();
+      };
+      void recover().catch(e => { if (!signal.aborted) setError(errorText(e)); });
+    }
+
+    return () => {
+      controller.abort();
+      browserBridgeStopRef.current?.();
+    };
+  }, [accountId, pendingRunKey, refreshSessions, syncSessionApprovals]);
+
+  const watchJob = useCallback(async <T,>(run: PendingRun): Promise<T> => {
+    const signal = workspaceSignal.current;
+    try {
+      window.localStorage.setItem(pendingRunKey, JSON.stringify(run));
+    } catch {
+      // The job can still run if browser storage is disabled.
+    }
+    try {
+      signal?.throwIfAborted();
+      return await api.watchRun<T>(run.run_id, setLiveEvents, signal ?? undefined);
+    } finally {
+      if (!signal?.aborted) forgetRun(pendingRunKey, run.run_id);
+    }
+  }, [pendingRunKey]);
 
   const allSessionApprovals = useMemo(
     () => collectApprovalsFromSession(active, fetchedApprovals),
@@ -398,6 +485,7 @@ export default function App() {
 
   const clearChat = async () => {
     if (pendingText !== null) return;
+    cancelInitialRestore();
     setError(null);
     setInspectedLog(null);
     setFetchedApprovals([]);
@@ -453,6 +541,7 @@ export default function App() {
   };
 
   const removeSession = async (id: string) => {
+    cancelInitialRestore();
     setError(null);
     try {
       await api.deleteSession(id);
@@ -508,10 +597,9 @@ export default function App() {
       setError(null);
       try {
         const job = await api.startRun("fix", { title, description, repo_path: targetRepo, confirmed: true }, sessionId);
-        localStorage.setItem("nhom20.pendingRun", JSON.stringify({
+        const fixRes = await watchJob<api.RunFixResponse>({
           run_id: job.run_id, session_id: sessionId, repo_path: targetRepo,
-        }));
-        const fixRes = await api.watchRun<api.RunFixResponse>(job.run_id, setLiveEvents);
+        });
         if (fixRes.assistant_message) {
           setActive((latest) =>
             latest?.id === sessionId
@@ -523,12 +611,11 @@ export default function App() {
       } catch (err) {
         setError(errorText(err));
       } finally {
-        localStorage.removeItem("nhom20.pendingRun");
         setPendingText(null);
         setLiveEvents([]);
       }
     },
-    [refreshSessions],
+    [refreshSessions, watchJob],
   );
 
   const executeApplyPatch = useCallback(
@@ -799,12 +886,14 @@ export default function App() {
 
     if (!queryText) return false;
 
+    ++navigationVersion.current;
     setPendingText(isReview ? "/review" : content);
     setLiveEvents([]);
     setError(null);
 
     try {
       const session = active ?? (await api.createSession(repoPath));
+      workspaceSignal.current?.throwIfAborted();
       if (!active) setActive(session);
 
       const body = isReview
@@ -813,14 +902,14 @@ export default function App() {
         ? { query: queryText, repo_path: repoPath.trim() || session.repo_path || null, session_id: session.id }
         : { content: isSlashIssue ? queryText : content, ...(repoPath.trim() ? { repo_path: repoPath.trim() } : {}) };
       const job = await api.startRun(isReview ? "review" : effectiveMode === "rag" ? "rag" : "chat", body, session.id);
-      localStorage.setItem("nhom20.pendingRun", JSON.stringify({ run_id: job.run_id, session_id: session.id, repo_path: repoPath }));
+      const run = { run_id: job.run_id, session_id: session.id, repo_path: repoPath };
       if (isReview || effectiveMode === "rag") {
-        await api.watchRun<RagQueryResponse>(job.run_id, setLiveEvents);
+        await watchJob<RagQueryResponse>(run);
         setActive(await api.getSession(session.id));
         await refreshSessions();
         return true;
       }
-      const res = await api.watchRun<SendMessageResponse>(job.run_id, setLiveEvents);
+      const res = await watchJob<SendMessageResponse>(run);
       const newApprovals = [
         ...(res.pending_approvals ?? []),
         ...(res.approval_requests ?? []),
@@ -857,10 +946,9 @@ export default function App() {
       return true;
     } catch (e) {
       setError(errorText(e));
-      await refreshSessions().catch(() => undefined);
+      if (!workspaceSignal.current?.aborted) await refreshSessions().catch(() => undefined);
       return false;
     } finally {
-      localStorage.removeItem("nhom20.pendingRun");
       setPendingText(null);
       setLiveEvents([]);
     }
@@ -958,6 +1046,7 @@ export default function App() {
 
   return (
     <div
+      onInputCapture={cancelInitialRestore}
       className={`app ${showWorkspace ? "has-workspace" : "no-workspace"} ${workspaceFullscreen ? "workspace-fullscreen" : ""}`}
       style={{
         gridTemplateColumns: showWorkspace
@@ -1013,6 +1102,7 @@ export default function App() {
         onRepoChange={handleRepoChange}
         onSend={send}
         onToggleWorkspace={() => {
+          cancelInitialRestore();
           setShowWorkspace((v) => !v);
           setWorkspaceFullscreen(false);
         }}
@@ -1027,7 +1117,10 @@ export default function App() {
           setPendingDiff({ title: "So sánh Trước / Sau thay đổi (Patch Diff)", diff });
           setShowWorkspace(true);
         }}
-        onOpenFolder={() => setFolderModalOpen(true)}
+        onOpenFolder={() => {
+          cancelInitialRestore();
+          setFolderModalOpen(true);
+        }}
         onClearFolder={handleClearFolder}
         onClearChat={clearChat}
         inspectedLog={inspectedLog}

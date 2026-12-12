@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import * as api from "../api";
+import { useAccount } from "../authContext";
+import "./AccountControls.css";
 import type { AppInfo, ChatMessage, IssueResult, SessionDetail, SessionSummary } from "../types";
 import { buildDisplaySteps, formatDuration, totalDuration, type DisplayStep, type InspectedLogEntry } from "./AgentTrace";
 
@@ -120,6 +122,21 @@ export function Sidebar({
   onInspectLog,
   onDeleteLog,
 }: Props) {
+  const account = useAccount();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const handleSignOut = async () => {
+    if (!account || signingOut) return;
+    setSigningOut(true);
+    setSignOutFailed(false);
+    try {
+      await account.signOut();
+    } catch {
+      setSignOutFailed(true);
+      setSigningOut(false);
+    }
+  };
+
   const [sidebarTab, setSidebarTab] = useState<"chats" | "logs">("chats");
   const [logFilter, setLogFilter] = useState<"all" | "tools" | "skills">("all");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -176,7 +193,7 @@ export function Sidebar({
   }, [turnLogs, logFilter]);
 
   return (
-    <aside className="sidebar">
+    <aside className={account ? "sidebar with-account" : "sidebar"}>
       <div className="brand">
         <span className="logo" aria-hidden="true" />
         <strong>opencubex</strong>
@@ -557,6 +574,33 @@ export function Sidebar({
             </div>
           ))}
         </nav>
+      )}
+
+      {account && (
+        <section className="account-controls" aria-label="Account">
+          <span className="account-initial" aria-hidden="true">
+            {Array.from(account.user.name)[0]?.toUpperCase()}
+          </span>
+          <div className="account-details">
+            <strong title={account.user.name}>{account.user.name}</strong>
+            <span title={account.user.email}>{account.user.email}</span>
+          </div>
+          <button
+            type="button"
+            className="account-signout"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            aria-busy={signingOut}
+            aria-label="Sign out"
+            title="Đăng xuất"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5" />
+            </svg>
+            <span>{signingOut ? "…" : "Sign out"}</span>
+          </button>
+          {signOutFailed && <p role="alert">Chưa đăng xuất được. Vui lòng thử lại.</p>}
+        </section>
       )}
 
       <div className="sidebar-footer">
