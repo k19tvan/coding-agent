@@ -1,0 +1,581 @@
+{
+  "guard": {
+    "bundle": {
+      "repo_path": "/tmp/demo-repo",
+      "requested_base_ref": "main",
+      "requested_head_ref": "HEAD",
+      "resolved_base_sha": "0000000000000000000000000000000000000000",
+      "effective_base_sha": "0000000000000000000000000000000000000000",
+      "resolved_head_sha": "a1b2c3d4e5f61111111111111111111111111111",
+      "comparison_mode": "merge_base",
+      "include_uncommitted": "none",
+      "version_tag": "Unreleased",
+      "release_date": null,
+      "commits": [
+        {
+          "sha": "a1b2c3d4e5f61111111111111111111111111111",
+          "short_sha": "a1b2c3d",
+          "subject": "fix(calc): raise ValueError on zero denominator in divide",
+          "body": "",
+          "author_name": "Dev",
+          "authored_date": "2026-11-27T10:00:00+00:00",
+          "files_touched": [
+            "src/calc.py"
+          ]
+        }
+      ],
+      "changed_files": [
+        {
+          "path": "src/calc.py",
+          "old_path": null,
+          "status": "modified",
+          "is_binary": false,
+          "is_doc": false,
+          "is_test": false,
+          "is_python": true,
+          "lines_added": 3,
+          "lines_removed": 0,
+          "hunks": [
+            {
+              "header": "@@ -1,3 +1,6 @@ def divide(numerator: float, denominator: float) -> float:",
+              "old_start": 1,
+              "old_count": 3,
+              "new_start": 1,
+              "new_count": 6,
+              "added_lines": [
+                "    if denominator == 0:",
+                "        raise ValueError('denominator must be non-zero')"
+              ],
+              "removed_lines": [],
+              "snippet": "def divide(numerator: float, denominator: float) -> float:\n+    if denominator == 0:\n+        raise ValueError('denominator must be non-zero')",
+              "snippet_truncated": false
+            }
+          ],
+          "commit_shas": [
+            "a1b2c3d4e5f61111111111111111111111111111"
+          ],
+          "symbols_touched": [
+            "divide"
+          ],
+          "truncated": false,
+          "preview_truncated": false
+        }
+      ],
+      "issues": [
+        {
+          "issue_id": "#42",
+          "title": "Guard zero denominator in divide",
+          "body": "Calling divide with denominator 0 raises ZeroDivisionError"
+        }
+      ],
+      "test_evidence": null,
+      "api_diff": {
+        "has_breaking_changes": false,
+        "has_unknown_changes": false,
+        "breaking_changes": [],
+        "non_breaking_changes": [],
+        "unknown_changes": [],
+        "summary": "No public API changes detected."
+      },
+      "evidence_items": [
+        {
+          "evidence_id": "EV-COMMIT-1",
+          "kind": "commit",
+          "refs": [
+            "a1b2c3d4e5f61111111111111111111111111111"
+          ],
+          "files": [
+            "src/calc.py"
+          ],
+          "summary": "fix(calc): raise ValueError on zero denominator"
+        },
+        {
+          "evidence_id": "EV-DIFF-1",
+          "kind": "file_diff",
+          "refs": [
+            "a1b2c3d4e5f61111111111111111111111111111"
+          ],
+          "files": [
+            "src/calc.py"
+          ],
+          "summary": "modified src/calc.py (+3/-0)"
+        },
+        {
+          "evidence_id": "EV-ISSUE-1",
+          "kind": "issue",
+          "refs": [
+            "#42"
+          ],
+          "files": [],
+          "summary": "#42: Guard zero denominator in divide"
+        }
+      ],
+      "repo_conventions_excerpt": "",
+      "truncated": false,
+      "truncation_notes": [],
+      "preview_truncated": false,
+      "preview_truncation_notes": [],
+      "warnings": []
+    },
+    "draft": {
+      "pr_description": {
+        "title": "Validate zero denominator in src/calc.py",
+        "summary": [
+          {
+            "text": "Raise ValueError in `divide` when `denominator` equals zero.",
+            "refs": [
+              "a1b2c3d4e5f6"
+            ],
+            "files": [
+              "src/calc.py"
+            ],
+            "evidence_ids": [
+              "EV-DIFF-1"
+            ]
+          }
+        ],
+        "motivation": {
+          "status": "grounded",
+          "claims": [
+            {
+              "text": "Prevent unhandled ZeroDivisionError in `divide` when `denominator` is zero.",
+              "refs": [
+                "#42",
+                "a1b2c3d4e5f6"
+              ],
+              "files": [
+                "src/calc.py"
+              ],
+              "evidence_ids": []
+            }
+          ],
+          "note": null
+        },
+        "testing": {
+          "status": "not_verified",
+          "claims": [],
+          "verification_note": "Automated tests were not executed in this environment."
+        },
+        "risks": {
+          "status": "none_identified_in_diff",
+          "claims": [],
+          "breaking_changes": [],
+          "note": "Scoped to zero-denominator check in src/calc.py."
+        },
+        "rollback": {
+          "status": "not_executed_plan_only",
+          "strategy": "Plan only (not executed): run `git revert a1b2c3d4e5f6` to restore src/calc.py.",
+          "refs": [
+            "a1b2c3d4e5f6"
+          ]
+        },
+        "references": [
+          "a1b2c3d4e5f6",
+          "#42"
+        ]
+      },
+      "changelog_entry": {
+        "version": "Unreleased",
+        "release_date": null,
+        "added": [],
+        "changed": [],
+        "fixed": [
+          {
+            "text": "Raise ValueError when `denominator` is zero in `divide`.",
+            "refs": [
+              "a1b2c3d4e5f6",
+              "#42"
+            ],
+            "files": [
+              "src/calc.py"
+            ],
+            "evidence_ids": [],
+            "breaking": false
+          }
+        ],
+        "removed": [],
+        "deprecated": [],
+        "security": []
+      }
+    }
+  },
+  "breaking": {
+    "bundle": {
+      "repo_path": "<REPO>",
+      "requested_base_ref": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "requested_head_ref": "dddddddddddddddddddddddddddddddddddddddd",
+      "resolved_base_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "effective_base_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "resolved_head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+      "comparison_mode": "merge_base",
+      "include_uncommitted": "none",
+      "version_tag": "Unreleased",
+      "release_date": null,
+      "commits": [
+        {
+          "sha": "dddddddddddddddddddddddddddddddddddddddd",
+          "short_sha": "ddddddd",
+          "subject": "feat: require parameter [REDACTED]",
+          "body": "",
+          "author_name": "Test Engineer",
+          "authored_date": "2026-11-27T10:00:00Z",
+          "files_touched": [
+            "new.py"
+          ]
+        },
+        {
+          "sha": "cccccccccccccccccccccccccccccccccccccccc",
+          "short_sha": "ccccccc",
+          "subject": "refactor: rename module",
+          "body": "",
+          "author_name": "Test Engineer",
+          "authored_date": "2026-11-27T10:00:00Z",
+          "files_touched": [
+            "new.py"
+          ]
+        }
+      ],
+      "changed_files": [
+        {
+          "path": "new.py",
+          "old_path": "old.py",
+          "status": "renamed",
+          "is_binary": false,
+          "is_doc": false,
+          "is_test": false,
+          "is_python": true,
+          "lines_added": 3,
+          "lines_removed": 2,
+          "hunks": [
+            {
+              "header": "@@ -1,5 +1,5 @@",
+              "old_start": 1,
+              "old_count": 5,
+              "new_start": 1,
+              "new_count": 5,
+              "added_lines": [
+                "def compute(value, required):",
+                "    return value + required"
+              ],
+              "removed_lines": [
+                "def compute(value):",
+                "    return value + 1"
+              ],
+              "snippet": "-def compute(value):\n-    return value + 1\n+def compute(value, required):\n+    return value + required\n # unchanged\n # unchanged\n # unchanged",
+              "snippet_truncated": false
+            },
+            {
+              "header": "@@ -20,3 +20,4 @@ def compute(value):",
+              "old_start": 20,
+              "old_count": 3,
+              "new_start": 20,
+              "new_count": 4,
+              "added_lines": [
+                "# [REDACTED]"
+              ],
+              "removed_lines": [],
+              "snippet": " # unchanged\n # unchanged\n # unchanged\n+# [REDACTED]",
+              "snippet_truncated": false
+            }
+          ],
+          "commit_shas": [
+            "dddddddddddddddddddddddddddddddddddddddd",
+            "cccccccccccccccccccccccccccccccccccccccc"
+          ],
+          "symbols_touched": [
+            "compute",
+            "old -> new",
+            "old",
+            "new"
+          ],
+          "truncated": false,
+          "preview_truncated": false
+        }
+      ],
+      "issues": [
+        {
+          "issue_id": "#42",
+          "title": "Compute required parameter",
+          "body": "[REDACTED]"
+        }
+      ],
+      "test_evidence": {
+        "command": "pytest",
+        "status": "passed",
+        "passed": 2,
+        "failed": 0,
+        "summary": "2 passed [REDACTED]"
+      },
+      "api_diff": {
+        "has_breaking_changes": true,
+        "has_unknown_changes": false,
+        "breaking_changes": [
+          {
+            "change_type": "module_renamed",
+            "classification": "breaking",
+            "symbol": "old -> new",
+            "symbol_kind": "module",
+            "file_path": "new.py",
+            "old_file_path": "old.py",
+            "before_signature": null,
+            "after_signature": null,
+            "reason": "Public module 'old' ('old.py') was renamed to 'new' ('new.py'), breaking existing imports.",
+            "evidence_refs": [
+              "dddddddddddddddddddddddddddddddddddddddd",
+              "cccccccccccccccccccccccccccccccccccccccc"
+            ]
+          },
+          {
+            "change_type": "incompatible_signature_change",
+            "classification": "breaking",
+            "symbol": "compute",
+            "symbol_kind": "function",
+            "file_path": "new.py",
+            "old_file_path": "old.py",
+            "before_signature": "def compute(value)",
+            "after_signature": "def compute(value, required)",
+            "reason": "Added required positional parameter 'required'.",
+            "evidence_refs": [
+              "dddddddddddddddddddddddddddddddddddddddd",
+              "cccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "non_breaking_changes": [],
+        "unknown_changes": [],
+        "summary": "Detected 2 breaking, 0 non-breaking, and 0 indeterminate public API change(s)."
+      },
+      "evidence_items": [
+        {
+          "evidence_id": "EV-COMMIT-1",
+          "kind": "commit",
+          "refs": [
+            "dddddddddddddddddddddddddddddddddddddddd"
+          ],
+          "files": [
+            "new.py"
+          ],
+          "summary": "ddddddd: feat: require parameter [REDACTED]"
+        },
+        {
+          "evidence_id": "EV-COMMIT-2",
+          "kind": "commit",
+          "refs": [
+            "cccccccccccccccccccccccccccccccccccccccc"
+          ],
+          "files": [
+            "new.py"
+          ],
+          "summary": "ccccccc: refactor: rename module"
+        },
+        {
+          "evidence_id": "EV-DIFF-1",
+          "kind": "file_diff",
+          "refs": [
+            "dddddddddddddddddddddddddddddddddddddddd",
+            "cccccccccccccccccccccccccccccccccccccccc"
+          ],
+          "files": [
+            "new.py",
+            "old.py"
+          ],
+          "summary": "renamed new.py (+3/-2) [symbols: compute, old -> new, old, new]"
+        },
+        {
+          "evidence_id": "EV-API-1",
+          "kind": "api_change",
+          "refs": [
+            "dddddddddddddddddddddddddddddddddddddddd",
+            "cccccccccccccccccccccccccccccccccccccccc"
+          ],
+          "files": [
+            "new.py",
+            "old.py"
+          ],
+          "summary": "[breaking] module_renamed 'old -> new' in new.py: Public module 'old' ('old.py') was renamed to 'new' ('new.py'), breaking existing imports."
+        },
+        {
+          "evidence_id": "EV-API-2",
+          "kind": "api_change",
+          "refs": [
+            "dddddddddddddddddddddddddddddddddddddddd",
+            "cccccccccccccccccccccccccccccccccccccccc"
+          ],
+          "files": [
+            "new.py",
+            "old.py"
+          ],
+          "summary": "[breaking] incompatible_signature_change 'compute' in new.py: Added required positional parameter 'required'."
+        },
+        {
+          "evidence_id": "EV-ISSUE-1",
+          "kind": "issue",
+          "refs": [
+            "#42"
+          ],
+          "files": [],
+          "summary": "#42: Compute required parameter"
+        },
+        {
+          "evidence_id": "EV-TEST-1",
+          "kind": "test_run",
+          "refs": [
+            "dddddddddddddddddddddddddddddddddddddddd"
+          ],
+          "files": [],
+          "summary": "Command 'pytest' -> passed (passed=2, failed=0)"
+        }
+      ],
+      "repo_conventions_excerpt": "",
+      "truncated": false,
+      "truncation_notes": [],
+      "preview_truncated": false,
+      "preview_truncation_notes": [],
+      "warnings": []
+    },
+    "draft": {
+      "pr_description": {
+        "title": "Breaking public API update for `old` in `new.py`",
+        "summary": [
+          {
+            "text": "Change public API `old -> new` in `new.py` (module_renamed).",
+            "refs": [
+              "dddddddddddd",
+              "cccccccccccc",
+              "#42"
+            ],
+            "files": [
+              "new.py"
+            ],
+            "evidence_ids": []
+          },
+          {
+            "text": "Change public API `compute` in `new.py` from `def compute(value)` to `def compute(value, required)` (incompatible_signature_change).",
+            "refs": [
+              "dddddddddddd",
+              "cccccccccccc",
+              "#42"
+            ],
+            "files": [
+              "new.py"
+            ],
+            "evidence_ids": []
+          }
+        ],
+        "motivation": {
+          "status": "grounded",
+          "claims": [
+            {
+              "text": "Address issue #42: Compute required parameter.",
+              "refs": [
+                "#42",
+                "ddddddd",
+                "ccccccc"
+              ],
+              "files": [
+                "new.py"
+              ],
+              "evidence_ids": []
+            }
+          ],
+          "note": null
+        },
+        "testing": {
+          "status": "verified_passed",
+          "claims": [
+            {
+              "text": "Provided test evidence reported `pytest` completed with 2 passed and 0 failed.",
+              "refs": [
+                "ddddddd"
+              ],
+              "files": [],
+              "evidence_ids": []
+            }
+          ],
+          "verification_note": "Verified from caller test_evidence (`pytest`: status=passed, passed=2, failed=0)."
+        },
+        "risks": {
+          "status": "identified",
+          "claims": [],
+          "breaking_changes": [
+            {
+              "text": "Change public API `old -> new` in `new.py` (module_renamed).",
+              "refs": [
+                "dddddddddddd",
+                "cccccccccccc",
+                "#42"
+              ],
+              "files": [
+                "new.py"
+              ],
+              "evidence_ids": []
+            },
+            {
+              "text": "Change public API `compute` in `new.py` from `def compute(value)` to `def compute(value, required)` (incompatible_signature_change).",
+              "refs": [
+                "dddddddddddd",
+                "cccccccccccc",
+                "#42"
+              ],
+              "files": [
+                "new.py"
+              ],
+              "evidence_ids": []
+            }
+          ],
+          "note": "Static Python AST comparison identified backward-incompatible public API changes in this range."
+        },
+        "rollback": {
+          "status": "not_executed_plan_only",
+          "strategy": "Plan only (rollback has not been executed): revert commit(s) ddddddd, ccccccc affecting `new.py`.",
+          "refs": [
+            "ddddddd",
+            "ccccccc"
+          ]
+        },
+        "references": [
+          "ddddddd",
+          "ccccccc",
+          "#42"
+        ]
+      },
+      "changelog_entry": {
+        "version": "Unreleased",
+        "release_date": null,
+        "added": [],
+        "changed": [
+          {
+            "text": "Change public API `old -> new` in `new.py` (module_renamed).",
+            "refs": [
+              "dddddddddddd",
+              "cccccccccccc",
+              "#42"
+            ],
+            "files": [
+              "new.py"
+            ],
+            "evidence_ids": [],
+            "breaking": true
+          },
+          {
+            "text": "Change public API `compute` in `new.py` from `def compute(value)` to `def compute(value, required)` (incompatible_signature_change).",
+            "refs": [
+              "dddddddddddd",
+              "cccccccccccc",
+              "#42"
+            ],
+            "files": [
+              "new.py"
+            ],
+            "evidence_ids": [],
+            "breaking": true
+          }
+        ],
+        "fixed": [],
+        "removed": [],
+        "deprecated": [],
+        "security": []
+      }
+    }
+  }
+}

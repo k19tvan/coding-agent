@@ -337,10 +337,12 @@ class ReleaseNotesAgent:
             req = state["validated_request"]
             assert req is not None
 
-            repo_root = Path(req.repo_path).expanduser().resolve()
             base_registry = active_registry_holder["registry"]
             if base_registry is None:
                 try:
+                    from .collector import resolve_git_worktree_root
+
+                    repo_root = resolve_git_worktree_root(req.repo_path)
                     base_registry = build_release_notes_registry(
                         workspace_root=repo_root,
                         run_id=trace.run_id,
@@ -722,6 +724,7 @@ class ReleaseNotesAgent:
                 api_diff=bundle.api_diff,
                 base_sha=bundle.effective_base_sha,
                 head_sha=bundle.resolved_head_sha,
+                is_offline=is_offline, llm_provider=provider_name, llm_model=model_name,
             )
             trace.add(
                 "render_markdown",

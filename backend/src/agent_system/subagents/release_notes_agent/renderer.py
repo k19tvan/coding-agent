@@ -109,6 +109,9 @@ def render_pr_description_markdown(
     api_diff: PublicAPIDiff | None = None,
     base_sha: str = "",
     head_sha: str = "",
+    is_offline: bool = False,
+    llm_provider: str = "",
+    llm_model: str = "",
 ) -> str:
     """Render a validated `PRDescription` (and optional `PublicAPIDiff`) as GitHub-Flavored Markdown."""
     if not isinstance(pr, PRDescription):
@@ -126,6 +129,11 @@ def render_pr_description_markdown(
     elif h_short:
         lines.append(f"> **Head commit:** `{h_short}`")
         lines.append("")
+
+    if is_offline:
+        provider = _sanitize_inline(llm_provider)
+        model = _sanitize_inline(llm_model)
+        lines.extend([f"> **Generation mode:** `[OFFLINE TEST DOUBLE]` Deterministic offline output (`{provider}/{model}`) — not live LLM generation.", ""])
 
     # 1. Summary
     lines.append("## Summary")
@@ -322,6 +330,9 @@ def render_release_notes_markdown(
     api_diff: PublicAPIDiff | None = None,
     base_sha: str = "",
     head_sha: str = "",
+    is_offline: bool = False,
+    llm_provider: str = "",
+    llm_model: str = "",
 ) -> tuple[str, str]:
     """Render `(pr_markdown, changelog_markdown)` from a validated `ReleaseNotesDraft`."""
     if not isinstance(draft, ReleaseNotesDraft):
@@ -331,6 +342,7 @@ def render_release_notes_markdown(
         api_diff=api_diff,
         base_sha=base_sha,
         head_sha=head_sha,
+        is_offline=is_offline, llm_provider=llm_provider, llm_model=llm_model,
     )
     cl_md = render_changelog_markdown(draft.changelog_entry)
     return pr_md, cl_md

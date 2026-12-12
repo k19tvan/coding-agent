@@ -57,6 +57,17 @@ from agent_system.subagents.release_notes_agent.skill_executor import (
 _PINNED_HASH_RE = re.compile(r"^sha256:[0-9a-f]{12}$")
 
 
+def test_generate_from_nested_subdirectory(tmp_path: Path) -> None:
+    repo = tmp_path / "my repo dir"
+    base, head = _create_sample_git_repo(repo)
+    nested = repo / "src" / "pkg" / "sub folder"
+    nested.mkdir(parents=True)
+    report = generate_release_notes(ReleaseNotesRequest(
+        repo_path=str(nested), base_ref=base, head_ref=head,
+    ))
+    assert report.status == "completed", report.message
+
+
 def _git(repo_dir: Path, *args: str, commit_idx: int = 0) -> str:
     """Execute a local Git command strictly confined inside `repo_dir`."""
     resolved = repo_dir.resolve()
