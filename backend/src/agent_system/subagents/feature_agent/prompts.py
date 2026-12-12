@@ -27,7 +27,8 @@ Return only a JSON object with these fields:
   that must pass after the step; may be empty).
 Each step must leave the repository importable and its existing tests passing. Put new tests in new
 files under tests/ and never plan edits to existing test files. Plan implementation in dependency order,
-one source file per step. Name symbols explicitly in each step. Keep validation and use of a new
+one source file per step. Include every new method's qualified ClassName.method_name in its
+step title, using the exact spelling in the specification. Name symbols explicitly in each step. Keep validation and use of a new
 option together if in the same module. Define symbols before importing or calling them. Cover every
 required integration point. Use tests=[] for the default full suite that runs after every step.
 Do not invent test selectors. Regression tests go in a separate final step after all APIs exist.

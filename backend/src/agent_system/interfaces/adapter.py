@@ -600,6 +600,7 @@ def call_chat_turn(
     repo_path: str | None,
     pending: IssueRequest | None = None,
     chat_turn: Callable[[ChatTurn], ChatOutcome] | None = None,
+    *, triage_only: bool = False,
 ) -> ChatOutcome:
     """
     Send a natural-language message through the chat path, the same flow the UI uses.
@@ -607,6 +608,7 @@ def call_chat_turn(
     Args:
         user_text: The user's message.
         repo_path: Repository analysed by the chat session.
+        triage_only: Keep the classification ticket instead of executing a specialist task.
         pending: Issue awaiting clarification; if set, the message is treated as the answer.
         chat_turn: Optional callable replacing run_chat_turn (for unit tests).
                    If None, the real backend is loaded via resolve_chat_turn().
@@ -624,7 +626,7 @@ def call_chat_turn(
     target_fn = chat_turn if chat_turn is not None else resolve_chat_turn()
     try:
         outcome = target_fn(
-            ChatTurn(user_text=user_text, history=[], repo_path=repo_path, pending=pending)
+            ChatTurn(user_text=user_text, history=[], repo_path=repo_path, pending=pending, triage_only=triage_only)
         )
         if not isinstance(outcome, ChatOutcome):
             raise BackendExecutionError(

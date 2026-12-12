@@ -20,7 +20,7 @@ from langgraph.graph import END, START, StateGraph
 from unidiff import PatchSet
 
 from agent_system.core.config import config as app_config
-from agent_system.core.llm.client import LLMAPIError, LLMClient, LLMConnectionError, LLMError, LLMTimeoutError
+from agent_system.core.llm.client import LLMAPIError, LLMClient, LLMConnectionError, LLMError, LLMTimeoutError, OpenAICompatibleClient
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 from agent_system.orchestrator.checkpointer import open_checkpointer, thread_config
@@ -46,8 +46,9 @@ from .contracts import (
     TaskPlan,
 )
 from .conventions import extract_conventions
+from .correction import digest, propose_correction
 from .idempotency import PatchConflict, pending_diff
-from .proposers import LLMPlanner, LLMStepProposer, Planner, ProposalError, StepProposer
+from .proposers import LLMPlanner, LLMStepProposer, Planner, ProposalError, StepProposer, read_text_file
 from .store import TaskStore
 
 RECURSION_LIMIT = 300
@@ -97,6 +98,7 @@ class FeatureState(TypedDict, total=False):
     history: list[ChatMessage]
     context_summary: dict[str, str]
     feedback: str
+    correction: dict[str, str]
     tests_passed: bool
     approvals: list[dict[str, Any]]
     review_message: str
@@ -256,13 +258,15 @@ def _build_graph(saver, runtime: _Runtime):
     graph.add_node("propose_step", flow.guarded("propose_step", flow.propose_step))
     graph.add_node("apply_step", flow.guarded("apply_step", flow.apply_step))
     graph.add_node("verify_step", flow.guarded("verify_step", flow.verify_step))
+    graph.add_node("correct_step", flow.guarded("correct_step", flow.correct_step))
     graph.add_node("finalize", flow.guarded("finalize", flow.finalize))
     graph.add_edge(START, "plan_task")
     graph.add_conditional_edges("plan_task", _continue("select_step"), ["select_step", END])
     graph.add_conditional_edges("select_step", flow.after_select, ["propose_step", "finalize", END])
     graph.add_conditional_edges("propose_step", _continue("apply_step"), ["apply_step", END])
     graph.add_conditional_edges("apply_step", flow.after_apply, ["verify_step", "propose_step", END])
-    graph.add_conditional_edges("verify_step", _continue("select_step"), ["select_step", END])
+    graph.add_conditional_edges("verify_step", flow.after_verify, ["correct_step", "select_step", END])
+    graph.add_conditional_edges("correct_step", _continue("verify_step"), ["verify_step", END])
     graph.add_edge("finalize", END)
     return graph.compile(checkpointer=saver)
 
@@ -477,6 +481,20 @@ class _Flow:
         trace.add("step_tested", step_id=step.id, status=run.status, tests=len(run.outcomes))
         problem = self._verification_problem(step, run, state.get("baseline", {}))
         if problem:
+            client = self.rt.agent.llm
+            if (run.status == "completed" and run.failed_ids and not step.attempts
+                    and self.config.max_step_attempts > 1 and isinstance(client, OpenAICompatibleClient)
+                    and isinstance(self.rt.agent.proposer, LLMStepProposer)):
+                original = Path(FeatureTaskRequest.model_validate(state["request"]).issue.repo_path)
+                try:
+                    fix = propose_correction(client, plan, Path(state["workspace"]), original, run, trace)
+                except (ValueError, SyntaxError, OSError, LLMError, ProposalError) as exc:
+                    trace.add("correction_rejected", step_id=step.id, error_type=type(exc).__name__)
+                else:
+                    if fix:
+                        step.attempts += 1
+                        trace.add("correction_planned", step_id=step.id, file=fix["file"])
+                        return {"correction": fix, "plan": self._dump(plan)}
             return self._fail_step(plan, step, "verification_failed", problem, store)
         step.status = "done"
         step.result = f"{step.result} | tests: {sum(v == 'passed' for v in run.outcomes.values())} passed"[:3000]
@@ -485,6 +503,34 @@ class _Flow:
         store.log(f"step {step.id} done: {step.result}")
         trace.add("step_done", step_id=step.id)
         return {"plan": self._dump(plan), "history": history, "feedback": "", "active": "", "tests_passed": True}
+
+    def after_verify(self, state: FeatureState) -> str:
+        if state.get("status") != "running":
+            return END
+        return "correct_step" if state.get("correction") else "select_step"
+
+    def correct_step(self, state: FeatureState, trace: TraceRecorder, store: TaskStore) -> dict[str, Any]:
+        # The correction is checkpointed before writing, as is the original proposal.
+        plan = self._plan(state)
+        step = next(s for s in plan.steps if s.id == state["active"])
+        fix = state["correction"]
+        owner = next(s for s in plan.steps if s.id == fix["owner"])
+        workspace = Path(state["workspace"])
+
+        def fingerprint():
+            return digest(read_text_file(workspace, fix["file"]) or "")
+
+        if fingerprint() == fix["before"]:
+            command = PatchCommand(diff=fix["delta"], timeout=PATCH_TIMEOUT_SECONDS)
+            result = self.rt.backend(state).apply_patch(command)
+            if not result.applied:
+                return self._fail_step(plan, step, "patch_rejected", "Correction rejected", store)
+        if fingerprint() != fix["after"]:
+            return self._fail_step(plan, step, "patch_conflict", "Correction preimage changed", store)
+        owner.patch = fix["net"]
+        trace.add("correction_applied", step_id=step.id, file=fix["file"])
+        store.log(f"step {step.id}: corrected {fix['file']}, re-running full verification")
+        return {"plan": self._dump(plan), "correction": {}}
 
     @staticmethod
     def _verification_problem(step: PlanStep, run: TestRun, baseline: dict[str, str]) -> str:

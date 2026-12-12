@@ -1,0 +1,78 @@
+"""A correction has a single owner, a bounded retry and a recoverable preimage."""
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from unidiff import PatchSet
+
+from agent_system.core.llm.client import OpenAICompatibleClient
+from agent_system.subagents.bugfix_agent.contracts import TestRun
+from agent_system.subagents.feature_agent import correction
+from agent_system.subagents.feature_agent.proposers import LLMStepProposer, ProposedStep, _render_diff
+from agent_system.subagents.feature_agent.python_edits import PythonFile
+from agent_system.subagents.issue_agent.tools.apply_patch import _apply_hunks
+from tests.feature_support import LOG_FILE, LocalBackend, ScriptedPlanner, make_repo
+from tests.unit.test_feature_agent import Interrupt, make_agent, request_for
+
+OLD = "def count():\n    return 0\n"
+FIRST = OLD.replace("0", "1")
+FINAL = OLD.replace("0", "2")
+
+
+class Proposal(LLMStepProposer):
+    def propose(self, *args, **kwargs):
+        return ProposedStep(_render_diff(LOG_FILE, OLD, FIRST), "change count")
+
+
+@pytest.mark.parametrize("mode", ["pass", "interrupt", "drift", "bad_signature", "still_fails"])
+def test_correct_failed_step(tmp_path, monkeypatch, mode):
+    repo = make_repo(tmp_path / "repo")
+    (repo / LOG_FILE).write_text(OLD)
+    llm = OpenAICompatibleClient("offline", base_url="http://localhost")
+    calls, writes, checks = [], [], []
+
+    def complete(*args):
+        calls.append(True)
+        return SimpleNamespace(text=FINAL.replace("()", "(x)") if mode == "bad_signature" else FINAL)
+
+    monkeypatch.setattr(correction, "_complete", complete)
+
+    class Backend(LocalBackend):
+        def run_tests(self, command):
+            checks.append(True)
+            fail = len(checks) > 1 and (mode == "still_fails" or len(checks) == 2)
+            return TestRun(status="completed", outcomes={"tests/test_base.py::test_ok": "failed" if fail else "passed"})
+
+        def apply_patch(self, command):
+            result = super().apply_patch(command)
+            writes.append(command.diff)
+            if len(writes) == 2 and mode in {"interrupt", "drift"}:
+                if mode == "drift":
+                    (self.workspace_root / LOG_FILE).write_text("# external edit\n")
+                raise Interrupt()
+            return result
+
+    agent = make_agent(tmp_path, llm=llm, planner=ScriptedPlanner(1), proposer=Proposal(llm), backend=Backend)
+    if mode in {"interrupt", "drift"}:
+        with pytest.raises(Interrupt):
+            agent.start(request_for(repo), "recover")
+        report = agent.resume("recover")
+    else:
+        report = agent.start(request_for(repo), "recover")
+    assert len(calls) == 1
+    assert (repo / LOG_FILE).read_text() == OLD
+    assert len(writes) == (1 if mode == "bad_signature" else 2)
+    if mode in {"drift", "still_fails", "bad_signature"}:
+        assert report.status == "failed"
+        assert report.stop_reason == ("patch_conflict" if mode == "drift" else "verification_failed")
+    else:
+        assert report.status == "completed" and len(checks) == 3
+        assert Path(report.workspace, LOG_FILE).read_text() == FINAL
+        assert _apply_hunks(OLD, PatchSet(report.plan.steps[0].patch)[0]) == FINAL
+
+
+def test_infer_new_method_only_when_unambiguous():
+    module = PythonFile("tree.py", "# comment\n" * 1500 + "class Tree:\n    pass\nclass Node:\n    pass\n")
+    assert module.new_method_context("Add walk", "Tree.walk and Tree.walk")[0:2] == ("Tree", "walk")
+    assert module.new_method_context("Add walk", "Tree.walk or Node.walk") is None
+    assert module.new_method_context("Add another method", "Tree.walk") is None

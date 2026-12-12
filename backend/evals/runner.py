@@ -343,9 +343,12 @@ def run_user_path(
     The title is the first line of the message, as when a user types into the UI. If the first message produces an
     issue awaiting clarification and the case has `clarified_text`, that text is sent next as the reply.
     """
+    # UC-01 measures intake. Let the router classify the message but do not execute a
+    # downstream repair, CI diagnosis or RAG answer in place of the ticket being scored.
     outcome = call_chat_turn(
         f"{case.title}\n{case.description}",
         case.repo_path,
+        triage_only=True,
         chat_turn=chat_turn,
     )
     if case.clarified_text and outcome.pending is not None:
@@ -353,6 +356,7 @@ def run_user_path(
             case.clarified_text,
             case.repo_path,
             pending=outcome.pending,
+            triage_only=True,
             chat_turn=chat_turn,
         )
     return outcome

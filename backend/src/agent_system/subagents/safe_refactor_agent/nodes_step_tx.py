@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from . import agent as _facade
+from .module_edit import ModuleEdit, module_messages, render_module_diff, single_module
 
 
 def build_step_tx_nodes(self):
@@ -135,6 +136,12 @@ def build_step_tx_nodes(self):
                     skill_prompt_block=str(state.get("skill_prompt_block") or ""),
                 )
                 schema = _facade.candidate_patch_json_schema()
+                module = single_module(llm_client, target_files, file_contents)
+                if module:
+                    messages = module_messages(
+                        step, req, module, file_contents[module], str(state.get("skill_prompt_block") or ""),
+                    )
+                    schema = ModuleEdit.model_json_schema()
                 max_attempts = req.max_retries_per_step + 1
                 last_errors: list[str] = []
 
@@ -166,7 +173,14 @@ def build_step_tx_nodes(self):
 
                     try:
                         raw_obj = _facade._parse_strict_json(resp.text)
-                        patch_out = _facade.CandidatePatchOutput.model_validate(raw_obj)
+                        if module:
+                            edit = ModuleEdit.model_validate(raw_obj)
+                            patch_out = _facade.CandidatePatchOutput(
+                                target_files=[module], rationale=edit.rationale,
+                                unified_diff=render_module_diff(module, file_contents[module], edit.code),
+                            )
+                        else:
+                            patch_out = _facade.CandidatePatchOutput.model_validate(raw_obj)
                         # Test applying on a fresh check or staging_root
                         candidate = _facade.CandidateChange(
                             step_id=step.step_id,
@@ -188,7 +202,7 @@ def build_step_tx_nodes(self):
                                     errors=last_errors,
                                     attempt=attempt,
                                     max_attempts=max_attempts,
-                                    expected_kind="CandidatePatchOutput",
+                                    expected_kind="ModuleEdit" if module else "CandidatePatchOutput",
                                 ),
                             ]
 

@@ -120,13 +120,17 @@ class PythonFile:
                 parts.extend([lines[cls.lineno - 1], *methods])
         return "\n".join(parts)[:2400]
 
-    def new_method_context(self, title):
+    def new_method_context(self, title, specification=""):
         """Use a signature outline only when adding a named method to a large module."""
         if len(self.source) < 14000:
             return None
         candidates = [(cls, method) for cls, method in re.findall(r"\b(\w+)\.(\w+)\b", title)
                       if "method " + cls in self.sites and cls + "." + method not in self.definitions]
-        if len(candidates) != 1:
+        if not candidates:
+            candidates = [(cls, method) for cls, method in re.findall(r"\b(\w+)\.(\w+)\b", specification)
+                          if "method " + cls in self.sites and cls + "." + method not in self.definitions
+                          and re.search(r"\b" + re.escape(method) + r"\b", title)]
+        if len(set(candidates)) != 1:
             return None
         owner, name = candidates[0]
         outline = ["Read-only API outline. Method bodies omitted."]
@@ -138,6 +142,9 @@ class PythonFile:
                 for member in node.body:
                     if isinstance(member, ast.FunctionDef) and not member.name.startswith("_"):
                         outline.append(f"    def {member.name}({ast.unparse(member.args)})")
+                        doc = ast.get_docstring(member)
+                        if doc and (node.name == owner or member.name in specification):
+                            outline.append("        " + " ".join(doc.split())[:160])
         return owner, name, "\n".join(outline)
 
     def _qualified_variants(self):
