@@ -5,11 +5,12 @@ import hashlib
 import os
 import threading
 from contextlib import closing
+from functools import lru_cache
 from pathlib import Path
 
 from agent_system.core.trace import TraceRecorder
 
-from .embeddings import create_embedder
+from .embeddings import Embedder, create_embedder
 from .indexer import IncrementalIndexer
 from .retrieval import HybridRetriever
 from .vector_store import SQLiteVectorStore
@@ -20,13 +21,32 @@ _LOCKS = tuple(threading.Lock() for _ in range(64))
 Priority = dict[str, list[tuple[int, int]]]
 
 
+_MODEL_LOCK = threading.Lock()
+
+
+@lru_cache(maxsize=1)
+def _local_model(settings: tuple[str | None, ...]) -> Embedder:
+    # Local weights are shared; repository contents stay in separate stores.
+    return create_embedder()
+
+
+def _live_embedder() -> Embedder:
+    if os.getenv("RAG_EMBEDDER") != "local":
+        return create_embedder()
+    settings = tuple(os.getenv("RAG_EMBEDDING_" + key) for key in
+                     ("MODEL", "REVISION", "DEVICE", "OFFLINE", "MAX_LENGTH"))
+    # Serialize cold starts too; lru_cache alone can invoke the loader twice.
+    with _MODEL_LOCK:
+        return _local_model(settings)
+
+
 def rank_sources(indexer: IncrementalIndexer, query: str, top_k: int, trace: TraceRecorder) -> Priority:
     if os.getenv("RAG_LIVE_DENSE") != "1":
         return {}
     try:
         if os.getenv("RAG_EMBEDDER") not in {"api", "local"}:
             raise ValueError("Live dense ranking requires an embedding model")
-        embedder = create_embedder()
+        embedder = _live_embedder()
         cache = Path(os.getenv("RAG_CACHE_DIR", str(Path.home() / ".cache" / "nhom20-rag")))
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)
         key = (str(indexer.base_dir), embedder.name, embedder.dimensions,

@@ -1,4 +1,4 @@
-"""Read every eligible source with the live model, in bounded groups.
+"""Read verified source passages, with optional adaptive selection before a full scan.
 
 Each summary carries verified provenance. Subsequent steps can only cite
 the lines provided to them, including when several groups are combined.
@@ -11,7 +11,7 @@ import os
 import re
 import time
 from dataclasses import dataclass
-from itertools import chain
+from itertools import chain, zip_longest
 from pathlib import Path
 from typing import Iterable, Iterator, Sequence
 
@@ -19,6 +19,7 @@ from agent_system.core.llm.client import LLMAPIError, LLMClient, LLMMessage, Ope
 from agent_system.core.llm.metered import complete_traced
 from agent_system.core.trace import TraceRecorder
 
+from .adaptive import candidates, needs_full_scan, needs_more_evidence
 from .citations import extract_source_ranges, normalize_citation_brackets, without_citation_labels
 from .indexer import IncrementalIndexer, read_indexable_text
 from .live_dense import Priority, rank_sources
@@ -204,11 +205,21 @@ class RepositoryReader:
             for m in history[-6:] if m.get("role") in {"user", "assistant"} and isinstance(m.get("content"), str)
         ]
         self.question = json.dumps({"question": query, "history": recent}, ensure_ascii=False)
+        self.adaptive = os.getenv("RAG_STRATEGY", "full") == "adaptive"
+        self.partial = False
+        previous = next((m["content"] for m in reversed(recent) if m["role"] == "user"), "")
+        self.search_query = query + ("\n" + previous if previous and self.adaptive else "")
         self.files_read = 0
         self.batches = 0
 
     def _ask(self, evidence: list[Evidence], *, notes: bool, retry: bool = False) -> str:
         instructions = _INSTRUCTIONS + "\n" + (_NOTES if notes else _ANSWER)
+        if self.partial:
+            instructions += (
+                "\nOnly selected excerpts are shown. If they cannot fully support the answer, "
+                "including any requested cross-file links, return only NO_EVIDENCE. "
+                "Never infer absence from these excerpts."
+            )
         if retry:
             instructions += "\nYour previous citations were invalid. Use only the supplied labels."
         data = "\n\n".join(item.text for item in evidence)
@@ -288,19 +299,72 @@ class RepositoryReader:
             self.trace.add("rag_citation_fallback", reason="missing or invalid evidence", attempt=attempt+1)
         raise ValueError("No verified answer")
 
+    def _verified_blocks(self, indexer: IncrementalIndexer, root: Path, path: str) -> Iterator[Evidence]:
+        meta = indexer.files[path]
+        text = read_indexable_text(root, root / path)
+        if text is None or hashlib.sha256(text.encode()).hexdigest() != meta.sha256:
+            raise ValueError("Source changed during indexing")
+        yield from source_blocks(path, text, self.budget)
+
+    def _selected(self, indexer: IncrementalIndexer, root: Path) -> list[Evidence]:
+        limit = min(20, max(5, 2 * self.top_k))
+        ranked = candidates(indexer, self.search_query, self.priority, limit)
+        # Give each hit one passage before spending more space on long definitions.
+        by_file = {}
+        groups = []
+        for path, lo, hi in ranked:
+            if path not in by_file:
+                by_file[path] = list(self._verified_blocks(indexer, root, path))
+            groups.append([block for block in by_file[path]
+                           if block.ranges[0][1] <= hi and block.ranges[0][2] >= lo])
+        selected = []
+        remaining = min(self.budget, 24_000)
+        for group in zip_longest(*groups):
+            for block in group:
+                if block and block.size <= remaining and block not in selected:
+                    selected.append(block)
+                    remaining -= block.size
+                    if len(selected) == 24:
+                        return selected
+        return selected
+
+    def _try_selected(self, indexer: IncrementalIndexer, root: Path) -> str | None:
+        selected = self._selected(indexer, root)
+        self.partial = True
+        try:
+            for count in dict.fromkeys((min(len(selected), 8), len(selected))):
+                if not count:
+                    break
+                batch = selected[:count]
+                self.batches += 1
+                self.trace.add("rag_context", passages=count, source_bytes=sum(b.size for b in batch))
+                text = normalize_citation_brackets(self._ask(batch, notes=False))
+                refs = _ranges(text, batch)
+                if refs and not _no_evidence(text) and not needs_more_evidence(text):
+                    self.trace.add("rag_retrieval", fusion="adaptive",
+                                   files_read=len({b.ranges[0][0] for b in batch}),
+                                   source_batches=self.batches, retrieved_count=len(refs),
+                                   top_citations=[_label(span) for span in refs[:self.top_k]])
+                    return text
+        finally:
+            self.partial = False
+        self.trace.add("rag_expand_full", attempts=self.batches)
+        self.batches = 0
+        return None
+
     def _sources(self, indexer: IncrementalIndexer, root: Path) -> Iterator[Evidence]:
         # Keep all eligible files and natural line order within each file.
         for path in dict.fromkeys([*self.priority, *sorted(indexer.files)]):
-            meta = indexer.files[path]
-            text = read_indexable_text(root, root / path)
-            if text is None or hashlib.sha256(text.encode()).hexdigest() != meta.sha256:
-                raise ValueError("Source changed during indexing")
-            yield from source_blocks(path, text, self.budget)
+            yield from self._verified_blocks(indexer, root, path)
             self.files_read += 1
 
     def answer(self, indexer: IncrementalIndexer, root: Path) -> str:
-        self.priority = rank_sources(indexer, self.query, self.top_k, self.trace)
+        self.priority = rank_sources(indexer, self.search_query, self.top_k, self.trace)
         try:
+            if self.adaptive and not needs_full_scan(self.query, root):
+                answer = self._try_selected(indexer, root)
+                if answer:
+                    return answer
             return self._answer(indexer, root)
         except LLMAPIError as exc:
             if exc.status_code not in (400, 413) or self.budget <= 16_384:

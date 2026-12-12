@@ -1,0 +1,163 @@
+"""Exercise the live reader without network credentials."""
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from agent_system.core.contracts import IssueRequest
+from agent_system.core.llm.client import FakeLLM
+from agent_system.core.trace import TraceRecorder
+from agent_system.subagents.rag_agent import NOT_FOUND_MESSAGE, QAAgent
+from agent_system.subagents.rag_agent import live_dense
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    monkeypatch.setenv("RAG_STRATEGY", "adaptive")
+    monkeypatch.delenv("RAG_LIVE_DENSE", raising=False)
+    (tmp_path / "total.py").write_text("def invoice_total():\n    return 42\n")
+    (tmp_path / "unused.py").write_text("other_value = 77\n")
+    (tmp_path / ".env").write_text("secret-canary")
+    return tmp_path
+
+
+def ask(root, *responses, query="Where is invoice_total defined?", history=()):
+    model = FakeLLM(responses)
+    model.name = "live-test"
+    request = IssueRequest(repo_path=str(root), title=query, description=query)
+    result = QAAgent(llm=model).run(request, TraceRecorder("adaptive"), history=history)
+    assert "secret-canary" not in repr(model.calls)
+    return result, model
+
+
+def steps(result, name):
+    return [step for step in result.trace if step["step"] == name]
+
+
+def test_focused_question_only_sends_selected_source(project):
+    result, model = ask(project, "Returns 42 [S1]")
+    assert result.status == "completed" and "total.py:L1-L2" in result.message
+    assert "other_value" not in repr(model.calls)
+    assert model.call_count == 1
+    assert steps(result, "rag_retrieval")[0]["fusion"] == "adaptive"
+
+
+@pytest.mark.parametrize("answer", [
+    "NO_EVIDENCE", "Wrong [S999]", "Nothing found `unused.py:L1-L1`",
+    "Not implemented [S1]", "Không tìm thấy [S1]", "Incorrect [S1, L100]",
+])
+def test_unsupported_partial_retries_full_repository(project, answer):
+    result, model = ask(project, answer, "Total is 42 `total.py:L1-L2`")
+    assert model.call_count == 2 and "other_value" in repr(model.calls[-1])
+    assert steps(result, "rag_expand_full")
+    assert steps(result, "rag_retrieval")[0]["fusion"] == "whole_repository"
+    assert result.status == "completed" and "Total is 42" in result.message
+
+
+def test_expand_before_full_read(project):
+    for n in range(15):
+        (project / f"v{n}.py").write_text(f"def invoice_total():\n    return {n}\n")
+    result, model = ask(project, "NO_EVIDENCE", "Found [S9]")
+    contexts = steps(result, "rag_context")
+    assert 8 == contexts[0]["passages"] < contexts[1]["passages"]
+    assert all(c["source_bytes"] <= 24000 for c in contexts)
+    assert model.call_count == 2 and not steps(result, "rag_expand_full")
+    assert result.status == "completed"
+
+
+@pytest.mark.parametrize("mode,query", [
+    ("full", "Where is invoice_total defined?"),
+    ("unknown", "Where is invoice_total defined?"),
+    ("adaptive", "Explain the architecture of invoice_total"),
+    ("adaptive", "Dự án này làm gì?"),
+])
+def test_full_scan_for_broad_questions_or_opt_out(project, monkeypatch, mode, query):
+    monkeypatch.setenv("RAG_STRATEGY", mode)
+    result, model = ask(project, "NO_EVIDENCE", query=query)
+    assert "other_value" in repr(model.calls) and not steps(result, "rag_context")
+    assert result.message == NOT_FOUND_MESSAGE
+
+
+def test_recheck_snapshot_before_returning_answer(project):
+    def edit(messages):
+        (project / "total.py").write_text("deleted = True")
+        return "42 [S1]"
+
+    result, _ = ask(project, edit)
+    assert result.status == "failed" and "42" not in result.message
+
+
+def test_followup_uses_prior_user_question_for_selection(project):
+    history = [{"role": "user", "content": "Where is invoice_total?"},
+               {"role": "assistant", "content": "See unused.py:L1-L1"}]
+    result, model = ask(project, "42 [S1]", query="Vậy kết quả là gì?", history=history)
+    assert "total.py:L1-L2" in result.message and model.call_count == 1
+    assert steps(result, "rag_context")
+
+
+def test_local_weights_reused_until_configuration_changes(monkeypatch):
+    monkeypatch.setenv("RAG_EMBEDDER", "local")
+    monkeypatch.setattr(live_dense, "create_embedder", object)
+    live_dense._local_model.cache_clear()
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            models = list(pool.map(lambda _: live_dense._live_embedder(), range(8)))
+        assert all(model is models[0] for model in models)
+        monkeypatch.setenv("RAG_EMBEDDING_REVISION", "new-model")
+        assert live_dense._live_embedder() is not models[0]
+        monkeypatch.setenv("RAG_EMBEDDER", "api")
+        assert live_dense._live_embedder() is not live_dense._live_embedder()
+    finally:
+        live_dense._local_model.cache_clear()
+
+
+def test_explicit_path_beats_constructor_matches(project):
+    for n in range(15):
+        (project / f"noise{n}.py").write_text("class Stub:\n    def __init__(self): pass\n")
+    (project / "__init__.py").write_text("def split(): return 42\n")
+    (project / "another.py").write_text("def split(): return 0\n")
+    result, _ = ask(project, "42 [S1]", query="Trong __init__.py hàm split trả về gì?")
+    assert "__init__.py:L1-L1" in result.message
+
+
+def test_context_byte_budget_with_multibyte_text(project, monkeypatch):
+    monkeypatch.setenv("RAG_BATCH_BYTES", "8192")
+    (project / "total.py").write_text("def invoice_total():\n" + "    # " + "đ" * 18000 + "\n    return 42\n")
+    result, _ = ask(project, "Defined here [S1]")
+    assert steps(result, "rag_context")[0]["source_bytes"] <= 8192
+
+
+def test_embedding_outage_still_uses_lexical_search(project, monkeypatch):
+    monkeypatch.setenv("RAG_LIVE_DENSE", "1")
+    monkeypatch.setenv("RAG_EMBEDDER", "api")
+
+    def unavailable():
+        raise TimeoutError("offline")
+
+    monkeypatch.setattr(live_dense, "create_embedder", unavailable)
+    result, model = ask(project, "42 [S1]")
+    assert steps(result, "rag_dense_fallback")
+    assert result.status == "completed" and model.call_count == 1
+    assert "total.py:L1-L2" in result.message
+
+
+def test_no_negative_answer_after_incomplete_scan(project):
+    from agent_system.core.llm.client import LLMTimeoutError
+
+    result, _ = ask(project, "NO_EVIDENCE", LLMTimeoutError("interrupted"))
+    assert result.status == "failed"
+    assert result.message != NOT_FOUND_MESSAGE
+
+
+def test_coverage_probe_requires_both_files():
+    from evals.uc02_adaptive import cases, probe
+    from agent_system.core.llm.client import LLMMessage
+
+    dataset = list(cases())
+    assert len({case["id"] for case in dataset}) == len(dataset) == 30
+    client = probe([dict(path="a.py", start_line=2, end_line=2),
+                    dict(path="b.py", start_line=7, end_line=7)])
+    system = LLMMessage(role="system", content="Answer")
+    packet = "[S1] [Source: a.py:L1-L3]"
+    assert client.complete([system, LLMMessage(role="user", content=packet)]).text == "NO_EVIDENCE"
+    packet += "\n[S2] [Source: b.py:L7-L9]"
+    assert client.complete([system, LLMMessage(role="user", content=packet)]).text == "Visible [S1] [S2]"
