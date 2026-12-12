@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { watchRun } from "../api";
+import { useTheme } from "../useTheme";
 import type { TraceStep } from "../types";
 import { AgentTrace, LiveActivity } from "./AgentTrace";
 interface RepairResult {
@@ -7,6 +8,7 @@ interface RepairResult {
 }
 
 export function RunMonitor({ id }: { id: string }) {
+  useTheme();
   const [trace, setTrace] = useState<TraceStep[]>([]);
   const [result, setResult] = useState<RepairResult | null>(null);
   const [error, setError] = useState("");

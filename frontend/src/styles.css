@@ -2154,7 +2154,7 @@ h3.md-heading { font-size: 17px; }
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--bad-bg);
-  color: var(--bad);
+  color: #b91c1c;
 }
 
 .trace-timeline {
@@ -3182,7 +3182,7 @@ h3.md-heading { font-size: 17px; }
   from { background-position: 100% 0; }
   to { background-position: -150% 0; }
 }
-.live-elapsed { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.live-elapsed { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .avatar.thinking { animation: avatarPulse 1.6s ease-in-out infinite; }
 @keyframes avatarPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.25); }
@@ -3825,7 +3825,7 @@ body.is-resizing * {
   list-style: none;
   margin: 6px 0 0;
   padding: 6px 0 0;
-  border-top: 1px dashed #e2e8f0;
+  border-top: 1px dashed var(--line);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -3871,7 +3871,11 @@ body.is-resizing * {
   font-size: 12px;
 }
 .agy-step-head:hover {
-  background: #f1f5f9;
+  background: var(--surface);
+}
+[data-theme="light"] .agy-trace.has-error .agy-step-head,
+.agy-step-head:hover {
+  --muted: #475569;
 }
 
 .agy-kind-badge {
@@ -3882,8 +3886,8 @@ body.is-resizing * {
   padding: 1px 5px;
   border-radius: 3px;
   flex: none;
-  background: #e2e8f0;
-  color: #334155;
+  background: var(--surface-hover);
+  color: var(--text-2);
 }
 .agy-kind-badge.kind-skill { background: #f3e8ff; color: #7e22ce; }
 .agy-kind-badge.kind-read { background: #dbeafe; color: #1d4ed8; }
@@ -3907,7 +3911,7 @@ body.is-resizing * {
 .agy-step-detail {
   font-family: var(--mono);
   font-size: 11px;
-  color: #64748b;
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3923,10 +3927,10 @@ body.is-resizing * {
 .agy-step-time {
   font-family: var(--mono);
   font-size: 10.5px;
-  color: #94a3b8;
+  color: var(--muted);
 }
 .agy-step-chevron {
-  color: #94a3b8;
+  color: var(--muted);
   transition: transform 0.14s ease;
 }
 .agy-step-chevron.open {
@@ -3951,8 +3955,8 @@ body.is-resizing * {
 .agy-step-raw {
   margin: 4px 0 4px 24px;
   padding: 8px 10px;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--surface);
+  color: var(--text-2);
   border-radius: 6px;
   max-height: 200px;
   overflow: auto;
@@ -3960,7 +3964,7 @@ body.is-resizing * {
   line-height: 1.45;
 }
 .agy-step-raw code {
-  color: #e2e8f0;
+  color: inherit;
   font-size: 11px;
 }
 
@@ -5094,9 +5098,14 @@ body.is-resizing * {
   border-color: #334155;
   color: #e2e8f0;
 }
+[data-theme="dark"] .run-live,
+[data-theme="dark"] .agy-trace,
+[data-theme="dark"] .run-monitor {
+  --brand-a: #a5b4fc;
+}
 [data-theme="dark"] .agy-trace {
-  background: #182032;
-  border-color: #2b364d;
+  background: var(--bg);
+  border-color: var(--line);
 }
 [data-theme="dark"] .agy-trace-toggle {
   color: #cbd5e1;
@@ -5114,8 +5123,16 @@ body.is-resizing * {
   color: #cbd5e1;
 }
 [data-theme="dark"] .agy-step-head:hover {
-  background: rgba(255, 255, 255, 0.06);
+  --muted: #cbd5e1;
 }
+[data-theme="dark"] .agy-step-icon {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-color: color-mix(in srgb, currentColor 36%, transparent);
+}
+[data-theme="dark"] .agy-step-icon.tone-ok { color: #6ee7b7; }
+[data-theme="dark"] .agy-step-icon.tone-error { color: #fca5a5; }
+[data-theme="dark"] .agy-step-icon.tone-warn { color: #fcd34d; }
+[data-theme="dark"] .agy-step-icon.tone-info { color: var(--brand-a); }
 [data-theme="dark"] .agy-open-file-btn {
   background: #0f172a;
   border-color: #334155;
@@ -9719,6 +9736,17 @@ body.is-resizing * {
   background: rgba(59, 130, 246, 0.24);
   color: #93c5fd;
 }
+[data-theme="dark"] .agy-kind-badge.kind-patch {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+[data-theme="dark"] .agy-kind-badge.kind-err,
+[data-theme="dark"] .agent-trace-err {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+[data-theme="dark"] .agy-kind-badge.kind-rag,
+[data-theme="dark"] .agy-kind-badge.kind-index,
 [data-theme="dark"] .agy-kind-badge.kind-skill {
   background: rgba(168, 85, 247, 0.24);
   color: #e9d5ff;
@@ -10031,11 +10059,12 @@ body.is-resizing * {
 /* Live agent activity */
 .run-monitor { max-width: 840px; margin: auto; padding: 24px; height: 100dvh; overflow: auto; }
 .run-monitor header { margin-bottom: 18px; }
+.run-monitor a { color: var(--brand-a); }
 .run-monitor h1 { margin: 10px 0 0; }
-.run-live { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.run-live { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
 .run-live-head, .run-live-head strong { display: flex; align-items: center; gap: 9px; }
 .run-live-head { justify-content: space-between; font-size: 13px; }
-.run-current { margin-top: 10px; font-weight: 600; color: var(--brand-a); }
+.run-current { margin-top: 10px; overflow-wrap: anywhere; font-weight: 600; color: var(--brand-a); }
 .run-detail { color: var(--muted); overflow-wrap: anywhere; font-size: 13px; }
 .run-recent { border-top: 1px solid var(--line); margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .live-spinner { animation: none; } }
