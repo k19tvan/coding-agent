@@ -7,7 +7,7 @@
 - [Đối chiếu ngoại tuyến](offline-diff.md) dùng cùng bộ chấm `d31f357`. [Lượt trước](offline-before.json) thay toàn bộ `backend/src` bằng mã `dd90357` trong bản sao. [Lượt sau](offline-after.json) dùng mã `d31f357`. UC02 tăng từ 12 lên 14/14, Recall@5 tăng từ 0,85 lên 1. Hai ca cải thiện là `flow-parse` và `setup-conventions`. Không có ca đạt chuyển thành trượt. UC03 và ba tính năng UC04 bị chặn theo thiết kế. Bộ định tuyến mô phỏng chỉ đạt 1/10.
 - [Lượt A](live-before.json) bắt đầu ở `dd90357`. [Lượt B](live-after.json) bắt đầu ở `964bdb8`, kết thúc khi HEAD đã ở `d31f357`. Hai lượt dùng Gemma qua UIT cho các bài cần mô hình, hàm băm cho truy xuất. Chỉ so sánh [các mã chung](live-diff.md). Việc thêm bộ thử, thay đổi mã trong lúc chạy và hạn mức dịch vụ ảnh hưởng kết quả. Chưa thể quy chênh lệch cho một commit. Bộ chạy mới ghi cả SHA đầu và cuối vào báo cáo.
 - [Chạy lại riêng UC01 và UC02](live-retry.json) cho kết quả 12/20 và 9/14. Năm trong sáu tình huống sqlparse của UC01 được phân loại và định tuyến đúng. Lượt này không thay thế kết quả toàn bộ.
-- [CI ngoại tuyến](ci.json) tại `c590668` đạt 51/51 trên 6 bộ. Hai thay đổi hướng dẫn sinh kiểm thử và ghi chú phát hành ở `bd0c448` đã qua nhóm 240 kiểm thử cục bộ. Chưa có lượt UIT mới cho hai thay đổi này.
+- [CI ngoại tuyến](ci.json) tại `c590668` đạt 51/51 trên 6 bộ. Hai thay đổi hướng dẫn sinh kiểm thử và ghi chú phát hành ở `bd0c448` đã qua nhóm 240 kiểm thử cục bộ. Xem lượt kiểm tra bổ sung ở cuối tài liệu.
 - Trường `null` biểu thị số đo chưa có, bao gồm chi phí khi thiếu đơn giá. Thời gian đo bằng ms. Các nhóm dùng mẫu số khác nhau. Với UC01, số đo mô hình lấy trên sáu bài sqlparse. Với UC04, số đo này áp dụng cho ba yêu cầu tính năng. Không cộng tỉ lệ các bộ thành điểm chung.
 
 ## Kiến trúc và phạm vi bàn giao
@@ -71,3 +71,21 @@ Lệnh mô phỏng gián đoạn tạo thư mục tạm, dừng tiến trình co
 ## Kiểm tra bản bàn giao
 
 Tại `c590668`, toàn bộ 1.914 kiểm thử backend qua trên Linux, 19 cảnh báo. Lần chạy này dùng mô hình mô phỏng và tách nhật ký theo phép thử. Frontend đã build thành công, Vite có cảnh báo kích thước gói.
+
+## Kiểm tra bổ sung trước khi cập nhật main
+
+Bản `11e62ae` đã qua 1.919 kiểm thử backend và 51/51 ca của cấu hình CI ngoại tuyến. Frontend build thành công. Trên 135 mã ca ngoại tuyến, 112 đạt, 14 bị chặn và 9 trượt ở bộ định tuyến mô phỏng. Không có mã nào từ đạt chuyển thành trượt so với đối chứng ngoại tuyến. Xem [dữ liệu đã lọc](pre-push.json).
+
+Lần chạy qua UIT dùng cùng SHA đầu và cuối, chỉ chạy lại UC04, UC09 và UC07. UC09 đạt 5/5, UC07 đạt 2/5. Các kết quả mới bổ sung cho lượt A và B, không thay thế số đo cũ.
+
+UC04 đạt 11/14, gồm 11 ca quy trình và 0/3 yêu cầu phát triển tính năng trên sqlparse. Cả ba yêu cầu đều dừng ở bước đề xuất thay đổi, trước khi có bản hoàn chỉnh. Bản mới bỏ phần ngữ cảnh trùng khớp trước khi kiểm tra xung đột. Khi mô hình trả sai định dạng, lần thử tiếp theo dùng đoạn mã gốc duy nhất để xác định vị trí thay đổi. Giới hạn vẫn là hai lần đề xuất mỗi bước.
+
+| Bài | Bước dừng | Phản hồi đầu | Phản hồi khi thử lại |
+|---|---|---|---|
+| feature-001, bỏ dấu chấm phẩy cuối câu | S2 sau khi hoàn tất S1 | Tiêu đề khối sửa hoặc đường dẫn không hợp lệ | JSON thiếu dấu phân cách |
+| feature-002, định dạng tên hàm | S1 | Mã Python sai thụt lề | Phần tử thay thế thứ hai sai cấu trúc |
+| feature-003, liệt kê bảng | S1 | Thiếu dấu kết thúc khối | Chuỗi JSON chưa đóng |
+
+Kết quả khôi phục tiến độ vẫn được chấm riêng. Không hạ ngưỡng 2/3, không sửa đề bài hoặc phép thử ẩn.
+
+Ở UC07, hai bài 01 và 02 đạt. Ca 03 thiếu câu lệnh assert trong một số phép thử, ca 04 trượt một phép thử của bộ đối chứng, ca 05 báo lỗi mã nguồn ngoài dự kiến và còn thiếu assert. Cả ba ca này cũng trượt trong lượt A. Không có ca nào chuyển từ đạt sang trượt trong ba bộ vừa chạy lại so với lượt A. Kết quả tổng hợp của lệnh chạy qua UIT vẫn là không đạt.
