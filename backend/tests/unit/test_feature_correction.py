@@ -115,3 +115,25 @@ def test_combine_only_adjacent_source_edits_with_identical_test_requirements():
     assert result.steps[0].title == "Task 0 / Task 1"
     assert result.steps[1].tests == ["tests/test_existing.py"]
     assert plan.steps[0].title == "Task 0"
+
+
+def test_correction_accepts_one_structured_definition_only():
+    import json
+
+    assert correction._definition_text(json.dumps({"code": FINAL})) == FINAL.strip()
+    for invalid in ({"code": FIRST, "other": "ignored"}, {"code": [FIRST]}, {"edits": []}):
+        with pytest.raises(ValueError):
+            correction._definition_text(json.dumps(invalid))
+
+
+def test_class_outline_exposes_attribute_names_without_values():
+    source = """class Tree:
+    def __init__(self):
+        self.children = []
+        self._hidden = 'private value'
+        self.label = 'example'
+"""
+    module = PythonFile("tree.py", "# comment\n" * 1500 + source)
+    outline = module.new_method_context("Add Tree.walk")[2]
+    assert "Instance fields: children, label" in outline
+    assert all(term not in outline for term in ("_hidden", "private value", "example"))

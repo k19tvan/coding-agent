@@ -144,6 +144,13 @@ class PythonFile:
             if isinstance(node, ast.ClassDef):
                 outline.append(self.lines[node.lineno - 1].strip())
                 for member in node.body:
+                    if isinstance(member, ast.FunctionDef) and member.name == "__init__":
+                        fields = sorted({attr.attr for attr in ast.walk(member)
+                                         if isinstance(attr, ast.Attribute) and isinstance(attr.ctx, ast.Store)
+                                         and isinstance(attr.value, ast.Name) and attr.value.id == "self"
+                                         and not attr.attr.startswith("_")})
+                        if fields:
+                            outline.append("    Instance fields: " + ", ".join(fields[:24]))
                     if isinstance(member, ast.FunctionDef) and not member.name.startswith("_"):
                         outline.append(f"    def {member.name}({ast.unparse(member.args)})")
                         doc = ast.get_docstring(member)
