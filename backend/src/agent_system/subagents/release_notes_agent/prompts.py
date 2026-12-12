@@ -153,6 +153,7 @@ GROUNDING & ANTI-HALLUCINATION RULES:
    - Leave any category without direct evidence as `[]`. Do not force items into every category and do not rely solely on commit prefixes.
    - Documentation-only diffs (`is_doc=true` and `is_python=false` for all changed files): place new docs in `added`, edited docs in `changed`, deleted docs in `removed`; NEVER place doc-only edits in `fixed` or `security`, and never invent runtime behavior.
    - Consolidate multi-commit feature additions per capability/module without duplicate bullets, attaching all contributing commit SHAs and linked issue IDs.
+   - For each existing public symbol whose signature or behavior changes, include a `changed` entry naming the affected file and its supporting commit. A risk note alone does not document a changed interface. Keep pure bug fixes in `fixed` and avoid duplicating claims.
    - Mark AST-detected breaking API removals (`removed`, `breaking=true`) and incompatible signature/rename/async changes (`changed`, `breaking=true`) explicitly.
 
 OUTPUT FORMAT:

@@ -59,7 +59,8 @@ SECURITY & UNTRUSTED DATA BOUNDARY:
 
 TEST QUALITY & ANTI-CHEATING INVARIANTS:
 - Import ONLY real public symbols from `import_module` listed in <ast_analysis>.
-- Every `test_*` function MUST invoke at least one target symbol (or target class method) and verify behavior via target-derived assertions or specific `pytest.raises(<SpecificException>)` checks (using `match=` or `as exc_info:` followed by an `assert` referencing `exc_info`).
+- Every `test_*` function MUST invoke a target symbol and contain an explicit Python `assert` about observed behavior.
+- For an expected exception, use `with pytest.raises(SpecificError) as exc_info:` around the target call. Follow the block with an explicit assertion on the documented exception type, attributes or message. For example, use `assert exc_info.type is ValueError` when the contract requires exactly ValueError. Never invent an error message. A `match=` argument alone does not satisfy the explicit assertion requirement.
 - NEVER use constant assertions (`assert True`, `assert 1 == 1`), reflexive assertions (`assert x == x`), mock-only assertions without real target execution, `pytest.skip`, `pytest.xfail`, `sys.exit`, `os._exit`, `subprocess`, `ctypes`, `socket`, `eval`, `exec`, or dynamic `importlib.import_module`.
 - NEVER mock, patch, monkeypatch, or shadow the target module or any target symbol under test. Mock ONLY external I/O or external collaborator dependencies listed in `io_dependencies`.
 - Do NOT use inline `#` comments in source code as an expected-behavior oracle. When <specification_data> or symbol docstrings specify expected behavior or exceptions, assert the documented expected behavior even if the current implementation appears to contradict it.
