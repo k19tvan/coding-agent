@@ -21,8 +21,19 @@ _lock = threading.RLock()
 _cache: OrderedDict[tuple, tuple[QAAgent, threading.RLock]] = OrderedDict()
 _embedders: dict[tuple, object] = {}
 
+# Live requests borrow an index exclusively. Never retain a client, prompt or
+# conversation in this cache, and never hold the lock during indexing or HTTP.
+_live_lock = threading.Lock()
+_live_indexes: OrderedDict[tuple, IncrementalIndexer] = OrderedDict()
+_live_generation = 0
+_LIVE_CACHE_CHARS = 2_000_000
+
 
 def clear_rag_cache() -> None:
+    global _live_generation
+    with _live_lock:
+        _live_indexes.clear()
+        _live_generation += 1
     with _lock:
         for agent, _ in _cache.values():
             agent.indexer.dense_store.close()
@@ -48,7 +59,20 @@ def query_codebase(
     if uses_live_model(client):
         # Live QA reads the source tree on each turn. No optional local embedding
         # model or process-wide cache lock should gate calls to the LLM.
-        result = QAAgent(llm=client, top_k=top_k).run(request, trace, history=history)
+        metadata = root.stat()
+        identity = (str(root), metadata.st_dev, metadata.st_ino)
+        with _live_lock:
+            generation = _live_generation
+            index = _live_indexes.pop(identity, None)
+        index = index or IncrementalIndexer(root)
+        # index_repo still revalidates the paths and hashes every file on each turn.
+        result = QAAgent(llm=client, indexer=index, top_k=top_k).run(request, trace, history=history)
+        size = sum(len(chunk.content) for chunk in index.vector_index.chunks.values())
+        with _live_lock:
+            if size <= _LIVE_CACHE_CHARS and generation == _live_generation and identity not in _live_indexes:
+                _live_indexes[identity] = index
+                while len(_live_indexes) > 2:
+                    _live_indexes.popitem(last=False)
     else:
         result = _offline_query(request, trace, client, top_k)
     trace.finish_run(result.status)

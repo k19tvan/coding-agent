@@ -29,3 +29,13 @@ def test_module_bounds():
     for path, text in [("x.txt", SOURCE), ("test_x.py", SOURCE), ("tests/api.py", SOURCE),
                        ("api.py", SOURCE.rstrip()), ("api.py", SOURCE * 500)]:
         assert single_module(client, [path], {path: text}) is None
+
+
+@pytest.mark.parametrize("argument", ["limit=7", "*, label='short'"])
+def test_reject_invented_defaults_when_exposing_an_optional_parameter(argument):
+    changed = SOURCE.replace("size(xs)", f"size(xs, {argument})")
+    with pytest.raises(ValueError, match="Unspecified default"):
+        render_module_diff("lib.py", SOURCE, changed, api_goal="Expose a new optional argument")
+    assert render_module_diff("lib.py", SOURCE, changed, api_goal=f"Add {argument}")
+    neutral = SOURCE.replace("size(xs)", "size(xs, label=None)")
+    assert render_module_diff("lib.py", SOURCE, neutral, api_goal="Expose a new optional argument")

@@ -177,7 +177,10 @@ def build_step_tx_nodes(self):
                             edit = ModuleEdit.model_validate(raw_obj)
                             patch_out = _facade.CandidatePatchOutput(
                                 target_files=[module], rationale=edit.rationale,
-                                unified_diff=render_module_diff(module, file_contents[module], edit.code),
+                                unified_diff=render_module_diff(
+                                    module, file_contents[module], edit.code,
+                                    api_goal=req.goal if req.allow_api_change and step.expected_api_change else None,
+                                ),
                             )
                         else:
                             patch_out = _facade.CandidatePatchOutput.model_validate(raw_obj)

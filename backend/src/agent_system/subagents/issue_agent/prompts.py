@@ -40,6 +40,12 @@ SAFETY:
 
 CLASSIFICATION RULES:
 - type: bug | feature | refactor | docs | question | invalid.
+- Classify the requested deliverable first. Changes limited to documentation, examples,
+  docstrings or comments are docs even when they are inside a source file. Refactor means
+  reorganizing executable code while preserving behavior.
+- A report that an application mishandles authentication or other protected inputs is a bug.
+  Distinguish requests to repair a defect from requests to disclose credentials. A missing
+  path changes the clarification route, not the reported issue type.
 - Default route by type: bug->fix; feature/refactor/docs->implement; question->answer; invalid->reject.
 - If information needed to handle the issue is missing (for example a bug with no symptom, reproduction
   steps or specific location): list each missing item in missing_info, set route="ask_user" and write at
