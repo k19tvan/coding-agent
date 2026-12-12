@@ -1,0 +1,16 @@
+{"id": "symbol-token", "category": "symbol", "query": "How does Token.match compare keywords?", "evidence": [{"path": "sqlparse/sql.py", "start_line": 100, "end_line": 128}]}
+{"id": "token-flatten", "category": "behavior", "query": "When does TokenList.flatten recurse?", "evidence": [{"path": "sqlparse/sql.py", "start_line": 215, "end_line": 225}]}
+{"id": "type", "category": "behavior", "query": "How does Statement.get_type identify a statement?", "evidence": [{"path": "sqlparse/sql.py", "start_line": 414, "end_line": 442}]}
+{"id": "offset", "category": "behavior", "query": "How does TokenList.get_token_at_offset locate a token?", "evidence": [{"path": "sqlparse/sql.py", "start_line": 206, "end_line": 214}]}
+{"id": "quoted", "category": "behavior", "query": "How does remove_quotes handle a quoted value?", "evidence": [{"path": "sqlparse/utils.py", "start_line": 58, "end_line": 65}]}
+{"id": "options", "category": "behavior", "query": "What happens if FilterStack receives strip_semicolon=True?", "evidence": [{"path": "sqlparse/engine/filter_stack.py", "start_line": 17, "end_line": 25}]}
+{"id": "flow-group", "category": "flow", "query": "How does parsestream enable grouping in FilterStack?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 32, "end_line": 43}, {"path": "sqlparse/engine/filter_stack.py", "start_line": 17, "end_line": 43}]}
+{"id": "flow-split", "category": "flow", "query": "How does sqlparse.split pass strip_semicolon to FilterStack?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 63, "end_line": 75}, {"path": "sqlparse/engine/filter_stack.py", "start_line": 17, "end_line": 43}]}
+{"id": "flow-tokens", "category": "flow", "query": "How does parse delegate to parsestream and then FilterStack.run?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 20, "end_line": 43}, {"path": "sqlparse/engine/filter_stack.py", "start_line": 17, "end_line": 43}]}
+{"id": "overview", "category": "overview", "query": "What does this repository do?", "evidence": [{"path": "README.md", "start_line": 24, "end_line": 31}]}
+{"id": "overview-vn", "category": "overview", "query": "Dự án này làm gì?", "evidence": [{"path": "README.md", "start_line": 24, "end_line": 31}]}
+{"id": "overview-purpose", "category": "overview", "query": "Describe this project.", "evidence": [{"path": "README.md", "start_line": 24, "end_line": 31}]}
+{"id": "follow-split", "category": "history", "query": "Tham số strip_semicolon mặc định là gì?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 63, "end_line": 75}], "history": [{"role": "user", "content": "Giải thích hàm sqlparse.split."}]}
+{"id": "follow-parse", "category": "history", "query": "Kết quả trả về có kiểu gì?", "evidence": [{"path": "sqlparse/__init__.py", "start_line": 20, "end_line": 30}], "history": [{"role": "user", "content": "Giải thích hàm sqlparse.parse."}]}
+{"id": "follow-type", "category": "history", "query": "Khi nào trả về UNKNOWN?", "evidence": [{"path": "sqlparse/sql.py", "start_line": 414, "end_line": 442}], "history": [{"role": "user", "content": "Giải thích hàm Statement.get_type."}]}
+{"id": "follow-token", "category": "history", "query": "Hàm này có đệ quy không?", "evidence": [{"path": "sqlparse/sql.py", "start_line": 215, "end_line": 225}], "history": [{"role": "user", "content": "Giải thích hàm TokenList.flatten."}]}
