@@ -98,7 +98,7 @@ ORACLE & CLASSIFICATION RULES:
 - A general description of a calculation does not prescribe a particular number or an order of operations. Recompute every intermediate value. If the test assumed an undocumented rate, rounding method or order, classify wrong_test and point out that assumption.
 - Classification choices:
   1. "wrong_test": The generated test has an invalid input, wrong signature/import/fixture/mock setup, or an assertion that is NOT backed by an oracle requirement.
-  2. "genuine_source_bug": The generated test faithfully exercises a documented requirement from <oracle_evidence>, and the target implementation violates that documented requirement. You MUST cite the exact `requirement_source` and verbatim `requirement_excerpt` from <oracle_evidence>.
+  2. "genuine_source_bug": The generated test faithfully exercises a documented requirement from <oracle_evidence>, and the target implementation violates that documented requirement. You MUST cite the exact `requirement_source` and verbatim `requirement_excerpt` from <oracle_evidence>. Copy one short contiguous sentence including Markdown backticks, punctuation and exact operators.
   3. "inconclusive": Oracle evidence is missing/ambiguous, or the failure is a test-runner/timeout/environment issue.
 
 OUTPUT FORMAT:

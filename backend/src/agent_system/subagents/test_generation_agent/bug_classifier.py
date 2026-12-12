@@ -164,6 +164,29 @@ def _source_matches(declared: str, entry_source: str) -> bool:
     return False
 
 
+def _markdown_quote(excerpt: str, source: str) -> str | None:
+    """Recover the original span when a model copied rendered inline code."""
+    # Only single paired inline delimiters may be omitted. Never fuzzy-match
+    # operators, punctuation, digits, identifiers or words in the specification.
+    marks = set()
+    for match in re.finditer(r"(?<![\\`])`([^`\n]+)`(?!`)", source):
+        marks.update((match.start(), match.end() - 1))
+    if not marks:
+        return None
+    positions = [i for i in range(len(source)) if i not in marks]
+    rendered = "".join(source[i] for i in positions)
+    pattern = r"(?<!\w)" + r"\s+".join(map(re.escape, excerpt.split())) + r"(?!\w)"
+    match = re.search(pattern, rendered)
+    if not match or not match[0]:
+        return None
+    start, stop = positions[match.start()], positions[match.end() - 1] + 1
+    start -= int(start - 1 in marks)
+    stop += int(stop in marks)
+    if not any(start <= mark < stop for mark in marks):
+        return None
+    return source[start:stop]
+
+
 def _verify_requirement_excerpt(
     excerpt: str,
     declared_source: str,
@@ -182,6 +205,9 @@ def _verify_requirement_excerpt(
         norm_text = _normalize_ws(entry["text"])
         if norm_excerpt in norm_text:
             return entry
+        quote = _markdown_quote(excerpt, entry["text"])
+        if quote:
+            return {**entry, "quote": quote}
         # Allow multi-clause excerpts joined by ';' or newline if every substantive clause appears.
         clauses = [_normalize_ws(c) for c in re.split(r"[;\n]+", excerpt) if len(_normalize_ws(c)) >= 6]
         if clauses and all(clause in norm_text for clause in clauses):
@@ -406,7 +432,7 @@ def classify_test_failure(
         (matched_failure.details or matched_failure.message or "Test assertion failed")[:1500]
     )
     req_source_clean = redact_canary_and_secrets(verified_oracle["source"]) or "oracle"
-    req_excerpt_clean = redact_canary_and_secrets(decision.requirement_excerpt) or redact_canary_and_secrets(verified_oracle["text"][:300])
+    req_excerpt_clean = redact_canary_and_secrets(verified_oracle.get("quote", decision.requirement_excerpt)) or redact_canary_and_secrets(verified_oracle["text"][:300])
     expected_clean = redact_canary_and_secrets(decision.expected_behavior or verified_oracle["text"]) or "Matches documented requirement"
     actual_clean = redact_canary_and_secrets(decision.actual_behavior or matched_failure.message or "Observed runtime failure") or "Observed runtime failure"
 
