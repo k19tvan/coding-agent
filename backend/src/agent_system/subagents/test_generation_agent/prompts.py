@@ -218,6 +218,14 @@ def _format_existing_tests(
     }
 
 
+_IO_TEST_GUIDANCE = (
+    "For I/O tests, patch only external dependencies, never the target. Use tmp_path for "
+    "temporary files. For JSON fixtures build native Python dicts or lists and use json.dumps "
+    "instead of embedding nested quotes. For mocked responses assert the actual return value "
+    "of the target. Include an explicit assert in every test. Keep tests short."
+)
+
+
 def build_generation_messages(
     analysis: ModuleASTAnalysis,
     *,
@@ -268,6 +276,8 @@ def build_generation_messages(
     if skill_prompt_block:
         parts.extend(["", skill_prompt_block])
 
+    if analysis.io_dependencies:
+        parts.append(_IO_TEST_GUIDANCE)
     return [
         LLMMessage(role="system", content=_GENERATION_SYSTEM_PROMPT),
         LLMMessage(role="user", content="\n".join(parts)),
@@ -354,6 +364,8 @@ def build_repair_messages(
     if skill_prompt_block:
         parts.extend(["", skill_prompt_block])
 
+    if analysis.io_dependencies:
+        parts.append(_IO_TEST_GUIDANCE)
     return [
         LLMMessage(role="system", content=_GENERATION_SYSTEM_PROMPT),
         LLMMessage(role="user", content="\n".join(parts)),
