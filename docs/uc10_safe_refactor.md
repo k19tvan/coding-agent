@@ -230,3 +230,51 @@ Full `uv run pytest` executed directly on the integration base `551ceec` before 
 | `uc10-03` | `deduplicate_code` | `completed` | `passed` | `passed` | `preserved` | `-` | `-` | `-` | `PASS` | `True` | **PASS** | `15069` |
 | `uc10-04` | `forced_api_change` | `completed` | `passed` | `passed` | `changed` | `-` | `True` *(harness)* | `-` | `PASS` | `True` | **PASS** | `21057` |
 | `uc10-05` | `step_breaking_tests` | `reverted` | `passed` | `not_applicable` | `preserved` | `-` | `-` | `True` *(Step 2 fault-injected)* | `-` | `True` | **PASS** | `18632` |
+
+## Post-MVP bounded analysis, no-tests review and persistence
+
+Rename analysis reports when workspace references exceed 200 matching lines or a
+Python source cannot be read within its existing byte limit. API analysis reports
+source-size/read limits, discovery reaching 64 iterations with a remaining frontier,
+and the re-export depth limit of 16. Limits are retained. These conditions require
+an explicit HITL decision before active workspace mutation, even when API changes
+are otherwise disabled. Ordinary cycles or unresolved local star imports remain
+inconclusive without mutation. Limitations remain visible after reviewer approval;
+real leftover symbol references or verification failures still trigger rollback.
+
+A genuine pytest exit code 5 is represented as `status="no_tests"`, `success=false`,
+`no_tests_collected=true`, `exit_code=5`. Baseline no-tests allows planning but forces
+review before mutation. Step/final checks still run; collection/import/syntax
+errors, failing tests and timeouts are not treated as no-tests. Reviewer-approved
+application with no collected tests reports explicitly that automated verification
+was unavailable; its step is `applied`, not test-verified.
+
+When no checkpointer is supplied by the caller, UC-10 now uses SQLite. Database
+location precedence is an explicit checkpoint path, then `UC10_CHECKPOINT_DB`, then
+`<OS-temp>/se373-uc10-checkpoints/uc10_sessions.sqlite`. Paths reject traversal,
+null bytes and symlink/junction ancestors. Owned connections close on pause,
+completion and errors. A supplied checkpointer remains caller-owned.
+
+Use a unique thread ID for each new run; `run()` refuses to overwrite an existing
+SQLite thread. A new agent instance can resume an existing pending thread using the
+same database configuration. Optional `payload_fingerprint` in the existing resume
+payload must match the pending binding when supplied. Finished threads cannot be
+resumed. Reattachment preserves initial links and validates workspace Git/checkpoint,
+source path identity and the pending tree hash before continuation. Missing/tampered
+workspaces produce `blocked` without modifying the original repository. Older local
+checkpoints retain default handling for additive metadata fields.
+
+SQLite is an agent-local persistence mechanism. It does not provide chat-session
+ownership/authentication, distributed locking across hosts, or an expiry policy.
+Configure a stable durable path and preserve the owned workspace and preimages;
+OS Temp may be cleared externally. An/Khôi own chat/server resume integration.
+
+`agent.py` retains `SafeRefactorState`, public APIs, runtime compatibility hooks,
+`_execute_approved_patch_via_tool`, session lifecycle and graph wiring.
+`nodes_init_plan.py` builds initialization/planning nodes; `nodes_step_tx.py` builds
+step/transaction nodes and connects the existing approval-node builder. Node names
+remain `init_and_baseline`, `plan_steps`, `prepare_step`, `stage_candidate`,
+`api_approval_gate`, `apply_and_verify`, `decide_or_rollback`, `finalize`.
+Extracted nodes read agent-module dependencies at call time, retaining monkeypatch
+hooks and the existing ExecutionService patch/test calls. The extraction commit
+changes structure only; behavior changes are in earlier commits.

@@ -414,6 +414,7 @@ class ApprovalResumeRequest(BaseModel):
     thread_id: str = Field(..., min_length=1)
     run_id: str | None = None
     request_id: str | None = None
+    payload_fingerprint: str | None = None
     decision: Literal["approve", "reject", "edit"]
     approver: str = Field(..., min_length=1)
     edited_payload: dict[str, Any] | None = None

@@ -375,6 +375,7 @@ class OwnedRefactorWorkspace:
         baseline_sha: str,
         known_checkpoints: Iterable[str] = (),
         initial_untracked: Iterable[str] = (),
+        initial_links: Iterable[str] = (),
         source_repo: str | Path | None = None,
         author_name: str = CHECKPOINT_AUTHOR_NAME,
         author_email: str = CHECKPOINT_AUTHOR_EMAIL,
@@ -389,6 +390,7 @@ class OwnedRefactorWorkspace:
             author_name=author_name,
             author_email=author_email,
             initial_untracked=set(initial_untracked),
+            initial_links=set(initial_links),
         )
         ws.verify_git_boundary()
         ws._verify_preimage_boundary(create=False, require_exists=False)

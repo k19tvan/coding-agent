@@ -531,7 +531,8 @@ def make_api_approval_node(
 
         # Verify binding identity fields: thread_id, run_id (if supplied), request_id (if supplied), approver
         if (
-            resume_req.thread_id != binding.thread_id
+            (resume_req.payload_fingerprint is not None and resume_req.payload_fingerprint != binding.payload_fingerprint)
+            or resume_req.thread_id != binding.thread_id
             or (resume_req.run_id is not None and resume_req.run_id != binding.run_id)
             or (resume_req.request_id is not None and resume_req.request_id != binding.request_id)
         ):
