@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import difflib
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 from pydantic import ValidationError
 
-from agent_system.core.llm.client import LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object
+from agent_system.core.llm.client import LLMAPIError, LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object
 from agent_system.core.llm.metered import complete_traced
 from agent_system.core.security.policy import denied_path_reason
 from agent_system.core.trace import TraceRecorder
@@ -28,6 +29,21 @@ PLANNING_ATTEMPTS = 2
 _SKIPPED_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache",
                  ".ruff_cache", ".agent_memory"}
 _LISTED_SUFFIXES = {".py", ".md", ".toml", ".cfg", ".ini", ".txt", ".yaml", ".yml", ".json"}
+
+
+def _complete(client, trace, messages, schema):
+    """Avoid replaying an entire plan when the provider briefly throttles a single call."""
+    for attempt in range(4):
+        try:
+            return complete_traced(client, trace, messages, schema)
+        except LLMAPIError as exc:
+            if exc.status_code != 429 or attempt == 3 or not isinstance(client, OpenAICompatibleClient):
+                raise
+            delay = max(5 * 2**attempt, exc.retry_after or 0)
+            if delay > 60:
+                raise
+            trace.add("feature_retry", reason="provider_rate_limited", delay_seconds=delay)
+            time.sleep(delay)
 
 
 class PlanningError(ValueError):
@@ -117,7 +133,7 @@ class LLMPlanner:
         files = list_repository_files(workspace)
         feedback = ""
         for attempt in range(1, PLANNING_ATTEMPTS + 1):
-            response = complete_traced(
+            response = _complete(
                 self.llm, trace,
                 planner_messages(
                     issue.title, issue.clarified_text or issue.description, request.acceptance_criteria,
@@ -206,6 +222,25 @@ def build_step_diff(step: PlanStep, edit: StepEdit, workspace: Path) -> str:
     return diff
 
 
+def parse_step_edit(text: str) -> StepEdit:
+    """Handle descriptive metadata emitted inside edits, without relaxing edit fields."""
+    raw = parse_json_object(text)
+    items = raw.get("edits")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        changes = item.get("replacements")
+        for i, change in enumerate(changes if isinstance(changes, list) else []):
+            if isinstance(change, dict):
+                if change.get("replacement_index") == i:
+                    del change["replacement_index"]
+                if isinstance(change.get("summary"), str):
+                    change.pop("summary")
+        if isinstance(item.get("summary"), str):
+            item.pop("summary")
+    return StepEdit.model_validate(raw)
+
+
 class LLMStepProposer:
     def __init__(self, llm: LLMClient) -> None:
         self.llm = llm
@@ -226,13 +261,13 @@ class LLMStepProposer:
         if isinstance(client, OpenAICompatibleClient):
             client = client.with_timeout(90, max_output_tokens=2600)
         try:
-            response = complete_traced(client, trace, messages, StepEdit.model_json_schema())
+            response = _complete(client, trace, messages, StepEdit.model_json_schema())
         except LLMTimeoutError as exc:
             if feedback:
                 raise
             raise ProposalError("Previous generation timed out. Use short anchored replacements.") from exc
         try:
-            edit = StepEdit.model_validate(parse_json_object(response.text))
+            edit = parse_step_edit(response.text)
         except (ValueError, ValidationError) as exc:
             raise ProposalError(f"Invalid step edit: {str(exc)[:500]}") from exc
         return ProposedStep(build_step_diff(step, edit, workspace), edit.summary or step.title)

@@ -71,7 +71,7 @@ class TaskIdConflict(ValueError):
 
 @dataclass
 class FeatureAgentConfig:
-    max_step_attempts: int = 3
+    max_step_attempts: int = 2
     test_timeout_seconds: float = 120.0
     compaction: CompactionPolicy = field(default_factory=CompactionPolicy)
     workspaces_dir: Path | None = None
@@ -99,6 +99,7 @@ class FeatureState(TypedDict, total=False):
     feedback: str
     tests_passed: bool
     approvals: list[dict[str, Any]]
+    review_message: str
     trace_steps: list[dict[str, Any]]
 
 
@@ -178,7 +179,7 @@ class FeatureAgent:
             if not snapshot.values:
                 raise TaskNotFound(f"No saved task with id {task_id}")
             values = dict(snapshot.values)
-            if values.get("status") in TERMINAL_STATUSES:
+            if values.get("status") in TERMINAL_STATUSES or values.get("review_message"):
                 return self._report(values, resumed=False)
             interrupted = bool(snapshot.next)
         TaskStore(values["workspace"], task_id).log(
@@ -211,8 +212,8 @@ class FeatureAgent:
         diff = "".join(step.patch for step in done)
         files = sorted({patched.path for step in done for patched in PatchSet(step.patch)})
         store = TaskStore(state["workspace"], state["task_id"])
-        next_steps: list[str] = []
-        if state.get("status") in {"blocked", "needs_user"}:
+        next_steps = [state["review_message"]] if state.get("review_message") else []
+        if state.get("status") in {"blocked", "needs_user"} and not next_steps:
             next_steps.append(f"Run `issue-agent resume {state['task_id']}` to continue from the last checkpoint.")
         elif state.get("status") == "failed" and plan:
             pending = [step.id for step in plan.steps if step.status != "done"]
@@ -517,10 +518,22 @@ class _Flow:
             store.log(f"learned repository conventions: {keys}")
 
     def finalize(self, state: FeatureState, trace: TraceRecorder, store: TaskStore) -> dict[str, Any]:
+        review_message = ""
+        if self.rt.agent.backend_factory is default_backend:
+            from agent_system.orchestrator.handoff import review_delivery
+
+            request = FeatureTaskRequest.model_validate(state["request"])
+            diff = "".join(s.patch for s in self._plan(state).steps if s.status == "done")
+            review = review_delivery(request.issue.repo_path, diff, trace)
+            review_message = review.message
+            if review.outcome.status != "approved":
+                store.log("implementation tested, manual review required")
+                return {"status": "needs_user", "stop_reason": "review_required",
+                        "detail": review_message, "review_message": review_message, "active": ""}
         self._learn(state, trace, store)
         store.log("all steps done; task completed")
         trace.add("task_completed")
-        return {"status": "completed", "stop_reason": "all_steps_done", "detail": "", "active": ""}
+        return {"status": "completed", "review_message": review_message, "stop_reason": "all_steps_done", "detail": "", "active": ""}
 
 
 __all__ = [

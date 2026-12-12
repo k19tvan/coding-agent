@@ -1076,6 +1076,7 @@ def handle_run_fix(
     from agent_system.core.contracts import IssueRequest
     from agent_system.core.llm.client import create_llm_client
     from agent_system.core.trace import TraceRecorder
+    from agent_system.orchestrator.handoff import review_repair
     from agent_system.subagents.bugfix_agent import BugFixAgent, BugFixConfig, BugFixRequest
     from agent_system.subagents.bugfix_agent.backend import T03RepairBackend
     from agent_system.subagents.issue_agent.tools.workspace import Workspace
@@ -1130,11 +1131,13 @@ def handle_run_fix(
             req = BugFixRequest(
                 issue=IssueRequest(title=title, description=description, repo_path=str(ws.root))
             )
+            coder = create_llm_client()
             report = BugFixAgent(
-                create_llm_client(),
+                coder,
                 backend,
                 config=BugFixConfig(max_iterations=3),
             ).run(req, trace)
+            report = review_repair(report, resolved_root, trace, coder)
     finally:
         with active_store._lock:
             session.busy = False
@@ -1142,7 +1145,9 @@ def handle_run_fix(
     report_dict = report.model_dump(mode="json")
     diff_text = str(report_dict.get("diff") or "").strip()
     reply_lines: list[str] = []
-    if report.status == "success" and diff_text:
+    if report.stop_reason == "review_required":
+        reply_lines.append("Bản vá đã qua kiểm thử trong bản sao. Reviewer chưa phê duyệt, cần bạn xem xét.")
+    elif report.status == "success" and diff_text:
         reply_lines.append("Đã tìm ra nguyên nhân và tạo bản vá trong bản sao cô lập (thư mục gốc chưa bị thay đổi).")
     else:
         reply_lines.append("Đã chạy kiểm tra và thử sửa lỗi trong bản sao cô lập nhưng chưa tạo được bản vá đạt yêu cầu.")
@@ -1196,7 +1201,7 @@ def handle_run_fix(
 
     joined_reply = "\n\n".join(reply_lines)
     result_payload: dict[str, Any] = {
-        "status": "completed" if report.status == "success" else "failed",
+        "status": {"success": "completed", "needs_user": "needs_user"}.get(report.status, "failed"),
         "run_id": run_id,
         "message": joined_reply,
         "bugfix_report": report_dict,

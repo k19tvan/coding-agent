@@ -73,6 +73,8 @@ def dispatch_ticket(request: IssueRequest, triage: IssueResult, *, llm: LLMClien
                     trace.add("route_dispatch", selected=route, target="bugfix_agent")
                     issue = request.model_copy(update={"repo_path": str(workspace.root)})
                     repair = BugFixAgent(llm, backend, config=repair_config).run(BugFixRequest(issue=issue), trace)
+                    from .handoff import review_repair
+                    repair = review_repair(repair, request.repo_path, trace, llm)
                     outcome.repair = repair
                     outcome.message = repair.stop_reason
                     outcome.status = {"success": "completed", "needs_user": "needs_user"}.get(repair.status, "failed")

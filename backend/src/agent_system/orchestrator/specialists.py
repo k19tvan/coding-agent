@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from agent_system.core.contracts import IssueRequest, IssueResult
+from .handoff import review_delivery, review_repair
 from agent_system.core.llm.client import LLMClient, LLMMessage
 from agent_system.core.llm.metered import complete_traced
 from agent_system.core.trace import TraceRecorder
@@ -219,13 +220,17 @@ def _run_test_generation(user_text: str, repo: str | None, llm: LLMClient, trace
     )
     report = generate_unit_tests(request, llm=_offline_llm(llm))
     ok = report.status in ("completed", "bug_detected")
+    review = review_delivery(repo, report.generated_test_diff, trace) if report.generated_test_diff else None
     reply = _join(
         f"**Test generation: {report.status}** for `{report.target_file}`. {report.message}",
         report.summary_markdown,
         f"Generated test file: `{report.generated_test_path}`" if report.generated_test_path else "",
+        review.message if review else "",
         _diff_block(report.generated_test_diff),
         "Your working tree was not modified; apply the generated tests yourself if they look right." if ok else "",
     )
+    if review and review.outcome.status != "approved":
+        return _done(trace, reply, "needs_user")
     return _done(trace, reply, "completed" if ok else "failed")
 
 
@@ -245,13 +250,17 @@ def _run_refactor(user_text: str, repo: str | None, llm: LLMClient, trace: Trace
         new_symbol_name=params["new_symbol_name"] if isinstance(params.get("new_symbol_name"), str) else None,
     )
     report = run_safe_refactor(request, llm_client=_offline_llm(llm))
+    review = review_delivery(repo, report.final_diff, trace) if report.final_diff else None
     reply = _join(
         f"**Safe refactor: {report.status}.** {report.reason}",
+        review.message if review else "",
         _diff_block(report.final_diff),
         f"A human decision is required before continuing (thread `{report.thread_id}`; resume via "
         "`POST /api/safe-refactor/resume`)." if report.status == "awaiting_approval" else "",
         "Your working tree was not modified." if report.final_diff else "",
     )
+    if review and review.outcome.status != "approved":
+        return _done(trace, reply, "needs_user")
     return _done(trace, reply, "completed" if report.status in ("completed", "awaiting_approval") else "failed")
 
 
@@ -264,6 +273,7 @@ def _run_bugfix(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRe
         backend = T03RepairBackend(ws.root, trace.run_id, require_network_namespace=(os.name != "nt"))
         request = BugFixRequest(issue=IssueRequest(title=_title(user_text), description=user_text, repo_path=str(ws.root)))
         report = BugFixAgent(llm, backend, config=BugFixConfig(max_iterations=3)).run(request, trace)
+    report = review_repair(report, repo, trace, llm)
     fixed = report.status == "success" and bool(report.diff.strip())
     reply = _join(
         "Found a fix in an isolated copy of the repository (your working tree is unchanged)."
@@ -274,7 +284,7 @@ def _run_bugfix(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRe
         _diff_block(report.diff),
         "\n".join(f"- {step}" for step in report.next_steps[:3]),
     )
-    return _done(trace, reply, "completed" if fixed else "failed")
+    return _done(trace, reply, "completed" if fixed else "needs_user" if report.status == "needs_user" else "failed")
 
 
 def _run_feature(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRecorder) -> SpecialistOutcome:

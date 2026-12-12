@@ -29,3 +29,14 @@ def test_new_file_needs_content_and_existing_file_needs_valid_syntax(tmp_path):
     assert (tmp_path / "a.py").read_text() == "x = 1\n"
     with pytest.raises(ValidationError):
         FileEdit(path="a.py", content="x", replacements=[{"old": "x", "new": ""}])
+
+
+def test_only_descriptive_metadata_is_ignored():
+    from agent_system.subagents.feature_agent.proposers import parse_step_edit
+    import json
+    edit = {"path": "lib.py", "replacements": [
+        {"old": "a", "new": "b", "summary": "rename", "replacement_index": 0}]}
+    assert parse_step_edit(json.dumps({"edits": [edit]})).edits[0].replacements[0].new == "b"
+    edit["command"] = "invalid"
+    with pytest.raises(ValidationError):
+        parse_step_edit(json.dumps({"edits": [edit]}))
