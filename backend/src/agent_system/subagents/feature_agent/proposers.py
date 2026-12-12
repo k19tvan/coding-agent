@@ -11,7 +11,7 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
-from agent_system.core.llm.client import LLMAPIError, LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object
+from agent_system.core.llm.client import LLMAPIError, LLMClient, LLMMessage, LLMTimeoutError, OpenAICompatibleClient, parse_json_object
 from agent_system.core.llm.metered import complete_traced
 from agent_system.core.security.policy import denied_path_reason
 from agent_system.core.trace import TraceRecorder
@@ -19,6 +19,7 @@ from agent_system.orchestrator.compaction import ChatMessage
 from agent_system.subagents.bugfix_agent.patches import inspect_diff, is_test_path, safe_path
 
 from .contracts import FileEdit, FeatureTaskRequest, PlanProposal, PlanStep, StepEdit, TaskPlan
+from .line_edits import INSTRUCTION, numbered, parse_blocks
 from .prompts import planner_messages, step_messages
 
 MAX_LISTED_FILES = 200
@@ -255,19 +256,22 @@ class LLMStepProposer:
                 contents[name] = read_text_file(workspace, name)
             except (ValueError, OSError) as exc:
                 raise ProposalError(str(exc)) from exc
-        messages = step_messages(plan.model_dump(mode="json"), step.model_dump(mode="json"), contents,
+        line_mode = isinstance(self.llm, OpenAICompatibleClient)
+        shown = {p: numbered(body) for p, body in contents.items()} if line_mode else contents
+        messages = step_messages(plan.model_dump(mode="json"), step.model_dump(mode="json"), shown,
                                  summary, history, feedback, plan.conventions)
         client = self.llm
         if isinstance(client, OpenAICompatibleClient):
-            client = client.with_timeout(90, max_output_tokens=2600)
+            messages[0] = LLMMessage("system", INSTRUCTION)
+            client = client.with_timeout(90, max_output_tokens=2400)
         try:
-            response = _complete(client, trace, messages, StepEdit.model_json_schema())
+            response = _complete(client, trace, messages, None if line_mode else StepEdit.model_json_schema())
         except LLMTimeoutError as exc:
             if feedback:
                 raise
-            raise ProposalError("Previous generation timed out. Use short anchored replacements.") from exc
+            raise ProposalError("Previous generation timed out. Use short code blocks.") from exc
         try:
-            edit = parse_step_edit(response.text)
+            edit = parse_blocks(response.text, contents) if line_mode else parse_step_edit(response.text)
         except (ValueError, ValidationError) as exc:
             raise ProposalError(f"Invalid step edit: {str(exc)[:500]}") from exc
         return ProposedStep(build_step_diff(step, edit, workspace), edit.summary or step.title)
