@@ -11,6 +11,19 @@
 
 **[Open the live demo](https://se373-nhom20.vercel.app/)** — Sign up for a new account or sign in to resume your workspace.
 
+[![Coding Agent workspace showing a question about sqlparse, live agent activity, and the Python source in Code Explorer](docs/images/web-demo/workspace.png)](https://se373-nhom20.vercel.app/)
+
+<details>
+<summary>View screenshots of sign-in, source citations, the step tree, and patch review</summary>
+
+| Sign in or create an account | Follow a citation to the source |
+| --- | --- |
+| [![Sign-in form with an option to create an account](docs/images/web-demo/sign-in.png)](docs/images/web-demo/sign-in.png) | [![Answer explaining how parse calls parsestream, with file and line references](docs/images/web-demo/answer.png)](docs/images/web-demo/answer.png) |
+| **Inspect the agent's steps** | **Review a proposed patch** |
+| [![Step Tree in dark mode showing indexing, retrieval, and answer generation](docs/images/web-demo/step-tree.png)](docs/images/web-demo/step-tree.png) | [![Unified diff showing a proposed check for invalid discount percentages in calculator.py](docs/images/web-demo/patch.png)](docs/images/web-demo/patch.png) |
+
+</details>
+
 An autonomous **Coding Agent** system designed to work directly on Python software repositories. The agent ingests software issues, explores the codebase, reasons over technical context, validates outputs against rigorous safety and schema constraints, and routes issues to actionable execution paths.
 
 Built from scratch using **Python** and **LangGraph**, adhering strictly to the core principle:
