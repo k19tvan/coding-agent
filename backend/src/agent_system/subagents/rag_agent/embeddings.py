@@ -41,6 +41,11 @@ class HashEmbedder:
         return output
 
 
+def _qwen_query(text: str) -> str:
+    return ("Instruct: Given a question about a software repository, retrieve relevant source code "
+            f"or documentation that answers it.\nQuery: {text}")
+
+
 class SentenceTransformerEmbedder:
     """Loads an explicitly cached model without networking by default."""
     def __init__(self, model: str = "Qwen/Qwen3-Embedding-0.6B", *, offline: bool = True):
@@ -58,7 +63,7 @@ class SentenceTransformerEmbedder:
             return []
         inputs = list(texts)
         if "qwen3-embedding" in self.model_id and is_query:
-            inputs = [f"Instruct: Given a question about a software repository, retrieve relevant source code or documentation that answers it.\nQuery: {text}" for text in inputs]
+            inputs = [_qwen_query(text) for text in inputs]
         elif "e5" in self.model_id:
             inputs = [("query: " if is_query else "passage: ") + text for text in inputs]
         return self.model.encode(inputs, batch_size=int(os.getenv("RAG_EMBEDDING_BATCH_SIZE", "4")), normalize_embeddings=True, show_progress_bar=False).tolist()
@@ -73,15 +78,25 @@ class APIEmbedder:
         self.model, self.base_url, self.api_key = model, base_url.rstrip("/"), api_key
 
     def embed(self, texts: Sequence[str], *, is_query: bool = False) -> list[list[float]]:
-        if not texts:
-            return []
+        if is_query and "qwen3-embedding" in self.model.lower():
+            texts = [_qwen_query(text) for text in texts]
+        page_size = max(1, min(8, int(os.getenv("RAG_EMBEDDING_BATCH_SIZE", "4"))))
+        vectors = []
+        for start in range(0, len(texts), page_size):
+            vectors.extend(self._embed_page(texts[start:start + page_size]))
+        return vectors
+
+    def _embed_page(self, texts: Sequence[str]) -> list[list[float]]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(
             f"{self.base_url}/embeddings",
-            data=json.dumps({"model": self.model, "input": list(texts)}).encode(),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"},
+            data=json.dumps({"model": self.model, "input": list(texts)}, ensure_ascii=False).encode(),
+            headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:
             data = json.load(response)["data"]
         ordered = sorted(data, key=lambda item: item["index"])
         if [item["index"] for item in ordered] != list(range(len(texts))):

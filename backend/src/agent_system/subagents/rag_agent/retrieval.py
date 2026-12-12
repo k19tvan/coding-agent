@@ -99,7 +99,7 @@ class HybridRetriever:
 
         return 0.0
 
-    def retrieve(self, query: str, top_k: int = 5) -> list[ScoredChunk]:
+    def retrieve(self, query: str, top_k: int = 5, *, dense_store=None, min_dense: float = 0.45) -> list[ScoredChunk]:
         """
         Perform hybrid retrieval combining exact symbol matches and vector semantic search.
         """
@@ -143,13 +143,15 @@ class HybridRetriever:
 
         # Preserve relevance scores for abstention; rank candidates with RRF.
         # A dense hit alone is not sufficient evidence that a feature exists.
-        if self.indexer.dense_store is not None:
-            dense_results = self.indexer.dense_store.search(query, max(top_k * 4, 20))
+        if dense_store is None:
+            dense_store = self.indexer.dense_store
+        if dense_store is not None:
+            dense_results = dense_store.search(query, max(top_k * 4, 20))
             dense_map = dict(dense_results)
             by_id = {sc.chunk.chunk_id: sc for sc in scored}
             for cid, similarity in dense_results:
                 chunk = self.indexer.get_chunk(cid)
-                if chunk and similarity >= 0.45 and cid not in by_id:
+                if chunk and similarity >= min_dense and cid not in by_id:
                     by_id[cid] = ScoredChunk(chunk, similarity * 0.45, 0.0, 0.0)
             scored = list(by_id.values())
             for sc in scored:
@@ -161,7 +163,7 @@ class HybridRetriever:
         lists = [
             [sc.chunk.chunk_id for sc in symbol_results],
             [chunk.chunk_id for chunk, _ in vector_results],
-            [cid for cid, similarity in dense_results if similarity >= 0.45],
+            [cid for cid, similarity in dense_results if similarity >= min_dense],
         ]
         for ranking in lists:
             for rank, cid in enumerate(ranking, 1):

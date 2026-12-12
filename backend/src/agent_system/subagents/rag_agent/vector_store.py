@@ -17,6 +17,13 @@ class SQLiteVectorStore:
     def __init__(self, embedder: Embedder, path: str | Path = ":memory:"):
         self.embedder = embedder
         self.db = sqlite3.connect(str(path), check_same_thread=False)
+        try:
+            self._initialize(embedder)
+        except Exception:
+            self.db.close()
+            raise
+
+    def _initialize(self, embedder: Embedder) -> None:
         self.db.enable_load_extension(True)
         sqlite_vec.load(self.db)
         self.db.enable_load_extension(False)
@@ -24,17 +31,20 @@ class SQLiteVectorStore:
         identity = f"{embedder.name}:{embedder.dimensions}"
         old = self.db.execute("SELECT identity FROM config").fetchone()
         if old and old[0] != identity:
-            self.db.close()
             raise ValueError("Vector cache model/dimensions changed; choose a new cache path")
         if not old:
             self.db.execute("INSERT INTO config VALUES (?)", (identity,))
         self.db.execute("CREATE TABLE IF NOT EXISTS chunks (id INTEGER PRIMARY KEY, chunk_id TEXT UNIQUE, digest TEXT, metadata TEXT)")
+        self.db.execute("CREATE INDEX IF NOT EXISTS chunks_by_path ON chunks(json_extract(metadata, '$.file_path'))")
         self.db.execute(f"CREATE VIRTUAL TABLE IF NOT EXISTS vectors USING vec0(embedding float[{int(embedder.dimensions)}] distance_metric=cosine)")
         self.db.commit()
 
     def replace_file(self, file_path: str, chunks: list[CodeChunk]) -> int:
-        records = self.db.execute("SELECT id, chunk_id, digest, metadata FROM chunks").fetchall()
-        old = {cid: (row, digest) for row, cid, digest, meta in records if json.loads(meta)["file_path"] == file_path}
+        records = self.db.execute(
+            "SELECT id, chunk_id, digest FROM chunks WHERE json_extract(metadata, '$.file_path') = ?",
+            (file_path,),
+        )
+        old = {cid: (row, digest) for row, cid, digest in records}
         changed = []
         for chunk in chunks:
             digest = hashlib.sha256(json.dumps(asdict(chunk), sort_keys=True).encode()).hexdigest()
@@ -52,7 +62,14 @@ class SQLiteVectorStore:
                     self.db.execute("DELETE FROM vectors WHERE rowid=?", (row,))
                     self.db.execute("DELETE FROM chunks WHERE id=?", (row,))
             for (chunk, digest), vector in zip(changed, vectors):
-                cursor = self.db.execute("INSERT INTO chunks(chunk_id,digest,metadata) VALUES (?,?,?)", (chunk.chunk_id, digest, json.dumps({**asdict(chunk), "file_type": Path(chunk.file_path).suffix})))
+                # Store locations and digests only. The current source remains authoritative.
+                metadata = asdict(chunk)
+                del metadata["content"]
+                metadata["file_type"] = Path(chunk.file_path).suffix
+                cursor = self.db.execute(
+                    "INSERT INTO chunks(chunk_id,digest,metadata) VALUES (?,?,?)",
+                    (chunk.chunk_id, digest, json.dumps(metadata)),
+                )
                 self.db.execute("INSERT INTO vectors(rowid,embedding) VALUES (?,?)", (cursor.lastrowid, sqlite_vec.serialize_float32(vector)))
         return len(changed)
 

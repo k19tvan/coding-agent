@@ -77,6 +77,7 @@ from pydantic import ValidationError
 
 from agent_system.core.contracts import IssueRequest, IssueResult
 from agent_system.core.trace import read_trace_file, subscribe_trace
+from agent_system.interfaces import repo_upload
 from agent_system.interfaces.adapter import (
     BackendExecutionError,
     BackendMissingError,
@@ -105,6 +106,7 @@ from agent_system.interfaces.adapter import (
     validate_citations_against_repo,
 )
 from agent_system.orchestrator import ChatTurn, run_chat_turn
+from agent_system.orchestrator.router import HISTORY_CONTEXT_MESSAGES, RAG
 from agent_system.subagents.issue_agent.tools.list_files import (
     _BINARY_EXTENSIONS,
     _is_ignored_dir,
@@ -128,7 +130,8 @@ ASSET_TYPES = {
     ".svg": "image/svg+xml",
     ".ico": "image/x-icon",
 }
-DEFAULT_REPO_PATH = "tests/fixtures/sample_repo"
+SAMPLE_REPO_PATH = "tests/fixtures/sample_repo"
+DEFAULT_REPO_PATH = os.getenv("DEFAULT_REPO_PATH") or SAMPLE_REPO_PATH
 DEFAULT_SESSION_TITLE = "New chat"
 MAX_BODY_BYTES = 1_000_000
 MAX_MESSAGE_CHARS = 8_000
@@ -187,8 +190,14 @@ class ApiError(Exception):
 
 
 def check_allowed_repo(path: Path) -> None:
+    resolved = path.resolve()
+    uploads = repo_upload.upload_root()
+    if uploads and resolved.is_relative_to(uploads):
+        if not repo_upload.is_uploaded_repo(resolved):
+            raise InvalidInputError("Hãy chọn một dự án đã tải lên hoàn tất.")
+        return
     if allowed := os.getenv("AGENT_ALLOWED_REPO_ROOT"):
-        if not path.resolve().is_relative_to(Path(allowed).resolve()):
+        if not resolved.is_relative_to(Path(allowed).resolve()):
             raise InvalidInputError("Repository must be inside the configured server workspace.")
 
 
@@ -206,8 +215,10 @@ def resolve_repo_path(raw: Any) -> str:
     cleaned = (raw or "").strip() or DEFAULT_REPO_PATH
     if is_bridge_repo_path(cleaned):
         return cleaned
+    if cleaned == SAMPLE_REPO_PATH:
+        cleaned = DEFAULT_REPO_PATH
     if cleaned == "__agent__":
-        return str(BACKEND_ROOT.resolve())
+        cleaned = str(BACKEND_ROOT)
     path = Path(cleaned).expanduser()
     if not path.is_absolute():
         path = BACKEND_ROOT / path
@@ -290,6 +301,16 @@ class ChatSession:
     @property
     def session_id(self) -> str:
         return self.id
+
+    def history_for_repo(self, repo_path: str | None) -> list[dict[str, str]]:
+        """Keep only turns attributed to the selected workspace, including after a folder switch."""
+        history = []
+        for message in self.messages:
+            # Older chat responses only recorded the source repository on their result.
+            source = message.get("repo_path", (message.get("result") or {}).get("repo_path"))
+            if source == repo_path:
+                history.append({"role": message["role"], "content": message["content"]})
+        return history
 
     def _session_pending_approvals(self, store: "SessionStore | None" = None) -> list[dict[str, Any]]:
         active_store = store or _default_store
@@ -622,6 +643,8 @@ def handle_repo_tree(raw_repo_path: Any = None, *, session_id: str | None = None
         try:
             entries = sorted(dir_path.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
             for entry in entries:
+                if entry.is_symlink():
+                    continue
                 if entry.name.startswith(".") and entry.name not in (".gitignore", ".env.example"):
                     continue
                 if entry.is_dir() and _is_ignored_dir(entry.name):
@@ -837,6 +860,11 @@ def handle_resolve_repo(body: dict[str, Any] | None = None) -> dict[str, Any]:
 
     if raw_name and isinstance(raw_name, str) and raw_name.strip():
         name_clean = raw_name.strip().lower()
+        if allowed := os.getenv("AGENT_ALLOWED_REPO_ROOT"):
+            root = Path(allowed).resolve()
+            if root.is_dir() and root.name.lower() == name_clean:
+                return {"path": str(root), "name": root.name, "exists": True}
+            return {"path": None, "name": raw_name, "exists": False}
         candidates = [
             BACKEND_ROOT.parent,
             BACKEND_ROOT.parent.parent,
@@ -955,11 +983,10 @@ def handle_update_session(
             if cleaned_title:
                 session.title = cleaned_title[:80]
         if "repo_path" in body:
-            raw_repo = body.get("repo_path")
-            if raw_repo is None or (isinstance(raw_repo, str) and not raw_repo.strip()):
-                session.repo_path = None
-            else:
-                session.repo_path = resolve_repo_path(raw_repo)
+            repo_path = _optional_repo_path(body)
+            if repo_path != session.repo_path:
+                session.pending = None
+            session.repo_path = repo_path
         session.updated_at = _now()
         active_store.save(session)
         return session.detail(store=active_store)
@@ -1050,7 +1077,7 @@ def handle_run_fix(
     raw_desc = body.get("description")
     description = (raw_desc.strip()[:MAX_MESSAGE_CHARS] if isinstance(raw_desc, str) and raw_desc.strip() else title)
     requested_repo = _optional_repo_path(body)
-    confirmed = bool(body.get("confirmed", False))
+    confirmed = body.get("confirmed") is True
 
     with active_store._lock:
         session = _get_session_locked(session_id, store=active_store)
@@ -1165,6 +1192,7 @@ def handle_run_fix(
         "run_id": run_id,
         "message": joined_reply,
         "bugfix_report": report_dict,
+        "repo_path": repo_path,
         "trace": trace.steps,
     }
     assistant_message = _new_message(
@@ -1244,6 +1272,7 @@ def handle_apply_patch(
             "assistant",
             f"Đã áp dụng bản vá vào `{resolved_root}` thành công ({len(diff_summary.files)} tệp).",
             route="bugfix",
+            repo_path=str(resolved_root),
             result=result_payload,
         )
         with active_store._lock:
@@ -1322,6 +1351,7 @@ def handle_revert_patch(
             "assistant",
             f"Đã khôi phục {len(restored)} tệp về trạng thái gốc trước khi Apply Patch: {', '.join(f'`{f}`' for f in restored)}.",
             route="bugfix",
+            repo_path=str(root),
         )
         with active_store._lock:
             del session.patch_backups[backup_id]
@@ -1359,9 +1389,9 @@ def handle_send_message(
         if session.busy:
             raise ApiError(HTTPStatus.CONFLICT, "Chat is still processing the previous message", "session_busy")
         session.busy = True
-        history = [{"role": m["role"], "content": m["content"]} for m in session.messages]
-        pending = session.pending
         repo_path = requested_repo or session.repo_path
+        history = session.history_for_repo(repo_path)
+        pending = session.pending if repo_path == session.repo_path else None
 
     _ensure_issue_agent_hook()
     target_turn_fn = chat_fn if chat_fn is not None else run_chat_turn
@@ -1370,7 +1400,10 @@ def handle_send_message(
         bridge_ctx_token = active_bridge_session_id.set(session_id)
     try:
         outcome = target_turn_fn(
-            ChatTurn(user_text=content, history=history, repo_path=repo_path, pending=pending)
+            ChatTurn(
+                user_text=content, history=history, repo_path=repo_path, pending=pending,
+                require_bugfix_confirmation=bool(repo_path and repo_upload.is_uploaded_repo(Path(repo_path))),
+            )
         )
     finally:
         if bridge_ctx_token is not None:
@@ -1394,6 +1427,9 @@ def handle_send_message(
     result_dict: dict[str, Any] | None = (
         normalize_issue_result(outcome_result) if outcome_result is not None else None
     )
+
+    if result_dict is not None and repo_path:
+        result_dict["repo_path"] = repo_path
 
     raw_approvals = get_approval_requests(outcome_result)
     if not raw_approvals and result_dict and isinstance(result_dict.get("approval_requests"), Sequence):
@@ -1424,12 +1460,16 @@ def handle_send_message(
         for ic in extract_citations_from_text(result_dict["message"]):
             raw_citations.append(ic)
 
-    valid_citations, _ = validate_citations_against_repo(raw_citations, repo_path)
-    if result_dict is not None and valid_citations:
+    is_qa = outcome_route == RAG or any(
+        step.get("step") == "rag_qa_start" for step in (result_dict or {}).get("trace", [])
+    )
+    valid_citations, _ = validate_citations_against_repo(raw_citations, repo_path, indexed_only=is_qa)
+    if result_dict is not None and (valid_citations or is_qa):
         result_dict["citations"] = valid_citations
 
-    user_message = _new_message("user", content)
+    user_message = _new_message("user", content, repo_path=repo_path)
     assistant_extra: dict[str, Any] = {
+        "repo_path": repo_path,
         "route": outcome_route,
         "result": result_dict,
         "citations": valid_citations,
@@ -1608,6 +1648,7 @@ def handle_respond_approval(
                 "assistant",
                 msg_content,
                 route="issue_agent",
+                repo_path=session_obj.repo_path,
                 result=resumed_result,
                 trace=trace,
                 citations=valid_cits,
@@ -1680,12 +1721,14 @@ def handle_rag_query(
         raise InvalidInputError("Request body must be a JSON object.")
 
     raw_repo = body.get("repo_path")
-    if (raw_repo is None or (isinstance(raw_repo, str) and not raw_repo.strip())) and body.get("session_id"):
-        sess = active_store.get(str(body["session_id"]))
-        if sess is not None and sess.repo_path:
-            raw_repo = sess.repo_path
+    session_id = str(body["session_id"]) if body.get("session_id") else None
+    if session_id and (raw_repo is None or (isinstance(raw_repo, str) and not raw_repo.strip())):
+        with active_store._lock:
+            raw_repo = _get_session_locked(session_id, store=active_store).repo_path
 
     resolved_repo: str | None = None
+    if raw_repo == SAMPLE_REPO_PATH or (not raw_repo and os.getenv("AGENT_ALLOWED_REPO_ROOT")):
+        raw_repo = DEFAULT_REPO_PATH
     if raw_repo is not None:
         if not isinstance(raw_repo, str):
             raise InvalidInputError("Field 'repo_path' must be a string.")
@@ -1697,7 +1740,13 @@ def handle_rag_query(
                 if backend_candidate.exists():
                     candidate = backend_candidate
             check_allowed_repo(candidate)
-            resolved_repo = str(candidate)
+            resolved_repo = str(candidate.resolve())
+
+    history = []
+    if session_id:
+        with active_store._lock:
+            session = _get_session_locked(session_id, store=active_store)
+            history = session.history_for_repo(resolved_repo)[-HISTORY_CONTEXT_MESSAGES:]
 
     effective_rag_fn = rag_fn if rag_fn is not None else _TEST_RAG_FN
     top_k = body.get("top_k", 5)
@@ -1705,20 +1754,30 @@ def handle_rag_query(
         body.get("query"),  # type: ignore[arg-type]
         repo_path=resolved_repo,
         top_k=top_k,
+        history=history,
         rag_fn=effective_rag_fn,
     )
     # Persist RAG turns in the same session store so reloading does not lose the answer.
-    if body.get("session_id"):
+    if session_id:
         with active_store._lock:
-            session = _get_session_locked(str(body["session_id"]), store=active_store)
+            session = _get_session_locked(session_id, store=active_store)
+            if response["repo_path"] != session.repo_path:
+                session.pending = None
             session.repo_path = response["repo_path"]
             session.messages.extend([
-                _new_message("user", "/ask " + response["query"]),
-                _new_message("assistant", response["answer"], route="rag_qa", citations=response["citations"], grounded=response["grounded"], insufficient_evidence=response["insufficient_evidence"], result={"status": "completed", "run_id": response.get("run_id"), "trace": response["trace"], "citations": response["citations"]}),
+                _new_message("user", "/ask " + response["query"], repo_path=session.repo_path),
+                _new_message(
+                    "assistant", response["answer"], route="rag_qa", repo_path=session.repo_path,
+                    citations=response["citations"], grounded=response["grounded"],
+                    insufficient_evidence=response["insufficient_evidence"],
+                    result={"status": "completed", "run_id": response.get("run_id"),
+                            "trace": response["trace"], "citations": response["citations"]},
+                ),
             ])
             if session.title == DEFAULT_SESSION_TITLE:
                 session.title = response["query"][:MAX_TITLE_CHARS]
             session.updated_at = _now()
+            active_store.save(session)
     return response
 
 
@@ -2071,6 +2130,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Bridge script not found"})
                 return
             self._send_file(script_path, "text/x-python; charset=utf-8")
+        elif path == "/api/repo/download":
+            self._download_repo(query.get("repo_path", [None])[0])
         elif path == "/api/repo/tree":
             repo_param = query.get("repo_path", [None])[0]
             sid_param = query.get("session_id", [None])[0]
@@ -2108,6 +2169,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = urllib.parse.urlparse(self.path).path
+
+        if path == "/api/repo/upload":
+            self._run(self._upload_repo)
+            return
 
         is_message_stream_route = path.startswith(SESSION_PREFIX) and path.endswith("/messages/stream")
         is_message_route = path.startswith(SESSION_PREFIX) and path.endswith("/messages")
@@ -2453,6 +2518,28 @@ class Handler(BaseHTTPRequestHandler):
             if item.get("type") in ("done", "error"):
                 break
 
+    def _upload_repo(self) -> dict[str, Any]:
+        if self.headers.get("Sec-Fetch-Site") in {"cross-site", "same-site"}:
+            raise ApiError(HTTPStatus.FORBIDDEN, "Hãy tải thư mục trực tiếp từ trang ứng dụng.")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError as exc:
+            raise InvalidInputError("Kích thước yêu cầu không hợp lệ.") from exc
+        if length > repo_upload.MAX_REQUEST_BYTES:
+            raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Tối đa 32 MB mã nguồn mỗi lần tải.")
+        try:
+            return repo_upload.import_repo(self.rfile, length, self.headers.get("Content-Type", ""))
+        except OSError as exc:
+            raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "Máy chủ không thể lưu dự án.") from exc
+
+    def _download_repo(self, repo_path: str | None) -> None:
+        try:
+            name, data = repo_upload.export_repo(repo_path)
+        except (InvalidInputError, OSError, ValueError):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Không thể tải xuống bản sao dự án này."})
+            return
+        self._send(HTTPStatus.OK, data, "application/zip", attachment=name + ".zip")
+
     def _read_json(self) -> dict[str, Any]:
         try:
             length = int(self.headers.get("Content-Length") or 0)
@@ -2477,8 +2564,11 @@ class Handler(BaseHTTPRequestHandler):
     def _send_file(self, path: Path, content_type: str) -> None:
         self._send(HTTPStatus.OK, path.read_bytes(), content_type)
 
-    def _send(self, status: HTTPStatus, data: bytes, content_type: str) -> None:
+    def _send(self, status: HTTPStatus, data: bytes, content_type: str, *, attachment: str | None = None) -> None:
         self.send_response(status)
+        if attachment:
+            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(attachment))
+            self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")

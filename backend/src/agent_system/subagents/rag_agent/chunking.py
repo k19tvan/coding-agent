@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Literal
 
 ChunkType = Literal["function", "class", "module", "markdown_section"]
+_TEXT_CHUNK_LINES = 120
+_TEXT_CHUNK_CHARS = 6_000
 
 
 @dataclass(frozen=True)
@@ -44,10 +46,10 @@ class ASTChunker:
         p = Path(path)
         if self.base_dir and p.is_absolute():
             try:
-                return str(p.relative_to(self.base_dir))
+                return p.relative_to(self.base_dir).as_posix()
             except ValueError:
-                return str(p)
-        return str(p)
+                return p.as_posix()
+        return p.as_posix()
 
     def chunk_python(self, code: str, file_path: str = "module.py") -> list[CodeChunk]:
         """
@@ -63,7 +65,7 @@ class ASTChunker:
 
         try:
             tree = ast.parse(code, filename=rel_path)
-        except SyntaxError:
+        except (SyntaxError, RecursionError, ValueError):
             # Fallback for code with syntax errors: chunk entire file as module
             return [
                 CodeChunk(
@@ -241,24 +243,43 @@ class ASTChunker:
         except OSError:
             return []
 
+        return self.chunk_text(content, path)
+
+    def chunk_text(self, content: str, file_path: Path | str) -> list[CodeChunk]:
+        """Chunk the already inspected source without reopening a changing file."""
+        path = Path(file_path)
         rel_path = self._relative_path(path)
         suffix = path.suffix.lower()
+        content = content.removeprefix("\ufeff")
 
-        if suffix == ".py":
+        if suffix in {".py", ".pyi", ".pyw"}:
             return self.chunk_python(content, file_path=rel_path)
-        elif suffix in {".md", ".markdown"}:
+        if suffix in {".md", ".markdown", ".mdx"}:
             return self.chunk_markdown(content, file_path=rel_path)
-        else:
-            # Generic text fallback
-            lines = content.splitlines()
-            return [
-                CodeChunk(
-                    chunk_id=f"{rel_path}:file:1-{len(lines)}",
+
+        # Keep line numbers stable for languages without an AST parser. A single
+        # long line remains a single citation even if it exceeds the target size.
+        lines = content.splitlines()
+        chunks = []
+        start = 0
+        while start < len(lines):
+            end = start + 1
+            size = len(lines[start])
+            while end < len(lines) and end - start < _TEXT_CHUNK_LINES:
+                size += len(lines[end]) + 1
+                if size > _TEXT_CHUNK_CHARS:
+                    break
+                end += 1
+            text = "\n".join(lines[start:end])
+            if text.strip():
+                chunks.append(CodeChunk(
+                    chunk_id=f"{rel_path}:file:{start + 1}-{end}",
                     file_path=rel_path,
                     symbol_name=path.name,
-                    start_line=1,
-                    end_line=max(1, len(lines)),
+                    start_line=start + 1,
+                    end_line=end,
                     chunk_type="module",
-                    content=content.strip(),
-                )
-            ]
+                    content=text,
+                ))
+            start = end
+        return chunks

@@ -8,7 +8,6 @@ without global mocking. It never falls back to a fake backend or keyword-based c
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, is_dataclass
@@ -17,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Protocol
 
 from agent_system.core.contracts import IssueRequest, IssueResult
+from agent_system.core.security.policy import denied_path_reason
 
 if TYPE_CHECKING:
     from agent_system.orchestrator.process import ChatOutcome, ChatTurn
@@ -67,8 +67,6 @@ class ConflictError(RuntimeError):
 
 # Module-level registry of paused checkpointed IssueAgent instances keyed by run_id.
 _PENDING_RUN_AGENTS: dict[str, tuple[Any, Any]] = {}
-
-_CITATION_RE = re.compile(r"([A-Za-z0-9_./\\-]+\.[A-Za-z0-9_]+):L(\d+)(?:-L?(\d+))?")
 
 
 def register_pending_run_agent(run_id: str, agent: Any, trace: Any = None) -> None:
@@ -160,40 +158,27 @@ def normalize_trace(trace: Any) -> list[dict[str, Any]]:
 
 
 def extract_citations_from_text(text: str) -> list[dict[str, Any]]:
-    """
-    Regex-parse inline citations matching `path/to/file.ext:L10` or `path/to/file.ext:L10-L20`.
-    Returns a deduplicated list of citation dicts.
-    """
+    """Parse the same citation labels as QA, including quoted Unicode paths and names without extensions."""
     if not text or not isinstance(text, str):
         return []
+    from agent_system.subagents.rag_agent.citations import extract_source_ranges
 
-    seen: set[tuple[str, int, int]] = set()
-    results: list[dict[str, Any]] = []
-
-    for match in _CITATION_RE.finditer(text):
-        raw_path = match.group(1).replace("\\", "/")
-        while raw_path.startswith("./"):
-            raw_path = raw_path[2:]
-        start_line = int(match.group(2))
-        end_line = int(match.group(3)) if match.group(3) else start_line
-        key = (raw_path, start_line, end_line)
-        if key in seen:
-            continue
-        seen.add(key)
-        results.append(
-            {
-                "file_path": raw_path,
-                "start_line": start_line,
-                "end_line": end_line,
-                "raw": match.group(0),
-            }
-        )
-    return results
+    return [
+        {
+            "file_path": path,
+            "start_line": start,
+            "end_line": end,
+            "raw": f"{path}:L{start}" + (f"-L{end}" if start != end else ""),
+        }
+        for path, start, end in dict.fromkeys(extract_source_ranges(text))
+    ]
 
 
 def validate_citations_against_repo(
     citations: Sequence[Mapping[str, Any]] | None,
     repo_path: str | Path | None,
+    *,
+    indexed_only: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """
     Validate citation items against a target repository root.
@@ -201,12 +186,6 @@ def validate_citations_against_repo(
     """
     if not citations:
         return [], []
-
-    # Check if #24 citation_guard is importable for optional enrichment
-    try:
-        import agent_system.subagents.rag_agent.validation.citation_guard as _citation_guard  # noqa: F401
-    except ImportError:
-        _citation_guard = None
 
     has_repo = (
         repo_path is not None
@@ -255,7 +234,7 @@ def validate_citations_against_repo(
             "start_line": start_line,
             "end_line": end_line,
         }
-        if item.get("snippet") is not None:
+        if not indexed_only and item.get("snippet") is not None:
             base_entry["snippet"] = str(item["snippet"])
         if item.get("symbol") is not None:
             base_entry["symbol"] = str(item["symbol"])
@@ -283,24 +262,30 @@ def validate_citations_against_repo(
             or raw_path.startswith("/")
             or (len(raw_path) >= 2 and raw_path[1] == ":")
         )
-        if is_abs:
+        if is_abs or ".." in Path(raw_path).parts:
             invalid_citations.append({**base_entry, "reason": "path_outside_repo"})
             continue
 
-        try:
-            target = (repo_root / raw_path).resolve()
-            rel_target = target.relative_to(repo_root)
-        except (ValueError, OSError):
-            invalid_citations.append({**base_entry, "reason": "path_outside_repo"})
+        target = repo_root / raw_path
+        norm_path = target.relative_to(repo_root).as_posix()
+        key = (norm_path, start_line, end_line)
+        if key in seen_valid:
             continue
-
-        if not target.exists() or not target.is_file():
-            invalid_citations.append({**base_entry, "reason": "file_not_found"})
-            continue
-
         try:
-            content = target.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+            if denied_path_reason(raw_path) or target.resolve() != target:
+                invalid_citations.append({**base_entry, "reason": "path_outside_repo"})
+                continue
+            if indexed_only:
+                from agent_system.subagents.rag_agent.indexer import read_indexable_text
+
+                content = read_indexable_text(repo_root, target)
+            elif target.is_file() and target.stat().st_nlink == 1:
+                content = target.read_text(encoding="utf-8", errors="replace")
+            else:
+                content = None
+        except (OSError, RuntimeError, ValueError):
+            content = None
+        if content is None:
             invalid_citations.append({**base_entry, "reason": "file_not_found"})
             continue
 
@@ -315,10 +300,6 @@ def validate_citations_against_repo(
             )
             continue
 
-        norm_path = str(rel_target).replace("\\", "/")
-        key = (norm_path, start_line, end_line)
-        if key in seen_valid:
-            continue
         seen_valid.add(key)
 
         valid_entry = dict(base_entry)
@@ -766,6 +747,7 @@ def call_rag_query(
     repo_path: str | None = None,
     *,
     top_k: int = 5,
+    history: Sequence[dict[str, str]] = (),
     rag_fn: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
     """
@@ -791,7 +773,9 @@ def call_rag_query(
     target_fn = rag_fn if rag_fn is not None else _resolve_rag_callable()
     clean_query = query.strip()
 
-    raw = target_fn(query=clean_query, repo_path=resolved_repo, top_k=top_k)
+    # Keep the three-argument contract for injected CLI and test backends.
+    kwargs = {"history": history} if rag_fn is None and history else {}
+    raw = target_fn(query=clean_query, repo_path=resolved_repo, top_k=top_k, **kwargs)
 
     if isinstance(raw, str):
         raw_dict: dict[str, Any] = {"answer": raw}
@@ -822,7 +806,7 @@ def call_rag_query(
         candidate_citations.append(ic)
 
     valid_citations, invalid_citations = validate_citations_against_repo(
-        candidate_citations, resolved_repo
+        candidate_citations, resolved_repo, indexed_only=rag_fn is None,
     )
 
     insufficient_evidence = bool(raw_dict.get("insufficient_evidence", False)) or (
@@ -831,11 +815,12 @@ def call_rag_query(
 
     return {
         "query": clean_query,
+        "run_id": raw_dict.get("run_id"),
         "repo_path": resolved_repo,
         "answer": answer,
         "citations": valid_citations,
         "invalid_citations": invalid_citations,
-        "grounded": len(valid_citations) > 0 and len(invalid_citations) == 0,
+        "grounded": bool(valid_citations) and not invalid_citations and not insufficient_evidence,
         "insufficient_evidence": insufficient_evidence,
         "trace": normalize_trace(raw_dict.get("trace")),
     }

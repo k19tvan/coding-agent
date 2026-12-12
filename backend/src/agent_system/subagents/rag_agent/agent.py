@@ -7,8 +7,8 @@ validates citations, and guarantees 'Not found in repository' fallback.
 
 from __future__ import annotations
 
+import hashlib
 import re
-import time
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -17,20 +17,19 @@ from agent_system.core.contracts import (
     IssueResult,
     IssueTicket,
 )
-from agent_system.core.llm.client import LLMClient, LLMMessage
-from agent_system.core.llm.metered import complete_traced
+from agent_system.core.llm.client import LLMClient
 from agent_system.core.trace import TraceRecorder
 from agent_system.subagents.base import Subagent
 from agent_system.subagents.rag_agent.chunking import CodeChunk
-from agent_system.subagents.rag_agent.indexer import IncrementalIndexer
-from agent_system.subagents.rag_agent.overview import is_project_overview
-from agent_system.subagents.rag_agent.prompts import (
-    NOT_FOUND_MESSAGE,
-    format_qa_prompt,
-)
+from agent_system.subagents.rag_agent.citations import extract_source_ranges
+from agent_system.subagents.rag_agent.indexer import IncrementalIndexer, read_indexable_text
+from agent_system.subagents.rag_agent.overview import is_project_overview, root_readme
+from agent_system.subagents.rag_agent.prompts import NOT_FOUND_MESSAGE
+from agent_system.subagents.rag_agent.repository_qa import RepositoryReader
 from agent_system.subagents.rag_agent.retrieval import HybridRetriever, ScoredChunk
 
-_CITATION_REGEX = re.compile(r"([A-Za-z0-9_\-./]+\.[a-zA-Z0-9]+):L(\d+)(?:-L?(\d+))?")
+def uses_live_model(llm: LLMClient | None) -> bool:
+    return llm is not None and getattr(llm, "name", "") not in ("fake", "offline")
 
 
 class QAAgent:
@@ -73,7 +72,9 @@ class QAAgent:
         references = "\n".join(f"- `{c.symbol_name}`: `{c.citation}`" for c in evidence[:5])
         return f"Source excerpt — `{top.citation}`:\n```{('python' if top.file_path.endswith('.py') else 'text')}\n{excerpt}\n```\n\nReferences:\n{references}"
 
-    def run(self, request: IssueRequest, trace: TraceRecorder) -> IssueResult:
+    def run(
+        self, request: IssueRequest, trace: TraceRecorder, *, history: Sequence[dict[str, str]] = (),
+    ) -> IssueResult:
         """
         Execute codebase question answering with grounded citations.
         """
@@ -95,23 +96,52 @@ class QAAgent:
         trace.add("rag_index_stats", **index_stats.to_dict())
 
         # 2. Formulate Query
-        query_parts = [request.title]
-        if request.description and request.description.strip() != request.title.strip():
-            query_parts.append(request.description)
+        # The web and chat adapters derive the title from the first 200/80
+        # characters. Do not duplicate that prefix on multiline or long queries.
+        title = request.title.strip()
+        description = (request.description or "").strip()
+        query_parts = [title]
+        if description:
+            query_parts = [description] if description.startswith(title) else [title, description]
         if request.clarified_text:
             query_parts.append(f"Clarification: {request.clarified_text}")
         full_query = "\n".join(query_parts)
 
+        if uses_live_model(self.llm):
+            assert self.llm is not None
+            reader = RepositoryReader(self.llm, trace, full_query, history, self.top_k)
+            try:
+                message = reader.answer(self.indexer, repo_p)
+            except Exception as exc:
+                # Never turn an interrupted analysis into a claim that a feature is absent.
+                trace.add("rag_llm_error", error_type=type(exc).__name__, batches=reader.batches)
+                message = "Chưa hoàn tất phân tích mã nguồn. Hãy thử lại sau."
+                # For an invalid citation, show only a verified excerpt if available.
+                if any(step["step"] == "rag_citation_fallback" for step in trace.steps):
+                    fallback = self.retriever.retrieve(full_query, top_k=self.top_k)
+                    excerpt = self._generate_offline_answer(full_query, fallback)
+                    if excerpt != NOT_FOUND_MESSAGE:
+                        message += "\n\n" + excerpt
+                return self._result(message, request, trace, repo_p, status="failed")
+            if index_stats.truncated:
+                message += "\n\nMột số tệp vượt giới hạn đọc. Kết luận chỉ áp dụng cho phần đã phân tích."
+            return self._result(message, request, trace, repo_p)
+
+        # Deterministic retrieval is reserved for local offline evaluations.
         # Explicit code-style identifiers must occur in the indexed corpus: a nearby
         # security/documentation chunk alone does not establish an OAuth/JWT implementation.
         query_identifiers = re.findall(r"\b[^\W\d]\w*\b", full_query, flags=re.UNICODE)
         explicit = {word for word in query_identifiers if "_" in word or (word.isupper() and len(word) >= 2) or re.search(r"[a-z][A-Z]|[A-Z]{2}[a-z]|[A-Za-z]\d", word)}
         missing = [word for word in explicit if word.casefold() not in self.indexer.vector_index.doc_freqs]
         overview = is_project_overview(full_query, repo_p)
-        readme = sorted(
-            (c for c in self.indexer.all_chunks() if c.file_path.casefold() == "readme.md"),
-            key=lambda c: c.start_line,
-        )[:self.top_k] if overview else []
+        readme = []
+        if overview:
+            indexed = self.indexer.all_chunks()
+            path = root_readme({chunk.file_path for chunk in indexed if chunk.content.strip()})
+            readme = sorted(
+                (chunk for chunk in indexed if chunk.file_path == path and chunk.content.strip()),
+                key=lambda chunk: chunk.start_line,
+            )[:self.top_k]
         if readme:
             scored_chunks = [ScoredChunk(c, 1.0, 0.0, 0.0) for c in readme]
         elif missing:
@@ -128,30 +158,8 @@ class QAAgent:
             embedder=getattr(getattr(self.indexer.dense_store, "embedder", None), "name", None),
         )
 
-        # 4. Check for Nonexistent Symbols / Out of Scope
         if not scored_chunks or scored_chunks[0].score < self.min_relevance_score:
-            ticket = IssueTicket(
-                type="question",
-                priority="P3",
-                priority_reason="Codebase inquiry",
-                affected_files=[],
-                acceptance_criteria=["Answer grounded with citations"],
-                missing_info=[],
-                route="answer",
-                summary=request.title,
-            )
-            trace.add("rag_qa_finish", answer=NOT_FOUND_MESSAGE, cited_files=[])
-            return IssueResult(
-                status="completed",
-                ticket=ticket,
-                message=NOT_FOUND_MESSAGE,
-                run_id=trace.run_id,
-                trace=trace.steps,
-            )
-
-        # 5. Answer Generation
-        chunks = [sc.chunk for sc in scored_chunks]
-        answer_text = ""
+            return self._result(NOT_FOUND_MESSAGE, request, trace, repo_p)
 
         def source_answer() -> str:
             if readme:
@@ -169,40 +177,21 @@ class QAAgent:
                         return " ".join(lines) + f" (`{chunk.citation}`)"
             return self._generate_offline_answer(full_query, scored_chunks)
 
-        is_real_llm = self.llm is not None and getattr(self.llm, "name", "") not in ("fake", "offline")
-        if is_real_llm:
-            messages = format_qa_prompt(full_query, chunks)
-            if readme:
-                messages[0] = LLMMessage(role="system", content=messages[0].content +
-                    " Summarize the project purpose in the question's language in two sentences. "
-                    "Cite the supplied README source labels exactly.")
-            started = time.perf_counter()
-            trace.add("llm_request", provider=self.llm.name, model=getattr(self.llm, "model", ""))
-            try:
-                response = complete_traced(self.llm, trace, messages)
-                trace.add("llm_response", usage=response.usage, duration_ms=round((time.perf_counter() - started) * 1000))
-                answer_text = response.text.strip()
-            except Exception as exc:
-                trace.add("rag_llm_error", error_type=type(exc).__name__)
-                answer_text = source_answer()
-        else:
-            answer_text = source_answer()
+        return self._result(source_answer(), request, trace, repo_p)
 
-        # All citations must belong to retrieved evidence and fit actual source lines.
-        citations = validate_answer_citations(answer_text, repo_p)
-        matches = _CITATION_REGEX.findall(re.sub(r"```.*?```", "", answer_text, flags=re.S))
-        allowed = [sc.chunk for sc in scored_chunks]
-        valid = bool(citations) and len(citations) == len(set(matches)) and all(
-            any(c["file_path"] == chunk.file_path and chunk.start_line <= c["start_line"] <= c["end_line"] <= chunk.end_line for chunk in allowed)
-            for c in citations
-        )
-        if answer_text != NOT_FOUND_MESSAGE and not valid:
-            trace.add("rag_citation_fallback", reason="Missing, invalid, or ungrounded citation")
-            answer_text = source_answer()
-            citations = validate_answer_citations(answer_text, repo_p)
+    def _result(
+        self, answer_text: str, request: IssueRequest, trace: TraceRecorder,
+        repo_p: Path, *, status: str = "completed",
+    ) -> IssueResult:
+        hashes = {name: meta.sha256 for name, meta in self.indexer.files.items()} if uses_live_model(self.llm) else None
+        citations = validate_answer_citations(answer_text, repo_p, hashes=hashes)
         cited_files = list(dict.fromkeys(c["file_path"] for c in citations))
+        if hashes is not None and len(set(extract_source_ranges(answer_text))) != len(citations):
+            trace.add("rag_citation_fallback", reason="Source unavailable or changed")
+            answer_text = "Nguồn đã thay đổi hoặc không còn đọc được. Hãy gửi lại câu hỏi."
+            cited_files = []
+            status = "failed"
 
-        # 7. Build IssueTicket and IssueResult
         ticket = IssueTicket(
             type="question",
             priority="P3",
@@ -221,7 +210,7 @@ class QAAgent:
         )
 
         return IssueResult(
-            status="completed",
+            status=status,
             ticket=ticket,
             message=answer_text,
             run_id=trace.run_id,
@@ -229,27 +218,28 @@ class QAAgent:
         )
 
 
-def validate_answer_citations(text: str, repo_path: Path) -> list[dict[str, Any]]:
+def validate_answer_citations(
+    text: str, repo_path: Path, *, hashes: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
     """Validate ranges, reject escapes/sensitive sources, and return actual snippets."""
     from agent_system.core.security.policy import denied_path_reason
     root = repo_path.resolve()
     citations = []
     seen = set()
-    text = re.sub(r"```.*?```", "", text, flags=re.S)
-    for path, start, end in _CITATION_REGEX.findall(text):
-        start, end = int(start), int(end or start)
+    files: dict[str, list[str]] = {}
+    for path, start, end in extract_source_ranges(text):
         key = (path, start, end)
         if key in seen or Path(path).is_absolute() or denied_path_reason(path):
             continue
         seen.add(key)
-        target = root / path
-        try:
-            target.resolve().relative_to(root)
-            if target.is_symlink() or target.stat().st_nlink > 1:
-                continue
-            lines = target.read_text(encoding="utf-8").splitlines()
-        except (OSError, ValueError):
+        if ".." in Path(path).parts:
             continue
+        if path not in files:
+            source = read_indexable_text(root, root / path)
+            if source is None or (hashes is not None and hashlib.sha256(source.encode()).hexdigest() != hashes.get(path)):
+                continue
+            files[path] = source.splitlines()
+        lines = files[path]
         if 1 <= start <= end <= len(lines):
             citations.append({"file_path": path, "start_line": start, "end_line": end, "snippet": "\n".join(lines[start - 1:end])})
     return citations

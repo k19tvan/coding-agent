@@ -15,12 +15,13 @@ import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from agent_system.core.contracts import IssueRequest, IssueResult
 from agent_system.core.llm.client import LLMClient, LLMMessage
 from agent_system.core.llm.metered import complete_traced
 from agent_system.core.trace import TraceRecorder
+from agent_system.orchestrator.compaction import ChatMessage
 from agent_system.orchestrator.router import (
     BUGFIX,
     CI,
@@ -54,7 +55,8 @@ class SpecialistOutcome:
 
 
 def run_specialist(
-    route: str, user_text: str, repo_path: str | None, llm: LLMClient, trace: TraceRecorder
+    route: str, user_text: str, repo_path: str | None, llm: LLMClient, trace: TraceRecorder,
+    *, history: Sequence[ChatMessage] = (),
 ) -> SpecialistOutcome:
     runner = _RUNNERS[route]
     trace.add("specialist_start", agent=route)
@@ -66,7 +68,10 @@ def run_specialist(
         return _done(trace, f"Repository path does not exist or is not a directory: `{repo_path}`.")
     repo = str(Path(repo_path).expanduser().resolve()) if repo_path else None
     try:
-        outcome = runner(user_text, repo, llm, trace)
+        if route == RAG:
+            outcome = runner(user_text, repo, llm, trace, history=history)
+        else:
+            outcome = runner(user_text, repo, llm, trace)
     except Exception as exc:
         logger.exception("Specialist %s failed (run=%s)", route, trace.run_id)
         trace.add("specialist_error", agent=route, error_type=type(exc).__name__, error=str(exc)[:300])
@@ -136,10 +141,13 @@ def _str_list(value: Any) -> list[str]:
     return [v for v in value if isinstance(v, str) and v.strip()] if isinstance(value, list) else []
 
 
-def _run_rag(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRecorder) -> SpecialistOutcome:
+def _run_rag(
+    user_text: str, repo: str | None, llm: LLMClient, trace: TraceRecorder,
+    *, history: Sequence[ChatMessage] = (),
+) -> SpecialistOutcome:
     from agent_system.subagents.rag_agent import QAAgent
 
-    result = QAAgent(llm=llm).run(_issue(user_text, repo), trace)
+    result = QAAgent(llm=llm).run(_issue(user_text, repo), trace, history=history)
     return SpecialistOutcome(result.message, result)
 
 
@@ -289,7 +297,7 @@ def _run_feature(user_text: str, repo: str | None, llm: LLMClient, trace: TraceR
     return _done(trace, reply, "completed" if report.status == "completed" else "failed")
 
 
-_RUNNERS: dict[str, Callable[[str, str | None, LLMClient, TraceRecorder], SpecialistOutcome]] = {
+_RUNNERS: dict[str, Callable[..., SpecialistOutcome]] = {
     RAG: _run_rag,
     CI: _run_ci,
     REVIEWER: _run_review,

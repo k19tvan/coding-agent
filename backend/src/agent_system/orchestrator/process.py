@@ -36,7 +36,7 @@ from agent_system.orchestrator.graph import (
     build_orchestrator,
 )
 from agent_system.orchestrator.offline import OfflineAssistantLLM
-from agent_system.orchestrator.router import ISSUE
+from agent_system.orchestrator.router import HISTORY_CONTEXT_MESSAGES, ISSUE, RAG
 from agent_system.skills import (
     DEFAULT_SKILLS_ROOT,
     SkillContractError,
@@ -202,6 +202,7 @@ class ChatTurn:
     history: Sequence[ChatMessage]
     repo_path: str | None
     pending: IssueRequest | None = None
+    require_bugfix_confirmation: bool = False
 
 
 @dataclass
@@ -478,7 +479,10 @@ def run_chat_turn(
 
     state_in = None
     if turn is not None:
-        state_in = OrchestratorState(history=list(turn.history), user_text=turn.user_text, repo_path=turn.repo_path)
+        state_in = OrchestratorState(
+            history=list(turn.history), user_text=turn.user_text, repo_path=turn.repo_path,
+            require_bugfix_confirmation=turn.require_bugfix_confirmation,
+        )
         if turn.pending is not None:
             clarified = "\n".join(t for t in (turn.pending.clarified_text, turn.user_text) if t)
             state_in["request"] = turn.pending.model_copy(update={
@@ -509,7 +513,9 @@ def run_chat_turn(
     is_explicit_qa = user_trimmed.startswith("/qa ")
     is_answer_route = (result is not None and result.ticket is not None and result.ticket.route == "answer")
 
-    if turn is not None and turn.repo_path and (is_explicit_qa or is_answer_route):
+    # The RAG specialist has already answered. Its own ticket also has route
+    # "answer", which must not start a second retrieval or replace its response.
+    if turn is not None and turn.repo_path and final_state.get("route") != RAG and (is_explicit_qa or is_answer_route):
         try:
             from agent_system.subagents.rag_agent import QAAgent
             qa_query = user_trimmed[4:].strip() if is_explicit_qa else user_trimmed
@@ -519,7 +525,10 @@ def run_chat_turn(
                 repo_path=turn.repo_path,
             )
             qa_agent = QAAgent(llm=llm or get_llm_client())
-            qa_res = qa_agent.run(qa_req, trace)
+            qa_res = qa_agent.run(
+                qa_req, trace, history=orchestrator_graph._prompt_history(final_state, HISTORY_CONTEXT_MESSAGES),
+            )
+            final_state["trace_steps"] = list(trace.steps)
             if qa_res.status == "completed":
                 result = qa_res
                 final_state["reply"] = qa_res.message

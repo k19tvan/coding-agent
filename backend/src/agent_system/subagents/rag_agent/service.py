@@ -6,11 +6,12 @@ import os
 import threading
 import uuid
 from collections import OrderedDict
+from collections.abc import Sequence
 from pathlib import Path
 
 from agent_system.core.contracts import IssueRequest
 from agent_system.core.trace import TraceRecorder
-from .agent import QAAgent, validate_answer_citations
+from .agent import QAAgent, uses_live_model, validate_answer_citations
 from .embeddings import create_embedder
 from .indexer import IncrementalIndexer
 from .prompts import NOT_FOUND_MESSAGE
@@ -29,14 +30,41 @@ def clear_rag_cache() -> None:
         _embedders.clear()
 
 
-def query_codebase(query: str, repo_path: str, top_k: int = 5, *, trace: TraceRecorder | None = None, llm=None) -> dict:
+def query_codebase(
+    query: str, repo_path: str, top_k: int = 5, *, trace: TraceRecorder | None = None,
+    llm=None, history: Sequence[dict[str, str]] = (),
+) -> dict:
     if not isinstance(query, str) or not query.strip():
         raise ValueError("query is required")
     if not repo_path or not Path(repo_path).is_dir():
         raise ValueError("repo_path must be an existing directory")
     if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 50:
         raise ValueError("top_k must be between 1 and 50")
+    from agent_system.orchestrator.process import get_llm_client
     root = Path(repo_path).resolve()
+    client = llm or get_llm_client()
+    trace = trace or TraceRecorder(str(uuid.uuid4()))
+    request = IssueRequest(title=query.strip().splitlines()[0][:200], description=query, repo_path=str(root))
+    if uses_live_model(client):
+        # Live QA reads the source tree on each turn. No optional local embedding
+        # model or process-wide cache lock should gate calls to the LLM.
+        result = QAAgent(llm=client, top_k=top_k).run(request, trace, history=history)
+    else:
+        result = _offline_query(request, trace, client, top_k)
+    trace.finish_run(result.status)
+    trace.write()
+    answer = result.message
+    citations = validate_answer_citations(answer, root)
+    return {
+        "answer": answer, "ticket": result.ticket.model_dump() if result.ticket else None,
+        "citations": citations, "grounded": bool(citations) and result.status == "completed",
+        "insufficient_evidence": result.status != "completed" or answer == NOT_FOUND_MESSAGE or not citations,
+        "trace": trace.steps, "run_id": trace.run_id,
+    }
+
+
+def _offline_query(request: IssueRequest, trace: TraceRecorder, client, top_k: int):
+    root = Path(request.repo_path)
     key = (str(root), *(os.getenv(k, "") for k in ("LLM_PROVIDER", "RAG_EMBEDDER", "RAG_EMBEDDING_MODEL", "RAG_EMBEDDING_BASE_URL", "RAG_EMBEDDING_DIMENSIONS", "RAG_EMBEDDING_OFFLINE", "RAG_CACHE_DIR", "RAG_EMBEDDING_DEVICE", "RAG_EMBEDDING_MAX_LENGTH", "RAG_EMBEDDING_REVISION")))
     # Lock protects eviction as well as lookup; no connection can close during a query.
     with _lock:
@@ -56,13 +84,6 @@ def query_codebase(query: str, repo_path: str, top_k: int = 5, *, trace: TraceRe
         _cache.move_to_end(key)
         agent, run_lock = _cache[key]
         with run_lock:
-            from agent_system.orchestrator.process import get_llm_client
-            agent.llm = llm or get_llm_client()
+            agent.llm = client
             agent.top_k = top_k
-            trace = trace or TraceRecorder(str(uuid.uuid4()))
-            result = agent.run(IssueRequest(title=query.splitlines()[0][:200], description=query, repo_path=str(root)), trace)
-            trace.finish_run(result.status)
-            trace.write()
-            answer = result.message
-            citations = validate_answer_citations(answer, root)
-            return {"answer": answer, "ticket": result.ticket.model_dump() if result.ticket else None, "citations": citations, "grounded": bool(citations), "insufficient_evidence": answer == NOT_FOUND_MESSAGE or not citations, "trace": trace.steps, "run_id": trace.run_id}
+            return agent.run(request, trace)

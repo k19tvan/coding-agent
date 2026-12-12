@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -22,11 +23,13 @@ from agent_system.orchestrator.compaction import (
     render_summary,
 )
 from agent_system.orchestrator.memory import RepoMemory
-from agent_system.orchestrator.router import CONVERSATION, HISTORY_CONTEXT_MESSAGES, ISSUE, route_message
+from agent_system.orchestrator.router import BUGFIX, CONVERSATION, HISTORY_CONTEXT_MESSAGES, ISSUE, RAG, route_message
 from agent_system.orchestrator.specialists import SPECIALIST_ROUTES, run_specialist
 from agent_system.subagents.conversation_agent import ConversationAgent
 from agent_system.subagents.conversation_agent.agent import MAX_HISTORY_MESSAGES
 from agent_system.subagents.issue_agent import create_issue_agent
+from agent_system.subagents.rag_agent.agent import uses_live_model
+from agent_system.subagents.rag_agent.overview import is_project_overview
 
 _DEFAULT_CREATE_ISSUE_AGENT = create_issue_agent
 
@@ -62,6 +65,7 @@ class OrchestratorState(TypedDict, total=False):
     result: IssueResult | None
     reply: str
     chat: bool
+    require_bugfix_confirmation: bool
     pinned_skill: dict[str, Any] | None
 
 
@@ -138,6 +142,11 @@ def _decide_route(state: OrchestratorState, runtime: Runtime[OrchestratorContext
     if state.get("route"):
         return {}
     trace = _trace(state, runtime)
+    repo = state.get("repo_path")
+    if (state.get("chat") and repo and not uses_live_model(runtime.context.llm)
+            and is_project_overview(state["user_text"], Path(repo))):
+        trace.add("route", selected=RAG, reason="project_overview")
+        return {"route": RAG, "trace_steps": list(trace.steps)}
     route = route_message(
         runtime.context.llm, _prompt_history(state, HISTORY_CONTEXT_MESSAGES), state["user_text"], trace
     )
@@ -264,7 +273,17 @@ def _specialist_node(route: str):
         trace = _trace(state, runtime)
         request = state.get("request")
         repo_path = request.repo_path if request else state["repo_path"]
-        outcome = run_specialist(route, state["user_text"], repo_path, runtime.context.llm, trace)
+        # The web client runs the approved repair through /fix so it can review
+        # the complete verified diff separately from the chat preview.
+        if route == BUGFIX and state.get("require_bugfix_confirmation"):
+            trace.add("bugfix_confirmation_required", agent=route)
+            reply = "Hãy xác nhận để chạy kiểm thử và tạo bản vá trong sandbox. Bạn sẽ được xem diff trước khi áp dụng."
+            result = IssueResult(status="needs_user", message=reply, run_id=trace.run_id, trace=list(trace.steps))
+            return {"result": result, "reply": reply, "trace_steps": list(trace.steps)}
+        outcome = run_specialist(
+            route, state["user_text"], repo_path, runtime.context.llm, trace,
+            history=_prompt_history(state, HISTORY_CONTEXT_MESSAGES) if route == RAG else (),
+        )
         return {"result": outcome.result, "reply": outcome.reply, "trace_steps": list(trace.steps)}
 
     run.__name__ = f"_run_{route}"
