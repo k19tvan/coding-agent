@@ -1,5 +1,9 @@
 # Hồ sơ kiểm chứng SE373.R11 ngày 12/12/2026
 
+[Kết quả trên hai phiên bản cố định b9704ff và be92389](final/README.md) gồm
+các lượt ngoại tuyến, trực tuyến, kiểm tra lặp lại và phiên MCP riêng. Các lượt
+trước đây trong tài liệu này được giữ nguyên để đối chiếu.
+
 Đối chiếu [số đo từng bộ](metrics.md). Bộ chạy gồm UC01–UC11, an toàn và định tuyến. Kết quả theo từng ca nằm trong các tệp JSON. Nhật ký minh họa ở [traces/samples/phase3](../../../traces/samples/phase3) chỉ giữ các trường đã chọn. Kho đích của ngân hàng là sqlparse tại `09dbe1e`.
 
 ## Cách đọc kết quả

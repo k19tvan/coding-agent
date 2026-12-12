@@ -243,6 +243,10 @@ The agent can run against any local Python repository.
 
 ## Verification & Evaluation
 
+[Latest fixed-revision results](docs/evidence/phase3/final/README.md) include offline and live
+runs, the independent MCP client check and case-level differences. See also the
+[earlier measurements and trace samples](docs/evidence/phase3/README.md).
+
 See [tool permissions, approval and data flows by use case](docs/tool_permissions.md).
 The sample configuration disables model HTTP calls. Keep it that way for private repositories
 unless their owner has authorized the destination and data scope.
