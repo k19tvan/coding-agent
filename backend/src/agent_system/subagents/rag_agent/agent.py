@@ -19,6 +19,7 @@ from agent_system.core.contracts import (
 )
 from agent_system.core.llm.client import LLMClient
 from agent_system.core.trace import TraceRecorder
+from agent_system.core.security.audit_logger import redact_payload
 from agent_system.subagents.base import Subagent
 from agent_system.subagents.rag_agent.chunking import CodeChunk
 from agent_system.subagents.rag_agent.citations import extract_source_ranges
@@ -183,6 +184,7 @@ class QAAgent:
         self, answer_text: str, request: IssueRequest, trace: TraceRecorder,
         repo_p: Path, *, status: str = "completed",
     ) -> IssueResult:
+        answer_text = redact_payload(answer_text)
         hashes = {name: meta.sha256 for name, meta in self.indexer.files.items()} if uses_live_model(self.llm) else None
         citations = validate_answer_citations(answer_text, repo_p, hashes=hashes)
         cited_files = list(dict.fromkeys(c["file_path"] for c in citations))
@@ -200,7 +202,7 @@ class QAAgent:
             acceptance_criteria=["Answer grounded with citations"],
             missing_info=[],
             route="answer",
-            summary=request.title,
+            summary=redact_payload(request.title),
         )
 
         trace.add(
@@ -241,5 +243,5 @@ def validate_answer_citations(
             files[path] = source.splitlines()
         lines = files[path]
         if 1 <= start <= end <= len(lines):
-            citations.append({"file_path": path, "start_line": start, "end_line": end, "snippet": "\n".join(lines[start - 1:end])})
+            citations.append({"file_path": path, "start_line": start, "end_line": end, "snippet": redact_payload("\n".join(lines[start - 1:end]))})
     return citations

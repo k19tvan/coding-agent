@@ -99,7 +99,7 @@ def test_read_file_path_traversal_and_denylist_are_blocked(repo_workspace):
 
 def test_invalid_parameters_fail_with_mcp_error_without_crashing(repo_workspace):
     """Acceptance criterion: invalid parameters return MCP schema error without crash."""
-    _, server, _ = repo_workspace
+    _, server, audit = repo_workspace
     client = MCPClientAdapter(server, token="token-read-only")
 
     async def _test():
@@ -107,6 +107,8 @@ def test_invalid_parameters_fail_with_mcp_error_without_crashing(repo_workspace)
         with pytest.raises(ToolError) as exc_info:
             await client.call_tool("read_file", {})
         assert "validation error" in str(exc_info.value).lower() or "field required" in str(exc_info.value).lower()
+
+        assert audit.records()[-1]["user_decision"] == "invalid_request"
 
         # Missing required 'query' argument for search_code
         with pytest.raises(ToolError) as exc_search:
@@ -173,3 +175,31 @@ def test_tool_registry_routes_through_mcp_when_enabled(repo_workspace, tmp_path,
     read = bound.call("read_file", ReadFileInput(file_path="calc.py", repo_path=str(repo)))
     assert read.success is True
     assert "def add" in read.content
+
+
+@pytest.mark.parametrize("name,args", [
+    ("list_files", {}), ("read_file", {"file_path": "calc.py"}),
+    ("search_code", {"query": "add"}), ("run_tests", {}),
+])
+def test_mcp_workspace_boundaries(repo_workspace, name, args, monkeypatch, tmp_path):
+    _, server, audit = repo_workspace
+    monkeypatch.setenv("TRACE_DIR", str(tmp_path / "traces"))
+    client = MCPClientAdapter(server, token="token-executor")
+    with pytest.raises(Exception, match="invalid workspace"):
+        client.call_sync(name, {**args, "repo_path": str(tmp_path)})
+    record = audit.records()[-1]
+    assert record["executed_status"] == "denied"
+    assert record["requester"] == "client-executor"
+    assert list((tmp_path / "traces").rglob(record["run_id"] + ".jsonl"))
+
+
+def test_mcp_client_identity_and_resources(repo_workspace, tmp_path):
+    repo, server, audit = repo_workspace
+    client = MCPClientAdapter(server, token="token-read-only")
+    with pytest.raises(Exception, match="execute"):
+        client.call_sync("run_tests", {"client_token": "token-full"})
+    with pytest.raises(Exception, match="Invalid authentication") as error:
+        MCPClientAdapter(server, token="private-canary").call_sync("list_files")
+    assert "private-canary" not in str(error.value) + repr(audit.records())
+    assert ".env" not in asyncio.run(client.read_resource("repo://tree"))
+    assert audit.records()[-1]["action_type"] == "mcp:repo://tree"

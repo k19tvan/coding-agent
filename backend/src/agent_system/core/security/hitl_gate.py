@@ -62,6 +62,7 @@ class SecurityState(TypedDict, total=False):
     thread_id: str
     request_id: str
     approver: str
+    requester: str
     approved_action: dict[str, Any] | None
     user_decision: str
     user_modifications: dict[str, Any] | None
@@ -105,10 +106,13 @@ class HITLGate:
                 modifications: dict[str, Any] | None = None,
                 approver: str | None = None,
                 thread_id: str | None = None) -> None:
-        action = Action.model_validate(state["action"])
+        effective = state.get("approved_action") if event.startswith("execution") else None
+        action = Action.model_validate(effective or state["action"])
         self.audit.append(
             run_id=state["run_id"], action_type=action.action_type,
-            payload={"tool_name": action.tool_name, **action.payload},
+            payload={**action.payload, "tool_name": action.tool_name},
+            requester=state.get("requester") or "agent",
+            scope=str(self.policy.workspace_root),
             user_decision=decision, user_modifications=modifications,
             executed_status=status, event_id=f"{state['request_id']}:{event}",
             approver=approver or state.get("approver"),

@@ -8,6 +8,8 @@ import os
 import urllib.request
 from typing import Protocol, Sequence
 
+from agent_system.core.security.approval import model_transfer
+
 
 class Embedder(Protocol):
     name: str
@@ -96,7 +98,7 @@ class APIEmbedder:
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with model_transfer(request, self.model, "embedding"), urllib.request.urlopen(request, timeout=30) as response:
             data = json.load(response)["data"]
         ordered = sorted(data, key=lambda item: item["index"])
         if [item["index"] for item in ordered] != list(range(len(texts))):

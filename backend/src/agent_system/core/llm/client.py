@@ -22,6 +22,8 @@ from typing import Any, Callable, Literal, Protocol, Sequence, Union
 
 from agent_system.core.config import config
 
+from agent_system.core.security.approval import model_transfer
+
 MessageRole = Literal["system", "user", "assistant"]
 
 
@@ -186,10 +188,16 @@ class OpenAICompatibleClient:
         )
 
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as resp:
+            with model_transfer(request, self.model, "chat_completion"), urllib.request.urlopen(request, timeout=self._timeout) as resp:
                 body = resp.read().decode("utf-8")
+        except PermissionError as exc:
+            raise LLMConfigError("Model transfer was not approved.") from exc
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            from agent_system.core.redaction import redact_secrets
+            detail = exc.read().decode("utf-8", errors="replace")
+            if self._api_key:
+                detail = detail.replace(self._api_key, "[REDACTED]")
+            detail = redact_secrets(detail)[:500]
             raise LLMAPIError(
                 f"LLM API returned HTTP {exc.code}: {detail}", status_code=exc.code,
                 retry_after=retry_after_seconds((exc.headers or {}).get("Retry-After")),

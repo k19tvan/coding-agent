@@ -19,6 +19,7 @@ from .vector_store import SQLiteVectorStore
 
 _lock = threading.RLock()
 _cache: OrderedDict[tuple, tuple[QAAgent, threading.RLock]] = OrderedDict()
+_live_indexes: OrderedDict[Path, IncrementalIndexer] = OrderedDict()
 _embedders: dict[tuple, object] = {}
 
 
@@ -27,6 +28,7 @@ def clear_rag_cache() -> None:
         for agent, _ in _cache.values():
             agent.indexer.dense_store.close()
         _cache.clear()
+        _live_indexes.clear()
         _embedders.clear()
 
 
@@ -48,7 +50,16 @@ def query_codebase(
     if uses_live_model(client):
         # Live QA reads the source tree on each turn. No optional local embedding
         # model or process-wide cache lock should gate calls to the LLM.
-        result = QAAgent(llm=client, top_k=top_k).run(request, trace, history=history)
+        # Lease an idle index exclusively. Concurrent requests can build separate
+        # snapshots, and no lock or model credentials survive a network call.
+        with _lock:
+            indexer = _live_indexes.pop(root, None)
+        indexer = indexer or IncrementalIndexer(root)
+        result = QAAgent(llm=client, indexer=indexer, top_k=top_k).run(request, trace, history=history)
+        with _lock:
+            _live_indexes[root] = indexer
+            while len(_live_indexes) > 4:
+                _live_indexes.popitem(last=False)
     else:
         result = _offline_query(request, trace, client, top_k)
     trace.finish_run(result.status)

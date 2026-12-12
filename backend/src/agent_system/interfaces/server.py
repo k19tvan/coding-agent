@@ -1267,12 +1267,31 @@ def handle_apply_patch(
             backup_files[rel_path] = target_file.read_bytes() if target_file.is_file() else None
 
         bound_registry = default_registry.for_workspace(resolved_root, run_id=run_id)
-        apply_res = bound_registry.call(
-            "apply_patch",
-            ApplyPatchInput(repo_path=str(resolved_root), diff=diff, issue_says_test_is_wrong=False),
-        )
-        if not getattr(apply_res, "success", False):
-            raise ApiError(HTTPStatus.BAD_REQUEST, str(getattr(apply_res, "error", "Failed to apply patch")), "patch_failed")
+        from agent_system.core.security.approval import audited_action
+        with audited_action(
+            "web_apply", run_id=run_id, scope=str(resolved_root), requester="web-session",
+            approver=f"session:{session_id}",
+            payload={"files": list(diff_summary.files), "diff_sha256": hashlib.sha256(diff.encode()).hexdigest()},
+        ):
+            # Resume only this exact, confirmed diff. The registry normalizes it
+            # and the gate re-checks prohibitions immediately before execution.
+            from langgraph.checkpoint.memory import InMemorySaver
+            from langgraph.types import Command
+            patch_input = ApplyPatchInput(repo_path=str(resolved_root), diff=diff, issue_says_test_is_wrong=False)
+            action = bound_registry.action("apply_patch", patch_input)
+            graph = bound_registry.build_tool_graph("apply_patch", checkpointer=InMemorySaver())
+            config = {"configurable": {"thread_id": run_id}}
+            state = graph.invoke({"action": action.model_dump(mode="json"), "run_id": run_id,
+                                  "requester": "web-session"}, config)
+            if state.get("__interrupt__"):
+                request = state["__interrupt__"][0].value
+                state = graph.invoke(Command(resume={
+                    "decision": "approve", "request_id": request["request_id"],
+                    "approver": f"session:{session_id}",
+                }), config)
+            apply_res = state.get("result")
+            if not getattr(apply_res, "success", False):
+                raise ApiError(HTTPStatus.BAD_REQUEST, str(getattr(apply_res, "error", "Failed to apply patch")), "patch_failed")
 
         backup_id = f"bak-{uuid.uuid4().hex[:10]}"
         result_payload: dict[str, Any] = {
@@ -1321,6 +1340,8 @@ def handle_revert_patch(
     """Endpoint POST /api/sessions/<id>/revert-patch: restore files to pre-patch snapshot."""
     active_store = store or _default_store
     backup_id = _required_text(body, "backup_id", 128)
+    if body.get("confirmed") is not True:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Confirm rollback before restoring files", "confirmation_required")
 
     with _patch_lock:
         with active_store._lock:
@@ -1349,16 +1370,21 @@ def handle_revert_patch(
             targets[rel_path] = target
 
         restored: list[str] = []
-        for rel_path, target in targets.items():
-            original = backup["files"][rel_path]
-            if original is None:
-                if target.is_file():
-                    target.unlink()
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(base64.b64decode(original, validate=True))
-            restored.append(rel_path)
-            del backup["files"][rel_path]
+        from agent_system.core.security.approval import audited_action
+        with audited_action(
+            "web_revert", scope=str(root), requester="web-session", approver=f"session:{session_id}",
+            payload={"files": list(targets), "backup_id": backup_id},
+        ):
+            for rel_path, target in targets.items():
+                original = backup["files"][rel_path]
+                if original is None:
+                    if target.is_file():
+                        target.unlink()
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(base64.b64decode(original, validate=True))
+                restored.append(rel_path)
+                del backup["files"][rel_path]
 
         assistant_message = _new_message(
             "assistant",

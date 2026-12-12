@@ -37,7 +37,8 @@ class MCPClientAdapter:
     async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
         """Execute an MCP tool with token authentication."""
         args = dict(arguments or {})
-        if self.token and "client_token" not in args:
+        args.pop("client_token", None)
+        if self.token:
             args["client_token"] = self.token
         res = await self.server.call_tool(name, args)
         if getattr(res, "is_error", False):

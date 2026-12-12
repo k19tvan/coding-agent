@@ -508,3 +508,25 @@ def test_git_push_protected_branch_hard_denied_in_all_formats(tmp_path):
         decision = policy.classify(act)
         assert decision.risk == RiskLevel.PROHIBITED, f"Action {act} was not prohibited: {decision}"
         assert "main" in decision.reason or "prohibited" in decision.reason.lower()
+
+
+def test_approved_edit_audits_effective_arguments_and_scope(setup_gate, tmp_path):
+    graph, execute, audit, config = setup_gate
+    request = start(graph, config)["__interrupt__"][0].value
+    graph.invoke(Command(resume={"decision": "edit", "request_id": request["request_id"],
+                                 "approver": "operator", "payload": {"command": "echo reviewed"}}), config)
+    execute.assert_called_once()
+    record = audit.records()[-1]
+    assert record["requester"] == "agent"
+    assert record["approver"] == "operator"
+    assert record["scope"] == str(tmp_path.resolve())
+    assert record["payload"]["command"] == execute.call_args.args[0].payload["command"] == "echo reviewed"
+
+
+def test_single_protected_edit_waits_for_approval(setup_gate, tmp_path, monkeypatch):
+    graph, execute, audit, config = setup_gate
+    monkeypatch.setenv("AGENT_PROTECTED_WORKSPACE", str(tmp_path))
+    request = start(graph, config, "write_file", {"path": "module.py"})["__interrupt__"][0].value
+    assert request["action_type"] == "write_file"
+    execute.assert_not_called()
+    assert audit.records()[0]["executed_status"] == "pending"

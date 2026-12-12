@@ -224,7 +224,7 @@ export const revertPatch = (
 ) =>
   request<{ reverted: boolean; files: string[]; assistant_message: import("./types").ChatMessage; session: SessionSummary }>(
     `${sessionUrl(id)}/revert-patch`,
-    jsonRequest("POST", { backup_id: backupId }),
+    jsonRequest("POST", { backup_id: backupId, confirmed: true }),
   );
 
 export const getRepoTree = (repoPath?: string, sessionId?: string) => {

@@ -6,7 +6,8 @@ from agent_system.interfaces.server import (
 
 
 @pytest.mark.parametrize("ending", [b"\n", b"\r\n"])
-def test_confirmed_patch_roundtrip_and_conflict_retry(tmp_path, ending):
+def test_confirmed_patch_roundtrip_and_conflict_retry(tmp_path, ending, monkeypatch):
+    monkeypatch.setenv("AGENT_PROTECTED_WORKSPACE", str(tmp_path))
     store = SessionStore()
     session_id = handle_create_session({"repo_path": str(tmp_path)}, store)["id"]
     paths = [tmp_path / "first.py", tmp_path / "second.py"]
@@ -20,9 +21,14 @@ def test_confirmed_patch_roundtrip_and_conflict_retry(tmp_path, ending):
     patched = b"x = 2" + ending
     assert [p.read_bytes() for p in paths] == [patched, patched]
 
+    with pytest.raises(ApiError) as denied:
+        handle_revert_patch(session_id, {"backup_id": patch["backup_id"]}, store)
+    assert denied.value.status == 400
+    assert [p.read_bytes() for p in paths] == [patched, patched]
+
     edited = patched + b"# independent change" + ending
     paths[1].write_bytes(edited)
-    rollback = {"backup_id": patch["backup_id"]}
+    rollback = {"confirmed": True, "backup_id": patch["backup_id"]}
     with pytest.raises(ApiError) as conflict:
         handle_revert_patch(session_id, rollback, store)
     assert conflict.value.status == 409
@@ -51,8 +57,8 @@ def test_restart_preserves_rollback_and_keep_decision(tmp_path):
     receipt = reopened.get(session_id).detail(store=reopened)
     assert receipt["messages"][-1]["result"]["rollback_dismissed"] is True
     assert "patch_backups" not in receipt
-    assert handle_revert_patch(session_id, {"backup_id": bid}, reopened)["reverted"]
+    assert handle_revert_patch(session_id, {"confirmed": True, "backup_id": bid}, reopened)["reverted"]
     assert source.read_bytes() == b"x = 1\r\n"
     with pytest.raises(ApiError) as consumed:
-        handle_revert_patch(session_id, {"backup_id": bid}, SessionStore(db_path=db_path))
+        handle_revert_patch(session_id, {"confirmed": True, "backup_id": bid}, SessionStore(db_path=db_path))
     assert consumed.value.status == 404
