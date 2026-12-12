@@ -1,0 +1,63 @@
+x-defaults: &defaults
+  restart: "no"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: "5m", max-file: "2"}
+services:
+  app:
+    <<: *defaults
+    image: se373-nhom20-app:repo-reader-v6
+    container_name: ${GUEST_NAME:?}
+    init: true
+    user: "10001:10001"
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./unshare-test.json
+    pids_limit: 192
+    mem_limit: 1152m
+    cpus: 1.5
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=384m,mode=1777"]
+    volumes:
+      - state:/app/backend/data
+      - repo:/workspace/demo
+    environment:
+      DEFAULT_REPO_PATH: /workspace/demo
+      AGENT_ALLOWED_REPO_ROOT: /workspace/demo
+      AGENT_UPLOAD_ROOT: /app/backend/data/uploads
+      OPENCUBEX_DB_PATH: /app/backend/data/sessions.db
+      AGENT_CHECKPOINT_DB: /app/backend/data/checkpoints.db
+      RAG_CACHE_DIR: /app/backend/data/rag
+      TRACE_DIR: /app/backend/data/traces
+      AGENT_TRACE_DIR: /app/backend/data/jobs
+      AGENT_AUDIT_LOG: /app/backend/data/audit.jsonl
+      AGENT_TASK_WORKSPACES: /app/backend/data/workspaces
+      UC10_AUDIT_ROOT: /app/backend/data/uc10
+      LLM_PROVIDER: openai_compatible
+      LLM_MODEL: gemma-4-26b
+      LLM_BASE_URL: http://gateway:8081/v1
+      RAG_EMBEDDER: api
+      RAG_LIVE_DENSE: "1"
+      RAG_EMBEDDING_MODEL: Qwen/Qwen3-Embedding-0.6B
+      RAG_EMBEDDING_REVISION: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+      RAG_EMBEDDING_DIMENSIONS: "1024"
+      RAG_EMBEDDING_BASE_URL: http://embeddings:8080/v1
+      RAG_EMBEDDING_MAX_LENGTH: "1024"
+      RAG_BATCH_BYTES: "60000"
+    networks: [desk]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/info',timeout=4).read()"]
+      interval: 25s
+      start_interval: 3s
+      timeout: 6s
+      start_period: 45s
+      retries: 3
+networks:
+  desk:
+    external: true
+    name: ${GUEST_NET:?}
+volumes:
+  state: {}
+  repo: {}

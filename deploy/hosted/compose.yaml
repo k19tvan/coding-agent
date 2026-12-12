@@ -1,0 +1,143 @@
+name: se373-nhom20
+x-defaults: &defaults
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: "5m", max-file: "2"}
+services:
+  app:
+    <<: *defaults
+    image: se373-nhom20-app:repo-reader-v6
+    build:
+      context: ../..
+      dockerfile: deploy/hosted/app/Dockerfile
+    init: true
+    user: "10001:10001"
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./unshare-test.json
+    pids_limit: 192
+    mem_limit: 2g
+    cpus: 2.0
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=384m,mode=1777"]
+    volumes:
+      - state:/app/backend/data
+      - repo:/workspace/demo
+    environment:
+      DEFAULT_REPO_PATH: /workspace/demo
+      AGENT_ALLOWED_REPO_ROOT: /workspace/demo
+      AGENT_UPLOAD_ROOT: /app/backend/data/uploads
+      OPENCUBEX_DB_PATH: /app/backend/data/sessions.db
+      AGENT_CHECKPOINT_DB: /app/backend/data/checkpoints.db
+      RAG_CACHE_DIR: /app/backend/data/rag
+      TRACE_DIR: /app/backend/data/traces
+      AGENT_TRACE_DIR: /app/backend/data/jobs
+      AGENT_AUDIT_LOG: /app/backend/data/audit.jsonl
+      AGENT_TASK_WORKSPACES: /app/backend/data/workspaces
+      UC10_AUDIT_ROOT: /app/backend/data/uc10
+      LLM_PROVIDER: openai_compatible
+      LLM_MODEL: gemma-4-26b
+      LLM_BASE_URL: http://gateway:8081/v1
+      RAG_EMBEDDER: api
+      RAG_LIVE_DENSE: "1"
+      RAG_EMBEDDING_MODEL: Qwen/Qwen3-Embedding-0.6B
+      RAG_EMBEDDING_REVISION: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+      RAG_EMBEDDING_DIMENSIONS: "1024"
+      RAG_EMBEDDING_BASE_URL: http://embeddings:8080/v1
+      RAG_EMBEDDING_MAX_LENGTH: "1024"
+      RAG_BATCH_BYTES: "60000"
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/info',timeout=4).read()"]
+      interval: 25s
+      start_interval: 3s
+      timeout: 6s
+      start_period: 45s
+      retries: 3
+  embeddings:
+    <<: *defaults
+    image: se373-nhom20-embeddings:qwen06-gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+    build: ./embeddings
+    init: true
+    user: "10001:10001"
+    mem_limit: 5g
+    cpus: 4.0
+    pids_limit: 180
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=96m,mode=1777"]
+    volumes:
+      - type: bind
+        source: ./model/qwen
+        target: /models/qwen
+        read_only: true
+        bind: {create_host_path: false}
+    environment:
+      MODEL_REVISION: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+    networks: [backend, desk1, desk2, desk3, desk4, desk5, desk6]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=4).read()"]
+      interval: 45s
+      timeout: 6s
+      start_interval: 3s
+      start_period: 90s
+      retries: 3
+  gateway:
+    <<: *defaults
+    image: nginx:stable-alpine
+    entrypoint: ["nginx","-g","daemon off;"]
+    cap_add: [CHOWN, SETGID, SETUID]
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=96m,mode=1777"]
+    volumes:
+      - type: bind
+        source: ./nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./control
+        target: /run/se373
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./private/endpoint.conf
+        target: /run/endpoint.conf
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./private/uit.conf
+        target: /run/uit.conf
+        read_only: true
+        bind: {create_host_path: false}
+    ports: ["127.0.0.1:18773:8080"]
+    networks: [backend, edge, desk1, desk2, desk3, desk4, desk5, desk6]
+    depends_on:
+      app:
+        condition: service_healthy
+networks:
+  backend:
+    internal: true
+  edge: {}
+  desk1:
+    internal: true
+  desk2:
+    internal: true
+  desk3:
+    internal: true
+  desk4:
+    internal: true
+  desk5:
+    internal: true
+  desk6:
+    internal: true
+volumes:
+  state: {}
+  repo: {}

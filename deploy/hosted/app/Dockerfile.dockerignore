@@ -1,0 +1,13 @@
+# This Dockerfile uses the repository root. Only built assets and runtime code belong here.
+**
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src/agent_system/**/*.py
+!backend/tests/fixtures/sample_repo/**/*.py
+!backend/tests/fixtures/sample_repo/README.md
+!skills/*/SKILL.md
+!frontend/dist/index.html
+!frontend/dist/*.png
+!frontend/dist/assets/*.js
+!frontend/dist/assets/*.css
+!frontend/dist/assets/*.woff2
