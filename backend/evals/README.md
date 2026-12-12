@@ -102,11 +102,17 @@ real model, run separately with a real provider and record the model name + temp
 
 ```bash
 # from backend/
+# Canonical unified runner:
+LLM_PROVIDER=fake uv run python -m evals.run --profile ci-offline --offline
+LLM_PROVIDER=fake uv run python -m evals.run --all --offline
+
+# Legacy / suite-specific entry points (preserved for backward compatibility):
 uv run python -m evals.runner
 uv run python -m evals.runner --cases evals/cases.jsonl --output-dir evals/reports
+uv run python evals/run_evals.py
 ```
 
-The runner writes `eval_report_<timestamp>.json/.csv` plus `latest_report.json/.csv`.
+The unified runner writes `report_<run_id>.json/.csv/.md` (schema v2, dashboard-compatible) and discloses `coverage_summary` and `readiness` (`ready`, `blocked`, `not_implemented`). `--all` exits `1` when any suite is `failed`, `blocked`, or `not_implemented`. Use `--profile ci-offline` for deterministic PR gating (`uc05`, `uc06`, `uc07`, `uc09`, `uc10`, `security`).
 
 ### Exit codes
 
