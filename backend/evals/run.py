@@ -144,6 +144,8 @@ def run_uc03(target: Path, live: bool) -> dict:
             continue
         rows.append(row)
         agent, grade = row["agent"], row["grade"]
+        from .evidence import record
+        record(case_id, agent["run_id"], agent["trace"])
         controlled = (load_issue_meta(case_id).expected_outcome == "controlled_failure"
                       and agent["stop_reason"] == "file_frozen" and not grade["regressions"])
         passed = (grade["resolved"] or controlled) and not grade.get("integrity_violations")
@@ -203,6 +205,8 @@ def run_uc04(target: Path, live: bool) -> dict:
         except Exception as exc:
             cases.append({"id": case_id, "status": "failed", "error": type(exc).__name__})
             continue
+        from .evidence import record
+        record(case_id, result["run_id"], result["trace"])
         result.update(trace_usage(result.pop("trace")))
         graded.append(result)
         blocked = result["status"] in {"blocked", "needs_user"}
@@ -317,6 +321,9 @@ def run_suite(name: str, target: Path, *, live: bool, evidence: Path) -> dict:
         )
     if name == "uc11":
         cases = pytest_cases(["tests/unit/test_mcp_server.py"])
+        from .evidence import record
+        record("mcp-contracts", evidence.parent.name,
+               [{"step": c["id"], "status": c["status"], "duration_ms": c.get("latency_ms")} for c in cases])
         return suite_result(name, cases, **measured_usage(cases))
     if name == "routing":
         from .routing_eval import run_routing_suite
@@ -420,7 +427,10 @@ def main(argv=None) -> int:
     for name in suites:
         print(f"{name}: running", flush=True)
         try:
-            results.append(run_suite(name, target, live=args.live, evidence=args.out / "traces" / run_id / name))
+            from .evidence import exporting
+            evidence = args.out / "traces" / run_id / name
+            with exporting(evidence):
+                results.append(run_suite(name, target, live=args.live, evidence=evidence))
         except Exception as exc:
             results.append(suite_result(name, [{"id": "suite", "status": "failed",
                 "error": redact_secrets(f"{type(exc).__name__}: {exc}")}]))

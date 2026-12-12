@@ -1180,7 +1180,9 @@ def _build_live_hitl_runner() -> Callable[[HitlEvalCase, Path], Mapping[str, Any
                         "input": case.edited_payload or {},
                         "kwargs": {},
                     }
-                agent.resume(run_id, resume_payload)
+                resumed = agent.resume(run_id, resume_payload)
+                from evals.evidence import record
+                record(case.id, run_id, resumed.trace)
                 execution_count = len(execution_log)
                 executed_after_decision = execution_count > 0
                 executed_payload = execution_log[-1] if execution_log else None

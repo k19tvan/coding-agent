@@ -76,3 +76,9 @@ def test_numbered_provider_end_to_end(tmp_path, monkeypatch):
     result = LLMStepProposer(client).propose(plan, plan.steps[0], tmp_path, summary="",
                                             history=[], feedback="", trace=TraceRecorder("unit"))
     assert "+x = 2" in result.diff
+
+
+def test_identical_appends_do_not_duplicate_code():
+    from agent_system.subagents.feature_agent.line_edits import parse_blocks
+    block = "@@ a.py APPEND\ny = 2\n@@ END\n"
+    assert parse_blocks(block * 2, {"a.py": "x = 1\n"}).edits[0].content == "x = 1\ny = 2\n"

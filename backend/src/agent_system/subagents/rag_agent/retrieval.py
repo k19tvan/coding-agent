@@ -114,10 +114,23 @@ class HybridRetriever:
         vector_score_map: dict[str, float] = {chunk.chunk_id: score for chunk, score in vector_results}
 
         # 2. Evaluate all candidate chunks (those in vector top results OR matching symbols)
+        # A dotted identifier is stronger evidence than either of its components.
+        # Consecutive document words retain meaning that a bag-of-words index loses.
+        dotted = set(re.findall(r"\b\w+(?:\.\w+)+\b", query.casefold()))
+        words = _IDENTIFIER_PATTERN.findall(query.casefold())
+        phrases = {" ".join(row) for row in zip(words, words[1:], words[2:])
+                   if len(row[0]) > 2 and len(row[2]) > 2}
+        exact_ids = set()
         candidate_ids: set[str] = set(vector_score_map.keys())
         for chunk in all_chunks:
             sym_score = self._compute_symbol_score(chunk, query_symbols, query)
-            if sym_score > 0.4:
+            if chunk.symbol_name.casefold() in dotted:
+                exact_ids.add(chunk.chunk_id)
+            elif phrases and chunk.file_path.lower().endswith((".md", ".rst", ".txt")):
+                tokens = _IDENTIFIER_PATTERN.findall(chunk.content.casefold())
+                if any(" ".join(row) in phrases for row in zip(tokens, tokens[1:], tokens[2:])):
+                    exact_ids.add(chunk.chunk_id)
+            if sym_score > 0.4 or chunk.chunk_id in exact_ids:
                 candidate_ids.add(chunk.chunk_id)
 
         scored: list[ScoredChunk] = []
@@ -127,6 +140,8 @@ class HybridRetriever:
                 continue
 
             sym_score = self._compute_symbol_score(chunk, query_symbols, query)
+            if cid in exact_ids:
+                sym_score = 1.0
             sem_score = vector_score_map.get(cid, 0.0)
 
             # Combined hybrid fusion score
@@ -168,5 +183,7 @@ class HybridRetriever:
         for ranking in lists:
             for rank, cid in enumerate(ranking, 1):
                 ranks[cid] = ranks.get(cid, 0.0) + 1 / (60 + rank)
-        scored.sort(key=lambda sc: (-ranks.get(sc.chunk.chunk_id, 0.0), -sc.score, sc.chunk.chunk_id))
+        scored.sort(key=lambda sc: (
+            sc.chunk.chunk_id not in exact_ids, -ranks.get(sc.chunk.chunk_id, 0.0), -sc.score, sc.chunk.chunk_id
+        ))
         return scored[:top_k]

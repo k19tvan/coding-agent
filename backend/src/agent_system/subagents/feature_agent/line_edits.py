@@ -14,11 +14,13 @@ Output ONLY blocks like this, with no markdown or explanation:
 @@ END
 This replaces original lines 17 through 18 inclusive. To insert before line N, use N N-1 as two integers
 (e.g. 17 16). To append after the last line 80 use 81 80. For a new file use 1 0.
-You can output multiple blocks. Every range refers to the original numbered file. Do not overlap.
+Use a SEPARATE block per change. Every range refers to the original numbered file. Never repeat
+a block or edit the same line twice. For a new class, append it AFTER the entire file using @@ path APPEND.
+Do not split an existing class from its methods. Do not copy adjacent class or function declarations.
 Use minimal changes and actual Python code, not placeholders. Include imports if needed. Respect the API
 names and options in the specification exactly. Stop immediately after the final @@ END."""
 
-_HEADER = re.compile(r"@@ (.+?) ([0-9]{1,6}) ([0-9]{1,6})")
+_HEADER = re.compile(r"@@ (.+?) (?:([0-9]{1,6}) ([0-9]{1,6})|APPEND)")
 
 
 def numbered(text: str | None) -> str:
@@ -37,8 +39,9 @@ def parse_blocks(text: str, contents: dict[str, str | None]) -> StepEdit:
         if not match or match[1] not in contents:
             raise ValueError("Use @@ path first last with an exact path in current_step, no markdown")
         name = match[1]
-        start, stop = int(match[2]) - 1, int(match[3])
-        if not 0 <= start <= stop <= len((contents[name] or "").splitlines()):
+        total = len((contents[name] or "").splitlines())
+        start, stop = (total, total) if match[2] is None else (int(match[2]) - 1, int(match[3]))
+        if not 0 <= start <= stop <= total:
             raise ValueError(f"Invalid source range for {name}: {start + 1}..{stop}")
         lines = []
         for line in rows:
@@ -49,7 +52,8 @@ def parse_blocks(text: str, contents: dict[str, str | None]) -> StepEdit:
             lines.append(line)
         else:
             raise ValueError("Missing @@ END")
-        blocks.setdefault(name, []).append((start, stop, lines))
+        if (start, stop, lines) not in blocks.setdefault(name, []):
+            blocks[name].append((start, stop, lines))
     edits = []
     for name, ranges in blocks.items():
         lines = (contents[name] or "").splitlines()
@@ -57,7 +61,7 @@ def parse_blocks(text: str, contents: dict[str, str | None]) -> StepEdit:
         starts = set()
         for start, stop, replacement in sorted(ranges, reverse=True):
             if stop > boundary or start in starts:
-                raise ValueError(f"Overlapping ranges for {name}")
+                raise ValueError(f"Range {start+1}..{stop} overlaps another change at line {boundary+1} for {name}")
             starts.add(start)
             lines[start:stop] = replacement
             boundary = start

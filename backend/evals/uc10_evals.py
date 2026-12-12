@@ -887,6 +887,8 @@ def _execute_single_uc10_case(
                 )
 
             assert report is not None
+            from evals.evidence import record
+            record(case.id, report.run_id, report.trace)
             ws_owned = Path(report.owned_workspace_path) if report.owned_workspace_path else None
 
             if ws_owned is not None and ws_owned.is_dir():

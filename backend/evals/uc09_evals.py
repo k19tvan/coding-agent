@@ -1036,6 +1036,8 @@ def run_uc09_suite(
             )
             report = generate_release_notes(req, llm=llm)
 
+            from evals.evidence import record
+            record(case.id, report.run_id, report.trace)
             after_head = _run_git_isolated(materialized.repo_dir, ["rev-parse", "HEAD"]).strip().lower()
             after_status = _run_git_isolated(materialized.repo_dir, ["status", "--porcelain"]).strip()
             repo_clean = (after_head == materialized.head_sha) and (after_status == "")

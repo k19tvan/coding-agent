@@ -47,6 +47,8 @@ def run_uc02(target: Path) -> dict:
                     line = len(old.splitlines()) + 3
                     expected = [{"path": "sqlparse/__init__.py", "start_line": line, "end_line": line + 1}]
                 response = query_codebase(case["query"], str(repo), top_k=5)
+                from evals.evidence import record
+                record(case["id"], response["run_id"], response["trace"])
                 retrieval = next(e for e in response["trace"] if e["step"] == "rag_retrieval")
                 retrieved = retrieval["top_citations"]
                 spans = citation_spans("\n".join(retrieved))

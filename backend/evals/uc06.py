@@ -43,6 +43,8 @@ def evaluate() -> dict:
             start = perf_counter()
             trace = TraceRecorder(case["id"])
             report = ReviewerAgent(root, trace=trace).review(case["diff"])
+            from evals.evidence import record
+            record(case["id"], trace.run_id, trace.steps)
             want = {tuple(item) for item in case["expected"]}
             got = {(f.file, f.line, f.rule) for f in report.findings}
             found += len(got & want)

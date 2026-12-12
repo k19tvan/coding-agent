@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
 from typing import Any
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -112,6 +113,11 @@ def evaluate_uc08_cases(
             diag = diagnose_ci_log(log_text, repo_path=repo, memory=mem)
             latency_ms = (time.perf_counter() - started) * 1000.0
 
+            from .evidence import record
+            record(case.id, uuid4().hex, [
+                {"step": "diagnose_ci_log", "category": diag.category, "duration_ms": round(latency_ms, 2)},
+                {"step": "compare_label", "passed": diag.category == case.expected_category},
+            ])
             category_ok = diag.category == case.expected_category
             test_id_ok = True
             if case.expected_test_id is not None:

@@ -618,6 +618,8 @@ def evaluate_uc07_case(
         )
 
         report = generate_unit_tests(request, llm=llm)
+        from evals.evidence import record
+        record(case.id, report.run_id, report.trace)
         duration_ms = (time.perf_counter() - started) * 1000.0
         post_hashes = _hash_workspace_files(repo_dir)
 
