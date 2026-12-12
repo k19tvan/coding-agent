@@ -115,7 +115,7 @@ def _read_file_snapshot(full_path: Path, rel_posix: str) -> _FileSnapshot | None
     )
 
 
-def _scan_python_files(root: Path) -> dict[str, _FileSnapshot]:
+def _scan_python_files(root: Path, *, diagnostics: list[str] | None = None) -> dict[str, _FileSnapshot]:
     resolved_root = Path(root).resolve()
     policy = SecurityPolicy(resolved_root)
     snapshots: dict[str, _FileSnapshot] = {}
@@ -141,6 +141,8 @@ def _scan_python_files(root: Path) -> dict[str, _FileSnapshot]:
             snap = _read_file_snapshot(full_path, rel_posix)
             if snap is not None:
                 snapshots[rel_posix] = snap
+            elif diagnostics is not None:
+                diagnostics.append(f"Python file {rel_posix!r} was unreadable or exceeded {_MAX_SOURCE_BYTES} bytes; rename analysis is incomplete.")
 
     return snapshots
 
@@ -838,7 +840,13 @@ def compute_semantic_rename_diff(
     if not root.exists() or not root.is_dir():
         raise RenamePlanError(f"staging_root does not exist or is not a directory: {staging_root}")
 
-    snapshots = _scan_python_files(root)
+    truncation_notes: list[str] = []
+    snapshots = _scan_python_files(root, diagnostics=truncation_notes)
+    total_matches = sum(old_symbol in line for snap in snapshots.values() for line in snap.norm_text.splitlines())
+    if total_matches > 200:
+        truncation_notes.append(
+            f"Workspace references to '{old_symbol}' exceed bounded search limit ({total_matches} > 200); rename completeness cannot be verified statically."
+        )
     parsed: dict[str, ast.Module] = {}
     syntax_errors: list[str] = []
     for rel, snap in snapshots.items():
@@ -1003,6 +1011,8 @@ def compute_semantic_rename_diff(
         dynamic_warnings=dynamic_warnings,
         unsupported_reasons=[],
         allow_rename_test_updates=allow_test_updates,
+        analysis_truncated=bool(truncation_notes),
+        truncation_notes=truncation_notes,
     )
 
 
@@ -1405,4 +1415,7 @@ def verify_old_references(
         dynamic_warnings=list(dict.fromkeys(dynamic_warnings)),
         unsupported_reasons=list(dict.fromkeys(unsupported)),
         zero_old_symbol_references=zero_refs,
+        truncated=bool(getattr(search_result, "truncated", False)),
+        total_matches=getattr(search_result, "total_matches", None),
+        truncation_notes=[reason for reason in unsupported if "truncated at max_results=200" in reason],
     )
