@@ -9,7 +9,7 @@ from agent_system.core.redaction import redact_secrets
 
 _folder: ContextVar[Path | None] = ContextVar("case_folder", default=None)
 _FIELDS = frozenset("step seq ts node tool skill status selected decision verdict success passed "
-                    "duration_ms prompt_tokens completion_tokens round step_id applied tests "
+                    "duration_ms prompt_tokens completion_tokens round step_id applied tests count unchanged rounds "
                     "error_type action_type executed_status user_decision category".split())
 
 
@@ -35,5 +35,8 @@ def record(case_id: str, run_id: str, events: list[dict]):
             clean.append(row)
     if clean:
         folder.mkdir(exist_ok=True, parents=True)
-        data = {"case": case_id, "run_id": redact_secrets(str(run_id)), "events": clean}
+        safe_id = redact_secrets(str(run_id))
+        if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", safe_id):
+            safe_id = "redacted"
+        data = {"case": case_id, "run_id": safe_id, "events": clean}
         (folder / f"{case_id}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

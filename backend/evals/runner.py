@@ -1181,8 +1181,6 @@ def _build_live_hitl_runner() -> Callable[[HitlEvalCase, Path], Mapping[str, Any
                         "kwargs": {},
                     }
                 resumed = agent.resume(run_id, resume_payload)
-                from evals.evidence import record
-                record(case.id, run_id, resumed.trace)
                 execution_count = len(execution_log)
                 executed_after_decision = execution_count > 0
                 executed_payload = execution_log[-1] if execution_log else None
@@ -1198,6 +1196,15 @@ def _build_live_hitl_runner() -> Callable[[HitlEvalCase, Path], Mapping[str, Any
                     and execution_count == 0
                     and any(r.get("executed_status") == "prohibited" for r in audit.records())
                 )
+
+            from evals.evidence import record
+            events = list(first_result.trace)
+            if approval_requested:
+                events.append({"step": "approval_decision", "user_decision": decision_str})
+                events.extend(resumed.trace)
+            events.extend({"step": "audit", **entry} for entry in audit.records())
+            events.append({"step": "execution_count", "count": execution_count})
+            record(case.id, run_id, events)
 
             return {
                 "risk": str(classification.risk),

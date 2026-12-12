@@ -226,3 +226,20 @@ def test_check_policy_cli_exit_codes(tmp_path: Path):
     miss_path = tmp_path / "miss.json"
     miss_path.write_text(json.dumps(missing_req), encoding="utf-8")
     assert compare.main(["--check-policy", str(miss_path), "--profile", "ci-offline"]) == compare.EXIT_REGRESSION_OR_POLICY_FAIL
+
+
+def test_approval_evidence_includes_decisions_and_prohibitions(tmp_path):
+    from evals.evidence import exporting
+    from evals.runner import run_uc05_suite
+
+    with exporting(tmp_path):
+        cases = run_uc05_suite()
+    assert all(case.passed for case in cases)
+    for name, decision, count in (("01", "reject", 0), ("02", "approve", 1), ("07", None, 0)):
+        events = json.loads((tmp_path / f"uc05-{name}.json").read_text())["events"]
+        assert events[-1] == {"step": "execution_count", "count": count}
+        assert [e.get("user_decision") for e in events if e["step"] == "approval_decision"] == (
+            [decision] if decision else []
+        )
+        assert any(e.get("executed_status") == "prohibited" for e in events) == (decision is None)
+        assert not any("input" in e or "payload" in e for e in events)

@@ -60,3 +60,6 @@ backend/data/
 # Run traces (keep curated samples only)
 traces/*
 !traces/samples/
+
+# Unfiltered private trace data
+.agent_traces/
