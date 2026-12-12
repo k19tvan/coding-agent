@@ -329,7 +329,7 @@ Use concise code. No comments, analysis, markdown or alternative solutions.""")
             response = _complete(client, trace, messages, None)
             draft = source.edit(response.text)
             hints = source.review_hints(examples, response.text)
-            if hints and not feedback and response.text.count("@@ ") == 2:
+            if hints and response.text.count("@@ ") == 2:
                 header, body = response.text.strip().split("\n", 1)
                 review = revision_messages(
                     plan.specification, source.path, redact_secrets(body.removesuffix("@@ END")),
@@ -337,6 +337,7 @@ Use concise code. No comments, analysis, markdown or alternative solutions.""")
                 )
                 code = _definition(client, trace, review)
                 draft = source.edit(f"{header}\n{code}\n@@ END")
+                source.check_traversal(code, examples)
             return draft
         except (ValueError, SyntaxError, LLMTimeoutError) as exc:
             if isinstance(exc, ValidationError):

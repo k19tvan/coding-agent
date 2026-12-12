@@ -30,7 +30,8 @@ files under tests/ and never plan edits to existing test files. Plan implementat
 one source file per step. Name symbols explicitly in each step. Keep validation and use of a new
 option together if in the same module. Define symbols before importing or calling them. Cover every
 required integration point. Use tests=[] for the default full suite that runs after every step.
-Do not invent test selectors. Include a new test file in files when planning regression tests."""
+Do not invent test selectors. Regression tests go in a separate final step after all APIs exist.
+Include new tests in files, never mix new tests and implementation in the same step."""
 
 STEP_SYSTEM = f"""{STEP_MARKER}
 You are the coding component of a feature agent. Implement exactly one planned step.

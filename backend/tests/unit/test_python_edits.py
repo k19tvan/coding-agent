@@ -202,3 +202,21 @@ def test_method_wrapper_must_match_owner_and_contain_only_the_requested_method()
     for invalid in ["class Stranger:", "class Library(Other):", "class Library:\n    other = 5"]:
         with pytest.raises(ValueError):
             source.edit(block.replace("class Library:", invalid))
+
+
+def test_leaf_only_generator_cannot_yield_containers():
+    deps = {"tree.py": """
+class Node:
+    def flatten(self):
+        for child in self.items:
+            if child.is_group:
+                yield from child.flatten()
+            else:
+                yield child
+"""}
+    invalid = "for part in node.flatten():\n    handle(part.items)"
+    with pytest.raises(ValueError, match="leaves"):
+        PythonFile.check_traversal(invalid, deps)
+    PythonFile.check_traversal(invalid.replace(".items", ".value"), deps)
+    PythonFile.check_traversal(invalid, {})
+    PythonFile.check_traversal(invalid.replace(".flatten()", ".children()"), deps)

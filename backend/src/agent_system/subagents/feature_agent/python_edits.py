@@ -165,19 +165,56 @@ class PythonFile:
                              "Resolve indices before modifying a list. Use a single slice assignment "
                              "to replace a contiguous span including surrounding whitespace, rather than "
                              "multiple remove/insert calls with stale indices. Avoid guessed helper APIs.")
-        if any("self.flatten()" in text for text in examples.values()):
-            notes.append("The renderer reads only leaves. A child can itself be a composite. "
-                         "Writing directly to a child attribute will silently have no effect if it is "
-                         "a group. Use list(child.flatten()) to select the actual leaf within the "
-                         "chosen child BEFORE reading or writing it. Preserve other leaves.")
-        notes.append("Check a group on entry, then recurse into every child group including nested "
-                     "matches. No group will ever be yielded by flatten(). Return one concise solution.")
-        return " ".join(notes)
+        if "flatten(" in proposal or any("get_sublists(" in text for text in examples.values()):
+            notes.append(
+                "A flattened iterable only yields leaves. Do NOT scan root.flatten() to find groups. "
+                "Use this traversal pattern when transforming groups: "
+                "1. At method entry check isinstance(root, target_class) on the argument itself. "
+                "2. For a matching node select the requested child. It can be a composite. "
+                "Only flatten that child to access the real leaves (e.g. leaves = list(child.flatten())). "
+                "Mutate the relevant leaf, not the container. "
+                "3. Independently recurse on each direct child group, including inside a match. "
+                "No second traversal. Return a single short definition without comments."
+            )
+        return " ".join(notes) or "Check the return type and use the public iterator where appropriate."
+
+    @staticmethod
+    def check_traversal(code, examples):
+        """Detect checks for a composite inside a loop that can only yield leaves."""
+        # Use the imported iterator's own body to identify its child collection.
+        fields = set()
+        for excerpt in examples.values():
+            fields.update(re.findall(
+                r"def flatten\(self\):(?:(?!\n    def ).)*?for (\w+) in self\.(\w+):"
+                r"\s+if \1\.is_group:\s+yield from \1\.flatten\(\)\s+else:\s+yield \1\b",
+                excerpt, flags=re.DOTALL,
+            ))
+        if not fields:
+            return
+        collections = {attr for _, attr in fields}
+        for loop in ast.walk(ast.parse(dedent(code))):
+            if not (isinstance(loop, ast.For) and isinstance(loop.target, ast.Name)
+                    and isinstance(loop.iter, ast.Call) and isinstance(loop.iter.func, ast.Attribute)
+                    and loop.iter.func.attr == "flatten"):
+                continue
+            name = loop.target.id
+            for node in ast.walk(loop):
+                if isinstance(node, ast.Attribute) and node.attr in collections and (
+                    isinstance(node.value, ast.Name) and node.value.id == name
+                ):
+                    raise ValueError(
+                        "This traversal looks for composite nodes in flatten(), which yields only leaves. "
+                        "Check the function argument itself, then recurse using the direct subgroups."
+                    )
 
     def instructions(self, examples):
         menu = "\n".join("@@ " + name for name in self.sites)
         hints = []
         if not self.source:
+            hints.append("Check only APIs implemented by the current or earlier steps. Copy the "
+                         "exact calls and expected outputs from the specification. A single object "
+                         "is not a collection. Use tmp_path and capsys for CLI tests, and the public "
+                         "exception class for invalid options. Do not speculate about error messages.")
             hints.append("Use the public API from the original specification and the exact imports "
                          "shown in earlier files. Never guess an exception module. Include only used imports.")
         elif any("def flatten(" in excerpt for excerpt in examples.values()):
