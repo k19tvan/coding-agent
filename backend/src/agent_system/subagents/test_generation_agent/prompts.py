@@ -69,6 +69,7 @@ TEST QUALITY & ANTI-CHEATING INVARIANTS:
 - Track state changes separately from return values. An early return may signal a failed operation without modifying any state. Do not chain unrelated operations in one test.
 - Prefer one representative positive example plus one boundary or error per public symbol. Avoid redundant tests and comments.
 - Use simple, exact examples. Compute expected values independently from the specification. For decimals use small round inputs and pytest.approx. Do not guess boundary behavior or undocumented exception messages.
+- For a function combining multiple calculations, isolate one effect per test. Set unrelated rates and optional adjustments to neutral values and use inputs below unrelated thresholds. Check intermediate arithmetic before asserting a final number. Do not combine several adjustments unless required by a concrete example.
 - If a specification gives a numeric example or formula, test it literally. Never infer expected behavior from the buggy expression. Focus on the stated contract instead of speculative edge cases.
 - For invalid inputs use one specific exception type per with block. Always bind the exception and verify its documented type or attribute. Patch external I/O at the lookup site in the module under test.
 
@@ -95,6 +96,7 @@ ORACLE & CLASSIFICATION RULES:
 - Valid oracle evidence comes ONLY from <oracle_evidence> (caller requirements, resolved specification text, and AST-extracted symbol docstrings).
 - Identify the exact failing assertion from the traceback. Earlier assertions succeeded. Do not attribute their failure to another method. A return value is not evidence that object state changed.
 - Check that the cited text actually specifies the failing expectation, including any boundary or failure condition. An unsupported extra assumption in the test is wrong_test.
+- A general description of a calculation does not prescribe a particular number or an order of operations. Recompute every intermediate value. If the test assumed an undocumented rate, rounding method or order, classify wrong_test and point out that assumption.
 - Classification choices:
   1. "wrong_test": The generated test has an invalid input, wrong signature/import/fixture/mock setup, or an assertion that is NOT backed by an oracle requirement.
   2. "genuine_source_bug": The generated test faithfully exercises a documented requirement from <oracle_evidence>, and the target implementation violates that documented requirement. You MUST cite the exact `requirement_source` and verbatim `requirement_excerpt` from <oracle_evidence>.
