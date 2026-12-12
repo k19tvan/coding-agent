@@ -54,6 +54,8 @@ from agent_system.subagents.release_notes_agent.collector import (
     collect_release_evidence,
 )
 from agent_system.subagents.release_notes_agent.contracts import (
+    ChangelogEntry,
+    ChangelogItem,
     ReleaseErrorCode,
     ReleaseEvidenceBundle,
     ReleaseNotesDraft,
@@ -173,6 +175,33 @@ class ReleaseNotesState(TypedDict, total=False):
     error_code: ReleaseErrorCode | None
     error_message: str
     report: ReleaseNotesReport | None
+
+
+def _cite_added_modules(changelog: ChangelogEntry, bundle: ReleaseEvidenceBundle) -> int:
+    """Keep new production modules traceable even when the model groups a feature.
+
+    A separate file-level statement needs no inference about module behaviour.
+    Never attach another path to an unrelated model claim or invent its commit.
+    The full augmented draft must still pass the normal grounding checks.
+    """
+    if not changelog.added or bundle.truncated:
+        return 0
+    cited = {path for item in changelog.added for path in item.files}
+    count = 0
+    for record in bundle.changed_files:
+        if (record.status != "added" or not record.is_python or record.is_test
+                or record.is_binary or record.truncated or record.path in cited
+                or not record.lines_added):
+            continue
+        refs = [commit.sha for commit in bundle.commits if record.path in commit.files_touched]
+        if not refs or not re.fullmatch(r"[\w./-]+", record.path):
+            continue
+        changelog.added.append(ChangelogItem(
+            text=f"Added Python module `{record.path}`.", refs=refs, files=[record.path],
+        ))
+        cited.add(record.path)
+        count += 1
+    return count
 
 
 class ReleaseNotesAgent:
@@ -628,6 +657,9 @@ class ReleaseNotesAgent:
             try:
                 raw_obj = _parse_strict_json_object(raw_text)
                 parsed_draft = ReleaseNotesDraft.model_validate(raw_obj)
+                supplemented = _cite_added_modules(parsed_draft.changelog_entry, bundle)
+                if supplemented:
+                    trace.add("changelog_module_references", count=supplemented)
             except ValidationError as exc:
                 errs = _format_pydantic_errors(exc)
                 val_report = ReleaseNotesValidationReport(is_valid=False, errors=errs)

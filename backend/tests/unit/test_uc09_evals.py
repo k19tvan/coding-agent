@@ -231,3 +231,29 @@ def test_runner_cli_uc09_flag_and_standalone_cli(
     rc_bad = uc09_main(["--cases", str(tmp_path / "missing.jsonl"), "-o", str(tmp_path / "err")])
     assert rc_bad == EXIT_EVAL_CONFIG_ERROR
     assert EXIT_EVAL_FAILED == 1
+
+
+def test_added_modules_require_direct_commit_evidence_and_no_duplicate_items():
+    from agent_system.subagents.release_notes_agent.agent import _cite_added_modules
+    from agent_system.subagents.release_notes_agent.contracts import (
+        ChangedFileRecord, ChangelogEntry, ChangelogItem, CommitRecord, ReleaseEvidenceBundle,
+    )
+
+    sha = "a" * 40
+    paths = ["pkg/core.py", "pkg/__init__.py", "tests/test_core.py", "pkg/old.py", "unlinked.py"]
+    bundle = ReleaseEvidenceBundle(
+        repo_path=".", requested_base_ref="base", requested_head_ref="head",
+        resolved_base_sha="b"*40, effective_base_sha="b"*40, resolved_head_sha=sha,
+        commits=[CommitRecord(sha=sha, short_sha=sha[:12], subject="Export helpers",
+                              files_touched=paths[:-1])],
+        changed_files=[ChangedFileRecord(path=p, status="modified" if p == paths[3] else "added",
+                                         is_python=True, is_test=p.startswith("tests/"), lines_added=2)
+                       for p in paths],
+    )
+    item = ChangelogItem(text="Introduced helper module", refs=[sha], files=[paths[0]])
+    log = ChangelogEntry(added=[item])
+    assert _cite_added_modules(log, bundle) == 1
+    assert _cite_added_modules(log, bundle) == 0
+    assert [entry.files for entry in log.added] == [[paths[0]], [paths[1]]]
+    assert log.added[1].refs == [sha]
+    assert not _cite_added_modules(ChangelogEntry(), bundle)
