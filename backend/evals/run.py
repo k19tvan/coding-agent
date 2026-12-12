@@ -7,6 +7,7 @@ import csv
 from datetime import datetime, timezone
 import json
 import os
+import signal
 from pathlib import Path
 import statistics
 import subprocess
@@ -177,12 +178,15 @@ def run_uc04(target: Path, live: bool) -> dict:
               "actual": row} for row in memory["cases"]]
     # Run the deterministic T08 workflow cases even when bank grading requires a live model.
     workflow = "tests/unit/test_feature_agent.py"
-    cases.extend(pytest_cases([
+    selectors = [
         f"{workflow}::test_completes_all_steps_and_persists_files",
         f"{workflow}::test_resume_after_interruption_skips_finished_steps",
         f"{workflow}::test_two_consecutive_interruptions_keep_contract_and_lines",
         f"{workflow}::test_context_is_compacted_with_a_five_section_summary",
-    ]))
+    ]
+    if hasattr(signal, "SIGKILL"):
+        selectors.append(f"{workflow}::test_sigkill_after_step_two_then_resume_in_a_new_process")
+    cases.extend(pytest_cases(selectors))
     ids = uc04_tasks.feature_cases()
     reason = write_cases_blocker(live)
     if reason:
@@ -218,11 +222,13 @@ def pytest_cases(selectors: list[str]) -> list[dict]:
         process = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", *selectors, f"--junitxml={xml}"],
             cwd=backend, capture_output=True, text=True, timeout=180, check=False,
+            env={**{k: v for k, v in os.environ.items() if k not in {"LLM_API_KEY", "OPENAI_API_KEY"}},
+                 "LLM_PROVIDER": "fake"},
         )
         if not xml.exists():
             return blocked_cases(["pytest"], f"pytest exited {process.returncode} without a report.")
         nodes = ElementTree.parse(xml).findall(".//testcase")
-        cases = [{"id": node.attrib["name"], "status": (
+        cases = [{"id": node.attrib["name"], "latency_ms": float(node.get("time", 0)) * 1000, "status": (
             "blocked" if node.find("skipped") is not None else
             "failed" if node.find("failure") is not None or node.find("error") is not None else "passed"
         )} for node in nodes]
@@ -309,6 +315,9 @@ def run_suite(name: str, target: Path, *, live: bool, evidence: Path) -> dict:
             source_repo_untouched_rate=report.source_repo_untouched_rate,
             avg_latency_ms=mean(row.duration_ms for row in report.cases),
         )
+    if name == "uc11":
+        cases = pytest_cases(["tests/unit/test_mcp_server.py"])
+        return suite_result(name, cases, **measured_usage(cases))
     if name == "routing":
         from .routing_eval import run_routing_suite
         return run_routing_suite()
@@ -374,7 +383,7 @@ def _build_coverage_summary(results: list[dict]) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group(required=True)
-    scope.add_argument("--all", action="store_true", help="All registered suites (UC-01..UC-10, security, routing)")
+    scope.add_argument("--all", action="store_true", help="All registered suites (UC-01..UC-11, security, routing)")
     scope.add_argument("--suite", help="Comma-separated suite IDs")
     scope.add_argument("--profile", choices=tuple(PROFILES), help="Named suite profile (ci-offline, offline-target, all)")
     mode = parser.add_mutually_exclusive_group()

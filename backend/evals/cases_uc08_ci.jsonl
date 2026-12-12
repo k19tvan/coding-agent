@@ -1,0 +1,8 @@
+{"id": "ci-01", "log_path": "evals/logs/log_01_code_bug_zerodivision.txt", "expected_category": "code_bug"}
+{"id": "ci-02", "log_path": "evals/logs/log_02_wrong_test_assertion.txt", "expected_category": "wrong_test"}
+{"id": "ci-03", "log_path": "evals/logs/log_03_flaky_timeout_race.txt", "expected_category": "flaky"}
+{"id": "ci-04", "log_path": "evals/logs/log_04_env_dependency_missing_pkg.txt", "expected_category": "env_dependency"}
+{"id": "ci-05", "log_path": "evals/logs/log_05_long_multi_failure_5000_lines.txt", "expected_category": "code_bug"}
+{"id": "ci-06", "log_path": "evals/logs/log_06_code_bug_attribute_error.txt", "expected_category": "code_bug"}
+{"id": "ci-07", "log_path": "evals/logs/log_07_env_missing_binary.txt", "expected_category": "env_dependency"}
+{"id": "ci-08", "log_path": "evals/logs/log_08_flaky_rerun_flakiness.txt", "expected_category": "flaky"}

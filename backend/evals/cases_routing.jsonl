@@ -1,0 +1,10 @@
+{"id":"route-01","message":"Tạo phiếu ghi nhận lỗi hiển thị số âm ở ô tổng tiền. Chỉ phân loại, chưa sửa mã.","expected_route":"issue","language":"vi"}
+{"id":"route-02","message":"Chào bạn, bạn có thể giúp mình những việc gì?","expected_route":"conversation","language":"vi"}
+{"id":"route-03","message":"How does the formatter build its filter stack? Give source locations.","expected_route":"rag"}
+{"id":"route-04","message":"Why did CI fail? FAILED tests/test_app.py::test_load - ModuleNotFoundError: No module named 'yaml'","expected_route":"ci"}
+{"id":"route-05","message":"Review the uncommitted diff for logic errors and missing tests.","expected_route":"review"}
+{"id":"route-06","message":"Soạn mô tả pull request từ ba commit gần nhất.","expected_route":"release_notes","language":"vi"}
+{"id":"route-07","message":"Viết unit test cho hàm parse trong parser.py, gồm cả đầu vào rỗng.","expected_route":"test_generation","language":"vi"}
+{"id":"route-08","message":"Refactor the duplicated branches in billing.py without changing behavior.","expected_route":"refactor"}
+{"id":"route-09","message":"Fix the off-by-one bug in paginate() that omits the last item on each page.","expected_route":"bugfix"}
+{"id":"route-10","message":"Implement a CSV export feature in the service and command line interface.","expected_route":"feature"}

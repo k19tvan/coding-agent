@@ -18,6 +18,7 @@ REGISTERED_SUITES: tuple[str, ...] = (
     "uc08",
     "uc09",
     "uc10",
+    "uc11",
     "security",
     "routing",
 )

@@ -66,6 +66,10 @@ def _parse_structured_git_log(
         if len(fields) < 6:
             continue
         sha_raw, short_raw, author_raw, date_raw, subject_raw, body_raw = fields
+        # Git versions emit either Z or +00:00 for the same UTC timestamp.
+        authored = date_raw.strip()
+        if authored.endswith("+00:00"):
+            authored = authored[:-6] + "Z"
         sha = sha_raw.strip().lower()
         short_sha = short_raw.strip().lower()
         if len(sha) != 40 or len(short_sha) < 7:
@@ -93,7 +97,7 @@ def _parse_structured_git_log(
                 subject=_facade._redact_evidence_text(subject_raw.strip()),
                 body=_facade._redact_evidence_text(body_raw.strip()),
                 author_name=author_raw.strip(),
-                authored_date=date_raw.strip(),
+                authored_date=authored,
                 files_touched=touched,
             )
         )

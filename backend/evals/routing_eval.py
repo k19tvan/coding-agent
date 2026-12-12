@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from agent_system.core.llm.client import LLMClient
 from agent_system.core.trace import TraceRecorder
+from .usage import trace_usage
 from agent_system.orchestrator.router import ROUTE_WIRE, WIRE_TO_ROUTE, route_message
 
 ROOT = Path(__file__).resolve().parent
@@ -128,6 +129,7 @@ def evaluate_routing_cases(
         rows.append(
             {
                 "id": case.id,
+                **trace_usage(trace.steps),
                 "status": "passed" if matched else "failed",
                 "expected_route": ROUTE_WIRE.get(case.expected_route, case.expected_route),
                 "actual_route": ROUTE_WIRE.get(actual_route, actual_route),
