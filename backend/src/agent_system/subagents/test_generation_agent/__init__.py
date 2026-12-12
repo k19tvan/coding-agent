@@ -38,6 +38,11 @@ from agent_system.subagents.test_generation_agent.contracts import (
     TestRunSummary,
     WorkspaceInvarianceProof,
 )
+from agent_system.subagents.test_generation_agent.coverage_advisor import (
+    CoverageModuleSuggestion,
+    CoverageSuggestionReport,
+    suggest_low_coverage_modules,
+)
 from agent_system.subagents.test_generation_agent.mutation import (
     generate_ast_mutants,
     run_mutation_check,
@@ -56,7 +61,9 @@ __all__ = [
     "BugReport",
     "ClassSymbolInfo",
     "CoverageComparison",
+    "CoverageModuleSuggestion",
     "CoverageSnapshot",
+    "CoverageSuggestionReport",
     "ExceptionSpec",
     "ExistingTestConventions",
     "FailureTriageDecision",
@@ -86,4 +93,5 @@ __all__ = [
     "render_test_generation_markdown",
     "resolve_llm_client",
     "run_mutation_check",
+    "suggest_low_coverage_modules",
 ]
