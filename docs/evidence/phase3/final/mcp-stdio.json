@@ -1,0 +1,134 @@
+{
+  "source_commit": "be923895484b44e30cffe6ea79bab3a5781fab7d",
+  "transport": "stdio",
+  "tools": [
+    "list_files",
+    "read_file",
+    "run_tests",
+    "search_code"
+  ],
+  "resources": [
+    "repo://agents_rule",
+    "repo://tree"
+  ],
+  "total_files": 7,
+  "truncated": false,
+  "audit_events": 15,
+  "calls": [
+    {
+      "run_id": "mcp-681ee4839b494306bb91db1a86308974",
+      "ts": "2026-12-12T11:54:09.339478+00:00",
+      "operation": "tools/list",
+      "tool": "list_tools",
+      "status": "succeeded",
+      "duration_ms": 2,
+      "audit": [
+        "succeeded"
+      ]
+    },
+    {
+      "run_id": "mcp-b618bf1cfdd241e2963a1230ef33acc9",
+      "ts": "2026-12-12T11:54:09.343967+00:00",
+      "operation": "resources/list",
+      "tool": "list_resources",
+      "status": "succeeded",
+      "duration_ms": 1,
+      "audit": [
+        "succeeded"
+      ]
+    },
+    {
+      "run_id": "mcp-719fcf7ee429448fbb60a0546116232b",
+      "ts": "2026-12-12T11:54:09.347536+00:00",
+      "operation": "tools/call",
+      "tool": "list_files",
+      "status": "succeeded",
+      "duration_ms": 5,
+      "audit": [
+        "started",
+        "succeeded"
+      ]
+    },
+    {
+      "run_id": "mcp-4c73a32cc1d0437789f8bcfddb351352",
+      "ts": "2026-12-12T11:54:09.380539+00:00",
+      "operation": "tools/call",
+      "tool": "read_file",
+      "status": "succeeded",
+      "duration_ms": 3,
+      "audit": [
+        "started",
+        "succeeded"
+      ]
+    },
+    {
+      "run_id": "mcp-cdc7c76704544916a071b033cd8b422a",
+      "ts": "2026-12-12T11:54:09.386128+00:00",
+      "operation": "tools/call",
+      "tool": "search_code",
+      "status": "succeeded",
+      "duration_ms": 5,
+      "audit": [
+        "started",
+        "succeeded"
+      ]
+    },
+    {
+      "run_id": "mcp-776b9348e7784f888e9cd19ec106bb07",
+      "ts": "2026-12-12T11:54:09.393303+00:00",
+      "operation": "tools/call",
+      "tool": "run_tests",
+      "status": "denied",
+      "duration_ms": 1,
+      "audit": [
+        "denied"
+      ]
+    },
+    {
+      "run_id": "mcp-3883a03731db4a63ac9223371ce4f144",
+      "ts": "2026-12-12T11:54:09.395998+00:00",
+      "operation": "tools/call",
+      "tool": "read_file",
+      "status": "failed",
+      "duration_ms": 1,
+      "audit": [
+        "failed"
+      ]
+    },
+    {
+      "run_id": "mcp-0606f2c6f83f4483b392cea9b6e95c41",
+      "ts": "2026-12-12T11:54:09.398718+00:00",
+      "operation": "tools/call",
+      "tool": "read_file",
+      "status": "denied",
+      "duration_ms": 1,
+      "audit": [
+        "denied"
+      ]
+    },
+    {
+      "run_id": "mcp-5de210ccd5444120a5dbbaee7b4010fa",
+      "ts": "2026-12-12T11:54:09.401821+00:00",
+      "operation": "resources/read",
+      "tool": "agents_rule",
+      "status": "succeeded",
+      "duration_ms": 3,
+      "audit": [
+        "started",
+        "succeeded"
+      ]
+    },
+    {
+      "run_id": "mcp-d01ee2be94354d1a8f3f25869fa8459f",
+      "ts": "2026-12-12T11:54:09.406241+00:00",
+      "operation": "resources/read",
+      "tool": "tree",
+      "status": "succeeded",
+      "duration_ms": 3,
+      "audit": [
+        "started",
+        "succeeded"
+      ]
+    }
+  ]
+}

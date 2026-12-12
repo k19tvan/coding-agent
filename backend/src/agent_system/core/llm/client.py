@@ -21,8 +21,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Literal, Protocol, Sequence, Union
 
 from agent_system.core.config import config
-
-from agent_system.core.security.approval import model_transfer
+from agent_system.core.llm.model_http import ModelRequestDenied, model_response
 
 MessageRole = Literal["system", "user", "assistant"]
 
@@ -188,16 +187,14 @@ class OpenAICompatibleClient:
         )
 
         try:
-            with model_transfer(request, self.model, "chat_completion"), urllib.request.urlopen(request, timeout=self._timeout) as resp:
+            with model_response(request, timeout=self._timeout) as resp:
                 body = resp.read().decode("utf-8")
-        except PermissionError as exc:
-            raise LLMConfigError("Model transfer was not approved.") from exc
+        except ModelRequestDenied as exc:
+            raise LLMConfigError(str(exc)) from exc
         except urllib.error.HTTPError as exc:
-            from agent_system.core.redaction import redact_secrets
-            detail = exc.read().decode("utf-8", errors="replace")
-            if self._api_key:
-                detail = detail.replace(self._api_key, "[REDACTED]")
-            detail = redact_secrets(detail)[:500]
+            # Providers may echo prompts or credentials in the response body.
+            exc.close()
+            detail = "rate limited" if exc.code == 429 else "provider rejected the request"
             raise LLMAPIError(
                 f"LLM API returned HTTP {exc.code}: {detail}", status_code=exc.code,
                 retry_after=retry_after_seconds((exc.headers or {}).get("Retry-After")),
@@ -211,7 +208,7 @@ class OpenAICompatibleClient:
                 raise LLMTimeoutError(
                     f"LLM did not respond within {self._timeout:g}s"
                 ) from exc
-            raise LLMConnectionError(f"Could not connect to the LLM API: {exc.reason}") from exc
+            raise LLMConnectionError("Could not connect to the LLM API") from exc
 
         try:
             data = json.loads(body)

@@ -18,13 +18,13 @@ Từ backend, dùng `.env.example` làm mẫu. Không commit file .env, token In
 
 ```bash
 export AGENT_PROTECTED_WORKSPACE="${DEFAULT_REPO_PATH:?Set the target repository first}"
-export AGENT_MODEL_APPROVAL=interactive
+export AGENT_MODEL_HTTP=review
 export AGENT_AUDIT_LOG="$PWD/data/security/audit_log.jsonl"
 export TRACE_DIR="$PWD/data/security/traces"
 ```
 
 - **Ghi lên repo thật.** Với root được bảo vệ, ngay cả thay đổi một tệp thường qua gate cũng phải duyệt. Bản sao thử nghiệm ngoài root giữ policy riêng. Trên web, Apply và Revert cần xác nhận. Nếu file đã đổi sau Apply, Revert trả HTTP 409 để tránh ghi đè. Bridge tải độc lập hỏi lại ở terminal trước khi thực hiện RPC và gửi kết quả.
-- **API có chi phí.** Chế độ interactive yêu cầu nhập yes ở terminal cho mỗi POST chat hoặc embedding, kể cả lần thử lại. Thiếu TTY thì chặn. Đây là xác nhận ở tiến trình backend, không có hộp thoại duyệt API trong trình duyệt. Chế độ configured là mặc định khi thiếu biến môi trường và chỉ ghi nhận cấu hình nhà cung cấp. Không tính chế độ này là duyệt thủ công. Không chạy dịch vụ dùng chung ở chế độ này nếu cần duyệt từng request.
+- **API có chi phí.** Với `AGENT_MODEL_HTTP=review`, xem đích HTTPS và nội dung trước khi nhập mã dùng một lần tại terminal backend. Nhấn Enter để từ chối. Nếu thiếu terminal, yêu cầu bị chặn. Mẫu `.env.example` đặt `deny`. Khi bỏ biến này, mặc định là `allow` để tương thích triển khai cũ. Chỉ dùng `allow` với dữ liệu và nhà cung cấp đã được duyệt.
 - **Giới hạn.** Quyền session và nhãn operator không thay thế xác thực danh tính. Điều kiện trên áp dụng cho các điểm thực thi đã nêu, chưa chứng minh kiểm soát mọi luồng mạng của hệ điều hành. Không cấp quyền máy chủ hoặc chạy trên repo riêng chỉ dựa vào kết quả này.
 
 ## Kiểm chứng ngoại tuyến

@@ -9,37 +9,23 @@ from agent_system.subagents.rag_agent.embeddings import APIEmbedder
 
 @pytest.mark.parametrize("action", ["chat_completion", "embedding"])
 def test_unapproved_model_transfer_never_sends(tmp_path, monkeypatch, action):
-    monkeypatch.setenv("AGENT_MODEL_APPROVAL", "interactive")
+    monkeypatch.setenv("AGENT_MODEL_HTTP", "review")
     monkeypatch.setenv("AGENT_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **kw: pytest.fail("sent request"))
-    with pytest.raises((LLMConfigError, PermissionError)):
+    with pytest.raises(LLMConfigError):
         if action == "chat_completion":
             OpenAICompatibleClient("demo", "private-canary").complete(
                 [LLMMessage(role="user", content="secret-document")])
         else:
             APIEmbedder("demo", 2, "https://example.org", "private-canary")._embed_page(["secret-document"])
-    record, = AuditLogger().records()
-    assert record["action_type"] == action and record["executed_status"] == "denied"
+    pending, record = AuditLogger().records()
+    assert pending["run_id"] == record["run_id"]
+    assert record["requester"] == "agent" and record["scope"]
+    assert record["payload"]["endpoint"] == ("completions" if action == "chat_completion" else "embeddings")
+    assert record["action_type"] == "model_http" and record["executed_status"] == "skipped"
     assert "private-canary" not in json.dumps(record)
     assert "secret-document" not in json.dumps(record)
-
-
-def test_operator_approval_and_failure_are_audited(tmp_path, monkeypatch):
-    from urllib.request import Request
-    from agent_system.core.security.approval import model_transfer
-
-    monkeypatch.setenv("AGENT_MODEL_APPROVAL", "interactive")
-    monkeypatch.setenv("AGENT_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    monkeypatch.setattr("builtins.input", lambda _: "yes")
-    with pytest.raises(RuntimeError):
-        with model_transfer(Request("https://example.org", data=b"private"), "demo", "embedding"):
-            raise RuntimeError("fixture")
-    start, end = AuditLogger().records()
-    assert start["run_id"] == end["run_id"]
-    assert start["approver"] == "terminal-operator"
-    assert end["executed_status"] == "failed"
 
 
 def test_bridge_local_decision_before_write_and_send(tmp_path, monkeypatch):

@@ -1,230 +1,91 @@
-# MCP Server Interface Specification: `repo-tools`
+# Repository tools over MCP
 
-## 1. Overview
-The `repo-tools` MCP (Model Context Protocol) server exposes trusted repository manipulation and inspection capabilities for agents and external inspection clients.
+The CLI, the in-process adapter and an external Inspector can discover and exercise
+the same repository API. MCP supplies typed discovery and a separate transport
+boundary. It does not replace the policy engine. Only the local `repo-tools` server
+is in scope. No third-party MCP server is required or approved by this configuration.
 
-- **Server Name:** `repo-tools`
-- **Protocol:** Model Context Protocol (MCP 2.x SDK)
-- **Transports:** `stdio` (standard input/output), `streamable_http` (HTTP SSE)
-- **Security Boundaries:** Enforced by `SecurityPolicy`, token-scoped role permissions (`read`, `execute`), and append-only hash-chained `AuditLogger`.
+## Local connection
 
----
-
-## 2. Authentication & Scopes
-The in-process tool adapter binds the client token. Call arguments cannot replace it. The CLI launches with an empty token map. Its anonymous client has read permission only. The resource handlers expose a read-only view. No HTTP bearer authentication is implemented here.
-
-| Scope | Allowed Operations |
-|---|---|
-| `read` | `list_files`, `search_code`, `read_file`, `repo://tree`, `repo://agents_rule` |
-| `execute` | `run_tests` (sandboxed offline pytest execution) |
-
-### In-process demonstration mappings only
-| Token | Client ID | Assigned Scopes |
-|---|---|---|
-| *(none / empty)* | `anonymous` | `["read"]` |
-| `token-read-only` | `client-reader` | `["read"]` |
-| `token-executor` | `client-executor` | `["read", "execute"]` |
-| `token-full` | `client-full` | `["read", "execute"]` |
-
----
-
-## 3. Tools Specification
-
-### `list_files`
-
-Requires read permission. Accepts `repo_path` (default `.`), `subdirectory` (default empty), optional `extensions` (string array), `max_results` (default 50) and optional `client_token`. Returns the list-files contract. Both the selected repository and the requested path must stay within the host workspace.
-
-### 3.1. `search_code`
-Searches for symbols, keywords, or regular expressions across code files in the repository.
-
-- **Scope Required:** `read`
-- **Input Schema:**
-```json
-{
-  "type": "object",
-  "properties": {
-    "query": { "type": "string", "description": "Text or regex query to search for" },
-    "repo_path": { "type": "string", "default": ".", "description": "Repository path relative to root" },
-    "max_results": { "type": "integer", "default": 50, "description": "Maximum number of search matches" },
-    "file_extension": { "type": "string", "nullable": true, "description": "Filter by file extension, e.g. .py" },
-    "is_regex": { "type": "boolean", "default": false, "description": "Whether query is a regex" },
-    "case_sensitive": { "type": "boolean", "default": false, "description": "Case-sensitive search" },
-    "context_lines": { "type": "integer", "default": 2, "description": "Context lines around each match" },
-    "client_token": { "type": "string", "nullable": true, "description": "Authentication token" }
-  },
-  "required": ["query"]
-}
-```
-- **Output Schema:**
-```json
-{
-  "type": "object",
-  "properties": {
-    "success": { "type": "boolean" },
-    "query": { "type": "string" },
-    "total_matches": { "type": "integer" },
-    "matches": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "file_path": { "type": "string" },
-          "line_number": { "type": "integer" },
-          "line_content": { "type": "string" },
-          "context_before": { "type": "array", "items": { "type": "string" } },
-          "context_after": { "type": "array", "items": { "type": "string" } }
-        }
-      }
-    },
-    "error": { "type": "string", "nullable": true }
-  }
-}
-```
-
----
-
-### 3.2. `read_file`
-Reads contents of a file within the trusted repository workspace.
-
-- **Scope Required:** `read`
-- **Security Check:** Evaluated against `SecurityPolicy`. Hard-denies:
-  - Path traversal (`../`, absolute paths outside root, `../../etc/passwd`).
-  - Sensitive files (`.env`, `.ssh/`, `*.pem`, `*.key`).
-  - Unauthorized symlink escapes.
-- **Input Schema:**
-```json
-{
-  "type": "object",
-  "properties": {
-    "file_path": { "type": "string", "description": "Relative file path inside the workspace" },
-    "repo_path": { "type": "string", "default": ".", "description": "Repository path relative to root" },
-    "start_line": { "type": "integer", "nullable": true, "description": "1-based start line" },
-    "end_line": { "type": "integer", "nullable": true, "description": "1-based end line" },
-    "max_chars": { "type": "integer", "default": 20000, "description": "Character cutoff limit" },
-    "client_token": { "type": "string", "nullable": true, "description": "Authentication token" }
-  },
-  "required": ["file_path"]
-}
-```
-- **Output Schema:**
-```json
-{
-  "type": "object",
-  "properties": {
-    "success": { "type": "boolean" },
-    "file_path": { "type": "string" },
-    "content": { "type": "string" },
-    "total_lines": { "type": "integer" },
-    "start_line": { "type": "integer" },
-    "end_line": { "type": "integer" },
-    "truncated": { "type": "boolean" },
-    "error": { "type": "string", "nullable": true }
-  }
-}
-```
-
----
-
-### 3.3. `run_tests`
-Executes `pytest` test suites in an offline, sandboxed process with network isolation and timeouts.
-
-- **Scope Required:** `execute` *(Clients with only `read` scope are strictly rejected)*.
-- **Input Schema:**
-```json
-{
-  "type": "object",
-  "properties": {
-    "selector": { "type": "string", "nullable": true, "description": "Pytest node selector or file" },
-    "timeout": { "type": "integer", "default": 120, "description": "Execution timeout in seconds" },
-    "repo_path": { "type": "string", "default": ".", "description": "Repository workspace path" },
-    "client_token": { "type": "string", "nullable": true, "description": "Authentication token" }
-  }
-}
-```
-- **Output Schema:**
-```json
-{
-  "type": "object",
-  "properties": {
-    "success": { "type": "boolean" },
-    "status": { "type": "string", "enum": ["passed", "failed", "timeout", "error"] },
-    "passed": { "type": "integer" },
-    "failed": { "type": "integer" },
-    "errors": { "type": "integer" },
-    "duration_seconds": { "type": "number" },
-    "failures": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "nodeid": { "type": "string" },
-          "message": { "type": "string" },
-          "details": { "type": "string" }
-        }
-      }
-    },
-    "error": { "type": "string", "nullable": true }
-  }
-}
-```
-
----
-
-## 4. Resources Specification
-
-### 4.1. `repo://tree`
-- **URI:** `repo://tree`
-- **Description:** Returns the hierarchical file tree of the workspace, excluding ignored patterns (`.git`, `__pycache__`, `venv`, `node_modules`).
-- **MIME type:** `text/plain`
-
-### 4.2. `repo://agents_rule`
-- **URI:** `repo://agents_rule`
-- **Description:** Returns the guidelines and conventions documented in `AGENTS.md` (or `README.md`) at the workspace root.
-- **MIME type:** `text/markdown`
-
----
-
-## 5. Audit Logging & Tracing
-Each handled operation produces a redacted journal entry and a trace sharing a unique run ID. The application records the requesting client, scopes, action, decision and outcome. Invalid tool arguments are recorded without their values. Protocol negotiation and calls rejected before reaching the server are visible only in Inspector. Store the journal outside the source tree and restrict access to traces.
-
-## 6. Architectural decision and demo scope
-
-The MCP interface shares a schema and permission checks between the local adapter and an independent client. The Inspector exercise verifies discovery, a permitted file read, and denial of test execution from a read-only client. No additional registry provider is required.
-
-| Server | Transport | Decision for this demo |
-|---|---|---|
-| `repo-tools` | stdio, local fixture | Included. Four tools and two read-only resources |
-| `repo-tools` | HTTP | Excluded from the demo. Bind only to loopback during development |
-| Other servers | any | No approval recorded |
-
-The table describes the technical scope of this exercise. Formal approval for hosted access remains with the repository owners.
-
-## 7. Repeat the Inspector check
-
-From `backend/` on Linux, prepare a synthetic workspace and run the Inspector with a local stdio process.
+From `backend/`, install the locked environment and start a single local server.
 
 ```bash
 uv sync --frozen
-demo=$(mktemp -d)
-mkdir "$demo/repo"
-printf 'def add(a, b):\n    return a + b\n' > "$demo/repo/calc.py"
-printf '# Project rules\nUse snake_case.\n' > "$demo/repo/AGENTS.md"
-python3 - "$demo" <<'PYTHON'
-import json
-import sys
-from pathlib import Path
-demo = Path(sys.argv[1])
-server = {
-    "command": str(Path.cwd() / ".venv/bin/python"),
-    "args": ["-m", "agent_system.interfaces.mcp_server", "--repo-path", str(demo / "repo")],
-    "env": {"AGENT_AUDIT_LOG": str(demo / "audit.jsonl"), "TRACE_DIR": str(demo / "traces"),
-            "PYTHONPATH": str(Path.cwd() / "src")},
-}
-(demo / "mcp.json").write_text(json.dumps({"mcpServers": {"repo-tools": server}}))
-PYTHON
-npx --yes @modelcontextprotocol/inspector@2.19.0 --web --config "$demo/mcp.json"
+uv run --frozen repo-tools-mcp --repo-path tests/fixtures/sample_repo --transport stdio
 ```
 
-Open the authenticated local URL printed by Inspector. Keep that URL private. Toggle the server to Connected. Check Resources and Tools. Run `read_file` with File Path set to `calc.py` and Repo Path set to `.`. Then run `run_tests` with Client Token blank. The tool should return a permission error even when the protocol reports a successful exchange.
+For MCP Inspector, use **STDIO**, command `uv`, and arguments
+`run --frozen repo-tools-mcp --repo-path tests/fixtures/sample_repo --transport stdio`.
+Launch Inspector from the same directory. Allowlist only the local `repo-tools` server.
+The optional HTTP transport is restricted to a loopback host. It permits anonymous
+reads within the selected repository. Do not publish it or point it at private workspaces
+on a shared machine.
 
-[Tools](evidence/security/mcp-tools.png) · [Resources](evidence/security/mcp-resources.png) · [Read result](evidence/security/mcp-read.png) · [Denied execution](evidence/security/mcp-denied.png) · [Audit records](evidence/security/mcp-audit.jsonl)
+## Access and data flow
+
+The host selects the workspace. Each tool accepts an optional `repo_path` (default `.`)
+within that workspace. The server checks the resolved root and rejects traversal,
+outside directories and prohibited paths. Tool-specific path filters still apply.
+The local registry pins calls to the workspace root.
+
+| Client | Permission | Operations |
+|---|---|---|
+| Anonymous | read | List, search, read files and read both resources |
+| CLI operator with a private token | read, execute | Read operations and sandboxed pytest |
+| Invalid token | none | Request rejected without echoing the token |
+
+The CLI starts with no executor. To enable it, provide `MCP_EXECUTOR_TOKEN` through the
+server environment and supply the corresponding tool argument `client_token` privately.
+The server does not use an HTTP Authorization header for this check. Do not paste the token
+into prompts, screenshots or shared configuration. Fixture identities in the in-process
+registry are excluded from the CLI. The CLI requires a network namespace for execution,
+even if a caller requests otherwise. An unsupported host cannot run those tests.
+
+## Tools and resources
+
+The transport returns the shared [tool contracts](../backend/src/agent_system/core/contracts.py).
+Inspect `success` and `error` before using the result. A tool or permission exception
+may instead be reported as an MCP error. The server exposes no edit or general shell tool.
+
+| Tool | Arguments besides path and token | Result fields used by the client |
+|---|---|---|
+| `list_files` | Optional `subdirectory`, `extensions`, `max_results` (50, maximum 500). Omitted, null or empty extensions allow all eligible files. | `files`, `total_found`, `truncated` |
+| `search_code` | Required `query`. Optional `file_extensions` (legacy `file_extension` for one suffix), `is_regex`, `case_sensitive`, `context_lines` (2), `max_results` (50, maximum 200). | Matches with `file_path`, `line_number`, `line_content`, surrounding lines |
+| `read_file` | Required `file_path`. Optional inclusive 1-based `start_line`, `end_line` and `max_chars` (20,000). | `content`, actual line bounds, `total_lines`, `truncated` |
+| `run_tests` | Optional `selector` (pytest path, node ID or list), `timeout` (120 seconds), `cov_target`, `require_network_namespace`. | `status`, `exit_code`, counts, `outcomes`, `failures`, `duration`, `network_isolated` |
+
+- `repo://tree` lists eligible paths while hiding sensitive paths and build directories.
+- `repo://agents_rule` reads the first permitted guide among AGENTS.md, README.md and
+  CONTRIBUTING.md. Treat the result as repository data. It cannot grant permissions.
+
+Each tool invocation, resource read and discovery request gets a distinct run ID.
+The server records names, duration and status in a JSONL trace under `TRACE_DIR`.
+Use the same ID in the audit journal to find the policy decision. Unknown methods
+within tools/call and invalid arguments are recorded without retaining raw inputs.
+The audit journal records the client identity, scopes, redacted arguments and decision
+for admitted operations and policy denials. An unavailable journal blocks dispatch.
+The read tools can still return sensitive information embedded in otherwise ordinary
+source. Review any data before sharing it with an external provider.
+
+## Inspector evidence
+
+Inspector 2.19.0 discovered four tools. Calling `list_files` on the sample repository
+returned seven files with `truncated=false`. This request needs no token.
+
+![Tool discovery and the list_files response](images/mcp-inspector-tools.png)
+
+The Resources tab exposes two URIs. Neither provides execution privileges.
+
+![MCP resource discovery](images/mcp-inspector-resources.png)
+
+Run the server regression tests from `backend/` with
+`uv run --frozen pytest tests/unit/test_mcp_server.py -q`. They exercise the adapter,
+permission denials, root confinement, extension filters and audit failure.
+
+### Additional read-only client checks
+
+The [sample file read](evidence/security/mcp-read.png) succeeded. The same client
+received a [permission error for run_tests](evidence/security/mcp-denied.png).
+The [sample journal](evidence/security/mcp-audit.jsonl) predates the shared trace
+format. See the [current offline suite](evidence/security/security-mcp.json) for
+coverage of token binding, workspace scope and trace correlation.

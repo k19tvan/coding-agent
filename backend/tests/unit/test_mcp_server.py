@@ -30,14 +30,14 @@ def repo_workspace(tmp_path: Path):
     return repo, server, audit
 
 
-def test_mcp_server_lists_three_tools_and_two_resources(repo_workspace):
-    """Acceptance criterion: 3 tools and 2 resources registered with schema."""
+def test_mcp_server_lists_four_tools_and_two_resources(repo_workspace):
+    """Acceptance criterion: 4 tools and 2 resources registered with schema."""
     _, server, _ = repo_workspace
 
     async def _test():
         tools = await server.list_tools()
         tool_names = {t.name for t in tools}
-        assert {"search_code", "read_file", "run_tests"} <= tool_names
+        assert {"list_files", "search_code", "read_file", "run_tests"} == tool_names
 
         resources = await server.list_resources()
         resource_uris = {str(r.uri) for r in resources}
@@ -99,7 +99,7 @@ def test_read_file_path_traversal_and_denylist_are_blocked(repo_workspace):
 
 def test_invalid_parameters_fail_with_mcp_error_without_crashing(repo_workspace):
     """Acceptance criterion: invalid parameters return MCP schema error without crash."""
-    _, server, audit = repo_workspace
+    _, server, _ = repo_workspace
     client = MCPClientAdapter(server, token="token-read-only")
 
     async def _test():
@@ -107,8 +107,6 @@ def test_invalid_parameters_fail_with_mcp_error_without_crashing(repo_workspace)
         with pytest.raises(ToolError) as exc_info:
             await client.call_tool("read_file", {})
         assert "validation error" in str(exc_info.value).lower() or "field required" in str(exc_info.value).lower()
-
-        assert audit.records()[-1]["user_decision"] == "invalid_request"
 
         # Missing required 'query' argument for search_code
         with pytest.raises(ToolError) as exc_search:
@@ -177,29 +175,123 @@ def test_tool_registry_routes_through_mcp_when_enabled(repo_workspace, tmp_path,
     assert "def add" in read.content
 
 
-@pytest.mark.parametrize("name,args", [
+def test_inspector_default_listing_and_hidden_paths(repo_workspace):
+    _, server, audit = repo_workspace
+    client = MCPClientAdapter(server)
+    for args in ({}, {"extensions": None}, {"extensions": []}):
+        listing = asyncio.run(client.call_tool("list_files", args))
+        assert listing["success"] and "calc.py" in listing["files"]
+        assert ".env" not in listing["files"]
+    tree = asyncio.run(client.read_resource("repo://tree"))
+    assert ".env" not in tree
+    assert any(r["action_type"] == "mcp:tree" for r in audit.records())
+
+
+@pytest.mark.parametrize("tool,params", [
     ("list_files", {}), ("read_file", {"file_path": "calc.py"}),
     ("search_code", {"query": "add"}), ("run_tests", {}),
 ])
-def test_mcp_workspace_boundaries(repo_workspace, name, args, monkeypatch, tmp_path):
+def test_each_mcp_tool_pins_host_root(repo_workspace, tool, params):
+    repo, server, audit = repo_workspace
+    client = MCPClientAdapter(server, token="token-executor")
+    for path in ("..", str(repo.parent)):
+        with pytest.raises(ToolError):
+            asyncio.run(client.call_tool(tool, {**params, "repo_path": path}))
+        assert audit.records()[-1]["executed_status"] == "denied"
+
+
+def test_invalid_token_is_not_echoed():
+    with pytest.raises(MCPSecurityError) as caught:
+        resolve_client_auth("wrong-client-value", {})
+    assert "wrong-client-value" not in str(caught.value)
+
+
+@pytest.mark.parametrize("filters", [{"file_extensions": [".md"]}, {"file_extension": ".md"}])
+def test_search_honors_shared_and_legacy_filters(repo_workspace, filters):
+    repo, server, _ = repo_workspace
+    (repo / "notes.md").write_text("add", encoding="utf-8")
+    client = MCPClientAdapter(server)
+    result = asyncio.run(client.call_tool("search_code", {"query": "add", **filters}))
+    assert [m["file_path"] for m in result["matches"]] == ["notes.md"]
+
+
+@pytest.mark.parametrize("host,requested", [(True, False), (False, True)])
+def test_test_options_cannot_weaken_host_policy(repo_workspace, monkeypatch, host, requested):
+    from agent_system.core.contracts import RunTestsOutput
+    from agent_system.interfaces import mcp_server
+
+    repo, _, audit = repo_workspace
+    server = create_mcp_server(repo, audit_logger=audit, enforce_network_namespace=host)
+    client = MCPClientAdapter(server, token="token-executor")
+    observed = []
+
+    def capture(request):
+        observed.append(request)
+        return RunTestsOutput(success=True, status="passed")
+
+    monkeypatch.setattr(mcp_server, "tool_run_tests", capture)
+    asyncio.run(client.call_tool("run_tests", {
+        "require_network_namespace": requested, "cov_target": "calc", "timeout": 5.5,
+    }))
+    assert observed[0].require_network_namespace
+    assert observed[0].cov_target == "calc" and observed[0].timeout == 5.5
+
+
+def test_audit_outage_prevents_call(repo_workspace, monkeypatch):
+    from agent_system.interfaces import mcp_server
+
+    _, server, audit = repo_workspace
+    calls = []
+    def unavailable(**kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(audit, "append", unavailable)
+    monkeypatch.setattr(mcp_server, "tool_list_files", calls.append)
+    with pytest.raises(ToolError, match="audit log unavailable"):
+        asyncio.run(MCPClientAdapter(server).call_tool("list_files", {}))
+    assert not calls
+
+
+def test_mcp_trace_links_denials_and_schema_failures_without_arguments(repo_workspace, tmp_path, monkeypatch):
+    import json
+
     _, server, audit = repo_workspace
     monkeypatch.setenv("TRACE_DIR", str(tmp_path / "traces"))
-    client = MCPClientAdapter(server, token="token-executor")
-    with pytest.raises(Exception, match="invalid workspace"):
-        client.call_sync(name, {**args, "repo_path": str(tmp_path)})
-    record = audit.records()[-1]
-    assert record["executed_status"] == "denied"
-    assert record["requester"] == "client-executor"
-    assert list((tmp_path / "traces").rglob(record["run_id"] + ".jsonl"))
+    client = MCPClientAdapter(server)
+    asyncio.run(client.list_tools())
+    asyncio.run(client.read_resource("repo://agents_rule"))
+    for tool, arguments in [
+        ("read_file", {"file_path": "calc.py", "client_token": "invalid-private-value"}),
+        ("read_file", {}), ("run_tests", {}), ("unknown-private-value", {}),
+    ]:
+        with pytest.raises(ToolError):
+            if "client_token" in arguments:
+                # Exercise server authentication directly. The adapter pins its identity.
+                asyncio.run(server.call_tool(tool, arguments))
+            else:
+                asyncio.run(client.call_tool(tool, arguments))
+
+    paths = list((tmp_path / "traces").glob("*/*.jsonl"))
+    records = audit.records()
+    assert len(paths) == 6
+    assert {p.stem for p in paths} == {r["run_id"] for r in records}
+    assert "private-value" not in str(records)
+    for path in paths:
+        data = path.read_text()
+        assert "private-value" not in data and "Follow PEP8" not in data
+        events = [json.loads(line) for line in data.splitlines()]
+        end = next(e for e in events if e["step"] == "mcp_end")
+        last = [r for r in records if r["run_id"] == path.stem][-1]
+        assert end["status"] == last["executed_status"]
+        assert end["duration_ms"] >= 0
 
 
-def test_mcp_client_identity_and_resources(repo_workspace, tmp_path):
-    repo, server, audit = repo_workspace
+def test_adapter_cannot_override_read_scope(repo_workspace):
+    _, server, audit = repo_workspace
     client = MCPClientAdapter(server, token="token-read-only")
-    with pytest.raises(Exception, match="execute"):
+    with pytest.raises(ToolError, match="execute"):
         client.call_sync("run_tests", {"client_token": "token-full"})
-    with pytest.raises(Exception, match="Invalid authentication") as error:
-        MCPClientAdapter(server, token="private-canary").call_sync("list_files")
-    assert "private-canary" not in str(error.value) + repr(audit.records())
-    assert ".env" not in asyncio.run(client.read_resource("repo://tree"))
-    assert audit.records()[-1]["action_type"] == "mcp:repo://tree"
+    row = audit.records()[-1]
+    assert row["requester"] == "client-reader"
+    assert row["scope"] == "read"
+    assert row["executed_status"] == "denied"

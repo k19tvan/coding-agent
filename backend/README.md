@@ -23,8 +23,16 @@ LLM_PROVIDER=fake uv run pytest
 LLM_PROVIDER=fake uv run python -m evals.runner --output-dir evals/reports
 ```
 
-`LLM_PROVIDER=fake` uses an offline test double. See the [security checklist](../docs/security_checklist.md) for model approvals. For a real model, copy `.env.example` to `.env`, set
-`LLM_API_KEY`, and run with `uv run --env-file .env ...`. The code does not read `.env` by itself.
+`LLM_PROVIDER=fake` uses an offline test double. For a real model, copy `.env.example` to `.env`, set
+`LLM_PROVIDER=openai_compatible`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`, and run with `uv run --env-file .env ...`.
+The code does not read `.env` by itself. The sample sets `AGENT_MODEL_HTTP=deny`.
+Use `review` on a private interactive terminal to approve each chat or embedding request
+after inspecting its HTTPS destination and full JSON body. A missing terminal, a rejected
+prompt or an unavailable audit journal prevents the transfer. No credentials are shown.
+Use `allow` only for workspaces already cleared for transmission to the configured providers.
+Existing deployments without the variable retain their previous behavior. Empty or unknown
+values block both clients. Set `AGENT_REVIEW_EDITS=1` to require approval even for small
+edits at the shared policy gate. See [scope and limitations](../docs/tool_permissions.md).
 
 The server also serves the web UI at `/` when `../frontend/dist` exists
 (override the location with `FRONTEND_DIST`). See [frontend/README.md](../frontend/README.md).
@@ -207,7 +215,8 @@ glob edit targets are expanded before counting files. Registered input schemas a
 validated before policy checks, including defaults and aliases. User edits go through
 the same validation. A target that becomes risky before execution returns to approval.
 List/search filter both sensitive paths and symlink aliases before reading any contents.
-`.env_example` is an ordinary template; actual environment files and keys stay ignored.
+The tracked template is `.env.example`. All `.env.*` paths remain excluded from agent reads.
+The legacy policy exception for `.env_example` does not apply to the new template.
 
 ### Checkpointed tool workflow
 
@@ -336,3 +345,5 @@ tool errors, journal tampering and concurrent appends.
 The module-level immutability guarantee is append-only logging with integrity detection.
 OS-level WORM retention and sandboxing arbitrary executable programs are deployment
 boundaries, not properties that a local Python classifier or JSONL file can guarantee.
+
+See the [security checklist](../docs/security_checklist.md) for protected workspaces, model approval and audit examples.

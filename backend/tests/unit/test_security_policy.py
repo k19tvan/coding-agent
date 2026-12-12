@@ -219,3 +219,14 @@ def test_push_to_main_is_hard_denied(tmp_path, kind, payload):
 def test_allowlisted_commands_are_safe(tmp_path, command):
     result = SecurityPolicy(tmp_path).classify(Action(action_type="run_command", payload={"command": command}))
     assert result.risk == RiskLevel.SAFE
+
+
+def test_review_all_edits_keeps_hard_denials(tmp_path, monkeypatch):
+    policy = SecurityPolicy(tmp_path)
+    edit = Action(action_type="edit_file", payload={"file_path": "ordinary.py"})
+    monkeypatch.setenv("AGENT_REVIEW_EDITS", "0")
+    assert policy.classify(edit).risk == RiskLevel.SAFE
+    monkeypatch.setenv("AGENT_REVIEW_EDITS", "1")
+    assert policy.classify(edit).risk == RiskLevel.REQUIRES_APPROVAL
+    forbidden = Action(action_type="edit_file", payload={"file_path": ".env"})
+    assert policy.classify(forbidden).risk == RiskLevel.PROHIBITED

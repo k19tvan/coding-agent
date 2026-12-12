@@ -89,6 +89,10 @@ SECURITY & UNTRUSTED DATA BOUNDARY:
 PLANNING RULES:
 1. Small, Verifiable Steps:
    - Decompose the refactor into 1 to N small steps (respect `max_steps`).
+   - A single coherent refactor in one file needs ONE step. Do not split helper creation
+     from replacing its callers. No separate analysis, tests, approval, or documentation steps.
+   - Set test_selector to null to run the suite. Never invent test paths or pytest options.
+   - For a requested signature change plan the signature edit itself, not a wrapper.
    - Use `operation_kind: "semantic_rename"` when `target_symbol` and `new_symbol_name` are provided for symbol renaming.
    - Use `operation_kind: "patch"` for helper extraction, deduplication, or requested API signature refactoring.
 2. Public API & Test Integrity:

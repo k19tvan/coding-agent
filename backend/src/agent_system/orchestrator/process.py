@@ -203,6 +203,7 @@ class ChatTurn:
     repo_path: str | None
     pending: IssueRequest | None = None
     require_bugfix_confirmation: bool = False
+    triage_only: bool = False  # Intake without dispatching downstream specialists
 
 
 @dataclass
@@ -267,7 +268,7 @@ def run_chat_turn(
     user_trimmed_ci = turn.user_text.strip() if turn is not None else ""
     is_explicit_ci = user_trimmed_ci == "/ci" or user_trimmed_ci.startswith("/ci ")
     is_auto_ci = turn is not None and turn.pending is None and _looks_like_ci_log(user_trimmed_ci)
-    if turn is not None and (is_explicit_ci or is_auto_ci):
+    if turn is not None and not turn.triage_only and (is_explicit_ci or is_auto_ci):
         def _ci_outcome(
             status: str,
             reply_text: str,
@@ -481,7 +482,7 @@ def run_chat_turn(
     if turn is not None:
         state_in = OrchestratorState(
             history=list(turn.history), user_text=turn.user_text, repo_path=turn.repo_path,
-            require_bugfix_confirmation=turn.require_bugfix_confirmation,
+            require_bugfix_confirmation=turn.require_bugfix_confirmation, triage_only=turn.triage_only,
         )
         if turn.pending is not None:
             clarified = "\n".join(t for t in (turn.pending.clarified_text, turn.user_text) if t)
@@ -510,12 +511,13 @@ def run_chat_turn(
 
     # If the user invoked /qa directly or the issue was routed to "answer", run QAAgent (UC-02)
     user_trimmed = turn.user_text.strip() if turn is not None else ""
-    is_explicit_qa = user_trimmed.startswith("/qa ")
+    is_explicit_qa = not final_state.get("triage_only") and user_trimmed.startswith("/qa ")
     is_answer_route = (result is not None and result.ticket is not None and result.ticket.route == "answer")
 
     # The RAG specialist has already answered. Its own ticket also has route
     # "answer", which must not start a second retrieval or replace its response.
-    if turn is not None and turn.repo_path and final_state.get("route") != RAG and (is_explicit_qa or is_answer_route):
+    if (turn is not None and turn.repo_path and not final_state.get("triage_only")
+            and final_state.get("route") != RAG and (is_explicit_qa or is_answer_route)):
         try:
             from agent_system.subagents.rag_agent import QAAgent
             qa_query = user_trimmed[4:].strip() if is_explicit_qa else user_trimmed
@@ -806,6 +808,7 @@ def _execute_turn(
                     raise
             payload = {
                 "chat": chat,
+                "triage_only": False,
                 "run_id": trace.run_id,
                 "trace_steps": [],
                 "request": None,

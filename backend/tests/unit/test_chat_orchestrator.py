@@ -153,3 +153,22 @@ class TestRunChatTurn:
             llm=FakeLLM(["{}"]),
         )
         assert outcome.route == ISSUE
+
+
+@pytest.mark.parametrize("intent", ["bugfix", "ci", "feature", "refactor", "rag"])
+def test_triage_only_keeps_ticket_and_does_not_invoke_specialists(monkeypatch, intent):
+    from agent_system.orchestrator import graph
+    from agent_system.orchestrator.router import WIRE_TO_ROUTE
+
+    monkeypatch.setattr(graph, "route_message", lambda *args: WIRE_TO_ROUTE[intent])
+    outcome = run_chat_turn(
+        ChatTurn("/qa What does calculator.py do?", [], REPO, triage_only=True),
+        llm=OfflineAssistantLLM(),
+    )
+    assert outcome.route == ISSUE and outcome.result.ticket is not None
+    assert any(step.get("requested") == WIRE_TO_ROUTE[intent] for step in outcome.trace)
+
+
+def test_ticket_intake_does_not_bypass_conversation():
+    outcome = run_chat_turn(ChatTurn("hello", [], REPO, triage_only=True), llm=OfflineAssistantLLM())
+    assert outcome.route == CONVERSATION and outcome.result is None

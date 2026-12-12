@@ -360,6 +360,8 @@ class SecurityPolicy:
                 if any(Path(target).is_relative_to(root) for target in targets):
                     return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL,
                                           reason="Writing to the protected workspace requires approval.")
+            if os.getenv("AGENT_REVIEW_EDITS", "0").strip() != "0":
+                return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Host requires review of all edits.")
             return PolicyDecision(risk=RiskLevel.SAFE, reason="At most 5 ordinary workspace files are edited.")
         return PolicyDecision(risk=RiskLevel.REQUIRES_APPROVAL, reason="Unknown action requires explicit approval.")
 

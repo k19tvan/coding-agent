@@ -68,7 +68,13 @@ class AccountHTTPTests(unittest.TestCase):
             if data is None:
                 client.request("GET", path, headers=fields)
             else:
-                client.request("POST", path, body=json.dumps(data).encode(), headers=fields)
+                try:
+                    client.request("POST", path, body=json.dumps(data).encode(), headers=fields)
+                except BrokenPipeError:
+                    # Header validation can reject the request before the body is sent.
+                    # Still require the complete HTTP response and check it below.
+                    if status not in (403, 413, 415):
+                        raise
             with client.getresponse() as response:
                 body = response.read()
                 self.assertEqual(response.status, status, path)

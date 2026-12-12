@@ -331,7 +331,7 @@ class LLMStepProposer:
         target = step.model_dump(mode="json")
         target["files"] = [source.path]
         examples = _python_context(source, plan, workspace)
-        outline = source.new_method_context(step.title)
+        outline = source.new_method_context(step.title, plan.specification)
         if outline:
             examples.update(_usage_example(workspace, plan.specification))
         shown = {source.path: redact_secrets(outline[2] if outline else source.source) or None}
@@ -350,7 +350,9 @@ Examples demonstrate API usage only. Follow the specification where the example 
 Use concise code. No comments, analysis, markdown or alternative solutions.""")
                 messages[-1] = LLMMessage("user", messages[-1].content + (
                     f"\nImplement only {owner}.{name}. Use existing public methods in the outline. "
-                    "Use one recursive walk and small helpers. Keep under 65 lines. "
+                    "Check return types and unpacking against the examples. For nested structures, "
+                    "distinguish containers from children, preserve order and avoid duplicate visits. "
+                    "Use concise helpers. Never hardcode outputs for example inputs. "
                     'Return JSON only: {"code":"def ..."}'
                 ))
                 if feedback:

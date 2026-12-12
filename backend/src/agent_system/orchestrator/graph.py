@@ -65,6 +65,7 @@ class OrchestratorState(TypedDict, total=False):
     result: IssueResult | None
     reply: str
     chat: bool
+    triage_only: bool
     require_bugfix_confirmation: bool
     pinned_skill: dict[str, Any] | None
 
@@ -143,13 +144,17 @@ def _decide_route(state: OrchestratorState, runtime: Runtime[OrchestratorContext
         return {}
     trace = _trace(state, runtime)
     repo = state.get("repo_path")
-    if (state.get("chat") and repo and not uses_live_model(runtime.context.llm)
+    if (state.get("chat") and repo and not state.get("triage_only") and not uses_live_model(runtime.context.llm)
             and is_project_overview(state["user_text"], Path(repo))):
         trace.add("route", selected=RAG, reason="project_overview")
         return {"route": RAG, "trace_steps": list(trace.steps)}
     route = route_message(
         runtime.context.llm, _prompt_history(state, HISTORY_CONTEXT_MESSAGES), state["user_text"], trace
     )
+    # Preserve the original router decision in the trace. Intake never dispatches work.
+    if state.get("triage_only") and route in SPECIALIST_ROUTES:
+        trace.add("triage_only", requested=route, selected=ISSUE)
+        route = ISSUE
     return {"route": route, "trace_steps": list(trace.steps)}
 
 
