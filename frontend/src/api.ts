@@ -1,4 +1,4 @@
-import { currentAccountId } from "./authContext";
+import { currentAccountId, workspaceRequestSignal } from "./authContext";
 import type {
   AppInfo,
   ApprovalRequest,
@@ -39,12 +39,16 @@ function checkSession(accountId: string | null, status: number) {
 
 // Match this tab's account to the session cookie, which is shared between tabs.
 export async function workspaceFetch(url: string, init?: RequestInit): Promise<Response> {
+  const signal = workspaceRequestSignal(init?.signal);
   const accountId = currentAccountId();
   if (!accountId) return fetch(url, init);
   const headers = new Headers(init?.headers);
   headers.set("X-Workspace-Account", accountId);
-  const res = await fetch(url, { ...init, headers, mode: "same-origin", redirect: "error" });
+  const res = await fetch(url, {
+    ...init, headers, signal, mode: "same-origin", credentials: "same-origin", redirect: "error", cache: "no-store",
+  });
   checkSession(accountId, res.status);
+  signal?.throwIfAborted();
   return res;
 }
 
@@ -54,6 +58,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     data = await res.json();
   } catch {
+    workspaceRequestSignal(init?.signal)?.throwIfAborted();
     // Non-JSON body; the status check below reports the failure.
   }
   if (!res.ok) {
@@ -103,6 +108,27 @@ export const sendMessage = (id: string, content: string, repoPath: string) =>
     jsonRequest("POST", repoPath.trim() ? { content, repo_path: repoPath.trim() } : { content }),
   );
 
+// The server emits a single JSON data line per event. Use the same decoder for
+// session streams and authenticated run streams, including split UTF-8 chunks.
+async function readFrames(body: ReadableStream<Uint8Array>, onFrame: (frame: string) => void) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() ?? "";
+      frames.forEach(onFrame);
+      if (done) break;
+    }
+    if (buffer.trim()) onFrame(buffer);
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 async function readSseStream<T>(
   url: string,
   payload: Record<string, unknown>,
@@ -122,9 +148,6 @@ async function readSseStream<T>(
     throw new ApiError(res.status, errBody?.error || res.statusText || "Request failed", errBody?.code);
   }
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
   let finalPayload: T | null = null;
 
   const processFrame = (frame: string) => {
@@ -149,21 +172,7 @@ async function readSseStream<T>(
     }
   };
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let sepIdx = buffer.indexOf("\n\n");
-    while (sepIdx !== -1) {
-      const frame = buffer.slice(0, sepIdx);
-      buffer = buffer.slice(sepIdx + 2);
-      processFrame(frame);
-      sepIdx = buffer.indexOf("\n\n");
-    }
-  }
-  if (buffer.trim()) {
-    processFrame(buffer);
-  }
+  await readFrames(res.body, processFrame);
   if (!finalPayload) {
     throw new ApiError(500, "Stream ended without final response", "stream_incomplete");
   }
@@ -354,6 +363,7 @@ export const getRun = <T,>(id: string) => request<RunJob<T>>(`/api/runs/${encode
 export const getTrace = (id: string) => request<{ trace: TraceStep[] }>(`/api/runs/${encodeURIComponent(id)}/trace`);
 
 export function watchRun<T>(id: string, onTrace: (trace: TraceStep[]) => void, signal?: AbortSignal): Promise<T> {
+  signal = workspaceRequestSignal(signal);
   return new Promise((resolve, reject) => {
     let finished = false;
     let source: EventSource | null = null;
@@ -382,24 +392,45 @@ export function watchRun<T>(id: string, onTrace: (trace: TraceStep[]) => void, s
         if (++failures >= 5) { stop(); reject(error); }
       } finally { polling = false; }
     };
-    // SSE carries real events; polling is enabled only after a connection failure.
-    source = new EventSource(`/api/runs/${encodeURIComponent(id)}/events`);
-    source.addEventListener("trace", (event: MessageEvent) => {
-      if (finished) return;
-      const next = Number(event.lastEventId);
-      if (next <= cursor) return;
-      cursor = next; trace = [...trace, JSON.parse(event.data) as TraceStep]; onTrace([...trace]);
-    });
-    source.addEventListener("done", (event: MessageEvent) => accept(JSON.parse(event.data) as RunJob<T>));
-    source.onerror = () => { source?.close(); if (!finished && !timer) { void poll(); timer = setInterval(() => void poll(), 750); } };
+    const onStep = (next: number, data: string) => {
+      if (finished || !Number.isInteger(next) || next <= cursor) return;
+      cursor = next;
+      trace = [...trace, JSON.parse(data) as TraceStep];
+      onTrace([...trace]);
+    };
+    const fallback = () => {
+      source?.close();
+      if (!finished && !timer) { void poll(); timer = setInterval(() => void poll(), 750); }
+    };
     signal?.addEventListener("abort", abort, { once: true });
-    if (signal?.aborted) abort();
+    if (signal?.aborted) return abort();
+    const url = `/api/runs/${encodeURIComponent(id)}/events`;
+    if (currentAccountId()) {
+      // Native EventSource cannot bind a request to the account in this tab.
+      void workspaceFetch(url, { headers: { Accept: "text/event-stream" }, signal }).then(async res => {
+        if (!res.ok || !res.body) return;
+        await readFrames(res.body, frame => {
+          const event = /^event: *([^\r\n]+)/m.exec(frame)?.[1];
+          const data = /^data: *([^\r\n]+)/m.exec(frame)?.[1];
+          if (!data || finished) return;
+          if (event === "trace") onStep(Number(/^id: *(\d+)/m.exec(frame)?.[1]), data);
+          if (event === "done") accept(JSON.parse(data) as RunJob<T>);
+        });
+      }).then(fallback, fallback);
+    } else {
+      source = new EventSource(url);
+      source.addEventListener("trace", (event: MessageEvent) => onStep(Number(event.lastEventId), event.data));
+      source.addEventListener("done", (event: MessageEvent) => accept(JSON.parse(event.data) as RunJob<T>));
+      source.onerror = fallback;
+    }
   });
 }
 
 export const listEvalReports = () => request<{ reports: EvalReport[] }>("/api/evals/reports");
 
 export const evalReportUrl = (id: string) => `/api/evals/reports/${encodeURIComponent(id)}`;
+
+export const getEvalReport = (id: string) => request<unknown>(evalReportUrl(id));
 
 export const getAudit = () => request<{ events: AuditEvent[] }>("/api/audit");
 
@@ -415,6 +446,7 @@ export function uploadRepo(
   signal: AbortSignal,
   onProgress: (percent: number) => void,
 ): Promise<UploadedRepo> {
+  signal = workspaceRequestSignal(signal) ?? signal;
   signal.throwIfAborted();
   const data = new FormData();
   data.append("manifest", JSON.stringify({ name: folder.name, paths: folder.files.map(file => file.path) }));
@@ -434,6 +466,7 @@ export function uploadRepo(
     };
     req.onload = () => {
       checkSession(accountId, req.status);
+      if (signal.aborted) return reject(signal.reason);
       if (req.status >= 200 && req.status < 300 && req.response?.repo_path) {
         resolve(req.response);
         return;
@@ -452,5 +485,25 @@ export function uploadRepo(
   });
 }
 
-export const downloadRepoUrl = (repoPath: string) =>
-  "/api/repo/download?" + new URLSearchParams({ repo_path: repoPath });
+export async function downloadRepo(repoPath: string) {
+  const url = "/api/repo/download?" + new URLSearchParams({ repo_path: repoPath });
+  const link = document.createElement("a");
+  const signal = workspaceRequestSignal();
+  if (!signal) {
+    link.href = url;
+    link.download = "";
+    link.click();
+    return;
+  }
+  const response = await workspaceFetch(url);
+  if (!response.ok || !response.headers.get("Content-Type")?.startsWith("application/zip")) {
+    throw new ApiError(response.status, "Không thể tải bản sao ZIP.");
+  }
+  const archive = await response.blob();
+  signal.throwIfAborted();
+  const name = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+  link.download = name ? decodeURIComponent(name).replace(/[\\/]/g, "_") : "workspace.zip";
+  link.href = URL.createObjectURL(archive);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}

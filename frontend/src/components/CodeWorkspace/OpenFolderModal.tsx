@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "../../api";
-import { accountStorageKey, useAccount } from "../../authContext";
+import { accountStorageKey, useAccount, workspaceStorage } from "../../authContext";
 import { getDroppedFolder, prepareFolder, type FolderUpload } from "../../repoUpload";
 
 interface OpenFolderModalProps {
@@ -22,7 +22,7 @@ export function normalizeDisplayPath(repoPath: string): string {
 
 export function getRecentRepos(): string[] {
   try {
-    const raw = window.localStorage.getItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY));
+    const raw = workspaceStorage().getItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -48,7 +48,7 @@ export function saveRecentRepo(repoPath: string) {
   try {
     const existing = getRecentRepos().filter((p) => p !== clean);
     const updated = [clean, ...existing].slice(0, 8);
-    window.localStorage.setItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY), JSON.stringify(updated));
+    workspaceStorage().setItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY), JSON.stringify(updated));
   } catch {
     // Ignore storage errors
   }
@@ -58,7 +58,7 @@ export function removeRecentRepo(repoPath: string) {
   const clean = normalizeDisplayPath(repoPath);
   try {
     const updated = getRecentRepos().filter((p) => p !== clean);
-    window.localStorage.setItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY), JSON.stringify(updated));
+    workspaceStorage().setItem(accountStorageKey(RECENT_REPOS_STORAGE_KEY), JSON.stringify(updated));
   } catch {
     // Ignore storage errors
   }
@@ -88,7 +88,7 @@ export function OpenFolderModal({
   const [uploaded, setUploaded] = useState<api.UploadedRepo | null>(null);
   const [status, setStatus] = useState("");
   const [percent, setPercent] = useState<number | null>(null);
-  const isLocalHost = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const isLocalHost = !account && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 
   useEffect(() => {
     if (isOpen) {

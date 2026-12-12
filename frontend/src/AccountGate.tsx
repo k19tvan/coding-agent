@@ -11,15 +11,21 @@ if (restore && !/^[a-f0-9]{64}$/.test(restore)) restore = null;
 
 const defaults: RequestInit = { mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error" };
 
-async function accountRequest(action: string, body?: object): Promise<Identity> {
+async function accountRequest(action: string, body?: object, accountId?: string): Promise<Identity> {
   const headers: Record<string, string> = { "X-Account-Request": "1" };
   if (restore && (action === "me" || action === "signup")) headers["X-Restore"] = restore;
+  if (accountId) headers["X-Workspace-Account"] = accountId;
   if (body) headers["Content-Type"] = "application/json";
   const response = await fetch("/api/auth/" + action, {
     ...defaults, method: body ? "POST" : "GET", headers,
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000),
   });
-  if (response.status === 204 && action === "signout") return { user: null };
+  if (action === "signout" && response.status === 204) return { user: null };
+  if (action === "signout" && response.status === 401) {
+    // This tab was already replaced. Do not invalidate the other account's tabs.
+    leaveWorkspace();
+    return { user: null };
+  }
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new Error(result?.code || (response.status === 429 ? "rate_limited" : "unavailable"));
   if (!result || !("user" in result) || (!result.user && action !== "me")) throw new Error("unavailable");
@@ -30,15 +36,36 @@ async function accountRequest(action: string, body?: object): Promise<Identity> 
 // previous account's component state, active streams and in-memory caches.
 const changes = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("opencubex-session") : null;
 
+const updateKey = "opencubex.sessionChange";
+let leaving = false;
+
+function leaveWorkspace() {
+  if (leaving) return;
+  leaving = true;
+  document.getElementById("root")!.hidden = true;
+  setCurrentAccountId(null);
+  location.replace("/");
+}
+
+function notifyOtherTabs() {
+  if (changes) changes.postMessage("changed");
+  else {
+    try { localStorage.setItem(updateKey, String(Date.now())); } catch { /* Check on tab focus. */ }
+  }
+}
+
 export function AccountGate({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>("checking");
   const [user, setUser] = useState<AccountUser | null>(null);
   const [canImport, setCanImport] = useState(false);
+  const [emptyWorkspace, setEmptyWorkspace] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
 
   async function open(identity: Identity) {
+    if (leaving) return;
     setUser(identity.user);
     if (!identity.user) {
+      setCurrentAccountId(null);
       setCanImport(!!identity.canImport);
       setPhase("login");
       return;
@@ -50,14 +77,11 @@ export function AccountGate({ children }: { children: ReactNode }) {
         ...defaults, method: "POST", signal: AbortSignal.timeout(60000),
         headers: { "X-Workspace-Init": "1", "X-Workspace-Account": identity.user.id },
       });
-      if (response.status === 401) {
-        setUser(null);
-        setCanImport(false);
-        setPhase("login");
-        return;
-      }
+      if (leaving) return;
+      if (response.status === 401) return leaveWorkspace();
       if (response.status !== 204) throw new Error("unavailable");
       setCurrentAccountId(identity.user.id);
+      setEmptyWorkspace(response.headers.get("X-Workspace-Empty") === "1");
       setPhase("ready");
     } catch {
       setPhase("failed");
@@ -69,48 +93,62 @@ export function AccountGate({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const reload = () => {
-      document.getElementById("root")!.hidden = true;
-      location.reload();
-    };
+    const root = document.getElementById("root")!;
+    let revision = 0;
     const check = async () => {
-      if (document.hidden || (phase !== "ready" && phase !== "login")) return;
+      const current = ++revision;
+      if (phase !== "ready" && phase !== "login") return;
+      // A background tab can miss the sign-out notification. Keep the old
+      // workspace hidden until its cookie has been revalidated.
+      if (phase === "ready") root.hidden = true;
+      if (document.hidden) return;
       try {
         const identity = await accountRequest("me");
-        if (identity.user?.id !== user?.id) reload();
-      } catch { /* Retry when the browser reconnects. */ }
+        if (current !== revision || leaving) return;
+        if (identity.user?.id !== user?.id) return leaveWorkspace();
+        root.hidden = false;
+      } catch {
+        if (current === revision && phase === "ready") leaveWorkspace();
+      }
     };
-    const show = (event: PageTransitionEvent) => { if (event.persisted) reload(); };
-    changes?.addEventListener("message", reload);
-    window.addEventListener("opencubex:session-expired", reload);
+    const show = (event: PageTransitionEvent) => { if (event.persisted) leaveWorkspace(); };
+    const hide = (event: PageTransitionEvent) => { if (event.persisted) root.hidden = true; };
+    const storage = (event: StorageEvent) => { if (event.key === updateKey) leaveWorkspace(); };
+    changes?.addEventListener("message", leaveWorkspace);
+    window.addEventListener("storage", storage);
+    window.addEventListener("opencubex:session-expired", leaveWorkspace);
     window.addEventListener("pageshow", show);
+    window.addEventListener("pagehide", hide);
     window.addEventListener("online", check);
     document.addEventListener("visibilitychange", check);
     return () => {
-      changes?.removeEventListener("message", reload);
-      window.removeEventListener("opencubex:session-expired", reload);
+      revision++;
+      changes?.removeEventListener("message", leaveWorkspace);
+      window.removeEventListener("storage", storage);
+      window.removeEventListener("opencubex:session-expired", leaveWorkspace);
       window.removeEventListener("pageshow", show);
+      window.removeEventListener("pagehide", hide);
       window.removeEventListener("online", check);
       document.removeEventListener("visibilitychange", check);
     };
   }, [phase, user]);
 
   async function signOut() {
-    await accountRequest("signout", {});
-    changes?.postMessage("changed");
-    document.getElementById("root")!.hidden = true;
-    location.replace("/");
+    await accountRequest("signout", {}, user?.id);
+    if (leaving) return;
+    notifyOtherTabs();
+    leaveWorkspace();
   }
 
   if (phase === "login") {
     return <LoginPage canImport={canImport} submit={async (action, data) => {
       const identity = await accountRequest(action, data);
-      changes?.postMessage("changed");
+      notifyOtherTabs();
       await open(identity);
     }} />;
   }
   if (phase === "ready" && user) {
-    return <AccountContext.Provider key={user.id} value={{ user, signOut }}>{children}</AccountContext.Provider>;
+    return <AccountContext.Provider key={user.id} value={{ user, signOut, emptyWorkspace }}>{children}</AccountContext.Provider>;
   }
   return (
     <main className="account-stage">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
-import { accountStorageKey, useAccount } from "./authContext";
+import { accountStorageKey, rememberRepo, useAccount, workspaceStorage } from "./authContext";
 import { useTheme } from "./useTheme";
 import { isUploadedRepo } from "./repoUpload";
 import {
@@ -86,7 +86,7 @@ type PendingRun = { run_id: string; session_id: string; repo_path: string };
 
 function readPendingRun(key: string): PendingRun | null {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = workspaceStorage().getItem(key);
     const value = raw ? JSON.parse(raw) : null;
     if (typeof value?.run_id === "string" && typeof value.session_id === "string"
         && typeof value.repo_path === "string") return value;
@@ -99,14 +99,16 @@ function readPendingRun(key: string): PendingRun | null {
 function forgetRun(key: string, runId: string) {
   try {
     // A second tab may already have started another run.
-    if (readPendingRun(key)?.run_id === runId) window.localStorage.removeItem(key);
+    if (readPendingRun(key)?.run_id === runId) workspaceStorage().removeItem(key);
   } catch {
     // Storage may be disabled.
   }
 }
 
 export default function App() {
-  const accountId = useAccount()?.user.id;
+  const account = useAccount();
+  const accountId = account?.user.id;
+  const emptyWorkspace = account?.emptyWorkspace;
   const pendingRunKey = accountStorageKey("nhom20.pendingRun");
   const workspaceSignal = useRef<AbortSignal | null>(null);
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -358,7 +360,8 @@ export default function App() {
       if (data.default_repo_path) setRepoPath(current => current || data.default_repo_path || "");
     }).catch(() => { if (!signal.aborted) setConnectError(true); });
 
-    refreshSessions().then(items => {
+    // An unassigned account has no sessions yet. Its first action starts the worker.
+    if (!emptyWorkspace || pending) refreshSessions().then(items => {
       // The server returns sessions newest first. A pending run takes precedence.
       if (!pending && accountId && items.length && canRestore()) {
         void restore(items[0].id).catch(e => { if (canRestore()) setError(errorText(e)); });
@@ -388,12 +391,12 @@ export default function App() {
       controller.abort();
       browserBridgeStopRef.current?.();
     };
-  }, [accountId, pendingRunKey, refreshSessions, syncSessionApprovals]);
+  }, [accountId, emptyWorkspace, pendingRunKey, refreshSessions, syncSessionApprovals]);
 
   const watchJob = useCallback(async <T,>(run: PendingRun): Promise<T> => {
     const signal = workspaceSignal.current;
     try {
-      window.localStorage.setItem(pendingRunKey, JSON.stringify(run));
+      workspaceStorage().setItem(pendingRunKey, JSON.stringify(run));
     } catch {
       // The job can still run if browser storage is disabled.
     }
@@ -841,13 +844,15 @@ export default function App() {
         return false;
       }
       setError(null);
-      window.location.assign(`?${new URLSearchParams({ memory: repoPath })}`);
+      rememberRepo(repoPath);
+      window.location.assign(`?${new URLSearchParams({ memory: accountId ? "" : repoPath })}`);
       return true;
     }
     const taskCommand = /^\/plan(?:\s+(\S+))?$/i.exec(trimmed);
     if (taskCommand) {
       const params = new URLSearchParams({ task: taskCommand[1] ?? "" });
-      if (!repoPath.startsWith("bridge://")) params.set("repo", repoPath);
+      if (accountId) rememberRepo(repoPath.startsWith("bridge://") ? "" : repoPath);
+      else if (!repoPath.startsWith("bridge://")) params.set("repo", repoPath);
       window.location.assign(`?${params}`);
       return true;
     }
@@ -1154,7 +1159,7 @@ export default function App() {
         hasActiveChat={Boolean(active)}
         onSelectRepo={handleOpenFolderSelect}
         onOpenBrowserFolder={supportsBrowserDirectoryPicker() ? handleOpenBrowserFolder : undefined}
-        onCreateLocalBridge={handleCreateLocalBridge}
+        onCreateLocalBridge={accountId ? undefined : handleCreateLocalBridge}
         onClose={() => setFolderModalOpen(false)}
       />
       <ApprovalModal

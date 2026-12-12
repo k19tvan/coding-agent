@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "../api";
+import { useAccount } from "../authContext";
 import type { ApprovalRequest, AuditEvent, DecisionType, EvalReport, EvalSuite } from "../types";
 import { ApprovalModal } from "./ApprovalModal";
 
@@ -70,6 +71,23 @@ function SuiteCard({ suite, baseline }: { suite: EvalSuite; baseline?: EvalSuite
   </section>;
 }
 
+function ReportJson({ id }: { id: string }) {
+  const account = useAccount();
+  const [json, setJson] = useState("");
+  const [failed, setFailed] = useState(false);
+  if (!account) return <a href={api.evalReportUrl(id)} target="_blank" rel="noreferrer">Open report JSON</a>;
+  return <details className="eval-json" onToggle={event => {
+    if (!event.currentTarget.open || json) return;
+    setFailed(false);
+    void api.getEvalReport(id).then(
+      data => setJson(JSON.stringify(data, null, 2)), () => setFailed(true),
+    );
+  }}>
+    <summary>Open report JSON</summary>
+    {failed ? <p role="alert">Could not load this report.</p> : <pre>{json || "Loading…"}</pre>}
+  </details>;
+}
+
 function Evaluations() {
   const [reports, setReports] = useState<EvalReport[]>([]);
   const [current, setCurrent] = useState("");
@@ -105,7 +123,7 @@ function Evaluations() {
       </select></label>
       {report.note && <p>{report.note}</p>}
       {before?.note && <p>Baseline · {before.note}</p>}
-      <a href={api.evalReportUrl(report.id)} target="_blank" rel="noreferrer">Open report JSON</a>
+      <ReportJson key={report.id} id={report.id} />
     </section>
     <p className="eval-muted">A dash marks an unavailable metric.</p>
     <div className="eval-grid">{report.suites.map(suite => <SuiteCard key={suite.suite} suite={suite}

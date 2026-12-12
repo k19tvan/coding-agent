@@ -110,7 +110,7 @@ export function LoginPage({ canImport, submit }: Props) {
                 onClick={() => setVisible(!visible)}><Icon name={visible ? "hide" : "show"} /></button>
             </div>
             {signup && canImport && <label className="login-import">
-              <input type="checkbox" name="importWorkspace" defaultChecked />
+              <input type="checkbox" name="importWorkspace" />
               Keep this browser’s projects and chats
             </label>}
             {error && <p role="alert" className="login-error">{error}</p>}

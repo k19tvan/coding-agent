@@ -46,6 +46,7 @@ export function CodeWorkspace({
   const [tree, setTree] = useState<FileNode[]>([]);
   const [rootName, setRootName] = useState("");
   const [treeLoading, setTreeLoading] = useState(false);
+  const [download, setDownload] = useState<"ready" | "saving" | "failed">("ready");
   const [treeError, setTreeError] = useState<string | null>(null);
 
   const [tabs, setTabs] = useState<OpenFileTab[]>([]);
@@ -292,10 +293,14 @@ export function CodeWorkspace({
 
         <div className="workspace-top-right">
           {isUploaded && (
-            <a
+            <button
+              type="button"
               className="workspace-download"
-              href={api.downloadRepoUrl(repoPath)}
-              download
+              disabled={download === "saving"}
+              onClick={() => {
+                setDownload("saving");
+                void api.downloadRepo(repoPath).then(() => setDownload("ready"), () => setDownload("failed"));
+              }}
               title="Tải bản sao hiện tại dưới dạng ZIP"
               aria-label="Tải bản sao ZIP"
             >
@@ -303,7 +308,7 @@ export function CodeWorkspace({
                 <path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               ZIP
-            </a>
+            </button>
           )}
           <button
             type="button"
@@ -366,6 +371,7 @@ export function CodeWorkspace({
         </div>
       </div>
 
+      {download === "failed" && <p role="alert">Không thể tải bản sao ZIP. Vui lòng thử lại.</p>}
       <div className={`workspace-split ${showExplorerSidebar ? "has-explorer" : "no-explorer"}`}>
         {showExplorerSidebar && (
           <>

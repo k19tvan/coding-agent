@@ -5,6 +5,7 @@ import { RunMonitor } from "./components/RunMonitor";
 import { TaskView } from "./components/TaskView";
 import { Dashboard } from "./components/Dashboard";
 import App from "./App";
+import { selectedRepo } from "./authContext";
 import "./styles.css";
 
 const params = new URLSearchParams(location.search);
@@ -13,14 +14,17 @@ const memoryRepo = params.get("memory");
 const taskId = params.get("task");
 const dashboard = params.get("workspace");
 
-let view = <App />;
-if (runId) view = <RunMonitor id={runId} />;
-else if (memoryRepo !== null) view = <MemoryView initialRepo={memoryRepo} />;
-else if (taskId !== null) view = <TaskView initialId={taskId} initialRepo={params.get("repo") ?? ""} />;
-else if (dashboard === "evaluations" || dashboard === "approvals") view = <Dashboard view={dashboard} />;
+// Read account-scoped navigation state only after AccountGate has opened.
+function View() {
+  if (runId) return <RunMonitor id={runId} />;
+  if (memoryRepo !== null) return <MemoryView initialRepo={selectedRepo(memoryRepo)} />;
+  if (taskId !== null) return <TaskView initialId={taskId} initialRepo={selectedRepo(params.get("repo") ?? "")} />;
+  if (dashboard === "evaluations" || dashboard === "approvals") return <Dashboard view={dashboard} />;
+  return <App />;
+}
 
 const root = createRoot(document.getElementById("root")!);
-const app = <StrictMode>{view}</StrictMode>;
+const app = <StrictMode><View /></StrictMode>;
 if (import.meta.env.VITE_BROWSER_WORKSPACES === "1") {
   void import("./AccountGate").then(({ AccountGate }) => root.render(<AccountGate>{app}</AccountGate>));
 } else {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as api from "../api";
+import { currentAccountId, rememberRepo } from "../authContext";
 import type { FeatureTaskReport } from "../types";
 import { DiffViewer } from "./DiffViewer";
 
@@ -15,7 +16,7 @@ const stepLabels = { todo: "Pending", doing: "In progress", done: "Done", failed
 const taskIdPattern = "[A-Za-z0-9_-]{1,64}";
 
 function taskLink(id: string, repo: string) {
-  return `?${new URLSearchParams({ task: id, repo })}`;
+  return `?${new URLSearchParams(currentAccountId() ? { task: id } : { task: id, repo })}`;
 }
 
 export function TaskView({ initialId, initialRepo }: { initialId: string; initialRepo: string }) {
@@ -81,6 +82,7 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
     event.preventDefault();
     if (!title.trim() || !repo.trim() || operation) return;
     const taskId = `task-${Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(16).padStart(8, "0")).join("")}`;
+    rememberRepo(repo.trim());
     history.replaceState(null, "", taskLink(taskId, repo.trim()));
     setId(taskId);
     void run("start", taskId);
@@ -108,6 +110,7 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
         </form>
         <form className="workflow-card" onSubmit={event => {
           event.preventDefault();
+          rememberRepo(repo.trim());
           window.location.assign(taskLink(openId.trim(), repo));
         }}>
           <h2>Open a saved task</h2>
