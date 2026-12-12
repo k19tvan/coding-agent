@@ -33,12 +33,21 @@ def renamed_function(before, after, added_lines):
     original, replacement = removed.pop(), added.pop()
     if original.startswith("_") or current[replacement] not in added_lines:
         return None
-    # An alias, re-export or conditional compatibility shim may retain the old name.
-    for node in ast.walk(new):
+    # Follow conditional shims, but don't mistake local bindings for module exports.
+    definitions = (*function_types, ast.ClassDef)
+    pending = list(new.body)
+    while pending:
+        node = pending.pop()
         if (isinstance(node, ast.Name) and node.id == original and isinstance(node.ctx, ast.Store)
                 or isinstance(node, ast.alias) and (node.asname or node.name) in {original, "*"}
-                or isinstance(node, ast.ClassDef) and node.name == original):
+                or isinstance(node, definitions) and node.name == original):
             return None
+        if isinstance(node, definitions) or isinstance(node, ast.Lambda):
+            # A nested scope can still publish a compatibility alias via global.
+            if any(isinstance(n, ast.Global) and original in n.names for n in ast.walk(node)):
+                return None
+        else:
+            pending.extend(ast.iter_child_nodes(node))
     return original, replacement, current[replacement]
 
 
