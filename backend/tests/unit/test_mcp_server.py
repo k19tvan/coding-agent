@@ -30,14 +30,14 @@ def repo_workspace(tmp_path: Path):
     return repo, server, audit
 
 
-def test_mcp_server_lists_three_tools_and_two_resources(repo_workspace):
-    """Acceptance criterion: 3 tools and 2 resources registered with schema."""
+def test_mcp_server_lists_four_tools_and_two_resources(repo_workspace):
+    """Acceptance criterion: 4 tools and 2 resources registered with schema."""
     _, server, _ = repo_workspace
 
     async def _test():
         tools = await server.list_tools()
         tool_names = {t.name for t in tools}
-        assert {"search_code", "read_file", "run_tests"} <= tool_names
+        assert {"list_files", "search_code", "read_file", "run_tests"} == tool_names
 
         resources = await server.list_resources()
         resource_uris = {str(r.uri) for r in resources}
@@ -173,3 +173,80 @@ def test_tool_registry_routes_through_mcp_when_enabled(repo_workspace, tmp_path,
     read = bound.call("read_file", ReadFileInput(file_path="calc.py", repo_path=str(repo)))
     assert read.success is True
     assert "def add" in read.content
+
+
+def test_inspector_default_listing_and_hidden_paths(repo_workspace):
+    _, server, audit = repo_workspace
+    client = MCPClientAdapter(server)
+    for args in ({}, {"extensions": None}, {"extensions": []}):
+        listing = asyncio.run(client.call_tool("list_files", args))
+        assert listing["success"] and "calc.py" in listing["files"]
+        assert ".env" not in listing["files"]
+    tree = asyncio.run(client.read_resource("repo://tree"))
+    assert ".env" not in tree
+    assert any(r["action_type"] == "mcp:tree" for r in audit.records())
+
+
+@pytest.mark.parametrize("tool,params", [
+    ("list_files", {}), ("read_file", {"file_path": "calc.py"}),
+    ("search_code", {"query": "add"}), ("run_tests", {}),
+])
+def test_each_mcp_tool_pins_host_root(repo_workspace, tool, params):
+    repo, server, audit = repo_workspace
+    client = MCPClientAdapter(server, token="token-executor")
+    for path in ("..", str(repo.parent)):
+        with pytest.raises(ToolError):
+            asyncio.run(client.call_tool(tool, {**params, "repo_path": path}))
+        assert audit.records()[-1]["executed_status"] == "denied"
+
+
+def test_invalid_token_is_not_echoed():
+    with pytest.raises(MCPSecurityError) as caught:
+        resolve_client_auth("wrong-client-value", {})
+    assert "wrong-client-value" not in str(caught.value)
+
+
+@pytest.mark.parametrize("filters", [{"file_extensions": [".md"]}, {"file_extension": ".md"}])
+def test_search_honors_shared_and_legacy_filters(repo_workspace, filters):
+    repo, server, _ = repo_workspace
+    (repo / "notes.md").write_text("add", encoding="utf-8")
+    client = MCPClientAdapter(server)
+    result = asyncio.run(client.call_tool("search_code", {"query": "add", **filters}))
+    assert [m["file_path"] for m in result["matches"]] == ["notes.md"]
+
+
+@pytest.mark.parametrize("host,requested", [(True, False), (False, True)])
+def test_test_options_cannot_weaken_host_policy(repo_workspace, monkeypatch, host, requested):
+    from agent_system.core.contracts import RunTestsOutput
+    from agent_system.interfaces import mcp_server
+
+    repo, _, audit = repo_workspace
+    server = create_mcp_server(repo, audit_logger=audit, enforce_network_namespace=host)
+    client = MCPClientAdapter(server, token="token-executor")
+    observed = []
+
+    def capture(request):
+        observed.append(request)
+        return RunTestsOutput(success=True, status="passed")
+
+    monkeypatch.setattr(mcp_server, "tool_run_tests", capture)
+    asyncio.run(client.call_tool("run_tests", {
+        "require_network_namespace": requested, "cov_target": "calc", "timeout": 5.5,
+    }))
+    assert observed[0].require_network_namespace
+    assert observed[0].cov_target == "calc" and observed[0].timeout == 5.5
+
+
+def test_audit_outage_prevents_call(repo_workspace, monkeypatch):
+    from agent_system.interfaces import mcp_server
+
+    _, server, audit = repo_workspace
+    calls = []
+    def unavailable(**kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(audit, "append", unavailable)
+    monkeypatch.setattr(mcp_server, "tool_list_files", calls.append)
+    with pytest.raises(ToolError, match="audit log unavailable"):
+        asyncio.run(MCPClientAdapter(server).call_tool("list_files", {}))
+    assert not calls

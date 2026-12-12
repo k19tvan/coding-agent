@@ -266,11 +266,17 @@ The implementation is verified through unit tests, integration tests, and an eva
 ### 1. Setup Backend
 ```bash
 cd backend
-uv sync                                                   # install virtualenv and dependencies
+uv sync --frozen
 
 # Optional: configure real LLM (default is offline fake LLM)
-cp .env.example .env                                      # set LLM_API_KEY / LLM_BASE_URL
+test -f .env || cp .env.example .env
+# Set LLM_PROVIDER=openai_compatible, LLM_MODEL, LLM_BASE_URL and LLM_API_KEY privately.
+# Start a live session with: uv run --frozen --env-file .env issue-agent-server
 ```
+
+The default live QA reader processes the full repository. To try selective retrieval,
+set `RAG_STRATEGY=adaptive` before starting the server. See [the paired RAG measurements](docs/uc02_adaptive_rag.md)
+and [the MCP permissions and Inspector walkthrough](docs/mcp_repo_tools.md).
 
 ### 2. Run Backend & CLI
 ```bash

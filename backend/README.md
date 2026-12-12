@@ -23,8 +23,8 @@ LLM_PROVIDER=fake uv run pytest
 LLM_PROVIDER=fake uv run python -m evals.runner --output-dir evals/reports
 ```
 
-`LLM_PROVIDER=fake` uses an offline test double. For a real model, copy `.env_example` to `.env`, set
-`LLM_API_KEY`, and run with `uv run --env-file .env ...`. The code does not read `.env` by itself.
+`LLM_PROVIDER=fake` uses an offline test double. For a real model, copy `.env.example` to `.env`, set
+`LLM_PROVIDER=openai_compatible`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`, and run with `uv run --env-file .env ...`. The code does not read `.env` by itself.
 
 The server also serves the web UI at `/` when `../frontend/dist` exists
 (override the location with `FRONTEND_DIST`). See [frontend/README.md](../frontend/README.md).
@@ -207,7 +207,8 @@ glob edit targets are expanded before counting files. Registered input schemas a
 validated before policy checks, including defaults and aliases. User edits go through
 the same validation. A target that becomes risky before execution returns to approval.
 List/search filter both sensitive paths and symlink aliases before reading any contents.
-`.env_example` is an ordinary template; actual environment files and keys stay ignored.
+The tracked template is `.env.example`. All `.env.*` paths remain excluded from agent reads.
+The legacy policy exception for `.env_example` does not apply to the new template.
 
 ### Checkpointed tool workflow
 

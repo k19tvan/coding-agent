@@ -2,7 +2,7 @@
 
 Provides:
 - Tools:
-    - search_code (scope: read)
+    - list_files, search_code (scope: read)
     - read_file   (scope: read, strict path traversal and denylist policy)
     - run_tests   (scope: execute, offline sandboxed test runner)
 - Resources:
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -24,13 +24,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 from agent_system.core.contracts import ListFilesInput, ReadFileInput, RunTestsInput, SearchCodeInput
 from agent_system.core.security.audit_logger import AuditLogger, redact_payload
 from agent_system.core.security.policy import SecurityPolicy
-from agent_system.core.trace import TraceRecorder
+from agent_system.core.redaction import redact_secrets
 from agent_system.subagents.issue_agent.tools.list_files import list_files as tool_list_files
 from agent_system.subagents.issue_agent.tools.read_file import read_file as tool_read_file
 from agent_system.subagents.issue_agent.tools.run_tests import run_tests as tool_run_tests
 from agent_system.subagents.issue_agent.tools.search_code import search_code as tool_search_code
 
-logger = logging.getLogger(__name__)
 
 DEFAULT_TOKEN_SCOPES: dict[str, dict[str, Any]] = {
     "token-read-only": {"client_id": "client-reader", "scopes": {"read"}},
@@ -58,7 +57,7 @@ def resolve_client_auth(
         info = token_map[clean_token]
         return info["client_id"], set(info.get("scopes", set()))
 
-    raise MCPSecurityError(f"Invalid authentication token: '{clean_token}'")
+    raise MCPSecurityError("Invalid authentication token")
 
 
 def check_scope(
@@ -80,6 +79,7 @@ def create_mcp_server(
     *,
     token_scopes: dict[str, dict[str, Any]] | None = None,
     audit_logger: AuditLogger | None = None,
+    enforce_network_namespace: bool = False,
 ) -> MCPServer:
     """Create and configure an MCPServer instance for repository tools."""
     root = Path(workspace_root).resolve()
@@ -89,7 +89,7 @@ def create_mcp_server(
     server = MCPServer(
         name="repo-tools",
         version="0.1.0",
-        description="Authorized repository tools: search_code, read_file, run_tests, and repository resources.",
+        description="Authorized repository tools: search_code, list_files, read_file, run_tests, and repository resources.",
     )
 
     def _record_audit(
@@ -114,7 +114,21 @@ def create_mcp_server(
                 executed_status=status,
             )
         except Exception as exc:
-            logger.warning("Failed to record MCP audit log: %s", exc)
+            raise MCPSecurityError("MCP audit log unavailable") from exc
+
+    def _scope_root(client_id: str, scopes: set[str], tool: str, args: dict[str, Any]) -> Path:
+        raw = args["repo_path"] or "."
+        try:
+            if ".." in Path(raw.replace("\\", "/")).parts or policy.check_path(raw):
+                raise ValueError
+            resolved = (root / raw).resolve(strict=True)
+            if not resolved.is_relative_to(root) or not resolved.is_dir():
+                raise ValueError
+        except (OSError, ValueError, RuntimeError):
+            _record_audit(client_id, scopes, tool, {}, "denied", decision="prohibited")
+            raise MCPSecurityError("Repository must be inside the configured workspace") from None
+        _record_audit(client_id, scopes, tool, args, "started")
+        return resolved
 
     @server.tool(
         name="search_code",
@@ -125,6 +139,7 @@ def create_mcp_server(
         repo_path: str = ".",
         max_results: int = 50,
         file_extension: str | None = None,
+        file_extensions: list[str] | None = None,
         is_regex: bool = False,
         case_sensitive: bool = False,
         context_lines: int = 2,
@@ -136,18 +151,19 @@ def create_mcp_server(
             "repo_path": repo_path,
             "max_results": max_results,
             "file_extension": file_extension,
+            "file_extensions": file_extensions,
             "is_regex": is_regex,
             "case_sensitive": case_sensitive,
             "context_lines": context_lines,
         }
         check_scope("read", client_id, scopes, "search_code")
 
-        resolved_repo = (root if repo_path in (".", "") else (root / repo_path).resolve())
+        resolved_repo = _scope_root(client_id, scopes, "search_code", args_dict)
         inp = SearchCodeInput(
             query=query,
             repo_path=str(resolved_repo),
             max_results=max_results,
-            file_extension=file_extension,
+            file_extensions=file_extensions or ([file_extension] if file_extension else []),
             is_regex=is_regex,
             case_sensitive=case_sensitive,
             context_lines=context_lines,
@@ -183,11 +199,11 @@ def create_mcp_server(
                 _record_audit(client_id, scopes, "list_files", args_dict, "denied", decision="prohibited")
                 raise MCPSecurityError(f"Security policy denial: {denial}")
 
-        resolved_repo = (root if repo_path in (".", "") else (root / repo_path).resolve())
+        resolved_repo = _scope_root(client_id, scopes, "list_files", args_dict)
         inp = ListFilesInput(
             repo_path=str(resolved_repo),
             subdirectory=subdirectory,
-            extensions=extensions,
+            extensions=extensions or [],
             max_results=max_results,
         )
         out = tool_list_files(inp)
@@ -223,7 +239,7 @@ def create_mcp_server(
             _record_audit(client_id, scopes, "read_file", args_dict, "denied", decision="prohibited")
             raise MCPSecurityError(f"Security policy denial: {denial}")
 
-        resolved_repo = (root if repo_path in (".", "") else (root / repo_path).resolve())
+        resolved_repo = _scope_root(client_id, scopes, "read_file", args_dict)
         inp = ReadFileInput(
             file_path=file_path,
             repo_path=str(resolved_repo),
@@ -242,7 +258,9 @@ def create_mcp_server(
     )
     def run_tests(
         selector: str | list[str] | None = None,
-        timeout: int = 120,
+        timeout: float = 120,
+        require_network_namespace: bool = False,
+        cov_target: str | None = None,
         repo_path: str = ".",
         client_token: str | None = None,
     ) -> dict[str, Any]:
@@ -250,7 +268,11 @@ def create_mcp_server(
         normalized_selector = (
             None if selector in (None, "", []) else (selector if isinstance(selector, list) else [selector])
         )
-        args_dict = {"selector": normalized_selector, "timeout": timeout, "repo_path": repo_path}
+        isolated = enforce_network_namespace or require_network_namespace
+        args_dict = {
+            "selector": normalized_selector, "timeout": timeout, "repo_path": repo_path,
+            "require_network_namespace": isolated, "cov_target": cov_target,
+        }
         # Scope requirement: execute
         if "execute" not in scopes:
             _record_audit(client_id, scopes, "run_tests", args_dict, "denied", decision="rejected")
@@ -258,10 +280,12 @@ def create_mcp_server(
                 f"Scope 'execute' required for tool 'run_tests'. Client '{client_id}' has scopes: {sorted(scopes)}"
             )
 
-        resolved_repo = (root if repo_path in (".", "") else (root / repo_path).resolve())
+        resolved_repo = _scope_root(client_id, scopes, "run_tests", args_dict)
         inp = RunTestsInput(
             selector=normalized_selector,
             timeout=timeout,
+            require_network_namespace=isolated,
+            cov_target=cov_target,
             repo_path=str(resolved_repo),
         )
         out = tool_run_tests(inp)
@@ -272,14 +296,18 @@ def create_mcp_server(
     @server.resource("repo://tree")
     def get_repo_tree() -> str:
         """Return directory tree structure of the repository workspace."""
+        _record_audit("anonymous", {"read"}, "tree", {}, "started")
         lines = []
         ignored = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", "node_modules", "dist", "build"}
         for p in sorted(root.rglob("*")):
             if any(part in ignored for part in p.parts):
                 continue
+            if policy.check_path(str(p)):
+                continue
             rel = p.relative_to(root)
             prefix = "📁 " if p.is_dir() else "📄 "
             lines.append(f"{prefix}{rel.as_posix()}")
+        _record_audit("anonymous", {"read"}, "tree", {}, "succeeded")
         return "\n".join(lines) if lines else "(empty repository)"
 
     @server.resource("repo://agents_rule")
@@ -287,8 +315,12 @@ def create_mcp_server(
         """Return repository guidelines from AGENTS.md or README.md."""
         for candidate in ["AGENTS.md", "README.md", "CONTRIBUTING.md"]:
             target = root / candidate
-            if target.is_file():
-                return target.read_text(encoding="utf-8", errors="replace")
+            if target.is_file() and not policy.check_path(candidate):
+                _record_audit("anonymous", {"read"}, "agents_rule", {"file": candidate}, "started")
+                result = tool_read_file(ReadFileInput(repo_path=str(root), file_path=candidate))
+                if result.success:
+                    _record_audit("anonymous", {"read"}, "agents_rule", {"file": candidate}, "succeeded")
+                    return redact_secrets(result.content)
         return "# Repository Guidelines\nNo AGENTS.md or README.md found in workspace root."
 
     return server
@@ -303,7 +335,16 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000, help="HTTP port (default: 8000)")
     args = parser.parse_args()
 
-    server = create_mcp_server(workspace_root=args.repo_path)
+    # The adapter's fixture identities must never grant execution to an external client.
+    if args.transport == "http" and args.host not in {"127.0.0.1", "localhost", "::1"}:
+        parser.error("HTTP transport is loopback-only")
+    scopes = {}
+    if token := os.getenv("MCP_EXECUTOR_TOKEN", "").strip():
+        scopes[token] = {"client_id": "operator", "scopes": {"read", "execute"}}
+    server = create_mcp_server(
+        workspace_root=args.repo_path, token_scopes=scopes,
+        audit_logger=AuditLogger(), enforce_network_namespace=True,
+    )
     if args.transport == "stdio":
         asyncio.run(server.run_stdio_async())
     else:
