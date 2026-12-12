@@ -173,6 +173,7 @@ def create_mcp_server(
             audit.append(
                 run_id=trace.run_id if trace else "mcp-" + uuid4().hex,
                 action_type=f"mcp:{tool_name}",
+                requester=client_id, scope=",".join(sorted(scopes)),
                 payload={
                     "client_id": client_id,
                     "scopes": sorted(scopes),

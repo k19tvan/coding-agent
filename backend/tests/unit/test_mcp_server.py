@@ -265,7 +265,11 @@ def test_mcp_trace_links_denials_and_schema_failures_without_arguments(repo_work
         ("read_file", {}), ("run_tests", {}), ("unknown-private-value", {}),
     ]:
         with pytest.raises(ToolError):
-            asyncio.run(client.call_tool(tool, arguments))
+            if "client_token" in arguments:
+                # Exercise server authentication directly. The adapter pins its identity.
+                asyncio.run(server.call_tool(tool, arguments))
+            else:
+                asyncio.run(client.call_tool(tool, arguments))
 
     paths = list((tmp_path / "traces").glob("*/*.jsonl"))
     records = audit.records()
@@ -280,3 +284,14 @@ def test_mcp_trace_links_denials_and_schema_failures_without_arguments(repo_work
         last = [r for r in records if r["run_id"] == path.stem][-1]
         assert end["status"] == last["executed_status"]
         assert end["duration_ms"] >= 0
+
+
+def test_adapter_cannot_override_read_scope(repo_workspace):
+    _, server, audit = repo_workspace
+    client = MCPClientAdapter(server, token="token-read-only")
+    with pytest.raises(ToolError, match="execute"):
+        client.call_sync("run_tests", {"client_token": "token-full"})
+    row = audit.records()[-1]
+    assert row["requester"] == "client-reader"
+    assert row["scope"] == "read"
+    assert row["executed_status"] == "denied"

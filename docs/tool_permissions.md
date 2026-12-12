@@ -68,6 +68,12 @@ giữ chế độ chặn nếu chưa cho phép chuyển dữ liệu. Các phép 
 trong hồ sơ dùng dữ liệu thử đã được cho phép và không bật duyệt từng yêu cầu.
 Xem [kiểm thử gửi một lần, từ chối và lỗi nhật ký](../backend/tests/unit/test_model_http.py).
 
+Để chỉ bảo vệ một thư mục, đặt `AGENT_PROTECTED_WORKSPACE` bằng đường dẫn
+tuyệt đối của kho. Nếu thiếu, chính sách dùng `AGENT_ALLOWED_REPO_ROOT` khi có.
+Cờ `AGENT_REVIEW_EDITS=1` vẫn áp dụng cho cả các thư mục khác. Web yêu cầu
+xác nhận cho cả Apply và Revert. Local Bridge yêu cầu người vận hành xác nhận tại
+terminal trước khi thực hiện RPC và gửi kết quả. Xem [kiểm thử Bridge và HTTP](../backend/tests/unit/test_security_approval.py).
+
 ## Phân tích ba điều kiện rủi ro (Lethal Trifecta)
 
 Một nội dung do bên ngoài kiểm soát có thể khiến tác tử chuyển dữ liệu riêng tới

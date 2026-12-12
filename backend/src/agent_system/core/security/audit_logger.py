@@ -172,6 +172,8 @@ class AuditLogger:
         event_id: str | None = None,
         approver: str | None = None,
         thread_id: str | None = None,
+        requester: str | None = None,
+        scope: str | None = None,
     ) -> dict[str, Any]:
         if not run_id:
             raise ValueError("run_id is required for audit records")
@@ -180,14 +182,16 @@ class AuditLogger:
             "payload": redact_payload(payload), "user_decision": user_decision,
             "user_modifications": redact_payload(user_modifications),
             "executed_status": executed_status, "event_id": event_id or str(uuid4()),
-            "approver": approver,
+            "approver": redact_payload(approver),
+            "requester": redact_payload(requester),
+            "scope": redact_payload(scope),
             "thread_id": thread_id,
         }
         with self._locked_file() as stream:
             records = self._read(stream)
             for existing in records:
                 if existing["event_id"] == record["event_id"]:
-                    if any(existing[k] != v for k, v in record.items()):
+                    if any(existing.get(k) != v for k, v in record.items()):
                         raise AuditLogError("An existing audit event cannot be modified")
                     return existing  # an interrupt replay, not a second event
             record["timestamp"] = datetime.now(timezone.utc).isoformat()

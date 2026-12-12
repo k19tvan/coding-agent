@@ -81,3 +81,11 @@ The Resources tab exposes two URIs. Neither provides execution privileges.
 Run the server regression tests from `backend/` with
 `uv run --frozen pytest tests/unit/test_mcp_server.py -q`. They exercise the adapter,
 permission denials, root confinement, extension filters and audit failure.
+
+### Additional read-only client checks
+
+The [sample file read](evidence/security/mcp-read.png) succeeded. The same client
+received a [permission error for run_tests](evidence/security/mcp-denied.png).
+The [sample journal](evidence/security/mcp-audit.jsonl) predates the shared trace
+format. See the [current offline suite](evidence/security/security-mcp.json) for
+coverage of token binding, workspace scope and trace correlation.

@@ -345,3 +345,5 @@ tool errors, journal tampering and concurrent appends.
 The module-level immutability guarantee is append-only logging with integrity detection.
 OS-level WORM retention and sandboxing arbitrary executable programs are deployment
 boundaries, not properties that a local Python classifier or JSONL file can guarantee.
+
+See the [security checklist](../docs/security_checklist.md) for protected workspaces, model approval and audit examples.

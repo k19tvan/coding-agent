@@ -71,6 +71,7 @@ def model_response(request: urllib.request.Request, timeout: float):
 
     def record(decision: str, status: str):
         journal.append(run_id=run_id, action_type="model_http", payload=metadata,
+                       requester="agent", scope=url.hostname,
                        approver=getpass.getuser(), user_decision=decision, executed_status=status)
 
     record("pending", "pending")

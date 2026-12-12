@@ -154,3 +154,26 @@ def test_live_ranking_does_not_discard_low_similarity_neighbours(configured, mon
     result = _ask(root, _llm())
     assert _step(result.trace)["count"] == 1
     assert _step(result.trace, "rag_retrieval")["files_read"] == 2
+
+
+def test_live_index_reuses_unchanged_files_and_isolates_repositories(tmp_path, monkeypatch):
+    from agent_system.core.llm.client import FakeLLM
+    from agent_system.subagents.rag_agent import query_codebase
+
+    monkeypatch.setenv("TRACE_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("RAG_LIVE_DENSE", "0")
+    client = FakeLLM(["Found `calc.py:L1-L1`"] * 3)
+    client.name = "live-fixture"
+
+    def indexed(root):
+        result = query_codebase("Where is add?", str(root), llm=client)
+        return next(e["indexed_paths"] for e in result["trace"] if e["step"] == "rag_index_stats")
+
+    for name in ["a", "b"]:
+        repo = tmp_path / name
+        repo.mkdir()
+        (repo / "calc.py").write_text("def add(): return 1")
+        (repo / "other.py").write_text("VALUE = 2")
+        assert set(indexed(repo)) == {"calc.py", "other.py"}
+    (tmp_path / "a/calc.py").write_text("def add(): return 3")
+    assert indexed(tmp_path / "a") == ["calc.py"]

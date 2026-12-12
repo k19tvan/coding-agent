@@ -63,3 +63,7 @@ traces/*
 
 # Unfiltered private trace data
 .agent_traces/
+
+# Local worktrees, private demo state and verification runs
+/.runtime/
+.bridge-audit.jsonl

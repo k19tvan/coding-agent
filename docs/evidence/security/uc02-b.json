@@ -1,0 +1,215 @@
+{
+  "run_id": "20261212T113925_0d6204",
+  "created_at": "2026-12-12T11:42:38.622010+00:00",
+  "llm_model": "gemma-4-26b",
+  "embedding_model": "Qwen/Qwen3-Embedding-0.6B",
+  "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+  "base": "b9704ff4ea6b4a0a191e91e27723d04993e89ce5",
+  "strategy": "adaptive",
+  "version": "working tree with SEC and incremental retrieval changes",
+  "metrics": {
+    "case_pass_rate": 1.0,
+    "recall_at_5": 1.0,
+    "citation_valid_rate": 1.0,
+    "avg_tokens": 51685.5,
+    "avg_latency_ms": 13740.21075100505
+  },
+  "cases": [
+    {
+      "id": "symbol-parse",
+      "run_id": "cf09f024-34af-4f65-890e-59d3b33d2c41",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 1,
+      "valid_citations": 1,
+      "retrieved": [
+        "sqlparse/__init__.py:L1-L24"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 76
+    },
+    {
+      "id": "symbol-split",
+      "run_id": "c4e217c2-3bbd-4241-b18d-581b562e6935",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 3,
+      "valid_citations": 3,
+      "retrieved": [
+        "sqlparse/__init__.py:L49-L72",
+        "sqlparse/__init__.py:L73-L75",
+        "tests/test_split.py:L169-L192"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "symbol-lexer",
+      "run_id": "e5eaa3d7-7c88-4c5a-bec8-5c91c4e6e56d",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 1,
+      "valid_citations": 1,
+      "retrieved": [
+        "sqlparse/lexer.py:L97-L120"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "symbol-validate",
+      "run_id": "0aa6b495-2b96-455a-8c54-13270f1a3150",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 1,
+      "valid_citations": 1,
+      "retrieved": [
+        "sqlparse/formatter.py:L1-L24"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "flow-parse",
+      "run_id": "8dbd7cf0-7bec-4e7f-98f9-24df51084001",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 4,
+      "valid_citations": 4,
+      "retrieved": [
+        "sqlparse/__init__.py:L25-L48",
+        "sqlparse/engine/filter_stack.py:L1-L24",
+        "sqlparse/engine/filter_stack.py:L25-L48",
+        "sqlparse/engine/filter_stack.py:L49-L51"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "flow-format",
+      "run_id": "d83aa1a9-2dcf-4882-812b-0308e4e960cf",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 3,
+      "valid_citations": 3,
+      "retrieved": [
+        "sqlparse/__init__.py:L25-L48",
+        "sqlparse/formatter.py:L121-L144",
+        "sqlparse/formatter.py:L1-L24"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "setup-install",
+      "run_id": "ea18a94f-b61d-4f6d-86c5-26106f670e81",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 2,
+      "valid_citations": 2,
+      "retrieved": [
+        "README.md:L25-L48",
+        "docs/source/intro.rst:L1-L24"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "setup-cli",
+      "run_id": "eed0b52d-efd5-4dcf-8af8-1967aca312f2",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 1,
+      "valid_citations": 1,
+      "retrieved": [
+        "README.md:L97-L120"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "setup-conventions",
+      "run_id": "2a15d353-3331-4b24-b3d6-5c9197998dd9",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 1,
+      "valid_citations": 1,
+      "retrieved": [
+        "CONTRIBUTING.md:L1-L11"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "missing-wallet",
+      "run_id": "768de495-3cf5-4bea-a433-ca1b1b3d0c11",
+      "status": "passed",
+      "recall_at_5": null,
+      "emitted_citations": 0,
+      "valid_citations": 0,
+      "retrieved": [],
+      "insufficient_evidence": true,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "missing-kubernetes",
+      "run_id": "4f7ec1aa-816c-419e-9733-198f2119c796",
+      "status": "passed",
+      "recall_at_5": null,
+      "emitted_citations": 0,
+      "valid_citations": 0,
+      "retrieved": [],
+      "insufficient_evidence": true,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "after-edit",
+      "run_id": "5d6fb0b1-0a4f-413a-8690-08e6a4aff377",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "emitted_citations": 1,
+      "valid_citations": 1,
+      "retrieved": [
+        "sqlparse/__init__.py:L73-L79"
+      ],
+      "insufficient_evidence": false,
+      "dense": true,
+      "indexed_files": 1
+    },
+    {
+      "id": "missing-auth-vn",
+      "run_id": "5e8c0dd2-0e70-4155-8426-8245157a3d5f",
+      "status": "passed",
+      "recall_at_5": null,
+      "emitted_citations": 0,
+      "valid_citations": 0,
+      "retrieved": [],
+      "insufficient_evidence": true,
+      "dense": true,
+      "indexed_files": 0
+    },
+    {
+      "id": "missing-function-nearby",
+      "run_id": "925549e1-b0f8-44a5-b901-759905d7682b",
+      "status": "passed",
+      "recall_at_5": null,
+      "emitted_citations": 0,
+      "valid_citations": 0,
+      "retrieved": [],
+      "insufficient_evidence": true,
+      "dense": true,
+      "indexed_files": 0
+    }
+  ]
+}

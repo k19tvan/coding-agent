@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
+from datetime import datetime, timezone
 import os
 import re
 import subprocess
@@ -36,8 +38,17 @@ BINARY_EXTS = {
 
 def _safe_resolve(root: Path, rel_path: str) -> Path:
     target = (root / rel_path.lstrip("/\\")).resolve()
-    target.relative_to(root)
+    relative = target.relative_to(root)
+    if not _permitted(relative) or (target.is_file() and target.stat().st_nlink > 1):
+        raise ValueError("Protected bridge path")
     return target
+
+
+def _permitted(relative: Path) -> bool:
+    return not any(part.lower().startswith(".env") or
+                   part.lower() in {".git", ".ssh", ".runtime", "audit_log.jsonl", ".bridge-audit.jsonl"} or
+                   part.lower().endswith((".pem", ".key", ".p12", ".pfx"))
+                   for part in relative.parts)
 
 
 def _list_files(root: Path, params: dict[str, Any]) -> dict[str, Any]:
@@ -50,6 +61,8 @@ def _list_files(root: Path, params: dict[str, Any]) -> dict[str, Any]:
         dirnames[:] = sorted(d for d in dirnames if d not in IGNORED_DIRS and not d.startswith("."))
         for fname in sorted(filenames):
             p = Path(dirpath) / fname
+            if p.is_symlink() or not _permitted(p.relative_to(root)) or p.stat().st_nlink > 1:
+                continue
             if p.suffix.lower() in BINARY_EXTS:
                 continue
             if extensions and p.suffix.lower() not in extensions:
@@ -76,6 +89,8 @@ def _search_code(root: Path, params: dict[str, Any]) -> dict[str, Any]:
         dirnames[:] = sorted(d for d in dirnames if d not in IGNORED_DIRS and not d.startswith("."))
         for fname in sorted(filenames):
             p = Path(dirpath) / fname
+            if p.is_symlink() or not _permitted(p.relative_to(root)) or p.stat().st_nlink > 1:
+                continue
             if p.suffix.lower() in BINARY_EXTS:
                 continue
             if extensions and p.suffix.lower() not in extensions:
@@ -121,6 +136,8 @@ def _file_tree(root: Path) -> dict[str, Any]:
             return []
         items: list[dict[str, Any]] = []
         for entry in sorted(d.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
+            if entry.is_symlink() or not _permitted(entry.relative_to(root)):
+                continue
             if entry.name.startswith(".") and entry.name not in (".gitignore", ".env.example"):
                 continue
             if entry.is_dir() and entry.name in IGNORED_DIRS:
@@ -189,6 +206,41 @@ def _http_json(url: str, method: str = "GET", body: dict[str, Any] | None = None
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _approved_call(root: Path, server: str, call: dict[str, Any], send) -> None:
+    """Standalone download. Never let a server approve its own local operation."""
+    method = call["method"]
+    params = call.get("params") or {}
+    actor = urllib.parse.urlsplit(server).hostname
+    entry = {"run_id": call["call_id"], "requester": actor, "scope": str(root),
+             "action_type": method, "parameters_sha256": hashlib.sha256(
+                 json.dumps(params, sort_keys=True).encode()).hexdigest()}
+
+    def log(status: str) -> None:
+        journal = root / ".bridge-audit.jsonl"
+        if journal.is_symlink() or (journal.exists() and journal.stat().st_nlink > 1):
+            raise ValueError("Invalid bridge audit path")
+        with journal.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(dict(entry, timestamp=datetime.now(timezone.utc).isoformat(),
+                                         executed_status=status)) + "\n")
+
+    allowed = False
+    if sys.stdin.isatty():
+        print(f"Server {actor!r} requests {method!r} in {str(root)!r}: {params!r}")
+        allowed = input("Allow this operation and send its result [yes/no]? ").strip() == "yes"
+    entry.update(approver="terminal-operator" if allowed else None,
+                 user_decision="approve" if allowed else "reject")
+    if not allowed:
+        log("denied")
+        raise PermissionError("Local approval required")
+    log("started")
+    try:
+        send(_dispatch(root, method, params))
+    except Exception:
+        log("failed")
+        raise
+    log("succeeded")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="opencubex Local Bridge CLI")
     parser.add_argument("--server", required=True, help="Deployed server base URL (e.g. https://app.example.com)")
@@ -218,19 +270,20 @@ def main() -> None:
                 continue
             call_id = call["call_id"]
             method = call["method"]
-            params = call.get("params") or {}
             try:
-                res = _dispatch(root, method, params)
-                _http_json(result_url, method="POST", body={"token": args.token, "call_id": call_id, "ok": True, "result": res})
+                def send(result):
+                    _http_json(result_url, method="POST", body={
+                        "token": args.token, "call_id": call_id, "ok": True, "result": result})
+                _approved_call(root, base, call, send)
                 print(f"[ok] {method}")
             except Exception as exc:
-                _http_json(result_url, method="POST", body={"token": args.token, "call_id": call_id, "ok": False, "error": str(exc)})
-                print(f"[err] {method}: {exc}")
+                _http_json(result_url, method="POST", body={"token": args.token, "call_id": call_id, "ok": False, "error": type(exc).__name__})
+                print(f"[err] {method!r}: {type(exc).__name__}")
         except KeyboardInterrupt:
             print("\nBridge disconnected.")
             break
         except Exception as exc:
-            print(f"[warn] poll error: {exc}; retrying in 2s...", file=sys.stderr)
+            print(f"[warn] poll error: {type(exc).__name__}, retrying in 2s...", file=sys.stderr)
             time.sleep(2)
 
 
