@@ -33,8 +33,7 @@ original parameter names, defaults and annotations exactly. Return a single def 
 class wrapper, commentary or repeated attempts. Use existing methods and imports only.
 If regenerate_from_original_or_stub is true, the failed draft is omitted. Reimplement the change
 from the given original or stub. Use simple list indexing and slicing, not invented accessors.
-When removing a run of elements before a retained suffix, pop the suffix, trim the run,
-then append any required separator and restore the suffix. Do not reuse changed indices.
+For a sequence edit use a single slice between unchanged elements. Never reuse changed indices.
 Use only the supplied instance attributes. Keep the implementation concise. No comments.
 For tree walks use a single for loop and small helpers, never a manual index scan."""
 
@@ -155,6 +154,15 @@ def propose_correction(client, plan, workspace, original, run, trace):
                     tests[path] = (read_text_file(workspace, path) or "")[:3500]
     examples = _python_context(file, plan, workspace)
     hints = file.review_hints(examples, f"@@ {key}\n{definition}")
+    if old:
+        prior = PythonFile(file.path, old)
+        if key in prior.sites:
+            first, last, _ = prior.sites[key]
+            original_code = "".join(prior.lines[first:last])
+            if ".pop()" in original_code and "while " in original_code:
+                hints += (" Preserve the original tail-trimming loop verbatim. Insert the extra "
+                          "suffix handling before it. Retain both grouped and raw forms. "
+                          "Use a single backwards scan with a fixed stop index and one slice.")
     if len(file.source) > 14000:
         examples.update(_usage_example(workspace, plan.specification))
     trace.add("correction_target", file=file.path, symbol=key.split()[-1], tests=len(tests),
