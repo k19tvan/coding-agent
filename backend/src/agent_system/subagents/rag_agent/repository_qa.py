@@ -95,6 +95,31 @@ def _pack(blocks: Iterable[Evidence], budget: int) -> Iterator[list[Evidence]]:
         yield items
 
 
+def expand_handles(text: str, references: dict[str, str]) -> str:
+    """Allow a narrower line range only within the named evidence block."""
+    def expand(match):
+        parts = match[1].split(",")
+        labels = []
+        for part in parts:
+            part = part.strip()
+            if re.fullmatch(r"S\d+", part):
+                label = references.get(f"[{part}]")
+                if label is None:
+                    return "`unknown:L0`"
+                labels.append(label)
+            else:
+                loc = re.fullmatch(r"L(\d+)(?:-L?(\d+))?", part)
+                if not labels or not loc:
+                    return "`unknown:L0`"
+                source = re.fullmatch(r"(.+):L(\d+)-L(\d+)", labels.pop())
+                lo, hi = int(loc[1]), int(loc[2] or loc[1])
+                if not source or not int(source[2]) <= lo <= hi <= int(source[3]):
+                    return "`unknown:L0`"
+                labels.append(_label((source[1], lo, hi)))
+        return " ".join(f"`{label}`" for label in labels)
+    return re.sub(r"`?\[(S\d+\b[^\]\n]*)\]`?", expand, text)
+
+
 def _ranges(text: str, evidence: list[Evidence]) -> tuple[Range, ...]:
     allowed = [r for item in evidence for r in item.ranges]
     refs = tuple(dict.fromkeys(extract_source_ranges(text)))
@@ -240,10 +265,7 @@ class RepositoryReader:
         if notes:
             text = _format_facts(text, references)
         if references:
-            def expand(match):
-                labels = [references.get(f"[{x.strip()}]") for x in match[1].split(",")]
-                return " ".join(f"`{label}`" if label else "`unknown:L0`" for label in labels)
-            text = re.sub(r"`?\[(S\d+(?:,\s*S\d+)*)\]`?", expand, text)
+            text = expand_handles(text, references)
         return text
 
     def _read(self, batch: list[Evidence], *, notes: bool) -> Evidence | None:

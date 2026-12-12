@@ -321,3 +321,16 @@ def test_repeated_and_multiple_ids_must_all_belong_to_the_same_group(sources):
     assert _format_facts(json.dumps(data), {"[S1]": "a.ts:L1", "[S2]": "b.ts:L1"}) == (
         "- across both [S1] [S2]"
     )
+
+
+@pytest.mark.parametrize("ref, expected", [
+    ("[S1, L4]", "`a.py:L4-L4`"),
+    ("[S1, L3-L5]", "`a.py:L3-L5`"),
+    ("[S1, S2]", "`a.py:L2-L5` `a.py:L6-L8`"),
+    ("[S1, L6]", "`unknown:L0`"),
+    ("[S1, L4-L2]", "`unknown:L0`"),
+    ("[S3, L4]", "`unknown:L0`"),
+])
+def test_line_qualified_source_handles(ref, expected):
+    from agent_system.subagents.rag_agent.repository_qa import expand_handles
+    assert expand_handles(ref, {"[S1]": "a.py:L2-L5", "[S2]": "a.py:L6-L8"}) == expected

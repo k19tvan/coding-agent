@@ -18,7 +18,10 @@ Use a SEPARATE block per change. Every range refers to the original numbered fil
 a block or edit the same line twice. For a new class, append it AFTER the entire file using @@ path APPEND.
 Do not split an existing class from its methods. Do not copy adjacent class or function declarations.
 Use minimal changes and actual Python code, not placeholders. Include imports if needed. Respect the API
-names and options in the specification exactly. Stop immediately after the final @@ END."""
+names and options in the specification exactly. Focus on requested_change at the end of the input.
+When adding an option, insert only the new argument next to its siblings. Never repeat an existing
+option. When adding an import, use a new line unless also editing an explicit exports list.
+A single insertion is usually sufficient. End your answer as soon as the step is implemented."""
 
 _HEADER = re.compile(r"@@ (.+?) (?:([0-9]{1,6}) ([0-9]{1,6})|APPEND)")
 
@@ -27,6 +30,23 @@ def numbered(text: str | None) -> str:
     if text is None:
         return "(new file)"
     return "\n".join(f"{n}|{line}" for n, line in enumerate(text.splitlines(), 1))
+
+
+def align_insertion(original: list[str], replacement: list[str], start: int, stop: int) -> tuple[int, int]:
+    """Recover an offset only for a pure insertion between two unique unchanged lines."""
+    if len(replacement) < 3 or start == stop:
+        return start, stop
+    first, last = replacement[0], replacement[-1]
+    if not first.strip() or not last.strip() or original.count(first) != 1 or original.count(last) != 1:
+        return start, stop
+    left, right = original.index(first), original.index(last) + 1
+    if right <= left + 1 or abs(start - left) > 3 or abs(stop - right) > 3:
+        return start, stop
+    # Every nonblank pre-image line must survive in order, including indentation.
+    after = iter(replacement)
+    if all(row in after for row in original[left:right] if row.strip()):
+        return left, right
+    return start, stop
 
 
 def parse_blocks(text: str, contents: dict[str, str | None]) -> StepEdit:
@@ -52,6 +72,7 @@ def parse_blocks(text: str, contents: dict[str, str | None]) -> StepEdit:
             lines.append(line)
         else:
             raise ValueError("Missing @@ END")
+        start, stop = align_insertion((contents[name] or "").splitlines(), lines, start, stop)
         if (start, stop, lines) not in blocks.setdefault(name, []):
             blocks[name].append((start, stop, lines))
     edits = []

@@ -97,6 +97,9 @@ def step_messages(
     for path in step["files"]:
         text = contents.get(path)
         parts.append(_block(f"file {path}", "(new file)" if text is None else text))
+    # A long source file can otherwise obscure the step to implement.
+    parts.append(_block("requested_change", {"step": step["title"], "files": step["files"],
+                                              "acceptance": plan["acceptance_criteria"]}))
     if feedback:
         parts.append(_block("previous_attempt_error", feedback))
     return [

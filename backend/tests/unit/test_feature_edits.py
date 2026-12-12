@@ -82,3 +82,11 @@ def test_identical_appends_do_not_duplicate_code():
     from agent_system.subagents.feature_agent.line_edits import parse_blocks
     block = "@@ a.py APPEND\ny = 2\n@@ END\n"
     assert parse_blocks(block * 2, {"a.py": "x = 1\n"}).edits[0].content == "x = 1\ny = 2\n"
+
+
+def test_context_alignment_only_recovers_unchanged_unique_anchors():
+    from agent_system.subagents.feature_agent.line_edits import align_insertion
+    original = ["one", "two", "three", "four", "five"]
+    assert align_insertion(original, ["two", "new", "three", "four"], 0, 3) == (1, 4)
+    assert align_insertion(original, ["two", "new", "four"], 0, 3) == (0, 3)
+    assert align_insertion(original + ["two"], ["two", "new", "three", "four"], 0, 3) == (0, 3)
