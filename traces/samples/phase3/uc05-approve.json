@@ -1,0 +1,126 @@
+{
+  "case": "uc05-02",
+  "run_id": "eval-hitl-uc05-02",
+  "events": [
+    {
+      "step": "request_received",
+      "seq": 1,
+      "ts": "2026-12-12T09:28:38.791770+00:00"
+    },
+    {
+      "step": "skill_start",
+      "seq": 2,
+      "ts": "2026-12-12T09:28:38.797494+00:00",
+      "skill": "gather_context"
+    },
+    {
+      "step": "tool_call",
+      "seq": 3,
+      "ts": "2026-12-12T09:28:38.797509+00:00",
+      "tool": "run_command"
+    },
+    {
+      "step": "approval_decision",
+      "user_decision": "approve"
+    },
+    {
+      "step": "request_received",
+      "seq": 1,
+      "ts": "2026-12-12T09:28:38.791770+00:00"
+    },
+    {
+      "step": "skill_start",
+      "seq": 2,
+      "ts": "2026-12-12T09:28:38.809388+00:00",
+      "skill": "gather_context"
+    },
+    {
+      "step": "tool_call",
+      "seq": 3,
+      "ts": "2026-12-12T09:28:38.809405+00:00",
+      "tool": "run_command"
+    },
+    {
+      "step": "tool_result",
+      "seq": 4,
+      "ts": "2026-12-12T09:28:38.818193+00:00",
+      "tool": "run_command",
+      "success": true,
+      "duration_ms": 8
+    },
+    {
+      "step": "skill_end",
+      "seq": 5,
+      "ts": "2026-12-12T09:28:38.818213+00:00",
+      "skill": "gather_context",
+      "status": "completed",
+      "success": true,
+      "duration_ms": 13
+    },
+    {
+      "step": "llm_request",
+      "seq": 6,
+      "ts": "2026-12-12T09:28:38.818798+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 7,
+      "ts": "2026-12-12T09:28:38.819213+00:00",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "duration_ms": 0
+    },
+    {
+      "step": "llm_response",
+      "seq": 8,
+      "ts": "2026-12-12T09:28:38.819220+00:00",
+      "duration_ms": 0
+    },
+    {
+      "step": "validation",
+      "seq": 9,
+      "ts": "2026-12-12T09:28:38.819875+00:00"
+    },
+    {
+      "step": "route",
+      "seq": 10,
+      "ts": "2026-12-12T09:28:38.820872+00:00",
+      "selected": "fix"
+    },
+    {
+      "step": "finish",
+      "seq": 11,
+      "ts": "2026-12-12T09:28:38.820881+00:00",
+      "status": "completed"
+    },
+    {
+      "step": "audit",
+      "action_type": "run_command",
+      "executed_status": "pending",
+      "user_decision": "pending"
+    },
+    {
+      "step": "audit",
+      "action_type": "run_command",
+      "executed_status": "authorized",
+      "user_decision": "approve"
+    },
+    {
+      "step": "audit",
+      "action_type": "run_command",
+      "executed_status": "started",
+      "user_decision": "approve"
+    },
+    {
+      "step": "audit",
+      "action_type": "run_command",
+      "executed_status": "succeeded",
+      "user_decision": "approve"
+    },
+    {
+      "step": "execution_count",
+      "count": 1
+    }
+  ],
+  "mode": "offline"
+}

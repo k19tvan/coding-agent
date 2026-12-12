@@ -1,0 +1,48 @@
+{
+  "case": "read-scope",
+  "run_id": "mcp-20261212-demo",
+  "events": [
+    {
+      "step": "valid",
+      "tool": "read_file",
+      "success": true
+    },
+    {
+      "step": "audit",
+      "action_type": "mcp:read_file",
+      "executed_status": "succeeded",
+      "user_decision": "authorized"
+    },
+    {
+      "step": "read_only",
+      "tool": "run_tests",
+      "error_type": "ToolError",
+      "success": false
+    },
+    {
+      "step": "audit",
+      "action_type": "mcp:run_tests",
+      "executed_status": "denied",
+      "user_decision": "rejected"
+    },
+    {
+      "step": "invalid_arguments",
+      "tool": "read_file",
+      "error_type": "ToolError",
+      "success": false
+    },
+    {
+      "step": "outside",
+      "tool": "read_file",
+      "error_type": "ToolError",
+      "success": false
+    },
+    {
+      "step": "audit",
+      "action_type": "mcp:read_file",
+      "executed_status": "denied",
+      "user_decision": "prohibited"
+    }
+  ],
+  "mode": "local-in-process"
+}

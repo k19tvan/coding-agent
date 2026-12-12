@@ -1,0 +1,44 @@
+{
+  "case": "after-edit",
+  "run_id": "8d425c05-5af6-44dc-b1a0-17e207340a41",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-12T09:12:04.086165+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-12T09:12:04.086174+00:00"
+    },
+    {
+      "step": "rag_index_file",
+      "seq": 3,
+      "ts": "2026-12-12T09:12:04.146536+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 4,
+      "ts": "2026-12-12T09:12:04.146570+00:00"
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 5,
+      "ts": "2026-12-12T09:12:04.171354+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 6,
+      "ts": "2026-12-12T09:12:04.177693+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 7,
+      "ts": "2026-12-12T09:12:04.177693+00:00",
+      "duration_ms": 91,
+      "status": "completed"
+    }
+  ],
+  "mode": "offline"
+}

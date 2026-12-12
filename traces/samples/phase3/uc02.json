@@ -1,0 +1,66 @@
+{
+  "case": "pricing",
+  "run_id": "906468e0-5856-4e5c-b64f-7eb047555aab",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-12T09:17:04.055516+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-12T09:17:04.055767+00:00"
+    },
+    {
+      "step": "rag_index_file",
+      "seq": 3,
+      "ts": "2026-12-12T09:17:04.056988+00:00"
+    },
+    {
+      "step": "rag_index_file",
+      "seq": 4,
+      "ts": "2026-12-12T09:17:04.057267+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 5,
+      "ts": "2026-12-12T09:17:04.057401+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 6,
+      "ts": "2026-12-12T09:17:04.057824+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 7,
+      "ts": "2026-12-12T09:17:05.702381+00:00",
+      "duration_ms": 1644
+    },
+    {
+      "step": "llm_response",
+      "seq": 8,
+      "ts": "2026-12-12T09:17:05.702716+00:00",
+      "duration_ms": 1645
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 9,
+      "ts": "2026-12-12T09:17:05.703505+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 10,
+      "ts": "2026-12-12T09:17:05.704004+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 11,
+      "ts": "2026-12-12T09:17:05.704004+00:00",
+      "duration_ms": 1648,
+      "status": "completed"
+    }
+  ],
+  "mode": "live"
+}

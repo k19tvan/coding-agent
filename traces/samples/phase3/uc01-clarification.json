@@ -1,0 +1,129 @@
+{
+  "case": "ambiguous",
+  "run_id": "a899b0fb3323",
+  "events": [
+    {
+      "seq": 1,
+      "step": "request_received"
+    },
+    {
+      "seq": 2,
+      "step": "skill_start"
+    },
+    {
+      "seq": 3,
+      "step": "tool_call"
+    },
+    {
+      "seq": 4,
+      "step": "tool_result"
+    },
+    {
+      "seq": 5,
+      "step": "tool_call"
+    },
+    {
+      "seq": 6,
+      "step": "tool_result"
+    },
+    {
+      "seq": 7,
+      "step": "tool_call"
+    },
+    {
+      "seq": 8,
+      "step": "tool_result"
+    },
+    {
+      "seq": 9,
+      "step": "tool_call"
+    },
+    {
+      "seq": 10,
+      "step": "tool_result"
+    },
+    {
+      "seq": 11,
+      "step": "tool_call"
+    },
+    {
+      "seq": 12,
+      "step": "tool_result"
+    },
+    {
+      "seq": 13,
+      "step": "tool_call"
+    },
+    {
+      "seq": 14,
+      "step": "tool_result"
+    },
+    {
+      "seq": 15,
+      "step": "tool_call"
+    },
+    {
+      "seq": 16,
+      "step": "tool_result"
+    },
+    {
+      "seq": 17,
+      "step": "tool_call"
+    },
+    {
+      "seq": 18,
+      "step": "tool_result"
+    },
+    {
+      "seq": 19,
+      "step": "tool_call"
+    },
+    {
+      "seq": 20,
+      "step": "tool_result"
+    },
+    {
+      "seq": 21,
+      "step": "skill_end",
+      "status": "completed"
+    },
+    {
+      "seq": 22,
+      "step": "llm_request"
+    },
+    {
+      "seq": 23,
+      "step": "llm_call"
+    },
+    {
+      "seq": 24,
+      "step": "llm_response"
+    },
+    {
+      "seq": 25,
+      "step": "validation"
+    },
+    {
+      "seq": 26,
+      "step": "route",
+      "selected": "ask_user"
+    },
+    {
+      "seq": 27,
+      "step": "finish",
+      "status": "needs_user"
+    },
+    {
+      "seq": 28,
+      "step": "route_outcome",
+      "selected": "ask_user",
+      "status": "needs_user"
+    },
+    {
+      "seq": 29,
+      "step": "run_summary",
+      "status": "needs_user"
+    }
+  ],
+  "mode": "live"
+}

@@ -1,0 +1,501 @@
+{
+  "case": "unit-conversion",
+  "run_id": "resume-04",
+  "events": [
+    {
+      "step": "feature_step",
+      "seq": 1,
+      "ts": "2026-12-12T09:19:05.203655+00:00",
+      "node": "plan_task"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-12T09:19:08.648495+00:00",
+      "prompt_tokens": 488,
+      "completion_tokens": 368,
+      "duration_ms": 3442
+    },
+    {
+      "step": "plan_created",
+      "seq": 3,
+      "ts": "2026-12-12T09:19:09.042309+00:00"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 4,
+      "ts": "2026-12-12T09:19:09.043339+00:00",
+      "node": "plan_task",
+      "duration_ms": 3839
+    },
+    {
+      "step": "feature_step",
+      "seq": 5,
+      "ts": "2026-12-12T09:19:09.047534+00:00",
+      "node": "select_step"
+    },
+    {
+      "step": "step_selected",
+      "seq": 6,
+      "ts": "2026-12-12T09:19:09.048492+00:00",
+      "step_id": "S1",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 7,
+      "ts": "2026-12-12T09:19:09.048521+00:00",
+      "node": "select_step",
+      "duration_ms": 0
+    },
+    {
+      "step": "feature_step",
+      "seq": 8,
+      "ts": "2026-12-12T09:19:09.051728+00:00",
+      "node": "propose_step"
+    },
+    {
+      "step": "llm_call",
+      "seq": 9,
+      "ts": "2026-12-12T09:19:09.446777+00:00",
+      "prompt_tokens": 864,
+      "completion_tokens": 32,
+      "duration_ms": 394
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 10,
+      "ts": "2026-12-12T09:19:09.447563+00:00",
+      "step_id": "S1"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 11,
+      "ts": "2026-12-12T09:19:09.447597+00:00",
+      "node": "propose_step",
+      "duration_ms": 395
+    },
+    {
+      "step": "feature_step",
+      "seq": 12,
+      "ts": "2026-12-12T09:19:09.451831+00:00",
+      "node": "apply_step"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 13,
+      "ts": "2026-12-12T09:19:09.688987+00:00",
+      "step_id": "S1",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 14,
+      "ts": "2026-12-12T09:19:09.690238+00:00",
+      "node": "apply_step",
+      "duration_ms": 238
+    },
+    {
+      "step": "feature_step",
+      "seq": 15,
+      "ts": "2026-12-12T09:19:09.694953+00:00",
+      "node": "verify_step"
+    },
+    {
+      "step": "step_tested",
+      "seq": 16,
+      "ts": "2026-12-12T09:19:10.063848+00:00",
+      "step_id": "S1",
+      "status": "completed",
+      "tests": 1
+    },
+    {
+      "step": "step_done",
+      "seq": 17,
+      "ts": "2026-12-12T09:19:10.064910+00:00",
+      "step_id": "S1"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 18,
+      "ts": "2026-12-12T09:19:10.064947+00:00",
+      "node": "verify_step",
+      "duration_ms": 369
+    },
+    {
+      "step": "feature_step",
+      "seq": 19,
+      "ts": "2026-12-12T09:19:10.068867+00:00",
+      "node": "select_step"
+    },
+    {
+      "step": "step_selected",
+      "seq": 20,
+      "ts": "2026-12-12T09:19:10.070190+00:00",
+      "step_id": "S2",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 21,
+      "ts": "2026-12-12T09:19:10.070221+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 22,
+      "ts": "2026-12-12T09:19:10.073722+00:00",
+      "node": "propose_step"
+    },
+    {
+      "step": "llm_call",
+      "seq": 23,
+      "ts": "2026-12-12T09:19:10.476577+00:00",
+      "prompt_tokens": 895,
+      "completion_tokens": 32,
+      "duration_ms": 402
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 24,
+      "ts": "2026-12-12T09:19:10.477246+00:00",
+      "step_id": "S2"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 25,
+      "ts": "2026-12-12T09:19:10.477282+00:00",
+      "node": "propose_step",
+      "duration_ms": 403
+    },
+    {
+      "step": "feature_step",
+      "seq": 26,
+      "ts": "2026-12-12T09:19:10.483014+00:00",
+      "node": "apply_step"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 27,
+      "ts": "2026-12-12T09:19:10.758808+00:00",
+      "step_id": "S2",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 28,
+      "ts": "2026-12-12T09:19:10.759727+00:00",
+      "node": "apply_step",
+      "duration_ms": 276
+    },
+    {
+      "step": "feature_step",
+      "seq": 29,
+      "ts": "2026-12-12T09:19:10.762893+00:00",
+      "node": "verify_step"
+    },
+    {
+      "step": "step_tested",
+      "seq": 30,
+      "ts": "2026-12-12T09:19:11.107664+00:00",
+      "step_id": "S2",
+      "status": "completed",
+      "tests": 1
+    },
+    {
+      "step": "step_done",
+      "seq": 31,
+      "ts": "2026-12-12T09:19:11.108587+00:00",
+      "step_id": "S2"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 32,
+      "ts": "2026-12-12T09:19:11.108626+00:00",
+      "node": "verify_step",
+      "duration_ms": 345
+    },
+    {
+      "step": "feature_step",
+      "seq": 33,
+      "ts": "2026-12-12T09:19:11.574208+00:00",
+      "node": "select_step"
+    },
+    {
+      "step": "step_selected",
+      "seq": 34,
+      "ts": "2026-12-12T09:19:11.575448+00:00",
+      "step_id": "S3",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 35,
+      "ts": "2026-12-12T09:19:11.575479+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 36,
+      "ts": "2026-12-12T09:19:11.580212+00:00",
+      "node": "propose_step"
+    },
+    {
+      "step": "llm_call",
+      "seq": 37,
+      "ts": "2026-12-12T09:19:12.544719+00:00",
+      "prompt_tokens": 921,
+      "completion_tokens": 93,
+      "duration_ms": 963
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 38,
+      "ts": "2026-12-12T09:19:12.545536+00:00",
+      "step_id": "S3"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 39,
+      "ts": "2026-12-12T09:19:12.545568+00:00",
+      "node": "propose_step",
+      "duration_ms": 965
+    },
+    {
+      "step": "feature_step",
+      "seq": 40,
+      "ts": "2026-12-12T09:19:12.552558+00:00",
+      "node": "apply_step"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 41,
+      "ts": "2026-12-12T09:19:12.853100+00:00",
+      "step_id": "S3",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 42,
+      "ts": "2026-12-12T09:19:12.854128+00:00",
+      "node": "apply_step",
+      "duration_ms": 301
+    },
+    {
+      "step": "feature_step",
+      "seq": 43,
+      "ts": "2026-12-12T09:19:12.857744+00:00",
+      "node": "verify_step"
+    },
+    {
+      "step": "step_tested",
+      "seq": 44,
+      "ts": "2026-12-12T09:19:13.237103+00:00",
+      "step_id": "S3",
+      "status": "completed",
+      "tests": 1
+    },
+    {
+      "step": "step_done",
+      "seq": 45,
+      "ts": "2026-12-12T09:19:13.238342+00:00",
+      "step_id": "S3"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 46,
+      "ts": "2026-12-12T09:19:13.238378+00:00",
+      "node": "verify_step",
+      "duration_ms": 380
+    },
+    {
+      "step": "feature_step",
+      "seq": 47,
+      "ts": "2026-12-12T09:19:13.241267+00:00",
+      "node": "select_step"
+    },
+    {
+      "step": "step_selected",
+      "seq": 48,
+      "ts": "2026-12-12T09:19:13.242530+00:00",
+      "step_id": "S4",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 49,
+      "ts": "2026-12-12T09:19:13.242555+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 50,
+      "ts": "2026-12-12T09:19:13.247570+00:00",
+      "node": "propose_step"
+    },
+    {
+      "step": "llm_call",
+      "seq": 51,
+      "ts": "2026-12-12T09:19:15.222546+00:00",
+      "prompt_tokens": 957,
+      "completion_tokens": 205,
+      "duration_ms": 1974
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 52,
+      "ts": "2026-12-12T09:19:15.223673+00:00",
+      "step_id": "S4"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 53,
+      "ts": "2026-12-12T09:19:15.223712+00:00",
+      "node": "propose_step",
+      "duration_ms": 1976
+    },
+    {
+      "step": "feature_step",
+      "seq": 54,
+      "ts": "2026-12-12T09:19:15.230410+00:00",
+      "node": "apply_step"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 55,
+      "ts": "2026-12-12T09:19:15.486838+00:00",
+      "step_id": "S4",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 56,
+      "ts": "2026-12-12T09:19:15.487808+00:00",
+      "node": "apply_step",
+      "duration_ms": 257
+    },
+    {
+      "step": "feature_step",
+      "seq": 57,
+      "ts": "2026-12-12T09:19:15.491389+00:00",
+      "node": "verify_step"
+    },
+    {
+      "step": "step_tested",
+      "seq": 58,
+      "ts": "2026-12-12T09:19:15.867111+00:00",
+      "step_id": "S4",
+      "status": "completed",
+      "tests": 5
+    },
+    {
+      "step": "step_done",
+      "seq": 59,
+      "ts": "2026-12-12T09:19:15.867957+00:00",
+      "step_id": "S4"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 60,
+      "ts": "2026-12-12T09:19:15.867985+00:00",
+      "node": "verify_step",
+      "duration_ms": 376
+    },
+    {
+      "step": "feature_step",
+      "seq": 61,
+      "ts": "2026-12-12T09:19:15.871629+00:00",
+      "node": "select_step"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 62,
+      "ts": "2026-12-12T09:19:15.871669+00:00",
+      "node": "select_step",
+      "duration_ms": 0
+    },
+    {
+      "step": "feature_step",
+      "seq": 63,
+      "ts": "2026-12-12T09:19:15.875117+00:00",
+      "node": "finalize"
+    },
+    {
+      "step": "review_request",
+      "seq": 64,
+      "ts": "2026-12-12T09:19:15.877803+00:00",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 65,
+      "ts": "2026-12-12T09:19:16.166663+00:00",
+      "prompt_tokens": 1699,
+      "completion_tokens": 13,
+      "duration_ms": 287
+    },
+    {
+      "step": "review_report",
+      "seq": 66,
+      "ts": "2026-12-12T09:19:16.166737+00:00",
+      "verdict": "approve",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "delivery_review",
+      "seq": 67,
+      "ts": "2026-12-12T09:19:16.166767+00:00",
+      "status": "approved",
+      "rounds": 1
+    },
+    {
+      "step": "repo_memory_learned",
+      "seq": 68,
+      "ts": "2026-12-12T09:19:16.167585+00:00"
+    },
+    {
+      "step": "task_completed",
+      "seq": 69,
+      "ts": "2026-12-12T09:19:16.172125+00:00"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 70,
+      "ts": "2026-12-12T09:19:16.172140+00:00",
+      "node": "finalize",
+      "duration_ms": 297
+    },
+    {
+      "step": "run_summary",
+      "seq": 71,
+      "ts": "2026-12-12T09:19:16.172140+00:00",
+      "duration_ms": 10968,
+      "status": "completed"
+    }
+  ],
+  "mode": "live",
+  "before_resume": [
+    "done",
+    "done",
+    "todo",
+    "todo"
+  ],
+  "after_resume": [
+    "done",
+    "done",
+    "done",
+    "done"
+  ],
+  "contract_unchanged": true,
+  "files": [
+    "distance.py",
+    "duration.py",
+    "test_velocity.py",
+    "velocity.py"
+  ]
+}

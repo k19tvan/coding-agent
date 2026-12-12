@@ -1,0 +1,89 @@
+{
+  "case": "pricing",
+  "run_id": "86e62a7ca14c",
+  "events": [
+    {
+      "step": "review_request",
+      "seq": 60,
+      "ts": "2026-12-12T09:18:22.521679+00:00",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 61,
+      "ts": "2026-12-12T09:18:23.946529+00:00",
+      "duration_ms": 1019
+    },
+    {
+      "step": "review_report",
+      "seq": 62,
+      "ts": "2026-12-12T09:18:23.947294+00:00",
+      "verdict": "request_changes",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "coder_revision",
+      "seq": 63,
+      "ts": "2026-12-12T09:18:23.947810+00:00",
+      "round": 1
+    },
+    {
+      "step": "llm_call",
+      "seq": 64,
+      "ts": "2026-12-12T09:18:25.034711+00:00",
+      "duration_ms": 1084
+    },
+    {
+      "step": "revision_tested",
+      "seq": 65,
+      "ts": "2026-12-12T09:18:27.405269+00:00",
+      "passed": true,
+      "tests": 2,
+      "unchanged": true
+    },
+    {
+      "step": "review_request",
+      "seq": 66,
+      "ts": "2026-12-12T09:18:27.406218+00:00",
+      "round": 2,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 67,
+      "ts": "2026-12-12T09:18:28.150633+00:00",
+      "duration_ms": 256
+    },
+    {
+      "step": "review_report",
+      "seq": 68,
+      "ts": "2026-12-12T09:18:28.150980+00:00",
+      "verdict": "approve",
+      "round": 2,
+      "skill": "code-review"
+    },
+    {
+      "step": "delivery_review",
+      "seq": 69,
+      "ts": "2026-12-12T09:18:28.151149+00:00",
+      "status": "approved",
+      "rounds": 2
+    },
+    {
+      "step": "specialist_end",
+      "seq": 71,
+      "ts": "2026-12-12T09:18:28.154273+00:00",
+      "status": "completed"
+    },
+    {
+      "step": "run_summary",
+      "seq": 71,
+      "ts": "2026-12-12T09:18:28.154273+00:00",
+      "duration_ms": 13995,
+      "status": "completed"
+    }
+  ],
+  "mode": "live"
+}
