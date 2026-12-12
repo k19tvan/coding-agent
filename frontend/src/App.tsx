@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
 import { accountStorageKey, useAccount } from "./authContext";
+import { useTheme } from "./useTheme";
 import { isUploadedRepo } from "./repoUpload";
 import {
   pickBrowserDirectory,
@@ -128,26 +129,7 @@ export default function App() {
   const browserBridgeStopRef = useRef<(() => void) | null>(null);
   const [, setBridgeConnected] = useState(false);
 
-  // Synchronized Light / Dark theme for Chat + Code Explorer
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    try {
-      const saved = window.localStorage.getItem("opencubex.theme");
-      if (saved === "dark" || saved === "light") return saved;
-    } catch {
-      // ignore
-    }
-    return "light";
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    try {
-      window.localStorage.setItem("opencubex.theme", theme);
-    } catch {
-      // ignore
-    }
-  }, [theme]);
-
+  const { theme, toggleTheme } = useTheme();
   const [liveEvents, setLiveEvents] = useState<TraceStep[]>([]);
   const [pendingDiff, setPendingDiff] = useState<{ title: string; diff: string } | null>(null);
 
@@ -155,10 +137,6 @@ export default function App() {
   const selectWorkspaceFile = useCallback((path: string | null) => {
     setPendingDiff(null);
     setActiveFilePath(path);
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((t) => (t === "light" ? "dark" : "light"));
   }, []);
 
   const navigationVersion = useRef(0);
