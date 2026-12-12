@@ -114,18 +114,21 @@ class AccountHTTPTests(unittest.TestCase):
         self.assertEqual(user, other_user)
         self.assertNotEqual(browser, other)
         self.assertEqual(self.desk(other_user, other), desk)
-        _, headers = self.request("/auth/signout", 204, data={}, cookie=browser)
+        _, headers = self.request("/auth/signout", 204, data={}, cookie=browser, account=user["id"])
         self.assertIn("max-age=0", headers["Set-Cookie"].lower())
         self.assertIsNone(self.request("/auth/me", cookie=browser)[0]["user"])
         self.request("/check", 401, cookie=browser)
         self.request("/start", 401, cookie=browser, account=user["id"])
-        self.assertEqual(self.request("/check", 204, cookie=other)[1]["X-Desk"], desk)
+        self.assertEqual(self.request("/check", 204, cookie=other, account=user["id"])[1]["X-Desk"], desk)
 
     def test_different_accounts_and_stale_browser_tabs(self):
         first, one = self.authenticate(DUY)
         second, two = self.authenticate(AN)
         self.assertNotEqual(self.desk(first, one), self.desk(second, two))
         self.request("/start", 401, cookie=one)
+        self.request("/check", 401, cookie=one)
+        self.request("/identity", 401, cookie=one)
+        self.request("/auth/signout", 401, data={}, cookie=two, account=first["id"])
         for path in ("/start", "/check"):
             self.request(path, 401, cookie=two, account=first["id"])
             self.request(path, 401, cookie=f"{SID}={'a' * 64}", account=first["id"])
@@ -175,14 +178,28 @@ class AccountHTTPTests(unittest.TestCase):
         self.request("/auth/signup", 409, data=dict(AN, importWorkspace=True), headers=proof)
         self.compose.assert_not_called()
 
+    def test_signup_login_and_shared_info_do_not_start_a_worker(self):
+        user, cookie = self.authenticate(DUY)
+        fields = {"cookie": cookie, "account": user["id"]}
+        self.assertEqual(self.request("/start", 204, **fields)[1]["X-Workspace-Empty"], "1")
+        self.assertEqual(self.request("/identity", 204, **fields)[1]["X-Desk"], ws.OWNER_CONTAINER)
+        self.compose.assert_not_called()
+        self.request("/check", 204, **fields)
+        self.assertIsNone(self.request("/start", 204, **fields)[1].get("X-Workspace-Empty"))
+        self.compose.assert_called_once()
+
+    def test_logout_during_cold_start_does_not_authorize_request(self):
+        user, cookie = self.authenticate(DUY)
+        self.compose.side_effect = lambda *_: self.server.accounts.signout(cookie.split("=", 1)[1])
+        self.request("/check", 401, cookie=cookie, account=user["id"])
+
     def test_start_failure_preserves_session_and_allows_retry(self):
         user, cookie = self.authenticate(DUY)
         self.compose.side_effect = RuntimeError("workspace unavailable")
         with patch("builtins.print"):
-            self.request("/start", 503, cookie=cookie, account=user["id"])
+            self.request("/check", 503, cookie=cookie, account=user["id"])
         self.assertEqual(self.request("/auth/me", cookie=cookie)[0]["user"], user)
         self.compose.side_effect = None
-        self.server.pool.warm_one()
         self.assertNotEqual(self.desk(user, cookie), ws.OWNER_CONTAINER)
 
 

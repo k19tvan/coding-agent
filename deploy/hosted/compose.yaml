@@ -10,7 +10,7 @@ x-defaults: &defaults
 services:
   app:
     <<: *defaults
-    image: se373-nhom20-app:repo-reader-v6
+    image: se373-nhom20-app:isolated-v7
     build:
       context: ../..
       dockerfile: deploy/hosted/app/Dockerfile
@@ -27,6 +27,7 @@ services:
       - state:/app/backend/data
       - repo:/workspace/demo
     environment:
+      AGENT_WORKSPACE_NAME: se373-nhom20-app-1
       DEFAULT_REPO_PATH: /workspace/demo
       AGENT_ALLOWED_REPO_ROOT: /workspace/demo
       AGENT_UPLOAD_ROOT: /app/backend/data/uploads
