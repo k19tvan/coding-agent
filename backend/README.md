@@ -24,7 +24,10 @@ LLM_PROVIDER=fake uv run python -m evals.runner --output-dir evals/reports
 ```
 
 `LLM_PROVIDER=fake` uses an offline test double. For a real model, copy `.env.example` to `.env`, set
-`LLM_PROVIDER=openai_compatible`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`, and run with `uv run --env-file .env ...`. The code does not read `.env` by itself.
+`LLM_PROVIDER=openai_compatible`, `LLM_MODEL`, `LLM_BASE_URL` and `LLM_API_KEY`, and run with `uv run --env-file .env ...`.
+The sample sets `AGENT_MODEL_HTTP=deny`. Set it to `allow` only for workspaces cleared for
+transmission to the configured chat and embedding providers. Existing deployments without
+this variable retain their previous behavior. An empty or unknown value blocks both clients. The code does not read `.env` by itself.
 
 The server also serves the web UI at `/` when `../frontend/dist` exists
 (override the location with `FRONTEND_DIST`). See [frontend/README.md](../frontend/README.md).

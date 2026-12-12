@@ -91,6 +91,14 @@ class LLMConfigError(LLMError):
     kind = "config_error"
 
 
+def require_model_http() -> None:
+    """Host policy for every chat or embedding POST, independent of the prompt."""
+    # Existing installations opt in by configuring a live provider. The distributed
+    # template denies model traffic until the operator explicitly enables it.
+    if os.getenv("AGENT_MODEL_HTTP", "allow").strip().lower() != "allow":
+        raise LLMConfigError("Model HTTP requests disabled by host policy (AGENT_MODEL_HTTP)")
+
+
 class LLMClient(Protocol):
     """LLM interface used by the agent loop."""
 
@@ -163,6 +171,7 @@ class OpenAICompatibleClient:
         messages: Sequence[LLMMessage],
         response_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
+        require_model_http()
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
@@ -189,7 +198,9 @@ class OpenAICompatibleClient:
             with urllib.request.urlopen(request, timeout=self._timeout) as resp:
                 body = resp.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            # Providers may echo prompts or credentials in the response body.
+            exc.close()
+            detail = "rate limited" if exc.code == 429 else "provider rejected the request"
             raise LLMAPIError(
                 f"LLM API returned HTTP {exc.code}: {detail}", status_code=exc.code,
                 retry_after=retry_after_seconds((exc.headers or {}).get("Retry-After")),
@@ -203,7 +214,7 @@ class OpenAICompatibleClient:
                 raise LLMTimeoutError(
                     f"LLM did not respond within {self._timeout:g}s"
                 ) from exc
-            raise LLMConnectionError(f"Could not connect to the LLM API: {exc.reason}") from exc
+            raise LLMConnectionError("Could not connect to the LLM API") from exc
 
         try:
             data = json.loads(body)

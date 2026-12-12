@@ -262,3 +262,26 @@ def test_per_call_output_limit_preserves_host_limit():
     assert client.with_timeout(10, max_output_tokens=800)._max_output_tokens == 500
     assert client.with_timeout(10, max_output_tokens=200)._max_output_tokens == 200
     assert client.with_timeout(10)._max_output_tokens == 500
+
+
+@pytest.mark.parametrize("policy", ["deny", "", "typo"])
+def test_host_can_block_chat_and_api_embeddings_before_network(monkeypatch, urlopen, policy):
+    from agent_system.subagents.rag_agent.embeddings import APIEmbedder
+
+    client = make_client().with_timeout(10)
+    embedder = APIEmbedder("test", 2, "http://localhost", "")
+    monkeypatch.setenv("AGENT_MODEL_HTTP", policy)
+    with pytest.raises(LLMConfigError, match="host policy"):
+        client.complete(MESSAGES)
+    with pytest.raises(LLMConfigError, match="host policy"):
+        embedder.embed(["example source"])
+    assert not urlopen.requests
+
+
+def test_provider_error_body_stays_private(urlopen):
+    urlopen.reply = urllib.error.HTTPError(
+        "http://llm.local", 403, "Forbidden", {}, io.BytesIO(b"private provider response")
+    )
+    with pytest.raises(LLMAPIError) as info:
+        make_client().complete(MESSAGES)
+    assert info.value.status_code == 403 and "private" not in str(info.value)

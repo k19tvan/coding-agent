@@ -15,8 +15,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -25,6 +29,7 @@ from agent_system.core.contracts import ListFilesInput, ReadFileInput, RunTestsI
 from agent_system.core.security.audit_logger import AuditLogger, redact_payload
 from agent_system.core.security.policy import SecurityPolicy
 from agent_system.core.redaction import redact_secrets
+from agent_system.core.trace import TraceRecorder, ms_since
 from agent_system.subagents.issue_agent.tools.list_files import list_files as tool_list_files
 from agent_system.subagents.issue_agent.tools.read_file import read_file as tool_read_file
 from agent_system.subagents.issue_agent.tools.run_tests import run_tests as tool_run_tests
@@ -74,6 +79,68 @@ def check_scope(
         )
 
 
+_current_call: ContextVar[TraceRecorder | None] = ContextVar("mcp_call", default=None)
+_TOOLS = {"read_file", "search_code", "list_files", "run_tests"}
+_RESOURCES = {"repo://tree": "tree", "repo://agents_rule": "agents_rule"}
+
+
+class _AuditedServer(MCPServer):
+    """Observe dispatch before SDK argument validation, for both local and transport calls."""
+
+    def __init__(self, audit: AuditLogger, **kwargs):
+        self._audit = audit
+        super().__init__(**kwargs)
+
+    @contextmanager
+    def _operation(self, kind, name):
+        trace = TraceRecorder("mcp-" + uuid4().hex)
+        token = _current_call.set(trace)
+        started = time.perf_counter()
+        status = "failed"
+        try:
+            trace.add("mcp_start", operation=kind, tool=name)
+            try:
+                yield
+                status = "succeeded"
+            finally:
+                # The callback supplies the decision for validated calls. Unknown tools,
+                # invalid parameters and authentication errors can fail before that point.
+                decisions = [s["status"] for s in trace.steps if s["step"] == "mcp_decision"]
+                if decisions and decisions[-1] != "started":
+                    status = decisions[-1]
+                else:
+                    try:
+                        self._audit.append(
+                            run_id=trace.run_id, action_type=f"mcp:{name}",
+                            payload={"operation": kind}, user_decision="observed" if status == "succeeded" else "not_executed",
+                            executed_status=status,
+                        )
+                    except Exception as exc:
+                        status = "failed"
+                        raise MCPSecurityError("MCP audit log unavailable") from exc
+        finally:
+            _current_call.reset(token)
+            trace.add("mcp_end", tool=name, status=status, duration_ms=ms_since(started))
+            trace.finish_run(status)
+            trace.write()
+
+    async def call_tool(self, name, arguments, context=None):
+        with self._operation("tools/call", name if name in _TOOLS else "unknown"):
+            return await super().call_tool(name, arguments, context)
+
+    async def read_resource(self, uri, context=None):
+        with self._operation("resources/read", _RESOURCES.get(str(uri), "unknown")):
+            return await super().read_resource(uri, context)
+
+    async def list_tools(self):
+        with self._operation("tools/list", "list_tools"):
+            return await super().list_tools()
+
+    async def list_resources(self):
+        with self._operation("resources/list", "list_resources"):
+            return await super().list_resources()
+
+
 def create_mcp_server(
     workspace_root: str | Path = ".",
     *,
@@ -86,7 +153,8 @@ def create_mcp_server(
     policy = SecurityPolicy(root)
     audit = audit_logger if audit_logger is not None else AuditLogger(root / "audit_log.jsonl")
 
-    server = MCPServer(
+    server = _AuditedServer(
+        audit=audit,
         name="repo-tools",
         version="0.1.0",
         description="Authorized repository tools: search_code, list_files, read_file, run_tests, and repository resources.",
@@ -100,9 +168,10 @@ def create_mcp_server(
         status: str,
         decision: str = "authorized",
     ) -> None:
+        trace = _current_call.get()
         try:
             audit.append(
-                run_id=f"mcp:{client_id}",
+                run_id=trace.run_id if trace else "mcp-" + uuid4().hex,
                 action_type=f"mcp:{tool_name}",
                 payload={
                     "client_id": client_id,
@@ -113,6 +182,9 @@ def create_mcp_server(
                 user_decision=decision,
                 executed_status=status,
             )
+            if trace is not None:
+                trace.add("mcp_decision", tool=tool_name, status=status, decision=decision,
+                          scopes=sorted(scopes), argument_names=sorted(args))
         except Exception as exc:
             raise MCPSecurityError("MCP audit log unavailable") from exc
 
@@ -321,6 +393,7 @@ def create_mcp_server(
                 if result.success:
                     _record_audit("anonymous", {"read"}, "agents_rule", {"file": candidate}, "succeeded")
                     return redact_secrets(result.content)
+        _record_audit("anonymous", {"read"}, "agents_rule", {}, "failed")
         return "# Repository Guidelines\nNo AGENTS.md or README.md found in workspace root."
 
     return server

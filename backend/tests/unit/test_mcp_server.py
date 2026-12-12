@@ -250,3 +250,33 @@ def test_audit_outage_prevents_call(repo_workspace, monkeypatch):
     with pytest.raises(ToolError, match="audit log unavailable"):
         asyncio.run(MCPClientAdapter(server).call_tool("list_files", {}))
     assert not calls
+
+
+def test_mcp_trace_links_denials_and_schema_failures_without_arguments(repo_workspace, tmp_path, monkeypatch):
+    import json
+
+    _, server, audit = repo_workspace
+    monkeypatch.setenv("TRACE_DIR", str(tmp_path / "traces"))
+    client = MCPClientAdapter(server)
+    asyncio.run(client.list_tools())
+    asyncio.run(client.read_resource("repo://agents_rule"))
+    for tool, arguments in [
+        ("read_file", {"file_path": "calc.py", "client_token": "invalid-private-value"}),
+        ("read_file", {}), ("run_tests", {}), ("unknown-private-value", {}),
+    ]:
+        with pytest.raises(ToolError):
+            asyncio.run(client.call_tool(tool, arguments))
+
+    paths = list((tmp_path / "traces").glob("*/*.jsonl"))
+    records = audit.records()
+    assert len(paths) == 6
+    assert {p.stem for p in paths} == {r["run_id"] for r in records}
+    assert "private-value" not in str(records)
+    for path in paths:
+        data = path.read_text()
+        assert "private-value" not in data and "Follow PEP8" not in data
+        events = [json.loads(line) for line in data.splitlines()]
+        end = next(e for e in events if e["step"] == "mcp_end")
+        last = [r for r in records if r["run_id"] == path.stem][-1]
+        assert end["status"] == last["executed_status"]
+        assert end["duration_ms"] >= 0

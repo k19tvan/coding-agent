@@ -8,6 +8,8 @@ import os
 import urllib.request
 from typing import Protocol, Sequence
 
+from agent_system.core.llm.client import require_model_http
+
 
 class Embedder(Protocol):
     name: str
@@ -87,6 +89,7 @@ class APIEmbedder:
         return vectors
 
     def _embed_page(self, texts: Sequence[str]) -> list[list[float]]:
+        require_model_http()
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
