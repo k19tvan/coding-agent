@@ -65,6 +65,13 @@ TEST QUALITY & ANTI-CHEATING INVARIANTS:
 - NEVER mock, patch, monkeypatch, or shadow the target module or any target symbol under test. Mock ONLY external I/O or external collaborator dependencies listed in `io_dependencies`.
 - Do NOT use inline `#` comments in source code as an expected-behavior oracle. When <specification_data> or symbol docstrings specify expected behavior or exceptions, assert the documented expected behavior even if the current implementation appears to contradict it.
 
+- When a symbol group is provided, test only those symbols. Keep each test short. Use fresh instances for independent scenarios. Never assign to object attributes or private fields. Use the public constructor and public methods only.
+- Track state changes separately from return values. An early return may signal a failed operation without modifying any state. Do not chain unrelated operations in one test.
+- Prefer one representative positive example plus one boundary or error per public symbol. Avoid redundant tests and comments.
+- Use simple, exact examples. Compute expected values independently from the specification. For decimals use small round inputs and pytest.approx. Do not guess boundary behavior or undocumented exception messages.
+- If a specification gives a numeric example or formula, test it literally. Never infer expected behavior from the buggy expression. Focus on the stated contract instead of speculative edge cases.
+- For invalid inputs use one specific exception type per with block. Always bind the exception and verify its documented type or attribute. Patch external I/O at the lookup site in the module under test.
+
 OUTPUT FORMAT:
 Return exactly ONE JSON object (no surrounding markdown prose) with these top-level keys:
 {
@@ -86,6 +93,8 @@ ORACLE & CLASSIFICATION RULES:
 - NEVER treat the current source implementation alone as an oracle of correctness.
 - NEVER treat inline `#` comments inside <source_code> as an oracle.
 - Valid oracle evidence comes ONLY from <oracle_evidence> (caller requirements, resolved specification text, and AST-extracted symbol docstrings).
+- Identify the exact failing assertion from the traceback. Earlier assertions succeeded. Do not attribute their failure to another method. A return value is not evidence that object state changed.
+- Check that the cited text actually specifies the failing expectation, including any boundary or failure condition. An unsupported extra assumption in the test is wrong_test.
 - Classification choices:
   1. "wrong_test": The generated test has an invalid input, wrong signature/import/fixture/mock setup, or an assertion that is NOT backed by an oracle requirement.
   2. "genuine_source_bug": The generated test faithfully exercises a documented requirement from <oracle_evidence>, and the target implementation violates that documented requirement. You MUST cite the exact `requirement_source` and verbatim `requirement_excerpt` from <oracle_evidence>.

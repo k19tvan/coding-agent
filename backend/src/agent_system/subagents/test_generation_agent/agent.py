@@ -28,6 +28,7 @@ from agent_system.subagents.issue_agent.tools.workspace import Workspace, Worksp
 from agent_system.subagents.test_generation_agent.assertion_checker import (
     check_generated_test_source,
 )
+from agent_system.subagents.test_generation_agent.exception_checks import explicit_exception_checks
 from agent_system.subagents.test_generation_agent.ast_analyzer import analyze_python_module
 from agent_system.subagents.test_generation_agent.bug_classifier import (
     classify_test_failure,
@@ -623,6 +624,13 @@ class TestGenerationAgent:
             if warn not in rt.warnings:
                 rt.warnings.append(warn)
             rt.trace.add("draft_parse_warning", warning=warn)
+
+        checked = explicit_exception_checks(
+            merged_source, {exc.exception_type for exc in analysis.raised_exceptions}
+        )
+        if checked != merged_source:
+            rt.trace.add("exception_type_asserted")
+            merged_source = checked
 
         rt.trace.add(
             "tests_generated",
