@@ -1,5 +1,7 @@
 # Hồ sơ kiểm chứng SE373.R11 ngày 12/12/2026
 
+[Lượt kiểm chứng UC‑02, UC‑04, UC‑07 và UC‑09](recheck.md) ghi riêng kết quả sửa các ca còn thiếu ở đợt khảo sát trước.
+
 [Kết quả trên hai phiên bản cố định b9704ff và be92389](final/README.md) gồm
 các lượt ngoại tuyến, trực tuyến, kiểm tra lặp lại và phiên MCP riêng. Các lượt
 trước đây trong tài liệu này được giữ nguyên để đối chiếu.

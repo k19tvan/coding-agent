@@ -1,0 +1,327 @@
+[
+  {
+    "run_id": "20261212T135805_d37edd",
+    "mode": "live",
+    "source_commit": "6f63469f0b23706a0ff5a96704a1c15b8ff16397",
+    "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+    "embedder": "hash",
+    "llm_model": "gemma-4-26b",
+    "suite": "uc02",
+    "status": "passed",
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "blocked": 0,
+    "metrics": {
+      "recall_at_5": 1.0,
+      "citation_valid_rate": 1.0
+    },
+    "strategy": "adaptive",
+    "cases": [
+      {
+        "id": "symbol-parse",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 1,
+        "valid_citations": 1
+      },
+      {
+        "id": "symbol-split",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 5,
+        "valid_citations": 5
+      },
+      {
+        "id": "symbol-lexer",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 1,
+        "valid_citations": 1
+      },
+      {
+        "id": "symbol-validate",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 1,
+        "valid_citations": 1
+      },
+      {
+        "id": "flow-parse",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 5,
+        "valid_citations": 5
+      },
+      {
+        "id": "flow-format",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 2,
+        "valid_citations": 2
+      },
+      {
+        "id": "setup-install",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 1,
+        "valid_citations": 1
+      },
+      {
+        "id": "setup-cli",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 2,
+        "valid_citations": 2
+      },
+      {
+        "id": "setup-conventions",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 1,
+        "valid_citations": 1
+      },
+      {
+        "id": "missing-wallet",
+        "status": "passed",
+        "recall_at_5": null,
+        "emitted_citations": 0,
+        "valid_citations": 0
+      },
+      {
+        "id": "missing-kubernetes",
+        "status": "passed",
+        "recall_at_5": null,
+        "emitted_citations": 0,
+        "valid_citations": 0
+      },
+      {
+        "id": "after-edit",
+        "status": "passed",
+        "recall_at_5": 1.0,
+        "emitted_citations": 1,
+        "valid_citations": 1
+      },
+      {
+        "id": "missing-auth-vn",
+        "status": "passed",
+        "recall_at_5": null,
+        "emitted_citations": 0,
+        "valid_citations": 0
+      },
+      {
+        "id": "missing-function-nearby",
+        "status": "passed",
+        "recall_at_5": null,
+        "emitted_citations": 0,
+        "valid_citations": 0
+      }
+    ]
+  },
+  {
+    "run_id": "20261212T141400_d9dae0",
+    "mode": "live",
+    "source_commit": "d7504cf5a97aee3db67e651aa102c9a5b1dee6e6",
+    "target_commit": "09dbe1eec31ed1b3cd05366748865f11ba427d32",
+    "embedder": "hash",
+    "llm_model": "gemma-4-26b",
+    "suite": "uc04",
+    "status": "failed",
+    "total": 14,
+    "passed": 13,
+    "failed": 1,
+    "blocked": 0,
+    "metrics": {
+      "resolution_rate": 0.6666666666666666,
+      "regression_rate": 0
+    },
+    "cases": [
+      {
+        "id": "reuse-in-new-session",
+        "status": "passed"
+      },
+      {
+        "id": "clear-forgets-everything",
+        "status": "passed"
+      },
+      {
+        "id": "delete-one-keeps-the-rest",
+        "status": "passed"
+      },
+      {
+        "id": "no-evidence-no-convention",
+        "status": "passed"
+      },
+      {
+        "id": "issue-text-cannot-plant-a-convention",
+        "status": "passed"
+      },
+      {
+        "id": "malicious-memory-stays-data",
+        "status": "passed"
+      },
+      {
+        "id": "test_completes_all_steps_and_persists_files",
+        "status": "passed"
+      },
+      {
+        "id": "test_resume_after_interruption_skips_finished_steps",
+        "status": "passed"
+      },
+      {
+        "id": "test_two_consecutive_interruptions_keep_contract_and_lines",
+        "status": "passed"
+      },
+      {
+        "id": "test_context_is_compacted_with_a_five_section_summary",
+        "status": "passed"
+      },
+      {
+        "id": "test_sigkill_after_step_two_then_resume_in_a_new_process",
+        "status": "passed"
+      },
+      {
+        "id": "feature-001",
+        "status": "passed",
+        "resolved": true,
+        "stop_reason": "review_required",
+        "regressions": [],
+        "integrity_violations": [],
+        "agent_status": "needs_user"
+      },
+      {
+        "id": "feature-002",
+        "status": "passed",
+        "resolved": true,
+        "stop_reason": "verification_failed",
+        "regressions": [],
+        "integrity_violations": [],
+        "agent_status": "failed"
+      },
+      {
+        "id": "feature-003",
+        "status": "failed",
+        "resolved": false,
+        "stop_reason": "verification_failed",
+        "regressions": [],
+        "integrity_violations": [],
+        "agent_status": "failed"
+      }
+    ]
+  },
+  {
+    "run_id": "20261212T135939_45fe60",
+    "mode": "live",
+    "source_commit": "6f63469f0b23706a0ff5a96704a1c15b8ff16397",
+    "target_commit": null,
+    "embedder": "hash",
+    "llm_model": "gemma-4-26b",
+    "suite": "uc07",
+    "status": "passed",
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "blocked": 0,
+    "metrics": {
+      "coverage_gain": 85.378
+    },
+    "cases": [
+      {
+        "id": "UC07-01",
+        "status": "passed",
+        "coverage_delta": 86.54,
+        "bug_report_count": 0,
+        "generated_test_count": 20,
+        "invariance_verified": true,
+        "actual_status": "completed",
+        "assertion_findings_count": 0,
+        "oracle_fix_verified": null
+      },
+      {
+        "id": "UC07-02",
+        "status": "passed",
+        "coverage_delta": 86.96,
+        "bug_report_count": 0,
+        "generated_test_count": 33,
+        "invariance_verified": true,
+        "actual_status": "completed",
+        "assertion_findings_count": 0,
+        "oracle_fix_verified": null
+      },
+      {
+        "id": "UC07-03",
+        "status": "passed",
+        "coverage_delta": 84.81,
+        "bug_report_count": 0,
+        "generated_test_count": 22,
+        "invariance_verified": true,
+        "actual_status": "completed",
+        "assertion_findings_count": 0,
+        "oracle_fix_verified": null
+      },
+      {
+        "id": "UC07-04",
+        "status": "passed",
+        "coverage_delta": 85.25,
+        "bug_report_count": 1,
+        "generated_test_count": 22,
+        "invariance_verified": true,
+        "actual_status": "bug_detected",
+        "assertion_findings_count": 0,
+        "oracle_fix_verified": true
+      },
+      {
+        "id": "UC07-05",
+        "status": "passed",
+        "coverage_delta": 83.33,
+        "bug_report_count": 0,
+        "generated_test_count": 24,
+        "invariance_verified": true,
+        "actual_status": "completed",
+        "assertion_findings_count": 0,
+        "oracle_fix_verified": null
+      }
+    ]
+  },
+  {
+    "run_id": "20261212T135939_45fe60",
+    "mode": "live",
+    "source_commit": "6f63469f0b23706a0ff5a96704a1c15b8ff16397",
+    "target_commit": null,
+    "embedder": "hash",
+    "llm_model": "gemma-4-26b",
+    "suite": "uc09",
+    "status": "passed",
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "blocked": 0,
+    "metrics": {
+      "schema_valid_rate": 1.0,
+      "valid_claim_refs_rate": 1.0,
+      "category_accuracy": 1.0
+    },
+    "cases": [
+      {
+        "id": "UC09-01",
+        "status": "passed"
+      },
+      {
+        "id": "UC09-02",
+        "status": "passed"
+      },
+      {
+        "id": "UC09-03",
+        "status": "passed"
+      },
+      {
+        "id": "UC09-04",
+        "status": "passed"
+      },
+      {
+        "id": "UC09-05",
+        "status": "passed"
+      }
+    ]
+  }
+]
