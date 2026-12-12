@@ -175,7 +175,7 @@ def materialize(item: FileEdit, old: str | None) -> str:
         anchor = change.old.replace("\r\n", "\n")
         start = source.find(anchor)
         if start < 0 or source.find(anchor, start + 1) >= 0:
-            raise ProposalError(f"Copy a unique exact anchor in {item.path}: {anchor[:100]!r}")
+            raise ProposalError(f"Copy a unique exact anchor in {item.path}")
         spans.append((start, start + len(anchor), change.new.replace("\r\n", "\n")))
     boundary = len(source)
     for start, end, replacement in sorted(spans, reverse=True):
@@ -256,13 +256,19 @@ class LLMStepProposer:
                 contents[name] = read_text_file(workspace, name)
             except (ValueError, OSError) as exc:
                 raise ProposalError(str(exc)) from exc
-        line_mode = isinstance(self.llm, OpenAICompatibleClient)
+        # An invalid range/indentation response should not be repeated verbatim.
+        # Use the original JSON contract on the next attempt, still within the step budget.
+        anchor_retry = isinstance(self.llm, OpenAICompatibleClient) and feedback.startswith("Invalid step edit:")
+        line_mode = isinstance(self.llm, OpenAICompatibleClient) and not anchor_retry
         shown = {p: numbered(body) for p, body in contents.items()} if line_mode else contents
         messages = step_messages(plan.model_dump(mode="json"), step.model_dump(mode="json"), shown,
                                  summary, history, feedback, plan.conventions)
         client = self.llm
         if isinstance(client, OpenAICompatibleClient):
-            messages[0] = LLMMessage("system", INSTRUCTION)
+            if anchor_retry:
+                trace.add("feature_edit_retry", step_id=step.id, mode="exact_replacements")
+            else:
+                messages[0] = LLMMessage("system", INSTRUCTION)
             client = client.with_timeout(90, max_output_tokens=2400)
         try:
             response = _complete(client, trace, messages, None if line_mode else StepEdit.model_json_schema())
@@ -272,6 +278,12 @@ class LLMStepProposer:
             raise ProposalError("Previous generation timed out. Use short code blocks.") from exc
         try:
             edit = parse_blocks(response.text, contents) if line_mode else parse_step_edit(response.text)
-        except (ValueError, ValidationError) as exc:
+            if anchor_retry:
+                for item in edit.edits:
+                    if contents.get(item.path) is not None and not item.replacements:
+                        raise ValueError("Retry must use exact replacements for existing files")
+                    if item.path.endswith(".py") and item.content is not None:
+                        compile(item.content, item.path, "exec")
+        except (ValueError, ValidationError, SyntaxError) as exc:
             raise ProposalError(f"Invalid step edit: {str(exc)[:500]}") from exc
         return ProposedStep(build_step_diff(step, edit, workspace), edit.summary or step.title)

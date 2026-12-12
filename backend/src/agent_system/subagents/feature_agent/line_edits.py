@@ -72,7 +72,20 @@ def parse_blocks(text: str, contents: dict[str, str | None]) -> StepEdit:
             lines.append(line)
         else:
             raise ValueError("Missing @@ END")
-        start, stop = align_insertion((contents[name] or "").splitlines(), lines, start, stop)
+        original = (contents[name] or "").splitlines()
+        start, stop = align_insertion(original, lines, start, stop)
+        # Adjacent replacements may quote the same *unchanged* context lines.
+        # Remove only exact prefix/suffix matches before checking for conflicts.
+        while start < stop and lines and original[stop - 1] == lines[-1]:
+            lines.pop()
+            stop -= 1
+        prefix = 0
+        while start < stop and prefix < len(lines) and original[start] == lines[prefix]:
+            prefix += 1
+            start += 1
+        lines = lines[prefix:]
+        if start == stop and not lines:
+            continue
         if (start, stop, lines) not in blocks.setdefault(name, []):
             blocks[name].append((start, stop, lines))
     edits = []

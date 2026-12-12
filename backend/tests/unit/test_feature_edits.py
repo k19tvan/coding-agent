@@ -90,3 +90,50 @@ def test_context_alignment_only_recovers_unchanged_unique_anchors():
     assert align_insertion(original, ["two", "new", "three", "four"], 0, 3) == (1, 4)
     assert align_insertion(original, ["two", "new", "four"], 0, 3) == (0, 3)
     assert align_insertion(original + ["two"], ["two", "new", "three", "four"], 0, 3) == (0, 3)
+
+
+def test_only_unchanged_context_may_overlap():
+    from agent_system.subagents.feature_agent.line_edits import parse_blocks
+    original = {"a.py": "x = 1\ny = 2\nz = 3\n"}
+    reply = "@@ a.py 1 2\nx = 4\ny = 2\n@@ END\n@@ a.py 2 3\ny = 2\nz = 5\n@@ END"
+    assert parse_blocks(reply, original).edits[0].content == "x = 4\ny = 2\nz = 5\n"
+    with pytest.raises(ValueError, match="overlaps"):
+        parse_blocks(reply.replace("y = 2", "y = 9"), original)
+
+
+@pytest.mark.parametrize("bad_output", [
+    "@@ a.py 1 1\nx = 3\n@@ END\n@@ a.py 1 1\nx = 4\n@@ END",
+    "@@ a.py 1 1\n    x = 2\n@@ END",
+    "@@ a.py 1 1\nx = 2\n@@ a.py 2 2\ny = 1\n@@ END",
+])
+def test_invalid_numbered_edit_retries_with_exact_original_text(tmp_path, monkeypatch, bad_output):
+    from agent_system.core.llm.client import OpenAICompatibleClient, LLMResponse
+    from agent_system.core.trace import TraceRecorder
+    from agent_system.subagents.feature_agent.proposers import LLMStepProposer
+    from agent_system.subagents.feature_agent.contracts import TaskPlan
+
+    def answer(self, messages, response_schema=None):
+        if response_schema is None:
+            return LLMResponse(text=bad_output)
+        assert "1|x = 1" not in messages[-1].content
+        assert "replacements" in messages[0].content
+        return LLMResponse(text='{"edits":[{"path":"a.py","replacements":[{"old":"x = 1","new":"x = 2"}]}]}')
+
+    monkeypatch.setattr(OpenAICompatibleClient, "complete", answer)
+    (tmp_path / "a.py").write_text("x = 1\n")
+    plan = TaskPlan(goal="update x", acceptance_criteria=["x = 2"],
+                    steps=[PlanStep(id="one", title="edit", files=["a.py"])])
+    proposer = LLMStepProposer(OpenAICompatibleClient(model="unit", api_key="", base_url="http://localhost"))
+    trace = TraceRecorder("retry")
+    def attempt(feedback):
+        return proposer.propose(plan, plan.steps[0], tmp_path, summary="", history=[],
+                                feedback=feedback, trace=trace)
+    with pytest.raises(ProposalError, match="Invalid step edit") as first:
+        attempt("")
+    assert "+x = 2" in attempt(str(first.value)).diff
+    assert (tmp_path / "a.py").read_text() == "x = 1\n"
+    assert sum(e["step"] == "feature_edit_retry" for e in trace.steps) == 1
+    monkeypatch.setattr(OpenAICompatibleClient, "complete", lambda *args, **kwargs:
+                        LLMResponse(text='{"edits":[{"path":"a.py","content":"x = 0"}]}'))
+    with pytest.raises(ProposalError, match="exact replacements"):
+        attempt(str(first.value))
