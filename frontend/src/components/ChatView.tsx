@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import * as api from "../api";
+import { useAccount } from "../authContext";
 import { isUploadedRepo } from "../repoUpload";
 import type { ApprovalRequest, ApprovalStatus, ChatMessage, Citation, SessionDetail } from "../types";
 import { AgentTrace, LiveActivity, formatDuration, type InspectedLogEntry } from "./AgentTrace";
@@ -373,7 +374,10 @@ export function ChatView({
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [draft]);
 
+  // Use the account's chat history instead of writing prompts to a shared browser.
+  const account = useAccount();
   const [cmdHistory, setCmdHistory] = useState<string[]>(() => {
+    if (account) return [];
     try {
       const raw = window.localStorage.getItem("opencubex.cmdHistory");
       const parsed = raw ? JSON.parse(raw) : [];
@@ -385,7 +389,14 @@ export function ChatView({
   const [historyIndex, setHistoryIndex] = useState(-1);
   const savedDraftRef = useRef("");
 
+  useEffect(() => {
+    setHistoryIndex(-1);
+    savedDraftRef.current = "";
+  }, [session?.id]);
+
   const pushCmdHistory = useCallback((cmd: string) => {
+    setHistoryIndex(-1);
+    if (account) return;
     setCmdHistory((prev) => {
       if (prev[prev.length - 1] === cmd) return prev;
       const next = [...prev, cmd].slice(-50);
@@ -396,8 +407,7 @@ export function ChatView({
       }
       return next;
     });
-    setHistoryIndex(-1);
-  }, []);
+  }, [account]);
 
   const effectiveHistory = useMemo(() => {
     if (cmdHistory.length > 0) return cmdHistory;

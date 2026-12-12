@@ -20,31 +20,9 @@ else if (taskId !== null) view = <TaskView initialId={taskId} initialRepo={param
 else if (dashboard === "evaluations" || dashboard === "approvals") view = <Dashboard view={dashboard} />;
 
 const root = createRoot(document.getElementById("root")!);
-const showApp = () => root.render(<StrictMode>{view}</StrictMode>);
-
-// Hosted workspaces use an HttpOnly browser cookie. Set it before the first
-// session and repository requests, including on direct links to subviews.
-async function openWorkspace() {
-  const restore = new URLSearchParams(location.hash.slice(1)).get("restore");
-  if (restore) history.replaceState(null, "", location.pathname + location.search);
-  const headers: Record<string, string> = { "X-Workspace-Init": "1" };
-  if (restore) headers["X-Restore"] = restore;
-  root.render(<main className="workspace-opening" role="status">Đang mở không gian làm việc…</main>);
-  try {
-    const response = await fetch("/api/workspace", {
-      method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error", headers,
-    });
-    if (response.status !== 204) throw new Error("Workspace unavailable");
-    showApp();
-  } catch {
-    root.render(
-      <main className="workspace-opening" role="alert">
-        <p>Chưa mở được không gian làm việc. Vui lòng thử lại sau.</p>
-        <button onClick={() => location.reload()}>Thử lại</button>
-      </main>
-    );
-  }
+const app = <StrictMode>{view}</StrictMode>;
+if (import.meta.env.VITE_BROWSER_WORKSPACES === "1") {
+  void import("./AccountGate").then(({ AccountGate }) => root.render(<AccountGate>{app}</AccountGate>));
+} else {
+  root.render(app);
 }
-
-if (import.meta.env.VITE_BROWSER_WORKSPACES === "1") void openWorkspace();
-else showApp();
