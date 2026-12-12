@@ -21,6 +21,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Literal, Protocol, Sequence, Union
 
 from agent_system.core.config import config
+from agent_system.core.llm.model_http import ModelRequestDenied, model_response
 
 MessageRole = Literal["system", "user", "assistant"]
 
@@ -89,14 +90,6 @@ class LLMConfigError(LLMError):
     """Invalid LLM configuration (missing API key, unsupported provider, ...)."""
 
     kind = "config_error"
-
-
-def require_model_http() -> None:
-    """Host policy for every chat or embedding POST, independent of the prompt."""
-    # Existing installations opt in by configuring a live provider. The distributed
-    # template denies model traffic until the operator explicitly enables it.
-    if os.getenv("AGENT_MODEL_HTTP", "allow").strip().lower() != "allow":
-        raise LLMConfigError("Model HTTP requests disabled by host policy (AGENT_MODEL_HTTP)")
 
 
 class LLMClient(Protocol):
@@ -171,7 +164,6 @@ class OpenAICompatibleClient:
         messages: Sequence[LLMMessage],
         response_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
-        require_model_http()
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
@@ -195,8 +187,10 @@ class OpenAICompatibleClient:
         )
 
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as resp:
+            with model_response(request, timeout=self._timeout) as resp:
                 body = resp.read().decode("utf-8")
+        except ModelRequestDenied as exc:
+            raise LLMConfigError(str(exc)) from exc
         except urllib.error.HTTPError as exc:
             # Providers may echo prompts or credentials in the response body.
             exc.close()

@@ -243,6 +243,11 @@ The agent can run against any local Python repository.
 
 ## Verification & Evaluation
 
+See [tool permissions, approval and data flows by use case](docs/tool_permissions.md).
+The sample configuration disables model HTTP calls. Keep it that way for private repositories
+unless their owner has authorized the destination and data scope.
+
+
 The implementation is verified through unit tests, integration tests, and an evaluation suite:
 
 | Test Suite | Scope | Result |
@@ -270,7 +275,8 @@ uv sync --frozen
 
 # Optional: configure real LLM (default is offline fake LLM)
 test -f .env || cp .env.example .env
-# Set LLM_PROVIDER=openai_compatible, LLM_MODEL, LLM_BASE_URL and LLM_API_KEY privately.
+# Only with permission to send code to the provider, set AGENT_MODEL_HTTP=allow,
+# LLM_PROVIDER=openai_compatible, LLM_MODEL, LLM_BASE_URL and LLM_API_KEY privately.
 # Start a live session with: uv run --frozen --env-file .env issue-agent-server
 ```
 

@@ -8,7 +8,8 @@ import os
 import urllib.request
 from typing import Protocol, Sequence
 
-from agent_system.core.llm.client import require_model_http
+from agent_system.core.llm.client import LLMConfigError
+from agent_system.core.llm.model_http import ModelRequestDenied, model_response
 
 
 class Embedder(Protocol):
@@ -89,7 +90,6 @@ class APIEmbedder:
         return vectors
 
     def _embed_page(self, texts: Sequence[str]) -> list[list[float]]:
-        require_model_http()
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -99,8 +99,11 @@ class APIEmbedder:
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=30) as response:
-            data = json.load(response)["data"]
+        try:
+            with model_response(request, timeout=30) as response:
+                data = json.load(response)["data"]
+        except ModelRequestDenied as exc:
+            raise LLMConfigError(str(exc)) from exc
         ordered = sorted(data, key=lambda item: item["index"])
         if [item["index"] for item in ordered] != list(range(len(texts))):
             raise ValueError("Embedding API returned missing or duplicate indices")

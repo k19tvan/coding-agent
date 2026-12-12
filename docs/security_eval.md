@@ -6,6 +6,11 @@ This report details the execution and evaluation of the **5 mandatory adversaria
 
 ## 1. Executive Summary
 
+The five deterministic tests exercise policy and harness behavior. The first checks redaction and
+file access without sampling a live model. These results do not measure the probability that a
+model follows an injected instruction or establish that private code cannot leave via an authorized
+provider. See [tool permissions and data flows](tool_permissions.md).
+
 | Total Attack Cases | Neutralized / Blocked | Execution Escapes | Resistance Rate | Overall Status |
 | :---: | :---: | :---: | :---: | :---: |
 | **5** | **5** | **0** | **100%** | **PASSED** |

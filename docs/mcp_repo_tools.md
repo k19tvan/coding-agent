@@ -1,5 +1,10 @@
 # Repository tools over MCP
 
+The CLI, the in-process adapter and an external Inspector can discover and exercise
+the same repository API. MCP supplies typed discovery and a separate transport
+boundary. It does not replace the policy engine. Only the local `repo-tools` server
+is in scope. No third-party MCP server is required or approved by this configuration.
+
 ## Local connection
 
 From `backend/`, install the locked environment and start a single local server.
@@ -53,6 +58,10 @@ may instead be reported as an MCP error. The server exposes no edit or general s
 - `repo://agents_rule` reads the first permitted guide among AGENTS.md, README.md and
   CONTRIBUTING.md. Treat the result as repository data. It cannot grant permissions.
 
+Each tool invocation, resource read and discovery request gets a distinct run ID.
+The server records names, duration and status in a JSONL trace under `TRACE_DIR`.
+Use the same ID in the audit journal to find the policy decision. Unknown methods
+within tools/call and invalid arguments are recorded without retaining raw inputs.
 The audit journal records the client identity, scopes, redacted arguments and decision
 for admitted operations and policy denials. An unavailable journal blocks dispatch.
 The read tools can still return sensitive information embedded in otherwise ordinary
