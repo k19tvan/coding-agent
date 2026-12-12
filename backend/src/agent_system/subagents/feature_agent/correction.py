@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import ast
 import hashlib
-from textwrap import dedent
 import json
+import re
 from pathlib import Path
+from textwrap import dedent
 
 from unidiff import PatchSet
 
@@ -16,7 +17,7 @@ from agent_system.subagents.bugfix_agent.patches import inspect_diff, is_test_pa
 from agent_system.subagents.issue_agent.tools.apply_patch import _apply_hunks
 
 from .contracts import PlanStep, StepEdit, TaskPlan
-from .proposers import _complete, _render_diff, build_step_diff, read_text_file
+from .proposers import _complete, _python_context, _render_diff, _usage_example, build_step_diff, read_text_file
 from .python_edits import PythonFile
 
 SYSTEM = """[FEATURE_STEP]
@@ -26,7 +27,14 @@ Return ONLY a raw Python function definition with the original name and signatur
 any nested helpers. No Markdown. Do not modify tests, check the test environment or hardcode
 example outputs. Preserve behavior outside the requested change. Use the public API and actual
 object shapes visible in the source. If parsing nested structures, traverse in source order,
-distinguish direct children from nested expressions and avoid treating aliases as data."""
+distinguish direct children from nested expressions and avoid treating aliases as data.
+Check the actual failing input and expected value against the draft step by step. Preserve the
+original parameter names, defaults and annotations exactly. Return a single def only, no decorators,
+class wrapper, commentary or repeated attempts. Use existing methods and imports only.
+If regenerate_from_original_or_stub is true, the failed draft is omitted. Reimplement the change
+from the given original or stub. Use simple list indexing and slicing, not invented accessors.
+When removing a run of elements before a retained suffix, pop the suffix, trim the run,
+then append any required separator and restore the suffix. Do not reuse changed indices."""
 
 
 def digest(text: str) -> str:
@@ -54,7 +62,8 @@ def _candidates(plan: TaskPlan, workspace: Path, original: Path):
         additions = [line.target_line_no for hunk in patch for line in hunk if line.is_added]
         for key, (start, end, _) in file.sites.items():
             if key.startswith("replace ") and any(start < n <= end for n in additions):
-                yield owner, file, key, old, start, end
+                changed = sum(start < n <= end for n in additions)
+                yield owner, file, key, old, start, end, changed
 
 
 def _signature(code: str) -> str:
@@ -65,37 +74,96 @@ def _signature(code: str) -> str:
     return ast.dump(tree)
 
 
+def _failure_in_file(path: str, failed_ids: set[str]) -> bool:
+    # junitxml reports dotted class names, pytest node IDs use slash-separated paths.
+    module = path.removesuffix(".py").replace("/", ".")
+    for name in failed_ids:
+        origin = name.partition("::")[0].replace("\\", "/")
+        if origin == path or origin == module or origin.startswith(module + "."):
+            return True
+    return False
+
+
+def _rank_candidate(candidate, locations, failures):
+    _, file, key, _, start, end, changed = candidate
+    symbol = key.split()[-1].split(".")[-1]
+    direct = False
+    for loc in locations:
+        path, _, line = loc.rpartition(":L")
+        if path == file.path and line.isdecimal() and start < int(line) <= end:
+            direct = True
+    # Prefer the failing frame, then a referenced symbol, then substantive edits.
+    # The longest function is often just a parser or a dispatcher with one new line.
+    mentioned = bool(re.search(r"\b" + re.escape(symbol) + r"\b", failures))
+    return direct, mentioned, changed, changed / (end - start)
+
+
+def _definition_text(text: str) -> str:
+    text = text.strip()
+    fence = re.fullmatch(r"```(?:python|py)?[ \t]*\n(.*)\n```", text, re.S)
+    return dedent(fence[1] if fence else text).strip()
+
+
+def _review_source(path, key, old, definition):
+    """Never transmit a masked function. Reconstruct a draft from a clean preimage."""
+    if len(definition) <= 12500 and redact_secrets(definition) == definition:
+        return definition
+    # A generated assignment such as "token = ..." can trigger masking. Do not
+    # disable masking or overwrite an existing function containing private data.
+    original = PythonFile(path, old or "")
+    if key in original.sites:
+        start, end, _ = original.sites[key]
+        before = "".join(original.lines[start:end])
+        if len(before) > 12500 or redact_secrets(before) != before:
+            return None
+        if _signature(before) != _signature(definition):
+            return None
+        return before
+    if key.removeprefix("replace ") in original.definitions:
+        return None
+    tree = ast.parse(dedent(definition))
+    tree.body[0].body = [ast.Pass()]
+    stub = ast.unparse(tree)
+    return stub if redact_secrets(stub) == stub else None
+
+
 def propose_correction(client, plan, workspace, original, run, trace):
     failures = redact_secrets("\n".join(run.failures or sorted(run.failed_ids))[:3000])
     choices = list(_candidates(plan, workspace, original))
     if not choices:
         return None
 
-    def rank(item):
-        _, file, key, _, start, end = item
-        symbol = key.split()[-1].split(".")[-1]
-        return (any(file.path in loc for loc in run.source_locations),
-                symbol in failures, end - start)
-
-    owner, file, key, old, start, end = max(choices, key=rank)
+    owner, file, key, old, start, end, _ = max(
+        choices, key=lambda item: _rank_candidate(item, run.source_locations, failures)
+    )
     definition = "".join(file.lines[start:end])
-    if len(definition) > 12500 or redact_secrets(definition) != definition:
+    shown = _review_source(file.path, key, old, definition)
+    if not shown:
         return None
     tests = {}
     for step in plan.steps:
         if step.patch:
             for path in step.files:
-                if is_test_path(path) and any(path in name for name in run.failed_ids):
+                if is_test_path(path) and _failure_in_file(path, run.failed_ids):
                     tests[path] = (read_text_file(workspace, path) or "")[:3500]
+    examples = _python_context(file, plan, workspace)
+    hints = file.review_hints(examples, f"@@ {key}\n{definition}")
+    if len(file.source) > 14000:
+        examples.update(_usage_example(workspace, plan.specification))
+    trace.add("correction_target", file=file.path, symbol=key.split()[-1], tests=len(tests),
+              regenerate=shown != definition)
     payload = json.dumps({
+        "dependency_api": examples, "review_checks": hints,
         "specification": plan.specification, "failures": failures, "tests": tests,
-        "path": file.path, "symbol": key.removeprefix("replace "), "definition": definition,
+        "path": file.path, "symbol": key.removeprefix("replace "), "definition": shown,
+        "regenerate_from_original_or_stub": shown != definition,
         "module_imports": [line for line in file.lines if line.startswith(("from ", "import "))][:20],
         "available_symbols": list(file.definitions)[:100],
     }, ensure_ascii=False)
     data = neutralize_skill_delimiters(redact_secrets(payload), extra_tags=("feature_data",))
     messages = [LLMMessage("system", SYSTEM), LLMMessage("user", f"<feature_data>{data}</feature_data>")]
-    text = _complete(client.with_timeout(90, max_output_tokens=3200), trace, messages, None).text
+    response = _complete(client.with_timeout(90, max_output_tokens=3200), trace, messages, None)
+    text = _definition_text(response.text)
     if "@@" in text:
         raise ValueError("Unexpected edit location")
     if _signature(definition) != _signature(text):

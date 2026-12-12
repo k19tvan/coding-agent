@@ -132,6 +132,21 @@ def _check_plan_paths(plan: TaskPlan, workspace: Path) -> None:
                     )
 
 
+def _combine_adjacent_edits(plan: TaskPlan) -> TaskPlan:
+    """Keep a single patch owner for adjacent changes to the same source module."""
+    steps: list[PlanStep] = []
+    for step in plan.steps:
+        if (steps and len(step.files) == 1 and step.files == steps[-1].files
+                and step.files[0].endswith(".py") and not is_test_path(step.files[0])
+                and step.tests == steps[-1].tests):
+            title = f"{steps[-1].title} / {step.title}"
+            if len(title) <= 300:
+                steps[-1] = steps[-1].model_copy(update={"title": title})
+                continue
+        steps.append(step)
+    return plan.model_copy(update={"steps": steps})
+
+
 class LLMPlanner:
     def __init__(self, llm: LLMClient) -> None:
         self.llm = llm
@@ -161,7 +176,7 @@ class LLMPlanner:
                 proposal = PlanProposal.model_validate(parse_json_object(response.text))
                 plan = proposal.to_plan()
                 _check_plan_paths(plan, workspace)
-                return plan
+                return _combine_adjacent_edits(plan)
             except (ValueError, ValidationError) as exc:
                 feedback = str(exc)[:1500]
                 trace.add("plan_rejected", attempt=attempt, error=feedback[:300])
@@ -296,8 +311,11 @@ def _python_context(source: PythonFile, plan: TaskPlan, workspace: Path) -> dict
                     continue
                 imports = [line for line in text.splitlines() if line.startswith("from ")
                            and any(name in plan.specification for name in line.split(" import ")[-1].split(", "))]
+                if "parse_args(" in text:
+                    imports.extend(line for line in text.splitlines() if "parse_args(" in line
+                                   or line.startswith("def main(") or ".add_argument(" in line and "file" in line)
                 if imports:
-                    examples[path] = redact_secrets("\n".join(imports)[:600])
+                    examples[path] = redact_secrets("\n".join(imports)[:900])
                 if len(examples) >= 4:
                     return examples
     for path in islice(source.dependencies(plan.specification), 2):
@@ -352,7 +370,13 @@ Use concise code. No comments, analysis, markdown or alternative solutions.""")
                     f"\nImplement only {owner}.{name}. Use existing public methods in the outline. "
                     "Check return types and unpacking against the examples. For nested structures, "
                     "distinguish containers from children, preserve order and avoid duplicate visits. "
-                    "Use concise helpers. Never hardcode outputs for example inputs. "
+                    "Use concise helpers and at most 80 lines. Never hardcode outputs for example inputs. "
+                    "Iterate direct children with a for loop as in the example. Do not invent indexing methods. "
+                    "Use a single recursive walk, tracking the previous relevant keyword at each level "
+                    "and skipping whitespace. Preserve nesting. Do not flatten structured input. "
+                    "For qualified names preserve the parent prefix and remove only alias or quote syntax. "
+                    "For nested scopes collect local aliases separately and visit their bodies in source order. "
+                    "Check whether a class actually declares each method before using it. "
                     'Return JSON only: {"code":"def ..."}'
                 ))
                 if feedback:

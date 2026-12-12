@@ -32,6 +32,10 @@ at module level. imports adds complete import statements. export adds one new id
 to __all__ (also include its import in imports when re-exporting). Only use locations in the menu.
 Output compact executable code only. No comments, explanations or alternative attempts.
 Limit to 40 lines for simple changes. Use each location at most once. Never edit an existing test.
+For boolean-only options, check isinstance(value, bool). Equality accepts the integers 0 and 1.
+For list edits, compute the untouched boundaries first. Replace the full interval between them
+in one operation, including all separators being normalized. Never shift the right bound onto
+an element that should be removed. Keep the original return value and all other processing.
 Prefer before_return for adding options and validation. Do not copy entire long functions.
 For @@ replace Class.method start with def method(...), NEVER include the class wrapper.
 For tree operations visit nested groups recursively including nested matches. Rendered text
@@ -113,7 +117,7 @@ class PythonFile:
             methods = []
             for method in cls.body:
                 if isinstance(method, ast.FunctionDef) and (
-                    method.name in {"__str__", "__iter__", "flatten"} or method.name in specification
+                    method.name in {"__str__", "__iter__", "__getitem__", "flatten"} or method.name in specification
                 ):
                     methods.extend(lines[method.lineno - 1:min(method.end_lineno, method.lineno + 12)])
             if methods or cls.name in specification:
@@ -143,7 +147,7 @@ class PythonFile:
                     if isinstance(member, ast.FunctionDef) and not member.name.startswith("_"):
                         outline.append(f"    def {member.name}({ast.unparse(member.args)})")
                         doc = ast.get_docstring(member)
-                        if doc and (node.name == owner or member.name in specification):
+                        if doc and (node.name == owner or member.name in specification or member.name.startswith("get_")):
                             outline.append("        " + " ".join(doc.split())[:160])
         return owner, name, "\n".join(outline)
 
@@ -212,6 +216,9 @@ class PythonFile:
                              "stale indices and guessed helper APIs.")
         if "is_whitespace" in proposal:
             notes.append(
+                "Use list indexing on the actual child list. Do not invent accessor methods. "
+                "If the suffix must be preserved, temporarily pop it, then trim the trailing run "
+                "using the existing loop and restore the suffix with the required separator. "
                 "Trace each example with whitespace as separate elements. When the specification "
                 "requires exactly one space between two retained items, the replacement must consume "
                 "the entire gap, including whitespace on BOTH sides of any removed element. Do not "
@@ -274,6 +281,10 @@ class PythonFile:
                          "exception class for invalid options. Do not speculate about error messages.")
             hints.append("Use the public API from the original specification and the exact imports "
                          "shown in earlier files. Never guess an exception module. Include only used imports.")
+            hints.append("Test only the exact requested behaviors. For argparse pass only arguments, "
+                         "never the executable name. Use a real tmp_path file for file inputs. "
+                         "Call main directly when available. Preserve case, quotes and whitespace "
+                         "exactly unless the corresponding formatting setting was explicitly enabled.")
         elif any("def flatten(" in excerpt for excerpt in examples.values()):
             hints.append("For recursive tree traversal, check the current node itself first, then "
                          "recurse through direct child groups even after a match. A flattened stream "

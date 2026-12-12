@@ -76,3 +76,42 @@ def test_infer_new_method_only_when_unambiguous():
     assert module.new_method_context("Add walk", "Tree.walk and Tree.walk")[0:2] == ("Tree", "walk")
     assert module.new_method_context("Add walk", "Tree.walk or Node.walk") is None
     assert module.new_method_context("Add another method", "Tree.walk") is None
+
+
+def test_select_traceback_before_dispatcher_and_recognize_junit_modules():
+    module = SimpleNamespace(path="pkg/model.py")
+    handler = (None, module, "replace Model.walk", None, 4, 9, 2)
+    cli = (None, module, "replace main", None, 20, 400, 9)
+    key = lambda item: correction._rank_candidate(item, ["pkg/model.py:L9"], "main")
+    assert max([cli, handler], key=key) == handler
+    assert correction._failure_in_file("tests/test_api.py", {"tests.test_api.TestCLI::test_call"})
+    assert not correction._failure_in_file("tests/test_api.py", {"tests.test_api_extra::test_call"})
+
+
+def test_review_omits_masked_draft_and_protects_sensitive_preimage():
+    draft = "def count():\n    token = next(items)\n    return 1\n"
+    assert correction._review_source("app.py", "replace count", OLD, draft) == OLD
+    assert correction._review_source("app.py", "replace count", "", draft) == "def count():\n    pass"
+    assert correction._review_source("app.py", "replace count", draft, draft) is None
+
+
+def test_unwrap_only_one_python_fence():
+    code = correction._definition_text("```python\n    def count():\n        return 2\n```")
+    assert code == FINAL.strip()
+    with pytest.raises((ValueError, SyntaxError)):
+        correction._signature(code + "\n" + FIRST)
+
+
+def test_combine_only_adjacent_source_edits_with_identical_test_requirements():
+    from agent_system.subagents.feature_agent.contracts import PlanStep, TaskPlan
+    from agent_system.subagents.feature_agent.proposers import _combine_adjacent_edits
+
+    steps = [PlanStep(id=f"S{i}", title=f"Task {i}", files=[path]) for i, path in enumerate(
+        ["a.py", "a.py", "a.py", "other.py", "a.py", "tests/test_a.py", "tests/test_a.py"])]
+    steps[2].tests = ["tests/test_existing.py"]
+    plan = TaskPlan(goal="Add API", steps=steps, acceptance_criteria=["Existing tests pass"])
+    result = _combine_adjacent_edits(plan)
+    assert [s.id for s in result.steps] == ["S0", "S2", "S3", "S4", "S5", "S6"]
+    assert result.steps[0].title == "Task 0 / Task 1"
+    assert result.steps[1].tests == ["tests/test_existing.py"]
+    assert plan.steps[0].title == "Task 0"
