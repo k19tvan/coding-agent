@@ -10,6 +10,8 @@
 [![Type Accuracy](https://img.shields.io/badge/Type%20Accuracy-100%25-success)](backend/evals/)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript%20%2B%20Vite-61DAFB?logo=react&logoColor=black)](frontend/)
 
+**[Open the live demo](https://se373-nhom20.vercel.app/)** — Sign up for a new account or sign in to resume your workspace.
+
 An autonomous **Coding Agent** system designed to work directly on Python software repositories. The agent ingests software issues, explores the codebase, reasons over technical context, validates outputs against rigorous safety and schema constraints, and routes issues to actionable execution paths.
 
 Built from scratch using **Python** and **LangGraph**, adhering strictly to the core principle:
