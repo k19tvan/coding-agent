@@ -11,7 +11,7 @@ from typing import Any, Literal
 from unidiff import PatchSet
 from unidiff.errors import UnidiffParseError
 
-from agent_system.core.contracts import RunTestsInput, RunTestsOutput
+from agent_system.subagents.issue_agent.tools.execution import ExecutionService
 from agent_system.subagents.safe_refactor_agent.contracts import TestRunRecord
 
 _TEST_FILE_CI = re.compile(
@@ -80,14 +80,8 @@ def _run_pytest_phase(
     selector: str | None = None,
     timeout: int = 120,
 ) -> TestRunRecord:
-    raw_output = registry.call(
-        "run_tests",
-        RunTestsInput(repo_path=str(workspace_root), selector=selector, timeout=timeout),
-    )
-    output = (
-        raw_output
-        if isinstance(raw_output, RunTestsOutput)
-        else RunTestsOutput.model_validate(raw_output)
+    output = ExecutionService(workspace_root, registry).run_tests(
+        selector, timeout=timeout, require_network_namespace=False,
     )
 
     combined = f"{output.error or ''}\n{output.output_tail or ''}"

@@ -40,6 +40,7 @@ from agent_system.core.security.policy import Action, RiskLevel, SecurityPolicy
 from agent_system.core.trace import TraceRecorder, ms_since
 from agent_system.skills import SkillError, SkillScopedRegistry, neutralize_skill_delimiters
 from agent_system.subagents.issue_agent.tools.apply_patch import apply_patch as apply_patch_fn
+from agent_system.subagents.issue_agent.tools.execution import ExecutionService
 from agent_system.subagents.issue_agent.tools.registry import default_registry
 from agent_system.subagents.issue_agent.tracing import TracingRegistry
 from agent_system.subagents.safe_refactor_agent.api_guard import (
@@ -279,12 +280,7 @@ def _execute_approved_patch_via_tool(
     action = scoped_registry.action("apply_patch", tool_input)
     decision = SecurityPolicy(workspace_root).classify(action)
     if not issue_says_test_is_wrong and decision.risk == RiskLevel.SAFE:
-        raw_out = scoped_registry.call("apply_patch", tool_input)
-        return (
-            raw_out
-            if isinstance(raw_out, ApplyPatchOutput)
-            else ApplyPatchOutput.model_validate(raw_out)
-        )
+        return ExecutionService(workspace_root, scoped_registry).apply_patch(diff_text)
 
     if decision.risk == RiskLevel.PROHIBITED:
         return ApplyPatchOutput(success=False, error=decision.reason)
