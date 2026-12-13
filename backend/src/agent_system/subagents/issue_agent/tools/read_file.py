@@ -87,6 +87,13 @@ def read_file(tool_input: ReadFileInput) -> ReadFileOutput:
             error=f"Path is not a file: '{tool_input.file_path}'",
         )
 
+    start = tool_input.start_line or 1
+    if tool_input.end_line is not None and tool_input.end_line < start:
+        return ReadFileOutput(
+            success=False,
+            error=f"end_line={tool_input.end_line} cannot precede start_line={start}.",
+        )
+
     lines: list[str] = []
     used_encoding = "utf-8"
     for enc in _ENCODINGS_TO_TRY:
@@ -115,7 +122,6 @@ def read_file(tool_input: ReadFileInput) -> ReadFileOutput:
 
     total_lines = len(lines)
 
-    start = max(1, tool_input.start_line) if tool_input.start_line else 1
     end = (
         min(tool_input.end_line, total_lines)
         if tool_input.end_line
@@ -148,8 +154,8 @@ def read_file(tool_input: ReadFileInput) -> ReadFileOutput:
 
     actual_end = end
     if truncated:
-        newline_count = content.count("\n")
-        actual_end = min(start + newline_count, end)
+        # A final newline belongs to the last returned line, not the next one.
+        actual_end = start + content.count("\n", 0, -1)
 
     try:
         rel_path = str(resolved_file.relative_to(repo_root.resolve())).replace("\\", "/")
