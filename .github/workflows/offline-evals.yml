@@ -1,8 +1,14 @@
 name: Self-hosted CI
 
-# The operator reviews a commit before providing a disposable runner for this run.
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+
+concurrency:
+  group: nhom20-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -10,7 +16,11 @@ permissions:
 jobs:
   offline-evals:
     name: Backend, frontend and offline security checks
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/self-hosted-runner'
+    if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' &&
+       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/self-hosted-runner'))
     runs-on: nhom20-ci-${{ github.run_id }}-${{ github.run_attempt }}
     timeout-minutes: 25
     env:
@@ -35,6 +45,9 @@ jobs:
         with:
           version: "0.13.14"
           enable-cache: false
+      - name: Test runner admission and cleanup
+        working-directory: deploy/ci
+        run: python3 -m unittest discover -v
       - name: Install locked backend dependencies
         id: sync
         run: uv sync --frozen
