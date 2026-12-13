@@ -84,6 +84,19 @@ class TestReadFileHappyPath:
         lines = result.content.strip().split("\n")
         assert len(lines) == 6  # lines 5 through 10
 
+    def test_single_line_range(self, sample_repo: Path) -> None:
+        result = read_file(ReadFileInput(
+            repo_path=str(sample_repo),
+            file_path="main.py",
+            start_line=2,
+            end_line=2,
+        ))
+
+        assert result.success is True
+        assert result.content == "# Line 2\n"
+        assert result.start_line == result.end_line == 2
+        assert result.truncated is False
+
     def test_read_from_start_line_only(self, sample_repo: Path) -> None:
         """With only start_line set, reads to the end of the file."""
         result = read_file(ReadFileInput(
@@ -107,6 +120,32 @@ class TestReadFileHappyPath:
 
 
 class TestReadFileMaxChars:
+    @pytest.mark.parametrize(
+        ("max_chars", "expected_content", "expected_end"),
+        [
+            (3, "two", 2),
+            (4, "two\n", 2),
+            (5, "two\nt", 3),
+        ],
+    )
+    def test_last_line_at_truncation_boundary(
+        self, tmp_path: Path, max_chars: int, expected_content: str, expected_end: int,
+    ) -> None:
+        (tmp_path / "note.txt").write_bytes(b"one\r\ntwo\r\nthree")
+        result = read_file(ReadFileInput(
+            repo_path=str(tmp_path),
+            file_path="note.txt",
+            start_line=2,
+            max_chars=max_chars,
+        ))
+
+        assert result.success is True
+        assert result.truncated is True
+        assert result.content == expected_content
+        assert result.start_line == 2
+        assert result.end_line == expected_end
+        assert result.total_lines == 3
+
     def test_content_truncated_at_max_chars(self, sample_repo: Path) -> None:
         """Content longer than max_chars is cut and truncated=True."""
         result = read_file(ReadFileInput(
@@ -200,6 +239,18 @@ class TestReadFileDenylist:
 
 
 class TestReadFileErrors:
+    def test_reversed_range_is_rejected(self, sample_repo: Path) -> None:
+        result = read_file(ReadFileInput(
+            repo_path=str(sample_repo),
+            file_path="main.py",
+            start_line=3,
+            end_line=2,
+        ))
+
+        assert result.success is False
+        assert result.content == ""
+        assert result.error and "end_line" in result.error and "start_line" in result.error
+
     def test_file_not_found(self, sample_repo: Path) -> None:
         result = read_file(ReadFileInput(
             repo_path=str(sample_repo),
