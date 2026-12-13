@@ -1,88 +1,81 @@
-# Self-hosted pull request CI
+# Persistent self-hosted CI
 
-The workflow runs automatically for internal pull requests targeting `main`
-when they open, reopen, receive commits or become ready for review. A new
-run cancels older work for that PR. Fork jobs are skipped. The operator can
-also dispatch from `ci/self-hosted-runner` or `main` once the workflow is on
-that branch. No team member needs SSH for routine PRs. This workflow does
-not deploy the web app or change branch protection.
+GitHub Actions queues one job on the repository runner `nhom20-ci-152` for
+each internal pull request into `main` when opened, reopened, updated or
+marked ready. New commits cancel older runs on the same PR. A maintainer
+can also dispatch **Self-hosted CI** on the CI branch or, after merge,
+on main. Contributors need no SSH session. The workflow does not deploy
+the app or change branch protection.
 
-## What runs
+## Checks
 
-The dispatcher polls GitHub about every 20 seconds when idle. It checks
-the private repository, event, open PR and current head, reviewed workflow
-bytes and unique job label. It serves one run at a time, oldest first.
-For each accepted run it requests a [one-job registration](https://docs.github.com/en/rest/actions/self-hosted-runners#create-configuration-for-a-just-in-time-runner-for-a-repository)
-and sends the configuration to Docker over stdin. The runner label includes
-both the run ID and attempt. GitHub removes the registration after the job.
-Docker removes the container on exit. Seeing no runners when idle is normal.
+- A pinned Gitleaks 8.30.1 binary verified by SHA-256 scans the checked-out
+  tree before dependency installation. It scans the current tree only.
+  The 14 reviewed [SEC-04 fixture matches](evidence/security/secret-scan.md)
+  are limited by path, rule, line digest and occurrence count in
+  `deploy/ci/fixtures.json`. Review changes to that file and the workflow
+  carefully. Never commit raw scanner output. Revoke exposed credentials.
+- The backend runs frozen dependencies on Python 3.12, pytest and an
+  approval/rejection simulation. Check skips in the log. The pinned
+  sqlparse checkout and nested T03 isolation are not preinstalled.
+- The summary contains the six required ci-offline suites. Injection
+  resistance must reach 100%. See [security checklist](security_checklist.md)
+  for manual evidence including Inspector and historical scans.
+- Node 24 runs npm ci, TypeScript and Vite. No model key, GPU, GitHub
+  dependency cache or artifact upload is needed.
 
-The job tests dispatcher policy, installs locked Python dependencies, runs
-backend tests, checks an approval/rejection simulation, runs the six
-`ci-offline` suites, enforces thresholds, type-checks and builds the frontend.
-Check the Actions summary for suite metrics and the test log for skips.
-The sqlparse issue bank requires a pinned checkout and two reviewer tests
-require nested isolation. The container does not relax privileges for these.
-The security suite requires 100% injection resistance. Manual evidence,
-secret scanning and MCP Inspector are covered separately in the
-[security checklist](security_checklist.md). No artifact upload or Actions
-dependency cache is requested.
+## One-time installation
 
-## Operator setup
+Use a trusted Linux x64 host with Bash, a dedicated rootless Docker daemon
+with cgroup limits, outbound HTTPS and a verified SSH host key. Enable the
+user daemon at boot. Only trusted writers should have access to this private
+repository. The runner label routes jobs, it does not authorize them.
+Any workflow written to a branch may target the runner. The container can
+reach internal services. Keep untrusted code, forks and sensitive credentials
+out of this runner. See [GitHub guidance](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners).
 
-Use a trusted dedicated Linux x64 account with Python 3.11+, user systemd
-with lingering, rootless Docker with cgroup controls, and outbound HTTPS.
-The directory and its ancestors must be protected from untrusted writers.
-Use a trusted private repository only. Contributors can run code in the job.
-Labels are routing hints. The container has network access, including potential
-access to internal services. Do not admit untrusted collaborators or forks.
-See [GitHub's runner security guidance](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners).
-
-From a reviewed checkout, set RUNNER_HOST and RUNNER_DIR to the SSH
-destination and private absolute directory. Verify the host key first.
+From a reviewed checkout, set RUNNER_HOST and RUNNER_DIR to an SSH destination
+and private absolute directory. Use a workstation with GitHub CLI signed in
+as repository admin. The registration token passes through stdin once.
 
 ```bash
 set -euo pipefail
+set +x
 : "${RUNNER_HOST:?}" "${RUNNER_DIR:?}"
-python3 -B -m unittest discover -s deploy/ci -v
-tar -cf - -C deploy/ci activate.sh dispatcher.py test_dispatcher.py run-jit.sh \
-    -C ../../.github/workflows offline-evals.yml |
+tar -cf - -C deploy/ci clean.sh install.sh |
   ssh "$RUNNER_HOST" "umask 077 && mkdir -p '$RUNNER_DIR' && cd '$RUNNER_DIR' && tar -xf -"
-ssh -t "$RUNNER_HOST" "cd '$RUNNER_DIR' && bash activate.sh --rotate"
+gh api -X POST repos/se373agenticengineering/nhom-20/actions/runners/registration-token --jq .token |
+  ssh -T "$RUNNER_HOST" "cd '$RUNNER_DIR' && bash install.sh"
 ```
 
-Enter a short-lived fine-grained PAT restricted to this repository, with
-Administration read/write for registration and cleanup and read access to
-Actions, Contents and Pull requests. Wait for organization approval if
-required. The host stores it in `github.token` with mode 600. Anyone with the
-same Unix identity, server admin access or equivalent NAS access can read
-it. Never copy the token into a checkout, container, command line or logs.
-Use a separate operator account or GitHub App if sharing the account.
+The listener keeps its own registration in the persistent container. There
+is no administrative PAT or dispatcher. Docker restarts it after a crash
+or daemon restart unless it was explicitly stopped. A stale GitHub session
+can briefly delay reconnection. Check for **Idle** under Settings → Actions
+→ Runners before dispatch. Do not start a second copy with the same name.
 
 ## Operations
 
-Run these commands from the private directory on the server.
+Run these commands on the host from the private runner directory.
 
 ```bash
-systemctl --user is-active nhom20-ci-dispatcher.service
-tail -n 40 dispatcher.log
-DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock" docker ps --filter name=nhom20-ci
+export HOME="$PWD" DOCKER_CONFIG="$PWD/.docker"
+export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+docker ps --filter name=nhom20-ci-152
+docker logs --tail 15 nhom20-ci-152
+docker inspect nhom20-ci-152 --format '{{.RestartCount}} {{json .Mounts}}'
 ```
 
-- During verification, dispatch the workflow from the CI branch. Check
-  that the job label matches the runner and the job result is green. Test
-  the PR trigger with an internal PR containing the new workflow.
-- The transient user service survives SSH logout and restarts on failure.
-  Run `bash activate.sh` after a server reboot. No system unit is installed.
-- To rotate the PAT, wait for idle, stop the service with
-  `systemctl --user stop nhom20-ci-dispatcher.service`, then run
-  `bash activate.sh --rotate`. Revoke the old token on GitHub.
-- If a job stays queued, check for HTTP errors, token expiry, duplicate
-  runner names and branch or workflow changes. A changed workflow is
-  intentionally refused. Cancel the stale job, review the change, update
-  the operator copy of offline-evals.yml and rerun. Never deploy scripts
-  automatically from the PR workspace.
-- The runner has a 30-minute lifetime and a 25-minute job limit. It has
-  no host mount, Docker socket, privileged mode or published port. If a
-  listener is interrupted, check the job and remove only its stale offline
-  registration in Settings → Actions → Runners.
+The runner is non-root, with no bind mount, no Docker socket, no published
+port, all capabilities dropped, 3 CPUs, 6 GiB memory and 512 PIDs. Start
+and finish hooks clear the fixed checkout and npm and uv caches. Runner
+tools, credentials, diagnostics and other container state can persist.
+Cleaning is not a security boundary. For suspected compromise, stop the
+container, revoke the runner in GitHub, rotate affected secrets and rebuild
+from a trusted checkout. For ordinary maintenance, first wait for idle.
+Use `docker stop nhom20-ci-152` and `docker start nhom20-ci-152` to pause and
+resume. Reinstall when changing the bundled host hook. Keep the runner
+image and action pins current.
+
+Run `python3 -B -m unittest discover -s deploy/ci -v` with Gitleaks 8.30.1
+on PATH to exercise accepted, duplicated and modified fixtures.

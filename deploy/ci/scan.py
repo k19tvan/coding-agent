@@ -15,7 +15,7 @@ def fingerprint(root, finding):
         raise ValueError("Unexpected Gitleaks report path")
     lines = source.read_bytes().split(b"\n")
     content = b"\n".join(lines[finding["StartLine"] - 1:finding["EndLine"]])
-    return path, finding["RuleID"], sha256(content).hexdigest()
+    return sha256(content).hexdigest(), path, finding["RuleID"]
 
 
 def main():
@@ -37,7 +37,7 @@ def main():
         if allowed[key] > 0:
             allowed[key] -= 1
         else:
-            print("Unexpected finding", key[0], finding["StartLine"], key[1])
+            print("Unexpected finding", key[1], finding["StartLine"], key[2])
             failed += 1
     print(f"Reviewed fixtures {len(findings) - failed}, unexpected findings {failed}")
     return int(failed > 0)
