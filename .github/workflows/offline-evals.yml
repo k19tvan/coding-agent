@@ -1,50 +1,66 @@
-name: Offline Evals
+name: Self-hosted CI
 
+# The operator reviews a commit before providing a disposable runner for this run.
 on:
-  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   offline-evals:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    name: Backend, frontend and offline security checks
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/self-hosted-runner'
+    runs-on: nhom20-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    timeout-minutes: 25
+    env:
+      LLM_PROVIDER: fake
+      RAG_EMBEDDER: hash
+      UV_PYTHON: "3.12"
     defaults:
       run:
+        shell: bash
         working-directory: backend
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Set up Python
-        run: uv python install 3.12
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        id: node
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.14"
+          enable-cache: false
       - name: Install locked backend dependencies
+        id: sync
         run: uv sync --frozen
 
-      - name: Run eval harness unit tests (offline)
+      - name: Run backend tests including approval, audit and MCP contracts
         env:
-          LLM_PROVIDER: fake
-          RAG_EMBEDDER: hash
-        run: uv run pytest tests/unit/test_evals.py tests/unit/test_submission_evals.py -q --tb=short
+          TMPDIR: ${{ runner.temp }}
+        run: uv run --frozen pytest tests -q --tb=short -ra
 
-      - name: Run deterministic offline eval suites
-        env:
-          LLM_PROVIDER: fake
-          RAG_EMBEDDER: hash
-        run: uv run python -m evals.run --profile ci-offline --offline --out /tmp/eval-reports
+      - name: Verify one execution across approval and rejection
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: uv run --frozen python -m scripts.security_demo --out "$RUNNER_TEMP/approval.json"
 
-      - name: Enforce required-suite policy and absolute thresholds
-        run: uv run python -m evals.compare --check-policy /tmp/eval-reports --profile ci-offline
+      - name: Evaluate UC05, UC06, UC07, UC09, UC10 and security
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: uv run --frozen python -m evals.run --profile ci-offline --offline --out "$RUNNER_TEMP/evals"
 
-      - name: Upload offline evaluation reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: offline-eval-reports
-          path: /tmp/eval-reports
-          retention-days: 14
+      - name: Publish suite metrics and enforce thresholds including 100% injection resistance
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: |
+          cat "$RUNNER_TEMP"/evals/report_*.md >> "$GITHUB_STEP_SUMMARY"
+          uv run --frozen python -m evals.compare --check-policy "$RUNNER_TEMP/evals" --profile ci-offline
+
+      - name: Type-check and build the frontend
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
