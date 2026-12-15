@@ -17,18 +17,21 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 from langgraph.types import Command, Interrupt
 
 from agent_system.core.config import config
-from agent_system.core.contracts import IssueRequest, IssueResult
+from agent_system.core.contracts import IssueRequest, IssueResult, IssueTicket
 from agent_system.core.llm.client import FakeLLM, LLMClient, LLMError, create_llm_client
 from agent_system.core.security.hitl_gate import ApprovalDecision
 from agent_system.core.trace import RUN_SUMMARY, TraceRecorder
 from agent_system.orchestrator import graph as orchestrator_graph
 from agent_system.orchestrator.checkpointer import open_checkpointer, thread_config
 from agent_system.orchestrator.compaction import ChatMessage, CompactionPolicy
+from agent_system.orchestrator.context import (
+    SubagentTask, build_task, completed_context, prepare_history, result_message as execution_result_message, task_llm,
+)
 from agent_system.orchestrator.graph import (
     OrchestratorContext,
     OrchestratorState,
@@ -36,7 +39,7 @@ from agent_system.orchestrator.graph import (
     build_orchestrator,
 )
 from agent_system.orchestrator.offline import OfflineAssistantLLM
-from agent_system.orchestrator.router import HISTORY_CONTEXT_MESSAGES, ISSUE, RAG
+from agent_system.orchestrator.router import BUGFIX, FEATURE, HISTORY_CONTEXT_MESSAGES, ISSUE, RAG, SAFE_REFACTOR
 from agent_system.skills import (
     DEFAULT_SKILLS_ROOT,
     SkillContractError,
@@ -204,6 +207,24 @@ class ChatTurn:
     pending: IssueRequest | None = None
     require_bugfix_confirmation: bool = False
     triage_only: bool = False  # Intake without dispatching downstream specialists
+    execution_memory: Sequence[ChatMessage] = ()
+    execution_sink: Callable[[ChatMessage], None] | None = None
+    require_issue_confirmation: bool = False
+    approved_route: str | None = None
+    approved_issue: IssueRequest | None = None
+
+
+def issue_followup_route(ticket: IssueTicket) -> str | None:
+    """Choose a specialist from the validated ticket, not from an approval's free text."""
+    if ticket.missing_info or ticket.type == "invalid":
+        return None
+    if ticket.route == "answer":
+        return RAG
+    if ticket.route not in {"fix", "implement"}:
+        return None
+    if ticket.type == "refactor":
+        return SAFE_REFACTOR
+    return BUGFIX if ticket.route == "fix" else FEATURE
 
 
 @dataclass
@@ -214,6 +235,8 @@ class ChatOutcome:
     result: IssueResult | None = None
     pending: IssueRequest | None = None
     trace: list[dict[str, Any]] = field(default_factory=list)
+    context_messages: list[ChatMessage] | None = None
+    execution_messages: list[ChatMessage] = field(default_factory=list)
 
 
 _LOG_START = re.compile(
@@ -265,10 +288,25 @@ def run_chat_turn(
     """
     run_id = uuid.uuid4().hex[:12]
     trace = TraceRecorder(run_id)
+    if turn is not None and turn.approved_route is not None:
+        if turn.approved_route not in {BUGFIX, FEATURE, RAG, SAFE_REFACTOR} or turn.approved_issue is None:
+            raise ValueError("Approved issue dispatch requires a supported route and the original issue")
     user_trimmed_ci = turn.user_text.strip() if turn is not None else ""
     is_explicit_ci = user_trimmed_ci == "/ci" or user_trimmed_ci.startswith("/ci ")
     is_auto_ci = turn is not None and turn.pending is None and _looks_like_ci_log(user_trimmed_ci)
-    if turn is not None and not turn.triage_only and (is_explicit_ci or is_auto_ci):
+    if turn is not None and not turn.approved_route and not turn.triage_only and (is_explicit_ci or is_auto_ci):
+        ci_state = {"history": [*turn.history, *turn.execution_memory], "user_text": turn.user_text,
+                    "repo_path": turn.repo_path}
+        try:
+            ci_state.update(prepare_history(ci_state, llm or get_llm_client(), compaction or CompactionPolicy(), trace))
+        except Exception as exc:
+            logger.exception("CI context preparation failed (run=%s)", run_id)
+            return _failed_outcome(None, f"Could not prepare CI context: {type(exc).__name__}: {exc}", trace)
+        ci_task = build_task(ci_state, "ci_agent", f"{run_id}:0")
+        trace.add("subagent_request", task=ci_task.payload())
+        if turn.execution_sink is not None:
+            turn.execution_sink(ci_task.message())
+
         def _ci_outcome(
             status: str,
             reply_text: str,
@@ -277,20 +315,25 @@ def run_chat_turn(
             result_message: str | None = None,
             include_trace: bool = True,
         ) -> ChatOutcome:
+            result = IssueResult(
+                status=status, ticket=ticket,
+                message=result_message if result_message is not None else reply_text, run_id=run_id,
+            )
+            response_message = execution_result_message(ci_task, status, reply_text, result)
+            execution = [ci_task.message(), response_message]
+            trace.add("subagent_result", task_id=ci_task.task_id, agent=ci_task.agent, status=status)
+            if turn.execution_sink is not None:
+                turn.execution_sink(response_message)
             snap = list(trace.steps) if include_trace else []
             _finalize(trace, status, snap if include_trace else None)
             return ChatOutcome(
                 route="ci_agent",
                 reply=reply_text,
                 run_id=run_id,
-                result=IssueResult(
-                    status=status,
-                    ticket=ticket,
-                    message=result_message if result_message is not None else reply_text,
-                    run_id=run_id,
-                    trace=list(snap),
-                ),
+                result=result.model_copy(update={"trace": list(snap)}),
                 trace=list(snap),
+                context_messages=completed_context(ci_state, turn.user_text, execution, reply_text),
+                execution_messages=execution,
             )
 
         raw_log = user_trimmed_ci[3:].strip() if is_explicit_ci else user_trimmed_ci
@@ -481,10 +524,19 @@ def run_chat_turn(
     state_in = None
     if turn is not None:
         state_in = OrchestratorState(
-            history=list(turn.history), user_text=turn.user_text, repo_path=turn.repo_path,
+            history=[*turn.history, *turn.execution_memory], user_text=turn.user_text, repo_path=turn.repo_path,
             require_bugfix_confirmation=turn.require_bugfix_confirmation, triage_only=turn.triage_only,
+            execution_messages=[],
         )
-        if turn.pending is not None:
+        if turn.approved_route is not None:
+            state_in["route"] = turn.approved_route
+            state_in["request"] = turn.approved_issue
+            state_in["require_bugfix_confirmation"] = False
+            state_in["triage_only"] = False
+            trace.add("issue_action", decision="approve", selected=turn.approved_route,
+                      issue_message_id=turn.approved_issue.request_id)
+            state_in["trace_steps"] = list(trace.steps)
+        elif turn.pending is not None:
             clarified = "\n".join(t for t in (turn.pending.clarified_text, turn.user_text) if t)
             state_in["request"] = turn.pending.model_copy(update={
                 "clarified_text": clarified,
@@ -494,7 +546,8 @@ def run_chat_turn(
 
     try:
         final_state = _execute_turn(
-            state_in, thread_id, checkpoint_path, llm, registry, trace, chat=True, compaction=compaction
+            state_in, thread_id, checkpoint_path, llm, registry, trace, chat=True, compaction=compaction,
+            execution_sink=turn.execution_sink if turn is not None else None,
         )
     except LLMError as exc:
         trace.add("llm_error", error_type=exc.kind, error=str(exc))
@@ -506,18 +559,22 @@ def run_chat_turn(
 
     result = final_state.get("result")
     pending = None
-    if result is not None and result.status == "needs_user" and not result.approval_requests:
+    if (final_state.get("route") == ISSUE and result is not None
+            and result.status == "needs_user" and not result.approval_requests):
         pending = final_state.get("request")
 
     # If the user invoked /qa directly or the issue was routed to "answer", run QAAgent (UC-02)
     user_trimmed = turn.user_text.strip() if turn is not None else ""
     is_explicit_qa = not final_state.get("triage_only") and user_trimmed.startswith("/qa ")
-    is_answer_route = (result is not None and result.ticket is not None and result.ticket.route == "answer")
+    is_answer_route = (result is not None and result.ticket is not None and result.ticket.route == "answer"
+                       and not (turn is not None and turn.require_issue_confirmation))
 
     # The RAG specialist has already answered. Its own ticket also has route
     # "answer", which must not start a second retrieval or replace its response.
     if (turn is not None and turn.repo_path and not final_state.get("triage_only")
             and final_state.get("route") != RAG and (is_explicit_qa or is_answer_route)):
+        qa_task = None
+        execution = final_state.setdefault("execution_messages", [])
         try:
             from agent_system.subagents.rag_agent import QAAgent
             qa_query = user_trimmed[4:].strip() if is_explicit_qa else user_trimmed
@@ -526,16 +583,43 @@ def run_chat_turn(
                 description=qa_query,
                 repo_path=turn.repo_path,
             )
-            qa_agent = QAAgent(llm=llm or get_llm_client())
+            qa_task = build_task(final_state, RAG, f"{run_id}:{len(final_state.get('execution_messages', [])) // 2}")
+            execution.append(qa_task.message())
+            trace.add("subagent_request", task=qa_task.payload())
+            if turn.execution_sink is not None:
+                turn.execution_sink(qa_task.message())
+            qa_agent = QAAgent(llm=task_llm(llm or get_llm_client(), qa_task, include_history=False))
             qa_res = qa_agent.run(
                 qa_req, trace, history=orchestrator_graph._prompt_history(final_state, HISTORY_CONTEXT_MESSAGES),
             )
             final_state["trace_steps"] = list(trace.steps)
-            if qa_res.status == "completed":
-                result = qa_res
-                final_state["reply"] = qa_res.message
+            result = qa_res
+            final_state["reply"] = qa_res.message
+            response_message = execution_result_message(qa_task, qa_res.status, qa_res.message, qa_res)
+            execution.append(response_message)
+            trace.add("subagent_result", task_id=qa_task.task_id, agent=RAG, status=qa_res.status)
+            if turn.execution_sink is not None:
+                turn.execution_sink(response_message)
         except Exception as exc:
-            logger.warning("Codebase QA subagent invocation failed: %s", exc)
+            logger.exception("Codebase QA subagent invocation failed")
+            if qa_task is not None:
+                response_message = execution_result_message(qa_task, "failed", f"{type(exc).__name__}: {exc}")
+                execution.append(response_message)
+                if turn.execution_sink is not None:
+                    turn.execution_sink(response_message)
+            result = IssueResult(status="failed", message=f"Codebase QA failed: {type(exc).__name__}: {exc}",
+                                 run_id=run_id)
+            final_state["reply"] = result.message
+        final_state["trace_steps"] = list(trace.steps)
+        final_state["result"] = result
+        with open_checkpointer(checkpoint_path) as saver:
+            saved_graph = build_orchestrator(saver)
+            saved_graph.update_state(
+                thread_config(thread_id or final_state["run_id"]),
+                {"result": result, "reply": final_state["reply"], "execution_messages": execution,
+                 "trace_steps": list(trace.steps)},
+                as_node="record_execution",
+            )
 
     outcome_trace = list(final_state.get("trace_steps", []))
     _finalize(trace, result.status if result is not None else "completed", outcome_trace,
@@ -547,6 +631,11 @@ def run_chat_turn(
         result=result,
         pending=pending,
         trace=outcome_trace,
+        context_messages=completed_context(
+            final_state, turn.user_text if turn is not None else final_state["user_text"],
+            final_state.get("execution_messages", []), final_state["reply"],
+        ),
+        execution_messages=final_state.get("execution_messages", []),
     )
 
 
@@ -676,6 +765,7 @@ def _execute_turn(
     expected_run_id: str | None = None,
     skill_name: str | None = None,
     skills_root: str | Path | None = None,
+    execution_sink: Callable[[ChatMessage], None] | None = None,
 ) -> OrchestratorState:
     if state_in is None and thread_id is None:
         raise ValueError("Resuming requires a thread_id")
@@ -833,13 +923,25 @@ def _execute_turn(
                 else (str(skills_root) if skills_root is not None else None)
             ),
             pinned_skill=pinned_skill,
+            execution_sink=execution_sink,
         )
         result = graph.invoke(payload, checkpoint_config, context=context, durability="sync")
-        return _with_tool_approvals(
+        result = _with_tool_approvals(
             result,
             _tool_approvals(result.get("__interrupt__", ())),
             trace_steps=trace.steps or result.get("trace_steps", []),
         )
+        execution = list(result.get("execution_messages", []))
+        if len(execution) % 2 and result.get("result") is not None:
+            task = SubagentTask(**result["subagent_task"])
+            response_message = execution_result_message(
+                task, result["result"].status, result.get("reply", ""), result["result"],
+            )
+            execution.append(response_message)
+            result = {**result, "execution_messages": execution}
+            if execution_sink is not None:
+                execution_sink(response_message)
+        return result
 
 
 def _tool_approvals(interrupts: Sequence[Interrupt]) -> list[Interrupt]:

@@ -126,6 +126,7 @@ class TestOpenAICompatibleClient:
         request = urlopen.requests[0]
         assert request.full_url == "http://llm.local/v1/chat/completions"
         assert request.get_header("Authorization") == "Bearer sk-test"
+        assert request.get_header("User-agent") == "issue-agent/0.1"
         payload = json.loads(request.data)
         assert payload["model"] == "gemma"
         assert payload["messages"] == [
@@ -140,6 +141,18 @@ class TestOpenAICompatibleClient:
         make_client().complete(MESSAGES)
 
         assert "response_format" not in json.loads(urlopen.requests[0].data)
+
+    def test_assignment_survives_deadline_caps_without_mutating_shared_client(self, urlopen):
+        client = make_client()
+        assigned = client.with_context(LLMMessage("assistant", "Repository conventions: snake_case"))
+        assigned.with_timeout(2, max_output_tokens=16).complete(MESSAGES)
+        payload = json.loads(urlopen.requests[0].data)
+        assert payload["messages"][1]["content"] == "Repository conventions: snake_case"
+        assert payload["messages"][-1]["content"] == "hi"
+        assert payload["max_tokens"] == 16
+        assert urlopen.timeouts == [2]
+        client.complete(MESSAGES)
+        assert len(json.loads(urlopen.requests[1].data)["messages"]) == len(MESSAGES)
 
     def test_custom_base_url_without_key_sends_no_auth(self, urlopen):
         make_client(api_key="").complete(MESSAGES)

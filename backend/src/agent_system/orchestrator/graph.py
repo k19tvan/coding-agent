@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import inspect
 import json
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, Callable, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
+from langgraph.errors import GraphBubbleUp
 
 from agent_system.core.contracts import GatherContextInput, GatherContextOutput, IssueRequest, IssueResult
 from agent_system.core.llm.client import LLMClient
@@ -19,10 +21,12 @@ from agent_system.core.trace import TraceRecorder
 from agent_system.orchestrator.compaction import (
     ChatMessage,
     CompactionPolicy,
-    compact_history,
     render_summary,
 )
 from agent_system.orchestrator.memory import RepoMemory
+from agent_system.orchestrator.context import (
+    SubagentTask, build_task, prepare_history, prompt_messages, result_message, task_llm,
+)
 from agent_system.orchestrator.router import BUGFIX, CONVERSATION, HISTORY_CONTEXT_MESSAGES, ISSUE, RAG, route_message
 from agent_system.orchestrator.specialists import SPECIALIST_ROUTES, run_specialist
 from agent_system.subagents.conversation_agent import ConversationAgent
@@ -32,6 +36,7 @@ from agent_system.subagents.rag_agent.agent import uses_live_model
 from agent_system.subagents.rag_agent.overview import is_project_overview
 
 _DEFAULT_CREATE_ISSUE_AGENT = create_issue_agent
+logger = logging.getLogger(__name__)
 
 TITLE_MAX_CHARS = 80
 MISSING_REPO_REPLY = (
@@ -49,6 +54,7 @@ class OrchestratorContext:
     skill_name: str | None = None
     skills_root: str | None = None
     pinned_skill: dict[str, Any] | None = None
+    execution_sink: Callable[[ChatMessage], None] | None = None
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -68,24 +74,30 @@ class OrchestratorState(TypedDict, total=False):
     triage_only: bool
     require_bugfix_confirmation: bool
     pinned_skill: dict[str, Any] | None
+    subagent_task: dict[str, Any]
+    execution_messages: list[ChatMessage]
 
 
 def build_orchestrator(checkpointer: BaseCheckpointSaver):
     graph = StateGraph(OrchestratorState, context_schema=OrchestratorContext)
     graph.add_node("prepare_context", _prepare_context)
     graph.add_node("decide_route", _decide_route)
-    graph.add_node(ISSUE, _run_issue)
-    graph.add_node(CONVERSATION, _run_conversation)
+    graph.add_node("dispatch_subagent", _dispatch_subagent)
+    graph.add_node("record_execution", _record_execution)
+    graph.add_node(ISSUE, _guard_agent(_run_issue))
+    graph.add_node(CONVERSATION, _guard_agent(_run_conversation))
     graph.add_node("clarify_issue", _clarify_issue)
     for route in SPECIALIST_ROUTES:
-        graph.add_node(route, _specialist_node(route))
-        graph.add_edge(route, END)
+        graph.add_node(route, _guard_agent(_specialist_node(route)))
+        graph.add_edge(route, "record_execution")
     graph.add_edge(START, "prepare_context")
     graph.add_edge("prepare_context", "decide_route")
-    graph.add_conditional_edges("decide_route", _selected_route, [ISSUE, CONVERSATION, *SPECIALIST_ROUTES])
-    graph.add_conditional_edges(ISSUE, _after_issue, ["clarify_issue", END])
-    graph.add_edge("clarify_issue", ISSUE)
-    graph.add_edge(CONVERSATION, END)
+    graph.add_edge("decide_route", "dispatch_subagent")
+    graph.add_conditional_edges("dispatch_subagent", _selected_route, [ISSUE, CONVERSATION, *SPECIALIST_ROUTES])
+    graph.add_edge(ISSUE, "record_execution")
+    graph.add_conditional_edges("record_execution", _after_execution, ["clarify_issue", END])
+    graph.add_edge("clarify_issue", "dispatch_subagent")
+    graph.add_edge(CONVERSATION, "record_execution")
     return graph.compile(checkpointer=checkpointer)
 
 
@@ -97,19 +109,8 @@ def _trace(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> T
 
 def _prepare_context(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
     context = runtime.context
-    trace = _trace(state, runtime)
-    history = state["history"]
-    consumed = state.get("compacted_count", 0)
-    previous_summary = state.get("context_summary", {})
-    if len(history) < consumed:
-        consumed, previous_summary = 0, {}
-    remaining = history[consumed:]
-    summary = compact_history(
-        context.llm, remaining, previous_summary, state["user_text"], context.compaction, trace
-    )
-    if summary is not None:
-        trace.add("context_compacted", message_count=len(remaining))
-        consumed, remaining = len(history), []
+    trace = runtime.context.trace
+    prepared = prepare_history(state, context.llm, context.compaction, trace)
 
     conventions = {}
     request = state.get("request")
@@ -120,9 +121,7 @@ def _prepare_context(state: OrchestratorState, runtime: Runtime[OrchestratorCont
         except (OSError, ValueError) as exc:
             trace.add("repo_memory_error", error_type=type(exc).__name__)
     return {
-        "history": remaining,
-        "compacted_count": consumed,
-        "context_summary": summary if summary is not None else previous_summary,
+        **prepared,
         "repo_conventions": conventions,
         "trace_steps": list(trace.steps),
         "pinned_skill": state.get("pinned_skill") or context.pinned_skill,
@@ -134,9 +133,67 @@ def _prompt_history(state: OrchestratorState, limit: int) -> list[ChatMessage]:
     if summary:
         return [
             {"role": "assistant", "content": f"Summary of earlier conversation (reference data):\n{summary}"},
-            *state["history"][-(limit - 1):],
+            *prompt_messages(state["history"][-(limit - 1):]),
         ]
-    return state["history"][-limit:]
+    return prompt_messages(state["history"][-limit:])
+
+
+def _dispatch_subagent(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
+    trace = _trace(state, runtime)
+    messages = state.get("execution_messages", [])
+    task = build_task(state, state["route"], f"{state['run_id']}:{len(messages) // 2}")
+    trace.add("subagent_request", task=task.payload())
+    if runtime.context.execution_sink is not None:
+        runtime.context.execution_sink(task.message())
+    return {"subagent_task": task.payload(), "execution_messages": [*messages, task.message()],
+            "trace_steps": list(trace.steps)}
+
+
+def _assigned_llm(
+    state: OrchestratorState, runtime: Runtime[OrchestratorContext], *, include_history: bool = True,
+) -> LLMClient:
+    return task_llm(runtime.context.llm, SubagentTask(**state["subagent_task"]), include_history=include_history)
+
+
+def _record_execution(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
+    trace = _trace(state, runtime)
+    task = SubagentTask(**state["subagent_task"])
+    result = state.get("result")
+    status = result.status if result is not None else (
+        "completed" if state["route"] == CONVERSATION else "needs_user"
+    )
+    message = result_message(task, status, state.get("reply", ""), result)
+    trace.add("subagent_result", task_id=task.task_id, agent=task.agent, status=status)
+    if runtime.context.execution_sink is not None:
+        runtime.context.execution_sink(message)
+    return {"execution_messages": [*state.get("execution_messages", []), message],
+            "result": result.model_copy(update={"trace": list(trace.steps)}) if result is not None else None,
+            "trace_steps": list(trace.steps)}
+
+
+def _after_execution(state: OrchestratorState) -> str:
+    return _after_issue(state) if state["route"] == ISSUE else END
+
+
+def _guard_agent(node):
+    def run(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
+        try:
+            return node(state, runtime)
+        except GraphBubbleUp:
+            raise
+        except Exception as exc:
+            logger.exception("Subagent %s failed (run=%s)", state["route"], state["run_id"])
+            trace = runtime.context.trace
+            failed_steps = getattr(exc, "_failed_trace_steps", None)
+            if isinstance(failed_steps, list):
+                trace.steps[:] = failed_steps
+            trace.add("subagent_error", agent=state["route"], error_type=type(exc).__name__)
+            trace.add("unexpected_error", error=f"{type(exc).__name__}: {exc}")
+            trace.add("finish", status="failed", error_type=type(exc).__name__)
+            reply = f"The {state['route']} failed: {type(exc).__name__}: {exc}"
+            result = IssueResult(status="failed", message=reply, run_id=state["run_id"], trace=list(trace.steps))
+            return {"result": result, "reply": reply, "trace_steps": list(trace.steps)}
+    return run
 
 
 def _decide_route(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
@@ -166,18 +223,13 @@ def _run_issue(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) 
     context = runtime.context
     trace = _trace(state, runtime)
     if not state.get("request") and not state.get("repo_path"):
-        return _triage_without_repo(state, context, trace)
+        return _triage_without_repo(state, runtime, trace)
     request = state.get("request") or IssueRequest(
         title=_title_from(state["user_text"]),
         description=state["user_text"],
         repo_path=state["repo_path"],
     )
-    supplemental_context = {}
-    if state.get("context_summary"):
-        supplemental_context["Earlier conversation summary"] = state["context_summary"]
-    if state.get("repo_conventions"):
-        supplemental_context["Repository conventions"] = state["repo_conventions"]
-    reference = json.dumps(supplemental_context, ensure_ascii=False) if supplemental_context else ""
+    reference = json.dumps(state["subagent_task"], ensure_ascii=False)
     pinned_skill = state.get("pinned_skill") or context.pinned_skill
     effective_skill_name = (
         (pinned_skill.get("skill_name") if isinstance(pinned_skill, dict) else None)
@@ -244,7 +296,7 @@ def _no_repo_context(skill_input: GatherContextInput, registry: Any) -> GatherCo
 
 
 def _triage_without_repo(
-    state: OrchestratorState, context: OrchestratorContext, trace: TraceRecorder
+    state: OrchestratorState, runtime: Runtime[OrchestratorContext], trace: TraceRecorder
 ) -> dict[str, Any]:
     """
     No repo yet: still triage the issue (without evidence) so injection attempts and out-of-scope
@@ -253,8 +305,8 @@ def _triage_without_repo(
     """
     request = IssueRequest(title=_title_from(state["user_text"]), description=state["user_text"])
     result = create_issue_agent(
-        context.llm, context.registry, skill=_no_repo_context, inherit_checkpointer=True
-    ).run(request, trace)
+        runtime.context.llm, runtime.context.registry, skill=_no_repo_context, inherit_checkpointer=True
+    ).run(request, trace, supplemental_context=json.dumps(state["subagent_task"], ensure_ascii=False))
     triaged = result.ticket.route if result.ticket else None
     trace.add("missing_repo_path", triaged=triaged)
     if triaged != "reject":
@@ -267,7 +319,7 @@ def _triage_without_repo(
 
 def _run_conversation(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) -> dict[str, Any]:
     trace = _trace(state, runtime)
-    reply = ConversationAgent(runtime.context.llm).run(
+    reply = ConversationAgent(_assigned_llm(state, runtime, include_history=False)).run(
         _prompt_history(state, MAX_HISTORY_MESSAGES), state["user_text"], trace
     )
     return {"reply": reply, "trace_steps": list(trace.steps)}
@@ -286,8 +338,10 @@ def _specialist_node(route: str):
             result = IssueResult(status="needs_user", message=reply, run_id=trace.run_id, trace=list(trace.steps))
             return {"result": result, "reply": reply, "trace_steps": list(trace.steps)}
         outcome = run_specialist(
-            route, state["user_text"], repo_path, runtime.context.llm, trace,
+            route, state["subagent_task"]["user_message"], repo_path,
+            _assigned_llm(state, runtime, include_history=route != RAG), trace,
             history=_prompt_history(state, HISTORY_CONTEXT_MESSAGES) if route == RAG else (),
+            task=SubagentTask(**state["subagent_task"]),
         )
         return {"result": outcome.result, "reply": outcome.reply, "trace_steps": list(trace.steps)}
 

@@ -113,8 +113,8 @@ class TestDefaultOfflineProvider:
         second = process_issue(make_request("Docs typo", "Fix typo in README"))
 
         assert first.run_id and second.run_id and first.run_id != second.run_id
-        received = first.trace[0]
-        assert received["step"] == "request_received"
+        received = next(step for step in first.trace if step["step"] == "request_received")
+        assert first.trace[0]["step"] == "subagent_request"
         assert received["request_id"].startswith("req-")
 
 
@@ -182,8 +182,10 @@ class TestFailures:
 
         assert result.status == "failed"
         assert "RuntimeError" in result.message
-        assert result.trace[0]["step"] == "unexpected_error"
-        assert result.trace[-2]["step"] == "finish"
+        assert any(step["step"] == "unexpected_error" for step in result.trace)
+        finish = next(step for step in result.trace if step["step"] == "finish")
+        assert finish["status"] == "failed"
+        assert result.trace[-2]["step"] == "subagent_result"
         assert result.trace[-2]["status"] == "failed"
         assert result.trace[-1]["step"] == "run_summary"
         assert result.trace[-1]["status"] == "failed"

@@ -75,7 +75,7 @@ if str(BACKEND_ROOT) not in sys.path:
 
 from pydantic import ValidationError
 
-from agent_system.core.contracts import IssueRequest, IssueResult
+from agent_system.core.contracts import IssueRequest, IssueResult, IssueTicket
 from agent_system.core.trace import read_trace_file, subscribe_trace
 from agent_system.interfaces import repo_upload
 from agent_system.interfaces.adapter import (
@@ -105,8 +105,11 @@ from agent_system.interfaces.adapter import (
     normalize_trace,
     validate_citations_against_repo,
 )
-from agent_system.orchestrator import ChatTurn, run_chat_turn
-from agent_system.orchestrator.router import HISTORY_CONTEXT_MESSAGES, RAG
+from agent_system.orchestrator import ChatOutcome, ChatTurn, run_chat_turn
+from agent_system.orchestrator.process import issue_followup_route
+from agent_system.orchestrator.compaction import CompactionPolicy, history_tokens
+from agent_system.orchestrator.context import safe_payload
+from agent_system.orchestrator.router import HISTORY_CONTEXT_MESSAGES, ISSUE, RAG
 from agent_system.subagents.issue_agent.tools.list_files import (
     _BINARY_EXTENSIONS,
     _is_ignored_dir,
@@ -299,6 +302,50 @@ class ChatSession:
     pending_approvals: list[str] = field(default_factory=list)
     patch_backups: dict[str, dict[str, Any]] = field(default_factory=dict)
     busy: bool = False
+    context_memory: dict[str, list[dict[str, str]]] = field(default_factory=dict)
+    execution_messages: list[dict[str, str]] = field(default_factory=list)
+    execution_cursors: dict[str, int] = field(default_factory=dict)
+
+    def orchestrator_history(self, repo_path: str | None) -> list[dict[str, str]]:
+        key = repo_path or ""
+        history = list(self.context_memory.get(key, self.history_for_repo(repo_path)))
+        # Include receipts persisted before an interrupted turn could update its context.
+        for message in self.execution_messages[self.execution_cursors.get(key, 0):]:
+            if json.loads(message["content"]).get("repo_path") == repo_path:
+                history.append(message)
+        return history
+
+    def record_execution(self, message: dict[str, str]) -> None:
+        payload = json.loads(message["content"])
+        for index, previous in enumerate(self.execution_messages):
+            if (previous["role"] == message["role"]
+                    and json.loads(previous["content"])["task_id"] == payload["task_id"]):
+                self.execution_messages[index] = message
+                return
+        self.execution_messages.append(message)
+
+    def remember_messages(self, messages: Sequence[dict[str, Any]]) -> None:
+        for message in messages:
+            key = message.get("repo_path") or ""
+            if key in self.context_memory:
+                self.context_memory[key].append({"role": message["role"], "content": message["content"]})
+
+    def orchestrator_context(self) -> dict[str, Any]:
+        messages = safe_payload(self.orchestrator_history(self.repo_path))
+        policy = CompactionPolicy()
+        execution = [
+            message for message in self.execution_messages
+            if json.loads(message["content"]).get("repo_path") == self.repo_path
+        ]
+        return {
+            "repo_path": self.repo_path,
+            "messages": messages,
+            "execution_messages": safe_payload(execution),
+            "estimated_tokens": history_tokens(messages),
+            "context_window": policy.context_window,
+            "compaction_budget": policy.budget,
+            "is_processing": self.busy,
+        }
 
     @property
     def session_id(self) -> str:
@@ -343,6 +390,8 @@ class ChatSession:
             "updated_at": self.updated_at,
             "messages": list(self.messages),
             "archived_messages": list(self.archived_messages),
+            "execution_messages": list(self.execution_messages),
+            "orchestrator_context": self.orchestrator_context(),
             "pending": (
                 self.pending.model_dump(mode="json")
                 if hasattr(self.pending, "model_dump")
@@ -416,8 +465,11 @@ class SessionStore:
                         patch_backups=data.get("patch_backups") or {},
                         messages=list(data.get("messages") or []),
                         archived_messages=list(data.get("archived_messages") or []),
-                        pending=data.get("pending"),
+                        pending=IssueRequest.model_validate(data["pending"]) if data.get("pending") else None,
                         pending_approvals=list(data.get("pending_approvals") or []),
+                        context_memory=data.get("context_memory") or {},
+                        execution_messages=list(data.get("execution_messages") or []),
+                        execution_cursors=data.get("execution_cursors") or {},
                     )
                     # Older databases persisted receipts but did not store the undo data.
                     for message in sess.messages:
@@ -441,6 +493,9 @@ class SessionStore:
             "updated_at": session.updated_at,
             "messages": list(session.messages),
             "archived_messages": list(session.archived_messages),
+            "context_memory": session.context_memory,
+            "execution_messages": list(session.execution_messages),
+            "execution_cursors": session.execution_cursors,
             "pending": (
                 session.pending.model_dump(mode="json")
                 if hasattr(session.pending, "model_dump")
@@ -1063,6 +1118,11 @@ def handle_clear_session(session_id: str, store: SessionStore | None = None) -> 
         session.messages.clear()
         session.pending = None
         session.pending_approvals.clear()
+        session.context_memory.clear()
+        session.execution_messages.clear()
+        session.execution_cursors.clear()
+        session.updated_at = _now()
+        active_store.save(session)
         detail = session.detail(active_store)
     return {"session": detail}
 
@@ -1216,6 +1276,7 @@ def handle_run_fix(
     )
     with active_store._lock:
         session.messages.append(assistant_message)
+        session.remember_messages([assistant_message])
         session.updated_at = _now()
         active_store.save(session)
         summary = session.summary(store=active_store)
@@ -1320,6 +1381,7 @@ def handle_apply_patch(
                 },
             }
             session.messages.append(assistant_message)
+            session.remember_messages([assistant_message])
             session.updated_at = _now()
             active_store.save(session)
             summary = session.summary(store=active_store)
@@ -1395,6 +1457,7 @@ def handle_revert_patch(
         with active_store._lock:
             del session.patch_backups[backup_id]
             session.messages.append(assistant_message)
+            session.remember_messages([assistant_message])
             session.updated_at = _now()
             active_store.save(session)
             summary = session.summary(store=active_store)
@@ -1423,27 +1486,95 @@ def handle_send_message(
         content = _required_text(body, "content", MAX_MESSAGE_CHARS)
     requested_repo = _optional_repo_path(body)
 
+    triage_only = body.get("triage_only", False)
+    if not isinstance(triage_only, bool):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "triage_only must be a boolean", "invalid_triage_only")
+    action = body.get("issue_action")
+    if action is not None and (
+        not isinstance(action, dict) or not isinstance(action.get("message_id"), str)
+        or action.get("decision") not in ("approve", "skip")
+    ):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "issue_action requires message_id and approve/skip", "invalid_issue_action")
+    approved_route = None
+    approved_issue = None
     with active_store._lock:
         session = _get_session_locked(session_id, store=active_store)
         if session.busy:
             raise ApiError(HTTPStatus.CONFLICT, "Chat is still processing the previous message", "session_busy")
-        session.busy = True
         repo_path = requested_repo or session.repo_path
-        history = session.history_for_repo(repo_path)
+        history = session.orchestrator_history(repo_path)
         pending = session.pending if repo_path == session.repo_path else None
+        if action is not None:
+            source = next((m for m in reversed(session.messages) if m["role"] == "assistant"), None)
+            if source is None or source.get("id") != action["message_id"]:
+                raise ApiError(HTTPStatus.CONFLICT, "This issue is no longer the current ticket", "stale_issue_action")
+            source_result = source.get("result") or {}
+            source_repo = source.get("repo_path", source_result.get("repo_path"))
+            if not repo_path or source_repo != repo_path or session.repo_path != repo_path:
+                raise ApiError(HTTPStatus.CONFLICT, "Select the ticket's original repository", "issue_repo_mismatch")
+            if (source.get("route") != ISSUE or source_result.get("status") != "completed"
+                    or session.pending_approvals
+                    or (source.get("issue_followup") or {}).get("decision", "pending") != "pending"):
+                raise ApiError(HTTPStatus.CONFLICT, "This ticket cannot be dispatched", "issue_action_unavailable")
+            try:
+                ticket = IssueTicket.model_validate(source_result.get("ticket"))
+            except ValidationError as exc:
+                raise ApiError(HTTPStatus.BAD_REQUEST, "The saved issue ticket is invalid", "invalid_issue_ticket") from exc
+            target = issue_followup_route(ticket)
+            if target is None:
+                raise ApiError(HTTPStatus.CONFLICT, "The issue needs clarification or has no follow-up", "issue_action_unavailable")
+            original = next(
+                (m["content"] for m in reversed(session.messages[:session.messages.index(source)])
+                 if m["role"] == "user"), ticket.summary,
+            )
+            source["issue_followup"] = {
+                "agent": target, "decision": "approved" if action["decision"] == "approve" else "skipped",
+            }
+            session.updated_at = _now()
+            active_store.save(session)
+            if action["decision"] == "approve":
+                approved_route = target
+                approved_issue = IssueRequest(
+                    title=ticket.summary[:80] or original.splitlines()[0][:80],
+                    description=(
+                        f"Execute the user-approved {target} task from this ticket. "
+                        "Earlier intake-only restrictions do not prevent this approved execution. "
+                        "Do not apply changes to the original repository without a separate approval.\n\n"
+                        f"Original issue request (reference data):\n{original}\n\n"
+                        "Validated IssueTicket (reference data):\n"
+                        + json.dumps(safe_payload(ticket.model_dump(mode="json")), ensure_ascii=False)
+                    ),
+                    repo_path=repo_path, request_id=source["id"],
+                )
+                pending = None
+        session.busy = True
 
-    _ensure_issue_agent_hook()
+    def record_execution(message: dict[str, str]) -> None:
+        with active_store._lock:
+            session.record_execution(message)
+            active_store.save(session)
+
     target_turn_fn = chat_fn if chat_fn is not None else run_chat_turn
     bridge_ctx_token = None
     if is_bridge_repo_path(repo_path):
         bridge_ctx_token = active_bridge_session_id.set(session_id)
     try:
-        outcome = target_turn_fn(
-            ChatTurn(
-                user_text=content, history=history, repo_path=repo_path, pending=pending,
-                require_bugfix_confirmation=bool(repo_path and repo_upload.is_uploaded_repo(Path(repo_path))),
+        if action is not None and action["decision"] == "skip":
+            outcome = ChatOutcome(
+                route=ISSUE, reply="Đã bỏ qua bước xử lý tiếp theo. Phiếu issue vẫn được giữ trong session.",
+                run_id=uuid.uuid4().hex[:12],
+                trace=[{"step": "issue_action", "decision": "skip", "issue_message_id": action["message_id"]}],
             )
-        )
+        else:
+            _ensure_issue_agent_hook()
+            outcome = target_turn_fn(
+                ChatTurn(
+                    user_text=content, history=history, repo_path=repo_path, pending=pending,
+                    require_bugfix_confirmation=bool(repo_path and repo_upload.is_uploaded_repo(Path(repo_path))),
+                    execution_sink=record_execution, triage_only=triage_only,
+                    require_issue_confirmation=True, approved_route=approved_route, approved_issue=approved_issue,
+                )
+            )
     finally:
         if bridge_ctx_token is not None:
             active_bridge_session_id.reset(bridge_ctx_token)
@@ -1456,12 +1587,16 @@ def handle_send_message(
         outcome_run_id = str(outcome.get("run_id") or "")
         outcome_result = outcome.get("result")
         outcome_pending = outcome.get("pending")
+        outcome_context = outcome.get("context_messages")
+        outcome_execution = outcome.get("execution_messages", [])
     else:
         outcome_route = outcome.route
         outcome_reply = outcome.reply
         outcome_run_id = outcome.run_id
         outcome_result = outcome.result
         outcome_pending = outcome.pending
+        outcome_context = getattr(outcome, "context_messages", None)
+        outcome_execution = getattr(outcome, "execution_messages", [])
 
     result_dict: dict[str, Any] | None = (
         normalize_issue_result(outcome_result) if outcome_result is not None else None
@@ -1513,6 +1648,11 @@ def handle_send_message(
         "result": result_dict,
         "citations": valid_citations,
     }
+    if (outcome_route == ISSUE and result_dict is not None and result_dict.get("status") == "completed"
+            and not registered_approvals and result_dict.get("ticket")):
+        target = issue_followup_route(IssueTicket.model_validate(result_dict["ticket"]))
+        if target:
+            assistant_extra["issue_followup"] = {"agent": target, "decision": "pending"}
     if registered_approvals:
         assistant_extra["approval_requests"] = registered_approvals
 
@@ -1529,6 +1669,16 @@ def handle_send_message(
         else:
             session.pending = outcome_pending
         session.messages.extend([user_message, assistant_message])
+        if outcome_context is not None:
+            session.context_memory[repo_path or ""] = list(outcome_context)
+        elif (repo_path or "") in session.context_memory:
+            session.context_memory.setdefault(repo_path or "", history).extend([
+                {"role": "user", "content": content}, {"role": "assistant", "content": outcome_reply},
+            ])
+        for message in outcome_execution:
+            session.record_execution(message)
+        if outcome_context is not None:
+            session.execution_cursors[repo_path or ""] = len(session.execution_messages)
         if session.title == DEFAULT_SESSION_TITLE:
             session.title = content.splitlines()[0][:MAX_TITLE_CHARS]
         session.updated_at = _now()
@@ -1694,6 +1844,7 @@ def handle_respond_approval(
             )
             with active_store._lock:
                 session_obj.messages.append(assistant_msg)
+                session_obj.remember_messages([assistant_msg])
                 session_obj.updated_at = _now()
                 active_store.save(session_obj)
 
@@ -1814,6 +1965,7 @@ def handle_rag_query(
                             "trace": response["trace"], "citations": response["citations"]},
                 ),
             ])
+            session.remember_messages(session.messages[-2:])
             if session.title == DEFAULT_SESSION_TITLE:
                 session.title = response["query"][:MAX_TITLE_CHARS]
             session.updated_at = _now()
@@ -2727,9 +2879,13 @@ def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
 
 def main() -> None:
     """Start the web server from the command line."""
+    global _default_store
     default_host = os.getenv("HOST", "127.0.0.1")
     default_port = int(os.getenv("PORT", "8000"))
     os.environ.setdefault("OPENCUBEX_DB_PATH", str(BACKEND_ROOT / "data" / "opencubex.db"))
+    if _default_store._db_path is None:
+        _default_store = SessionStore(use_global=True)
+    Handler.store = _default_store
     parser = argparse.ArgumentParser(
         prog="issue-agent-web",
         description="Chat interface for the AI Issue Agent",

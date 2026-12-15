@@ -135,6 +135,7 @@ class OpenAICompatibleClient:
         timeout: float = 60.0,
         temperature: float = 0.0,
         max_output_tokens: int | None = None,
+        context_message: LLMMessage | None = None,
     ) -> None:
         base_url = (base_url or DEFAULT_OPENAI_BASE_URL).rstrip("/")
         if not api_key and base_url == DEFAULT_OPENAI_BASE_URL:
@@ -148,6 +149,14 @@ class OpenAICompatibleClient:
         self._timeout = timeout
         self._temperature = temperature
         self._max_output_tokens = max_output_tokens
+        self._context_message = context_message
+
+    def with_context(self, message: LLMMessage) -> OpenAICompatibleClient:
+        return OpenAICompatibleClient(
+            model=self.model, api_key=self._api_key, base_url=self._base_url,
+            timeout=self._timeout, temperature=self._temperature,
+            max_output_tokens=self._max_output_tokens, context_message=message,
+        )
 
     def with_timeout(self, timeout: float, *, max_output_tokens: int | None = None) -> OpenAICompatibleClient:
         """Per-call deadline cap without mutating a client shared by other runs."""
@@ -157,6 +166,7 @@ class OpenAICompatibleClient:
             model=self.model, api_key=self._api_key, base_url=self._base_url,
             timeout=min(self._timeout, max(0.001, timeout)), temperature=self._temperature,
             max_output_tokens=max_output_tokens,
+            context_message=self._context_message,
         )
 
     def complete(
@@ -164,6 +174,9 @@ class OpenAICompatibleClient:
         messages: Sequence[LLMMessage],
         response_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
+        if self._context_message is not None:
+            position = 1 if messages and messages[0].role == "system" else 0
+            messages = [*messages[:position], self._context_message, *messages[position:]]
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
@@ -175,7 +188,7 @@ class OpenAICompatibleClient:
             # json_object is more widely supported than strict json_schema; the schema is already in the prompt.
             payload["response_format"] = {"type": "json_object"}
 
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", "User-Agent": "issue-agent/0.1"}
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"
 

@@ -109,4 +109,6 @@ def compact_history(
     summary = {section: data[section].strip() for section in SECTIONS}
     if estimate_tokens(render_summary(summary)) >= history_tokens(history) + summary_tokens:
         raise CompactionError("Compaction summary must be smaller than the history it replaces")
+    if estimate_tokens(render_summary(summary)) + estimate_tokens(user_text) > policy.budget:
+        raise CompactionError("Compaction summary and current message exceed the context budget")
     return summary

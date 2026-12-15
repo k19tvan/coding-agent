@@ -1,0 +1,58 @@
+.orchestrator-context-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.orchestrator-context-dialog::backdrop { background: rgba(15, 23, 42, 0.5); }
+.context-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.context-dialog-header h2 { margin: 0 0 6px; font-size: 20px; }
+.context-dialog-header small, .context-note { color: var(--muted); }
+.context-dialog-content { padding: 20px 24px; overflow-wrap: anywhere; }
+.orchestrator-context-dialog button {
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.orchestrator-context-dialog button:disabled { cursor: wait; opacity: 0.6; }
+.context-refresh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.context-budget { padding: 16px; border-radius: 10px; background: var(--surface); }
+.context-budget progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-color: var(--brand-a); }
+.context-budget p, .context-note { font-size: 12px; line-height: 1.6; }
+.context-section { margin-top: 24px; }
+.context-section h3 { font-size: 16px; margin: 0 0 8px; }
+.context-message { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.context-message summary { cursor: pointer; }
+.context-message summary small { margin-left: 10px; color: var(--muted); }
+.context-message pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.7 var(--mono); max-height: 320px; overflow: auto; }
+.context-status { margin-left: 10px; padding: 2px 6px; border-radius: 5px; font-size: 11px; background: var(--surface); }
+.context-status-completed { color: var(--ok); }
+.context-status-failed { color: var(--bad); }
+.context-status-needs_user { color: var(--warn); }
+.context-pair { margin: 12px 0; padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; }
+.context-pair h4 { font-size: 13px; margin: 0; }
+.context-field { margin-top: 12px; }
+.context-field strong, .context-raw { font-size: 12px; }
+.context-summary-fields dt { font-weight: 600; font-size: 13px; margin-top: 12px; }
+.context-summary-fields dd { margin: 4px 0; white-space: pre-wrap; font-size: 13px; line-height: 1.6; }
+.context-error { color: var(--bad); font-size: 13px; }
+@media (max-width: 600px) {
+  .context-dialog-header, .context-dialog-content { padding: 16px; }
+  .context-dialog-header h2 { font-size: 16px; }
+  .context-dialog-header small { font-size: 10px; }
+}

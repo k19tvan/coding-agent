@@ -31,7 +31,8 @@ def test_chat_checkpoints_every_node_and_isolates_threads(tmp_path):
         graph = build_orchestrator(saver)
         snapshots = list(graph.get_state_history(thread_config("chat-a")))
         assert [snapshot.next for snapshot in snapshots] == [
-            (), ("conversation_agent",), ("decide_route",), ("prepare_context",), ("__start__",)
+            (), ("record_execution",), ("conversation_agent",), ("dispatch_subagent",),
+            ("decide_route",), ("prepare_context",), ("__start__",)
         ]
         assert not graph.get_state(thread_config("chat-b")).values
 

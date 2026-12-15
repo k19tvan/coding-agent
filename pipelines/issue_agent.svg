@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1840" height="1040" viewBox="0 0 1840 1040" role="img" aria-labelledby="title description">
+  <title id="title">Pipeline IssueAgent và bước xác nhận của người dùng</title>
+  <desc id="description">Orchestrator chuẩn bị context và giao IssueRequest, SubagentTask cho IssueAgent. Agent thu thập bằng chứng, sinh và kiểm tra IssueTicket, sửa tối đa hai lần, lọc file rồi quyết định route. IssueResult được trả về orchestrator. Người dùng xác nhận hoặc bỏ qua trước khi chạy BugFixAgent, FeatureAgent, QAAgent hoặc SafeRefactorAgent. Yêu cầu và kết quả được lưu thành execution memory.</desc>
+  <defs>
+    <marker id="purple-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L9 4.5 L0 9Z" fill="#6856a6"/>
+    </marker>
+    <marker id="blue-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L9 4.5 L0 9Z" fill="#14799a"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; }
+      .heading { fill: #0e7394; font-size: 26px; font-weight: 700; }
+      .label { fill: #fff; font-size: 19px; font-weight: 700; text-anchor: middle; }
+      .detail { fill: #fff; font-size: 15px; text-anchor: middle; }
+      .annotation { fill: #506078; font-size: 16px; text-anchor: middle; }
+      .blue-label { fill: #14799a; font-size: 18px; font-weight: 700; text-anchor: middle; }
+      .purple { fill: #5924ce; }
+      .navy { fill: #0d3558; }
+      .cap { fill: #70899f; }
+      .arrow { fill: none; stroke: #6856a6; stroke-width: 2.2; marker-end: url(#purple-arrow); stroke-linejoin: round; }
+      .return { fill: none; stroke: #14799a; stroke-width: 2.2; marker-end: url(#blue-arrow); stroke-linejoin: round; }
+      .field { fill: #203b58; font-size: 18px; }
+    </style>
+  </defs>
+  <rect width="1840" height="1040" fill="#fff"/>
+  <text x="920" y="36" class="heading" text-anchor="middle">ISSUE AGENT — Tiếp nhận, phân loại và xác nhận xử lý</text>
+
+  <path class="return" d="M1790 798 H1810 V70 H140 V100"/>
+  <text x="1190" y="62" class="blue-label">Subagent trả kết quả về Orchestrator → lưu yêu cầu / kết quả cho lượt tiếp theo</text>
+
+  <g>
+    <path class="navy" d="M50 114 V174 C50 193 230 193 230 174 V114Z"/>
+    <ellipse class="cap" cx="140" cy="114" rx="90" ry="14"/>
+    <text x="140" y="151" class="label">Execution</text>
+    <text x="140" y="174" class="label">Memory</text>
+  </g>
+  <g>
+    <path class="navy" d="M280 114 V174 C280 193 480 193 480 174 V114Z"/>
+    <ellipse class="cap" cx="380" cy="114" rx="100" ry="14"/>
+    <text x="380" y="151" class="label">Conversation</text>
+    <text x="380" y="174" class="label">Memory</text>
+  </g>
+  <g>
+    <path class="navy" d="M900 114 V174 C900 193 1085 193 1085 174 V114Z"/>
+    <ellipse class="cap" cx="992.5" cy="114" rx="92.5" ry="14"/>
+    <text x="992.5" y="151" class="label">Repository</text>
+    <text x="992.5" y="174" class="label">Memory</text>
+  </g>
+
+  <path class="arrow" d="M140 188 V240"/>
+  <path class="arrow" d="M380 188 V275 H235"/>
+  <path class="arrow" d="M992.5 188 V212 H190 V240"/>
+  <rect x="50" y="240" width="185" height="78" rx="10" class="navy"/>
+  <text x="142.5" y="265" class="label">Context chuẩn bị</text>
+  <text x="142.5" y="289" class="detail">bởi Orchestrator</text>
+  <text x="142.5" y="309" class="detail">history + compaction</text>
+  <path class="arrow" d="M142.5 318 V400"/>
+
+  <rect x="245" y="335" width="1290" height="315" rx="16" fill="#fcfaff" stroke="#d8cfee" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="270" y="361" fill="#5924ce" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">ISSUE AGENT · Triage đọc repo</text>
+
+  <rect x="480" y="245" width="170" height="72" rx="10" class="navy"/>
+  <text x="565" y="271" class="label">Source Code</text>
+  <text x="565" y="296" class="label">&amp; Tools</text>
+  <path class="arrow" d="M565 317 V400"/>
+  <rect x="695" y="245" width="170" height="72" rx="10" class="navy"/>
+  <text x="780" y="271" class="label">LLM</text>
+  <text x="780" y="296" class="detail">Prompt + schema</text>
+  <path class="arrow" d="M780 317 V400"/>
+  <text x="1220" y="284" class="annotation">list_files · search_code · read_file</text>
+  <text x="1220" y="307" class="annotation">Skill gather_context thu thập bằng chứng</text>
+
+  <rect x="50" y="400" width="185" height="80" rx="10" class="navy"/>
+  <text x="142.5" y="425" class="label">Orchestrator giao</text>
+  <text x="142.5" y="450" class="detail">IssueRequest</text>
+  <text x="142.5" y="470" class="detail">+ SubagentTask</text>
+  <path class="arrow" d="M235 440 H265"/>
+
+  <rect x="265" y="400" width="170" height="80" rx="10" class="purple"/>
+  <text x="350" y="427" class="label">Receive Request</text>
+  <text x="350" y="454" class="detail">Nhận issue / task</text>
+  <path class="arrow" d="M435 440 H480"/>
+
+  <rect x="480" y="400" width="170" height="80" rx="10" class="purple"/>
+  <text x="565" y="427" class="label">Gather Context</text>
+  <text x="565" y="454" class="detail">Repo + bằng chứng</text>
+  <path class="arrow" d="M650 440 H695"/>
+
+  <rect x="695" y="400" width="170" height="80" rx="10" class="purple"/>
+  <text x="780" y="427" class="label">Generate Ticket</text>
+  <text x="780" y="454" class="detail">LLM → IssueTicket</text>
+  <path class="arrow" d="M865 440 H910"/>
+
+  <rect x="910" y="400" width="170" height="80" rx="10" class="purple"/>
+  <text x="995" y="427" class="label">Validate</text>
+  <text x="995" y="450" class="detail">JSON / schema</text>
+  <text x="995" y="470" class="detail">+ quy tắc chéo</text>
+  <path class="arrow" d="M1080 440 H1125"/>
+  <text x="1102.5" y="425" class="annotation" style="font-size:13px">hợp lệ</text>
+
+  <rect x="1125" y="400" width="170" height="80" rx="10" class="purple"/>
+  <text x="1210" y="427" class="label">Filter Files</text>
+  <text x="1210" y="450" class="detail">Giữ file tồn tại</text>
+  <text x="1210" y="470" class="detail">Path sai → cảnh báo</text>
+  <path class="arrow" d="M1295 440 H1340"/>
+
+  <rect x="1340" y="400" width="170" height="80" rx="10" class="purple"/>
+  <text x="1425" y="427" class="label">Route</text>
+  <text x="1425" y="450" class="detail">answer · fix · implement</text>
+  <text x="1425" y="470" class="detail">ask_user · reject</text>
+  <path class="arrow" d="M1510 440 H1580"/>
+
+  <path class="arrow" d="M1035 400 V378 H735 V400"/>
+  <rect x="760" y="365" width="253" height="25" fill="#fcfaff"/>
+  <text x="886.5" y="383" class="annotation" style="font-size:14px">Sai → feedback → sửa tối đa 2 lần</text>
+  <path class="arrow" d="M995 480 V550"/>
+  <text x="1080" y="528" class="annotation" style="font-size:14px">Hết lượt sửa</text>
+  <path class="arrow" d="M780 480 V587 H880"/>
+  <text x="780" y="544" class="annotation" style="font-size:14px">LLM / API lỗi</text>
+  <rect x="880" y="550" width="245" height="74" rx="10" class="navy"/>
+  <text x="1002.5" y="579" class="label">Failed Result</text>
+  <text x="1002.5" y="598" class="detail">LLM lỗi / hết lượt sửa</text>
+  <text x="1002.5" y="618" class="detail">Không giả thành công</text>
+  <path class="arrow" d="M1125 587 H1548 V459 H1580"/>
+
+  <rect x="1580" y="400" width="210" height="80" rx="10" class="navy"/>
+  <text x="1685" y="427" class="label">IssueResult</text>
+  <text x="1685" y="450" class="detail">Ticket + status</text>
+  <text x="1685" y="470" class="detail">warnings + trace</text>
+  <path class="arrow" d="M1685 480 V555"/>
+  <rect x="1580" y="555" width="210" height="80" rx="10" class="navy"/>
+  <text x="1685" y="582" class="label">Orchestrator</text>
+  <text x="1685" y="608" class="detail">Lưu request / result</text>
+  <text x="1685" y="627" class="detail">Hiển thị phiếu issue</text>
+
+  <rect x="50" y="690" width="615" height="220" rx="12" fill="#f6f9fc" stroke="#d8e2ec"/>
+  <text x="75" y="724" class="heading" style="font-size:21px">IssueTicket — các trường hiển thị trên UI</text>
+  <text x="75" y="762" class="field">type · priority · priority_reason · summary</text>
+  <text x="75" y="795" class="field">affected_files · reproduction_steps</text>
+  <text x="75" y="828" class="field">acceptance_criteria · missing_info</text>
+  <text x="75" y="861" class="field">route · clarification_questions</text>
+  <text x="75" y="890" fill="#506078" font-size="15">Các danh sách rỗng hoặc trường chưa có dữ liệu được ghi rõ.</text>
+
+  <path class="arrow" d="M1685 635 V694 H960 V755"/>
+  <rect x="1100" y="676" width="430" height="30" fill="#fff"/>
+  <text x="1315" y="697" class="annotation">Ticket hoàn chỉnh · fix / implement / answer</text>
+  <rect x="850" y="755" width="220" height="85" rx="10" class="purple"/>
+  <text x="960" y="783" class="label">User Confirmation</text>
+  <text x="960" y="809" class="detail">Có, thực hiện / Bỏ qua</text>
+  <text x="960" y="830" class="detail">Lưu lựa chọn trong session</text>
+  <path class="arrow" d="M1070 797.5 H1190"/>
+  <text x="1130" y="782" class="annotation">Có</text>
+
+  <rect x="1190" y="755" width="255" height="85" rx="10" class="purple"/>
+  <text x="1317.5" y="782" class="label">Dispatch Subagent</text>
+  <text x="1317.5" y="808" class="detail">BugFix · Feature · QA · Refactor</text>
+  <text x="1317.5" y="830" class="detail">Request gốc + ticket đầy đủ</text>
+  <path class="arrow" d="M1445 797.5 H1550"/>
+
+  <rect x="1550" y="755" width="240" height="85" rx="10" class="navy"/>
+  <text x="1670" y="783" class="label">Execution Result</text>
+  <text x="1670" y="809" class="detail">completed / failed / needs_user</text>
+  <text x="1670" y="830" class="detail">Diff / tests / citations</text>
+
+  <path class="arrow" d="M960 840 V910"/>
+  <text x="1040" y="882" class="annotation">Bỏ qua</text>
+  <rect x="850" y="910" width="220" height="65" rx="10" class="navy"/>
+  <text x="960" y="937" class="label">Giữ phiếu issue</text>
+  <text x="960" y="960" class="detail">Không gọi LLM / subagent</text>
+
+  <text x="50" y="966" fill="#506078" font-size="16">ask_user → hỏi làm rõ; reject / failed → thông báo, không dispatch.</text>
+  <text x="50" y="998" fill="#506078" font-size="16">IssueAgent chỉ triage. Subagent sửa / triển khai trong sandbox; áp dụng patch cần phê duyệt riêng.</text>
+  <text x="1310" y="966" class="annotation">Mỗi lần gọi: orchestrator + subagent_*</text>
+  <text x="1310" y="993" class="annotation">Cùng task_id · context và kết quả được lưu bền vững</text>
+</svg>

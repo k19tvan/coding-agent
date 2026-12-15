@@ -164,7 +164,7 @@ Tool approvals use the same SQLite checkpoint. To approve a pending tool action 
 For Python chat callers, pass the same `thread_id` to each `run_chat_turn` and supply the full,
 append-only chat history with each new turn. If a turn is interrupted for clarification, the next
 message on that thread supplies the answer. Call `run_chat_turn(thread_id=...)` with no new message
-to recover an unfinished turn or read its saved result. Browser session listings are process-local.
+to recover an unfinished turn or read its saved result.
 
 The compactor uses an approximate token count and triggers above 60% of the configured
 `AGENT_CONTEXT_WINDOW` (default 16,000 tokens). It keeps the active user message and replaces older
@@ -174,6 +174,58 @@ prompt history with **Goal**, **Constraints**, **Completed steps**, **Current st
 `RepoMemory(repo_path).save({"test_command": "pytest -q", "naming": "snake_case"})` saves known
 conventions to the target repository's `.agent_memory/repo_conventions.json`. Future runs load the
 file as reference data for issue triage.
+
+### Context preparation and subagent handoff
+
+The graph runs `prepare_context -> decide_route -> dispatch_subagent -> selected agent ->
+record_execution`. Issue clarification can interrupt after recording a `needs_user` outcome;
+resuming it creates a new assignment before retrying triage.
+
+`orchestrator/context.py` defines the per-agent contracts. Every `SubagentTask` contains a
+task ID, destination agent, current user request, repository, required action, expected outcome,
+bounded recent context and repository conventions. Conversation receives no repository memory
+and can use 20 context messages; the other agents use up to six, preserving a summary when present.
+Source evidence and tools remain the responsibility of the selected agent; the assignment never
+grants additional tool permissions. HTTP model clients keep the assignment across deadline/token
+caps without modifying a client shared by other requests.
+
+| Agent | Required action and outcome |
+| --- | --- |
+| Issue | Gather evidence, classify; return a ticket or clarification questions |
+| Conversation | Answer directly without repository tools or execution claims |
+| RAG | Read current source; return a grounded answer with verified citations |
+| Bug fix | Reproduce and repair in isolation; return a verified diff and tests, not an unapproved apply |
+| Feature | Plan and implement in isolation; return steps, diff and verification |
+| Reviewer | Review read-only; return a verdict and grounded findings |
+| Release notes | Collect Git evidence; return a PR description and changelog |
+| Test generation | Generate and verify tests in isolation; return a test diff or request the missing target |
+| Safe refactor | Preserve behavior within scope; return a checked diff or approval requirement |
+| CI | Diagnose log evidence and error memory; return cause and next action |
+
+Each call records two internal messages: `orchestrator` for its assignment and
+`subagent_<name>` for its result. They share a task ID and include the repository and explicit
+`completed`, `failed` or `needs_user` status. Trace bodies are not copied into result messages.
+The graph checkpoints these messages; the UI also persists receipts before invocation and after
+completion in its SQLite session store. Exceptions and approval pauses are recorded rather than
+represented as success. The CI shortcut and issue-to-QA follow-up also record assignments/results.
+
+Web issue intake stops after producing the ticket, including `route=answer`. Its response adds
+`issue_followup` with the proposed agent and a `pending` decision. To approve or skip, send a chat
+message with `issue_action: {"message_id": "<ticket assistant message id>", "decision": "approve"}`
+(or `"skip"`) to `POST /api/sessions/<id>/messages`, or through a `chat` run. The server accepts only
+the current completed ticket from the same session/repository and saves the choice before dispatch.
+It derives the specialist from the saved ticket, bypasses the LLM router and passes the original
+request plus the complete ticket as reference context. Repeated/stale decisions are rejected.
+Skip never invokes the model. `triage_only: true` forces specialist-looking requests through intake;
+direct Q&A requests and non-web callers retain their explicit routing behavior.
+
+The UI keeps a separate, per-repository context list containing human/assistant turns and execution
+messages. Compaction replaces older context with one `summary` message; the current user request
+stays separate. A later UI request reuses that compacted list instead of rebuilding the entire
+original transcript. Execution receipts remain in `execution_messages` on session detail for audit,
+even after context compaction. Unconsumed receipts from an interrupted turn are included on the next
+request. Changing repositories does not mix their context; clearing a chat clears its active context
+and execution receipts. Existing databases without these fields still load their original chat history.
 
 ### Exit codes
 

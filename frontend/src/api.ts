@@ -86,7 +86,8 @@ export const createSession = (repoPath?: string) =>
     jsonRequest("POST", repoPath && repoPath.trim() ? { repo_path: repoPath.trim() } : {}),
   );
 
-export const getSession = (id: string) => request<SessionDetail>(sessionUrl(id));
+export const getSession = (id: string, signal?: AbortSignal) =>
+  request<SessionDetail>(sessionUrl(id), { signal });
 
 export const updateSession = (id: string, body: { title?: string; repo_path?: string | null; dismiss_rollback?: string; expected_updated_at?: string }) =>
   request<SessionDetail>(sessionUrl(id), jsonRequest("PATCH", body));

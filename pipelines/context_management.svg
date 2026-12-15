@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="980" viewBox="0 0 2400 980" role="img" aria-labelledby="title description">
+  <title id="title">Orchestrator — Context Management</title>
+  <desc id="description">History và execution memory được compact, còn message hiện tại giữ riêng. Router chọn agent; SubagentTask chứa yêu cầu và context theo agent. Yêu cầu được lưu trước khi gọi; kết quả và context được lưu cho lượt tiếp theo.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="13" markerHeight="13" refX="12" refY="6.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L13 6.5 L0 13Z" fill="#6856a6"/>
+    </marker>
+    <marker id="blue-arrow" markerWidth="13" markerHeight="13" refX="12" refY="6.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L13 6.5 L0 13Z" fill="#14799a"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; text-anchor: middle; }
+      .heading { fill: #0e7394; font-size: 40px; font-weight: 700; }
+      .label { fill: #fff; font-size: 32px; font-weight: 700; }
+      .detail { fill: #fff; font-size: 23px; }
+      .note { fill: #14799a; font-size: 26px; font-weight: 700; }
+      .purple { fill: #5924ce; }
+      .navy { fill: #0d3558; }
+      .cap { fill: #70899f; }
+      .flow { fill: none; stroke: #6856a6; stroke-width: 3; marker-end: url(#arrow); stroke-linejoin: round; }
+      .write { fill: none; stroke: #6856a6; stroke-width: 3; stroke-dasharray: 10 7; marker-end: url(#arrow); stroke-linejoin: round; }
+      .return { fill: none; stroke: #14799a; stroke-width: 3; marker-end: url(#blue-arrow); stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect width="2400" height="980" fill="#fff"/>
+  <text x="1200" y="48" class="heading">ORCHESTRATOR — CONTEXT MANAGEMENT</text>
+  <path class="return" d="M2320 420 H2360 V85 H155 V125"/>
+  <text x="1330" y="77" class="note">Kết quả → Orchestrator</text>
+
+  <rect x="40" y="125" width="230" height="105" rx="13" class="navy"/>
+  <text x="155" y="168" class="label">Execution</text>
+  <text x="155" y="207" class="label">Result</text>
+  <path class="flow" d="M270 178 H330"/>
+  <g>
+    <path class="navy" d="M330 143 V219 C330 243 590 243 590 219 V143Z"/>
+    <ellipse class="cap" cx="460" cy="143" rx="130" ry="18"/>
+    <text x="460" y="183" class="label">Execution</text>
+    <text x="460" y="222" class="label">Memory</text>
+  </g>
+  <path class="flow" d="M460 236 V290 H820 V365"/>
+
+  <g>
+    <path class="navy" d="M1690 143 V219 C1690 243 1960 243 1960 219 V143Z"/>
+    <ellipse class="cap" cx="1825" cy="143" rx="135" ry="18"/>
+    <text x="1825" y="183" class="label">Repository</text>
+    <text x="1825" y="222" class="label">Memory</text>
+  </g>
+  <path class="flow" d="M1825 236 V365"/>
+
+  <rect x="330" y="365" width="260" height="110" rx="13" class="purple"/>
+  <text x="460" y="431" class="label">User Message</text>
+  <path class="flow" d="M590 420 H690"/>
+  <rect x="690" y="365" width="260" height="110" rx="13" class="purple"/>
+  <text x="820" y="409" class="label">Context</text>
+  <text x="820" y="448" class="label">Manager</text>
+  <path class="flow" d="M950 420 H1040"/>
+  <rect x="1040" y="365" width="260" height="110" rx="13" class="purple"/>
+  <text x="1170" y="409" class="label">Context</text>
+  <text x="1170" y="448" class="label">Compaction</text>
+  <path class="flow" d="M1300 420 H1390"/>
+  <rect x="1390" y="365" width="220" height="110" rx="13" class="purple"/>
+  <text x="1500" y="412" class="label">Router</text>
+  <text x="1500" y="451" class="detail">LLM / xác nhận</text>
+  <path class="flow" d="M1610 420 H1690"/>
+  <rect x="1690" y="365" width="270" height="110" rx="13" class="purple"/>
+  <text x="1825" y="411" class="label">SubagentTask</text>
+  <text x="1825" y="451" class="detail">Yêu cầu + context</text>
+  <path class="flow" d="M1960 420 H2040"/>
+  <rect x="2040" y="365" width="280" height="110" rx="13" class="purple"/>
+  <text x="2180" y="431" class="label">Subagent</text>
+
+  <path class="flow" d="M770 365 V325 H1500 V365"/>
+  <rect x="875" y="306" width="535" height="37" fill="#fff"/>
+  <text x="1142.5" y="333" class="note">Message hiện tại: không tóm tắt</text>
+  <text x="1170" y="522" class="note">Vượt giới hạn → summary</text>
+
+  <path class="write" d="M1825 475 V590 H640 V178 H590"/>
+  <rect x="1080" y="570" width="325" height="39" fill="#fff"/>
+  <text x="1242.5" y="598" class="note">Lưu yêu cầu trước gọi</text>
+
+  <path class="flow" d="M155 230 V720"/>
+  <rect x="40" y="720" width="230" height="105" rx="13" class="navy"/>
+  <text x="155" y="784" class="label">Response</text>
+  <path class="flow" d="M270 772 H330"/>
+  <g>
+    <path class="navy" d="M330 738 V814 C330 838 590 838 590 814 V738Z"/>
+    <ellipse class="cap" cx="460" cy="738" rx="130" ry="18"/>
+    <text x="460" y="778" class="label">Conversation</text>
+    <text x="460" y="817" class="label">Context Memory</text>
+  </g>
+  <path class="flow" d="M460 832 V915 H820 V475"/>
+  <rect x="495" y="895" width="280" height="40" fill="#fff"/>
+  <text x="635" y="924" class="note">Lượt tiếp theo</text>
+
+  <rect x="2040" y="720" width="280" height="105" rx="13" class="navy"/>
+  <text x="2180" y="762" class="label">Source Code</text>
+  <text x="2180" y="801" class="label">&amp; Tools</text>
+  <path class="flow" d="M2180 720 V475"/>
+</svg>

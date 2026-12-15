@@ -4,7 +4,6 @@ import { Badge } from "./ui";
 
 export interface TicketCardProps {
   result: IssueResult;
-  duplicateText?: string;
   onOpenFile?: (path: string, startLine?: number, endLine?: number) => void;
   onInspectDiff?: (diff: string) => void;
   onReviewDiff?: (diff: string) => void;
@@ -50,16 +49,20 @@ function renderInlineCode(text: string) {
   );
 }
 
-function Section({ title, items }: { title: string; items?: string[] }) {
-  if (!items?.length) return null;
+function Section({ title, items, emptyText }: { title: string; items?: string[]; emptyText?: string }) {
+  if (!items?.length && !emptyText) return null;
   return (
     <section className="ticket-section">
       <h4>{title}</h4>
-      <ul>
-        {items.map((item, i) => (
-          <li key={i}>{item}</li>
-        ))}
-      </ul>
+      {items?.length ? (
+        <ul>
+          {items.map((item, i) => (
+            <li key={i}>{renderInlineCode(item)}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ticket-note">{emptyText}</p>
+      )}
     </section>
   );
 }
@@ -144,41 +147,29 @@ export function EvidenceRow({
   );
 }
 
-export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff, onReviewDiff }: TicketCardProps) {
+export function TicketCard({ result, onOpenFile, onInspectDiff, onReviewDiff }: TicketCardProps) {
   const ticket = result.ticket;
   const bugfix = result.bugfix_report;
   const evidenceItems = result.evidence ?? ticket?.evidence ?? [];
   const summaryClean = ticket?.summary?.trim() ?? "";
-  const dupLower = (duplicateText ?? "").toLowerCase();
-  const isSummaryDuplicated =
-    Boolean(summaryClean) &&
-    Boolean(dupLower) &&
-    dupLower.includes(summaryClean.toLowerCase());
-
-  const remainingClarifications = (ticket?.clarification_questions ?? []).filter(
-    (q) => !dupLower || !dupLower.includes(q.trim().toLowerCase()),
-  );
-
-  const hasSummaryBlock = Boolean((summaryClean && !isSummaryDuplicated) || ticket?.priority_reason);
-  const hasFiles = Boolean(ticket?.affected_files && ticket.affected_files.length > 0);
   const hasEvidence = evidenceItems.length > 0;
-  const hasClarifications = remainingClarifications.length > 0;
   const hasWarnings = Boolean(result.warnings && result.warnings.length > 0);
+  const absentField = "Chưa có dữ liệu trong phiếu issue.";
 
   let sectionNum = 0;
   const nextNum = () => ++sectionNum;
 
   return (
-    <div className="ticket agy-cli-report">
-      <div className="agy-report-banner">Báo cáo phân tích chi tiết</div>
+    <div className="ticket agy-cli-report" role="region" aria-label={ticket && !bugfix ? "Phiếu issue — UC-01" : "Báo cáo phân tích chi tiết"}>
+      <div className="agy-report-banner">{ticket && !bugfix ? "Phiếu issue — UC-01" : "Báo cáo phân tích chi tiết"}</div>
       <div className="agy-report-table-wrap">
         <table className="agy-report-table">
           <thead>
             <tr>
               <th>Trạng thái</th>
-              {ticket?.type && <th>Loại</th>}
-              {ticket?.priority && <th>Ưu tiên</th>}
-              {ticket?.route && <th>Nhánh xử lý</th>}
+              {ticket && <th>Loại (type)</th>}
+              {ticket && <th>Ưu tiên (priority)</th>}
+              {ticket && <th>Nhánh xử lý (route)</th>}
             </tr>
           </thead>
           <tbody>
@@ -186,19 +177,19 @@ export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff, o
               <td>
                 <Badge status={result.status} />
               </td>
-              {ticket?.type && (
+              {ticket && (
                 <td>
-                  <code className="agy-report-code">{ticket.type}</code>
+                  <code className="agy-report-code">{ticket.type ?? absentField}</code>
                 </td>
               )}
-              {ticket?.priority && (
+              {ticket && (
                 <td>
-                  <code className="agy-report-code">{ticket.priority}</code>
+                  <code className="agy-report-code">{ticket.priority ?? absentField}</code>
                 </td>
               )}
-              {ticket?.route && (
+              {ticket && (
                 <td>
-                  <code className="agy-report-code agy-report-route">{ticket.route}</code>
+                  <code className="agy-report-code agy-report-route">{ticket.route ?? absentField}</code>
                 </td>
               )}
             </tr>
@@ -206,21 +197,22 @@ export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff, o
         </table>
       </div>
 
-      {hasSummaryBlock && (
+      {ticket && (
         <section className="agy-report-section">
           <h4 className="agy-report-heading">{nextNum()}. Tóm tắt phân tích</h4>
-          {summaryClean && !isSummaryDuplicated && (
+          {summaryClean && (
             <p className="ticket-summary">{renderInlineCode(summaryClean)}</p>
           )}
-          {ticket?.priority_reason && (
-            <p className="ticket-note">{renderInlineCode(ticket.priority_reason)}</p>
-          )}
+          <p className="ticket-note">
+            <strong>Lý do ưu tiên (priority_reason): </strong>
+            {renderInlineCode(ticket.priority_reason || absentField)}
+          </p>
         </section>
       )}
 
-      {hasFiles && (
+      {ticket && (
         <section className="agy-report-section">
-          <h4 className="agy-report-heading">{nextNum()}. Tệp ảnh hưởng</h4>
+          <h4 className="agy-report-heading">{nextNum()}. Tệp ảnh hưởng (affected_files)</h4>
           <div className="affected-files-list">
             {(ticket?.affected_files ?? []).map((file, i) => {
               const parsed = parseFileReference(file);
@@ -237,7 +229,34 @@ export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff, o
               );
             })}
           </div>
+          {!ticket.affected_files?.length && (
+            <p className="ticket-note">
+              {ticket.affected_files === undefined ? absentField : "Chưa xác định được tệp ảnh hưởng."}
+            </p>
+          )}
         </section>
+      )}
+
+      {ticket && (
+        <>
+          <Section
+            title={`${nextNum()}. Bước tái hiện (reproduction_steps)`}
+            items={ticket.reproduction_steps}
+            emptyText={ticket.reproduction_steps === undefined ? absentField : ticket.type === "bug"
+              ? "Chưa suy ra được bước tái hiện." : "Không áp dụng cho loại issue này."}
+          />
+          <Section
+            title={`${nextNum()}. Tiêu chí chấp nhận (acceptance_criteria)`}
+            items={ticket.acceptance_criteria}
+            emptyText={ticket.acceptance_criteria === undefined ? absentField : "Phiếu chưa có tiêu chí chấp nhận."}
+          />
+          <Section
+            title={`${nextNum()}. Thông tin còn thiếu (missing_info)`}
+            items={ticket.missing_info}
+            emptyText={ticket.missing_info === undefined ? absentField : "Không có thông tin cần bổ sung."}
+          />
+          <Section title={`${nextNum()}. Câu hỏi làm rõ`} items={ticket.clarification_questions} />
+        </>
       )}
 
       {hasEvidence && (
@@ -249,10 +268,6 @@ export function TicketCard({ result, duplicateText, onOpenFile, onInspectDiff, o
             ))}
           </ul>
         </section>
-      )}
-
-      {hasClarifications && (
-        <Section title={`${nextNum()}. Câu hỏi làm rõ`} items={remainingClarifications} />
       )}
 
       {hasWarnings && (

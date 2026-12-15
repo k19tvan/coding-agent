@@ -23,6 +23,7 @@ from agent_system.core.llm.client import LLMClient, LLMMessage
 from agent_system.core.llm.metered import complete_traced
 from agent_system.core.trace import TraceRecorder
 from agent_system.orchestrator.compaction import ChatMessage
+from agent_system.orchestrator.context import AssignedLLM, SubagentTask
 from agent_system.orchestrator.router import (
     BUGFIX,
     CI,
@@ -58,15 +59,16 @@ class SpecialistOutcome:
 def run_specialist(
     route: str, user_text: str, repo_path: str | None, llm: LLMClient, trace: TraceRecorder,
     *, history: Sequence[ChatMessage] = (),
+    task: SubagentTask | None = None,
 ) -> SpecialistOutcome:
     runner = _RUNNERS[route]
     trace.add("specialist_start", agent=route)
     if route != CI and not repo_path:
-        return _done(trace, MISSING_REPO_REPLY)
+        return _done(trace, MISSING_REPO_REPLY, "needs_user")
     if repo_path and repo_path.strip().startswith("bridge://"):
-        return _done(trace, BRIDGE_REPLY)
+        return _done(trace, BRIDGE_REPLY, "needs_user")
     if repo_path and not Path(repo_path).expanduser().is_dir():
-        return _done(trace, f"Repository path does not exist or is not a directory: `{repo_path}`.")
+        return _done(trace, f"Repository path does not exist or is not a directory: `{repo_path}`.", "failed")
     repo = str(Path(repo_path).expanduser().resolve()) if repo_path else None
     try:
         if route == RAG:
@@ -90,7 +92,8 @@ def _offline_llm(llm: LLMClient) -> LLMClient | None:
     """Agents with a built-in offline mode choose it themselves when given no LLM."""
     from agent_system.orchestrator.offline import OfflineAssistantLLM
 
-    return None if isinstance(llm, OfflineAssistantLLM) else llm
+    underlying = llm.client if isinstance(llm, AssignedLLM) else llm
+    return None if isinstance(underlying, OfflineAssistantLLM) else llm
 
 
 def _extract_params(
@@ -214,7 +217,8 @@ def _run_test_generation(user_text: str, repo: str | None, llm: LLMClient, trace
     })
     target = params.get("target_file")
     if not isinstance(target, str):
-        return _done(trace, "Which Python module should I write tests for? Mention its relative path, e.g. `src/pkg/mod.py`.")
+        return _done(trace, "Which Python module should I write tests for? Mention its relative path, e.g. `src/pkg/mod.py`.",
+                     "needs_user")
     request = TestGenerationRequest(
         repo_path=repo, target_file=target, target_symbols=_str_list(params.get("target_symbols")) or None
     )
@@ -261,7 +265,8 @@ def _run_refactor(user_text: str, repo: str | None, llm: LLMClient, trace: Trace
     )
     if review and review.outcome.status != "approved":
         return _done(trace, reply, "needs_user")
-    return _done(trace, reply, "completed" if report.status in ("completed", "awaiting_approval") else "failed")
+    return _done(trace, reply, "completed" if report.status == "completed" else
+                 "needs_user" if report.status == "awaiting_approval" else "failed")
 
 
 def _run_bugfix(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRecorder) -> SpecialistOutcome:
@@ -284,7 +289,9 @@ def _run_bugfix(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRe
         _diff_block(report.diff),
         "\n".join(f"- {step}" for step in report.next_steps[:3]),
     )
-    return _done(trace, reply, "completed" if fixed else "needs_user" if report.status == "needs_user" else "failed")
+    outcome = _done(trace, reply, "completed" if fixed else "needs_user" if report.status == "needs_user" else "failed")
+    outcome.result.bugfix_report = report.model_dump(mode="json")
+    return outcome
 
 
 def _run_feature(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRecorder) -> SpecialistOutcome:
@@ -304,7 +311,8 @@ def _run_feature(user_text: str, repo: str | None, llm: LLMClient, trace: TraceR
         f"Resume with `POST /api/tasks/{report.task_id}/resume` if it stopped early."
         if report.status != "completed" else "Work happened in a separate workspace copy; your working tree is unchanged.",
     )
-    return _done(trace, reply, "completed" if report.status == "completed" else "failed")
+    return _done(trace, reply, "completed" if report.status == "completed" else
+                 "needs_user" if report.status in ("needs_user", "blocked") else "failed")
 
 
 _RUNNERS: dict[str, Callable[..., SpecialistOutcome]] = {

@@ -15,6 +15,7 @@ import { AgentTrace, LiveActivity, formatDuration, type InspectedLogEntry } from
 import { Markdown } from "./Markdown";
 import { ReviewPanel } from "./ReviewPanel";
 import { TicketCard } from "./TicketCard";
+import { OrchestratorContext } from "./OrchestratorContext";
 
 export type ChatMode = "triage" | "rag";
 
@@ -189,6 +190,7 @@ export interface ChatViewProps {
   onOpenFile: (path: string, startLine?: number, endLine?: number) => void;
   onOpenApprovalModal?: (approval: ApprovalRequest) => void;
   onRunBugFix?: (title: string, description: string, direct?: boolean) => void;
+  onIssueAction?: (messageId: string, decision: "approve" | "skip") => Promise<boolean>;
   onApplyPatch?: (diff: string, direct?: boolean) => void;
   onKeepPatch?: (backupId: string) => void;
   onRevertPatch?: (backupId: string) => void;
@@ -272,6 +274,7 @@ export function ChatView({
   onOpenFile,
   onOpenApprovalModal,
   onRunBugFix,
+  onIssueAction,
   onApplyPatch,
   onKeepPatch,
   onRevertPatch,
@@ -639,6 +642,8 @@ export function ChatView({
 
   const headerControls = (
     <div className="chat-header-actions">
+      {session && <OrchestratorContext key={session.id} sessionId={session.id}
+        revision={`${session.updated_at}:${session.messages.length}`} busy={pendingText !== null} />}
       {onToggleTheme && (
         <button
           type="button"
@@ -695,10 +700,47 @@ export function ChatView({
   const resultRepo = lastAssistant?.result?.repo_path;
   const sameWorkspace = resultRepo === repoPath ||
     (!isUploadedRepo(repoPath) && !isUploadedRepo(resultRepo ?? ""));
+  const issueTicket = lastAssistant?.result?.ticket;
+  const issueAgent = lastAssistant?.issue_followup?.agent ?? (
+    issueTicket?.route === "answer" ? "rag_agent"
+      : issueTicket?.route === "fix" || issueTicket?.route === "implement"
+        ? issueTicket.type === "refactor" ? "safe_refactor_agent"
+          : issueTicket.route === "fix" ? "bugfix_agent" : "feature_agent"
+        : null
+  );
+  const showIssuePrompt = !busy && Boolean(onIssueAction) && Boolean(issueAgent) &&
+    lastAssistant?.route === "issue_agent" && lastAssistant.result?.status === "completed" &&
+    issueTicket?.type !== "invalid" && !(issueTicket?.missing_info?.length) &&
+    (lastAssistant.issue_followup?.decision ?? "pending") === "pending" &&
+    (resultRepo ?? session?.repo_path) === repoPath &&
+    pendingApprovals.length === 0;
+  const issueAgentLabel = issueAgent === "bugfix_agent" ? "BugFixAgent để sửa lỗi trong sandbox"
+    : issueAgent === "feature_agent" ? "FeatureAgent để triển khai tính năng trong sandbox"
+      : issueAgent === "safe_refactor_agent" ? "SafeRefactorAgent để refactor trong sandbox"
+        : "QAAgent để trả lời dựa trên mã nguồn";
+  const issuePrompt = showIssuePrompt && lastAssistant && (
+    <div className="cc-inline-approval cc-dock-approval" role="region" aria-label="Xác nhận xử lý phiếu issue">
+      <div className="cc-inline-approval-q">
+        <span className="cc-inline-prompt-mark">?</span>
+        <span>Đã tạo phiếu issue. Bạn có muốn gọi <strong>{issueAgentLabel}</strong> không?</span>
+      </div>
+      <div className="cc-inline-approval-opts">
+        <button type="button" className="cc-cli-opt is-approve"
+          onClick={() => { void onIssueAction?.(lastAssistant.id, "approve"); }}>
+          <span className="cc-cli-num">1.</span> Có, thực hiện
+        </button>
+        <button type="button" className="cc-cli-opt is-reject"
+          onClick={() => { void onIssueAction?.(lastAssistant.id, "skip"); }}>
+          <span className="cc-cli-num">2.</span> Bỏ qua
+        </button>
+      </div>
+    </div>
+  );
   const showFixPrompt =
     !busy &&
     sameWorkspace &&
     Boolean(onRunBugFix) &&
+    lastAssistant?.route !== "issue_agent" &&
     ((lastAssistant?.result?.ticket?.route === "fix" && lastAssistant.result.status === "completed") ||
       (lastAssistant?.route === "bugfix_agent" && lastAssistant.result?.status === "needs_user")) &&
     !dismissedPromptIds.has(`fix:${lastAssistant.id}`);
@@ -707,6 +749,7 @@ export function ChatView({
     !busy &&
     sameWorkspace &&
     !showFixPrompt &&
+    !showIssuePrompt &&
     Boolean(onApplyPatch) &&
     lastAssistant?.result?.status === "completed" &&
     Boolean(lastAssistant?.result?.bugfix_report?.diff) &&
@@ -715,6 +758,7 @@ export function ChatView({
   const showRevertPrompt =
     !busy &&
     !showFixPrompt &&
+    !showIssuePrompt &&
     !showPatchPrompt &&
     Boolean(onRevertPatch) &&
     Boolean(lastAssistant?.result?.applied && lastAssistant?.result?.backup_id) &&
@@ -748,6 +792,7 @@ export function ChatView({
         </div>
 
         <div className="composer-dock">
+        {issuePrompt}
         {showFixPrompt && lastAssistant && (
           <div className="cc-inline-approval cc-dock-approval" role="region" aria-label="Xác nhận chạy Sandbox">
             <div className="cc-inline-approval-q">
@@ -1109,6 +1154,7 @@ export function ChatView({
       </div>
 
       <div className="composer-dock">
+        {issuePrompt}
         {showFixPrompt && lastAssistant && (
           <div className="cc-inline-approval cc-dock-approval" role="region" aria-label="Xác nhận chạy Sandbox">
             <div className="cc-inline-approval-q">
@@ -1337,7 +1383,8 @@ export function MessageBubble({
   const showTicket =
     !isCiRoute &&
     !!message.result &&
-    (hasBugfixDiff ||
+    ((!!message.result.ticket && (message.route === "issue_agent" || !message.route)) ||
+      hasBugfixDiff ||
       (message.result.warnings?.length ?? 0) > 0 ||
       (message.result.evidence?.length ?? 0) > 0);
   const metaPills = useMemo(() => {
@@ -1370,12 +1417,12 @@ export function MessageBubble({
     const t = message.result?.ticket;
     const isBoilerplateTriage =
       !raw.trim() || raw.trim().startsWith("Đã phân tích xong và phân loại");
-    if (!isCiRoute && !bugfixReport && t && isBoilerplateTriage) {
+    if (!showTicket && !isCiRoute && !bugfixReport && t && isBoilerplateTriage) {
       const blocks: string[] = [];
       if (t.summary) {
         blocks.push(t.summary);
       }
-      const reproSteps = (t as { reproduction_steps?: string[] }).reproduction_steps;
+      const reproSteps = t.reproduction_steps;
       if (reproSteps?.length) {
         blocks.push(`**Cách tái hiện:** ${reproSteps.join(" -> ")}`);
       }
@@ -1445,7 +1492,6 @@ export function MessageBubble({
         {showTicket && message.result && (
           <TicketCard
             result={message.result}
-            duplicateText={message.content || ""}
             onOpenFile={onOpenFile}
             onInspectDiff={onInspectDiff}
             onReviewDiff={onReviewDiff}

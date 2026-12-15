@@ -24,6 +24,7 @@ import type {
   TraceStep,
   RagQueryResponse,
   SendMessageResponse,
+  IssueAction,
 } from "./types";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -828,7 +829,7 @@ export default function App() {
     [active, executeApplyPatch, handleOpenApprovalModal, repoPath],
   );
 
-  const send = async (content: string, requestedMode?: ChatMode): Promise<boolean> => {
+  const send = async (content: string, requestedMode?: ChatMode, issueAction?: IssueAction): Promise<boolean> => {
     const trimmed = content.trim();
     const isReview = /^\/review(?:\s|$)/i.test(trimmed);
     if (pendingText !== null) return false;
@@ -879,14 +880,17 @@ export default function App() {
       workspaceSignal.current?.throwIfAborted();
       if (!active) setActive(session);
 
-      const body = isReview
+      const body = issueAction
+        ? { content, issue_action: issueAction, ...(repoPath.trim() ? { repo_path: repoPath.trim() } : {}) }
+        : isReview
         ? { diff: content.trimStart().slice(7).trimStart(), repo_path: repoPath.trim() || session.repo_path }
         : effectiveMode === "rag"
         ? { query: queryText, repo_path: repoPath.trim() || session.repo_path || null, session_id: session.id }
-        : { content: isSlashIssue ? queryText : content, ...(repoPath.trim() ? { repo_path: repoPath.trim() } : {}) };
-      const job = await api.startRun(isReview ? "review" : effectiveMode === "rag" ? "rag" : "chat", body, session.id);
+        : { content: isSlashIssue ? queryText : content, triage_only: isSlashIssue,
+            ...(repoPath.trim() ? { repo_path: repoPath.trim() } : {}) };
+      const job = await api.startRun(issueAction ? "chat" : isReview ? "review" : effectiveMode === "rag" ? "rag" : "chat", body, session.id);
       const run = { run_id: job.run_id, session_id: session.id, repo_path: repoPath };
-      if (isReview || effectiveMode === "rag") {
+      if (!issueAction && (isReview || effectiveMode === "rag")) {
         await watchJob<RagQueryResponse>(run);
         setActive(await api.getSession(session.id));
         await refreshSessions();
@@ -924,6 +928,10 @@ export default function App() {
             }
           : latest,
       );
+      if (issueAction) {
+        const refreshed = await api.getSession(session.id);
+        setActive(latest => latest?.id === session.id ? refreshed : latest);
+      }
       void syncSessionApprovals(session.id);
       await refreshSessions();
       return true;
@@ -1093,6 +1101,10 @@ export default function App() {
         onOpenFile={openFileInWorkspace}
         onOpenApprovalModal={handleOpenApprovalModal}
         onRunBugFix={handleRequestRunBugFix}
+        onIssueAction={(messageId, decision) => send(
+          decision === "approve" ? "Có, hãy thực hiện nhánh xử lý được đề xuất trong phiếu issue." : "Bỏ qua nhánh xử lý của phiếu issue.",
+          "triage", { message_id: messageId, decision },
+        )}
         onApplyPatch={handleRequestApplyPatch}
         onKeepPatch={handleKeepPatch}
         onRevertPatch={handleRevertPatch}

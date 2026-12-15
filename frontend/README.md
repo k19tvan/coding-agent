@@ -68,6 +68,39 @@ npm run build      # type-checks, then writes to dist/ (not committed)
 
 When `frontend/dist` exists, the backend serves it at `/`, so a single process runs the whole app.
 
+## Inspect session context
+
+Open a chat session and select **Context** in its header. The dialog shows the selected repository,
+estimated history tokens and compaction threshold, the saved context list (including its summary),
+and execution-memory request/outcome pairs grouped by task ID. Expand a message to inspect the
+assignment, expected outcome, result and full payload. The token estimate describes saved history
+for the next turn, not the complete model prompt. Use **Làm mới** to reload; while a chat request
+is pending the dialog refreshes automatically. Switching sessions does not reuse the previous
+session's context. Context inspection is read-only and does not call the LLM.
+
+`deploy/browser-context.cjs` exercises the built dialog with isolated API fixtures. It requires
+Playwright available to Node; set `DEMO_URL` for a different preview server and, if needed,
+`CHROMIUM_EXECUTABLE` for an existing Chromium binary.
+
+## Inspect an issue ticket
+
+An IssueAgent response displays a **Phiếu issue — UC-01** card with type, priority and its reason,
+route, affected files, reproduction steps, acceptance criteria, missing information and clarification
+questions. Empty lists are shown explicitly; absent fields in older saved tickets are marked as
+unavailable rather than inferred. A ticket's `fix` route is a recommendation, not evidence of a patch.
+Repository Q&A keeps its normal answer display; sandbox patch reports remain separate.
+
+After a completed IssueAgent ticket, choose **Có, thực hiện** or **Bỏ qua**. Approval dispatches
+BugFixAgent (`fix`), FeatureAgent (`implement`), QAAgent (`answer`) or SafeRefactorAgent (refactor
+tickets) with the original request and the saved ticket. No specialist runs before that choice.
+Skipping is saved and does not call the model. Reloading does not repeat an approved/skipped action.
+`/issue` and `/triage` force intake-only routing; an explicit `/ask` or `/qa` remains a direct Q&A request.
+Applying a sandbox patch still requires a separate approval.
+
+`deploy/browser-issue-ticket.cjs` checks the built UI using isolated API fixtures with the same
+Playwright, `DEMO_URL` and `CHROMIUM_EXECUTABLE` setup as the context check.
+`deploy/browser-issue-confirmation.cjs` checks approval/skip, reload persistence and failure handling.
+
 ## Structure
 
 ```text

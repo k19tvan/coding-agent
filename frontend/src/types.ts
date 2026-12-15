@@ -67,8 +67,10 @@ export interface Ticket {
   priority_reason?: string;
   route?: string;
   affected_files?: string[];
+  reproduction_steps?: string[];
   evidence?: EvidenceItem[];
   acceptance_criteria?: string[];
+  missing_info?: string[];
   clarification_questions?: string[];
   citations?: Citation[];
 }
@@ -194,6 +196,15 @@ export interface ChatMessage {
   approval_requests?: ApprovalRequest[];
   grounded?: boolean;
   insufficient_evidence?: boolean;
+  issue_followup?: {
+    agent: string;
+    decision: "pending" | "approved" | "skipped";
+  };
+}
+
+export interface IssueAction {
+  message_id: string;
+  decision: "approve" | "skip";
 }
 
 export interface SessionDetail {
@@ -206,6 +217,22 @@ export interface SessionDetail {
   archived_messages?: ChatMessage[];
   pending_approvals?: ApprovalRequest[];
   pending_clarification?: PendingClarification | null;
+  orchestrator_context?: OrchestratorContext;
+}
+
+export interface ContextMessage {
+  role: string;
+  content: string;
+}
+
+export interface OrchestratorContext {
+  repo_path: string | null;
+  messages: ContextMessage[];
+  execution_messages: ContextMessage[];
+  estimated_tokens: number;
+  context_window: number;
+  compaction_budget: number;
+  is_processing: boolean;
 }
 
 export type Session = SessionDetail;
