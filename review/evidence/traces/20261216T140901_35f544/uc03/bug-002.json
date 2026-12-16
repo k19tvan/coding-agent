@@ -1,0 +1,812 @@
+{
+  "case": "bug-002",
+  "run_id": "09c87966e5f9",
+  "events": [
+    {
+      "step": "bugfix_start",
+      "seq": 1,
+      "ts": "2026-12-16T14:09:27.126381+00:00"
+    },
+    {
+      "step": "bugfix_step",
+      "seq": 2,
+      "ts": "2026-12-16T14:09:27.137345+00:00",
+      "node": "reproduce"
+    },
+    {
+      "step": "tool_call",
+      "seq": 3,
+      "ts": "2026-12-16T14:09:27.137467+00:00",
+      "tool": "git_diff"
+    },
+    {
+      "step": "tool_result",
+      "seq": 4,
+      "ts": "2026-12-16T14:09:27.338071+00:00",
+      "tool": "git_diff",
+      "success": true,
+      "duration_ms": 200
+    },
+    {
+      "step": "tool_call",
+      "seq": 5,
+      "ts": "2026-12-16T14:09:27.338124+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 6,
+      "ts": "2026-12-16T14:09:29.525928+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 2187
+    },
+    {
+      "step": "bugfix_step_end",
+      "seq": 7,
+      "ts": "2026-12-16T14:09:29.525990+00:00",
+      "node": "reproduce",
+      "duration_ms": 2388
+    },
+    {
+      "step": "bugfix_step",
+      "seq": 8,
+      "ts": "2026-12-16T14:09:29.526480+00:00",
+      "node": "locate"
+    },
+    {
+      "step": "skill_start",
+      "seq": 9,
+      "ts": "2026-12-16T14:09:29.533583+00:00",
+      "skill": "bug-fix"
+    },
+    {
+      "step": "tool_call",
+      "seq": 10,
+      "ts": "2026-12-16T14:09:29.534241+00:00",
+      "tool": "list_files"
+    },
+    {
+      "step": "tool_result",
+      "seq": 11,
+      "ts": "2026-12-16T14:09:29.646103+00:00",
+      "tool": "list_files",
+      "success": true,
+      "duration_ms": 111
+    },
+    {
+      "step": "tool_call",
+      "seq": 12,
+      "ts": "2026-12-16T14:09:29.646945+00:00",
+      "tool": "search_code"
+    },
+    {
+      "step": "tool_result",
+      "seq": 13,
+      "ts": "2026-12-16T14:09:29.891065+00:00",
+      "tool": "search_code",
+      "success": true,
+      "duration_ms": 244
+    },
+    {
+      "step": "tool_call",
+      "seq": 14,
+      "ts": "2026-12-16T14:09:29.891216+00:00",
+      "tool": "search_code"
+    },
+    {
+      "step": "tool_result",
+      "seq": 15,
+      "ts": "2026-12-16T14:09:30.045068+00:00",
+      "tool": "search_code",
+      "success": true,
+      "duration_ms": 153
+    },
+    {
+      "step": "tool_call",
+      "seq": 16,
+      "ts": "2026-12-16T14:09:30.045218+00:00",
+      "tool": "search_code"
+    },
+    {
+      "step": "tool_result",
+      "seq": 17,
+      "ts": "2026-12-16T14:09:30.233581+00:00",
+      "tool": "search_code",
+      "success": true,
+      "duration_ms": 188
+    },
+    {
+      "step": "tool_call",
+      "seq": 18,
+      "ts": "2026-12-16T14:09:30.233879+00:00",
+      "tool": "search_code"
+    },
+    {
+      "step": "tool_result",
+      "seq": 19,
+      "ts": "2026-12-16T14:09:30.390172+00:00",
+      "tool": "search_code",
+      "success": true,
+      "duration_ms": 156
+    },
+    {
+      "step": "tool_call",
+      "seq": 20,
+      "ts": "2026-12-16T14:09:30.390311+00:00",
+      "tool": "search_code"
+    },
+    {
+      "step": "tool_result",
+      "seq": 21,
+      "ts": "2026-12-16T14:09:30.577422+00:00",
+      "tool": "search_code",
+      "success": true,
+      "duration_ms": 187
+    },
+    {
+      "step": "tool_call",
+      "seq": 22,
+      "ts": "2026-12-16T14:09:30.578504+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 23,
+      "ts": "2026-12-16T14:09:30.780206+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 201
+    },
+    {
+      "step": "tool_call",
+      "seq": 24,
+      "ts": "2026-12-16T14:09:30.780335+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 25,
+      "ts": "2026-12-16T14:09:30.976828+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 196
+    },
+    {
+      "step": "tool_call",
+      "seq": 26,
+      "ts": "2026-12-16T14:09:30.976919+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 27,
+      "ts": "2026-12-16T14:09:31.228006+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 251
+    },
+    {
+      "step": "tool_call",
+      "seq": 28,
+      "ts": "2026-12-16T14:09:31.228396+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 29,
+      "ts": "2026-12-16T14:09:31.422542+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 194
+    },
+    {
+      "step": "tool_call",
+      "seq": 30,
+      "ts": "2026-12-16T14:09:31.423276+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 31,
+      "ts": "2026-12-16T14:09:31.585301+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 162
+    },
+    {
+      "step": "tool_call",
+      "seq": 32,
+      "ts": "2026-12-16T14:09:31.586903+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 33,
+      "ts": "2026-12-16T14:09:31.699029+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 112
+    },
+    {
+      "step": "tool_call",
+      "seq": 34,
+      "ts": "2026-12-16T14:09:31.700915+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 35,
+      "ts": "2026-12-16T14:09:31.822503+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 121
+    },
+    {
+      "step": "tool_call",
+      "seq": 36,
+      "ts": "2026-12-16T14:09:31.886638+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 37,
+      "ts": "2026-12-16T14:09:32.016757+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 130
+    },
+    {
+      "step": "tool_call",
+      "seq": 38,
+      "ts": "2026-12-16T14:09:32.018864+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 39,
+      "ts": "2026-12-16T14:09:32.172647+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 153
+    },
+    {
+      "step": "tool_call",
+      "seq": 40,
+      "ts": "2026-12-16T14:09:32.173465+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 41,
+      "ts": "2026-12-16T14:09:32.376776+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 203
+    },
+    {
+      "step": "tool_call",
+      "seq": 42,
+      "ts": "2026-12-16T14:09:32.377987+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 43,
+      "ts": "2026-12-16T14:09:32.622817+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 244
+    },
+    {
+      "step": "tool_call",
+      "seq": 44,
+      "ts": "2026-12-16T14:09:32.629668+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 45,
+      "ts": "2026-12-16T14:09:32.827348+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 197
+    },
+    {
+      "step": "tool_call",
+      "seq": 46,
+      "ts": "2026-12-16T14:09:32.828157+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 47,
+      "ts": "2026-12-16T14:09:33.011890+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 183
+    },
+    {
+      "step": "tool_call",
+      "seq": 48,
+      "ts": "2026-12-16T14:09:33.012471+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 49,
+      "ts": "2026-12-16T14:09:33.218765+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 206
+    },
+    {
+      "step": "tool_call",
+      "seq": 50,
+      "ts": "2026-12-16T14:09:33.219446+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 51,
+      "ts": "2026-12-16T14:09:33.419225+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 199
+    },
+    {
+      "step": "tool_call",
+      "seq": 52,
+      "ts": "2026-12-16T14:09:33.420025+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 53,
+      "ts": "2026-12-16T14:09:33.579884+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 159
+    },
+    {
+      "step": "tool_call",
+      "seq": 54,
+      "ts": "2026-12-16T14:09:33.580591+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 55,
+      "ts": "2026-12-16T14:09:33.687590+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 106
+    },
+    {
+      "step": "tool_call",
+      "seq": 56,
+      "ts": "2026-12-16T14:09:33.687999+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 57,
+      "ts": "2026-12-16T14:09:33.887544+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 199
+    },
+    {
+      "step": "tool_call",
+      "seq": 58,
+      "ts": "2026-12-16T14:09:33.887818+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 59,
+      "ts": "2026-12-16T14:09:34.089776+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 201
+    },
+    {
+      "step": "tool_call",
+      "seq": 60,
+      "ts": "2026-12-16T14:09:34.090345+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 61,
+      "ts": "2026-12-16T14:09:34.254584+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 164
+    },
+    {
+      "step": "tool_call",
+      "seq": 62,
+      "ts": "2026-12-16T14:09:34.260269+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 63,
+      "ts": "2026-12-16T14:09:34.426618+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 166
+    },
+    {
+      "step": "tool_call",
+      "seq": 64,
+      "ts": "2026-12-16T14:09:34.429806+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 65,
+      "ts": "2026-12-16T14:09:34.557143+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 127
+    },
+    {
+      "step": "tool_call",
+      "seq": 66,
+      "ts": "2026-12-16T14:09:34.557481+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 67,
+      "ts": "2026-12-16T14:09:34.674917+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 117
+    },
+    {
+      "step": "tool_call",
+      "seq": 68,
+      "ts": "2026-12-16T14:09:34.675311+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 69,
+      "ts": "2026-12-16T14:09:34.847658+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 172
+    },
+    {
+      "step": "tool_call",
+      "seq": 70,
+      "ts": "2026-12-16T14:09:34.849559+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 71,
+      "ts": "2026-12-16T14:09:35.014626+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 165
+    },
+    {
+      "step": "tool_call",
+      "seq": 72,
+      "ts": "2026-12-16T14:09:35.017149+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 73,
+      "ts": "2026-12-16T14:09:35.187815+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 170
+    },
+    {
+      "step": "tool_call",
+      "seq": 74,
+      "ts": "2026-12-16T14:09:35.189065+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 75,
+      "ts": "2026-12-16T14:09:35.328506+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 139
+    },
+    {
+      "step": "tool_call",
+      "seq": 76,
+      "ts": "2026-12-16T14:09:35.332028+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 77,
+      "ts": "2026-12-16T14:09:35.489213+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 157
+    },
+    {
+      "step": "tool_call",
+      "seq": 78,
+      "ts": "2026-12-16T14:09:35.489821+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 79,
+      "ts": "2026-12-16T14:09:35.654334+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 164
+    },
+    {
+      "step": "tool_call",
+      "seq": 80,
+      "ts": "2026-12-16T14:09:35.655139+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 81,
+      "ts": "2026-12-16T14:09:35.835398+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 180
+    },
+    {
+      "step": "tool_call",
+      "seq": 82,
+      "ts": "2026-12-16T14:09:35.842214+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 83,
+      "ts": "2026-12-16T14:09:36.052814+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 210
+    },
+    {
+      "step": "tool_call",
+      "seq": 84,
+      "ts": "2026-12-16T14:09:36.054970+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 85,
+      "ts": "2026-12-16T14:09:36.283031+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 228
+    },
+    {
+      "step": "tool_call",
+      "seq": 86,
+      "ts": "2026-12-16T14:09:36.284165+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 87,
+      "ts": "2026-12-16T14:09:36.409437+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 125
+    },
+    {
+      "step": "skill_end",
+      "seq": 88,
+      "ts": "2026-12-16T14:09:36.414850+00:00",
+      "skill": "bug-fix",
+      "success": true
+    },
+    {
+      "step": "bugfix_retrieval",
+      "seq": 89,
+      "ts": "2026-12-16T14:09:36.507043+00:00"
+    },
+    {
+      "step": "bugfix_step_end",
+      "seq": 90,
+      "ts": "2026-12-16T14:09:36.559739+00:00",
+      "node": "locate",
+      "duration_ms": 7033
+    },
+    {
+      "step": "bugfix_step",
+      "seq": 91,
+      "ts": "2026-12-16T14:09:36.560355+00:00",
+      "node": "hypothesize"
+    },
+    {
+      "step": "llm_request",
+      "seq": 92,
+      "ts": "2026-12-16T14:09:36.561849+00:00"
+    },
+    {
+      "step": "llm_retry",
+      "seq": 93,
+      "ts": "2026-12-16T14:09:36.598134+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 94,
+      "ts": "2026-12-16T14:09:46.598583+00:00"
+    },
+    {
+      "step": "llm_response",
+      "seq": 95,
+      "ts": "2026-12-16T14:09:47.051276+00:00",
+      "prompt_tokens": 2718,
+      "completion_tokens": 23
+    },
+    {
+      "step": "bugfix_source_lookup",
+      "seq": 96,
+      "ts": "2026-12-16T14:09:47.055438+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 97,
+      "ts": "2026-12-16T14:09:47.056976+00:00"
+    },
+    {
+      "step": "llm_response",
+      "seq": 98,
+      "ts": "2026-12-16T14:09:48.180338+00:00",
+      "prompt_tokens": 5709,
+      "completion_tokens": 115
+    },
+    {
+      "step": "bugfix_hypothesis",
+      "seq": 99,
+      "ts": "2026-12-16T14:09:48.181226+00:00"
+    },
+    {
+      "step": "bugfix_step_end",
+      "seq": 100,
+      "ts": "2026-12-16T14:09:48.181287+00:00",
+      "node": "hypothesize",
+      "duration_ms": 11620
+    },
+    {
+      "step": "bugfix_step",
+      "seq": 101,
+      "ts": "2026-12-16T14:09:48.182027+00:00",
+      "node": "patch"
+    },
+    {
+      "step": "llm_request",
+      "seq": 102,
+      "ts": "2026-12-16T14:09:48.183572+00:00"
+    },
+    {
+      "step": "llm_response",
+      "seq": 103,
+      "ts": "2026-12-16T14:09:48.698973+00:00",
+      "prompt_tokens": 8661,
+      "completion_tokens": 142
+    },
+    {
+      "step": "tool_call",
+      "seq": 104,
+      "ts": "2026-12-16T14:09:48.710135+00:00",
+      "tool": "apply_patch"
+    },
+    {
+      "step": "tool_result",
+      "seq": 105,
+      "ts": "2026-12-16T14:09:48.921444+00:00",
+      "tool": "apply_patch",
+      "success": true,
+      "duration_ms": 211
+    },
+    {
+      "step": "bugfix_step_end",
+      "seq": 106,
+      "ts": "2026-12-16T14:09:48.921490+00:00",
+      "node": "patch",
+      "duration_ms": 739
+    },
+    {
+      "step": "bugfix_step",
+      "seq": 107,
+      "ts": "2026-12-16T14:09:48.922019+00:00",
+      "node": "test"
+    },
+    {
+      "step": "tool_call",
+      "seq": 108,
+      "ts": "2026-12-16T14:09:48.922109+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 109,
+      "ts": "2026-12-16T14:09:51.117823+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 2195
+    },
+    {
+      "step": "tool_call",
+      "seq": 110,
+      "ts": "2026-12-16T14:09:51.117889+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 111,
+      "ts": "2026-12-16T14:09:54.997255+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 3879
+    },
+    {
+      "step": "bugfix_test",
+      "seq": 112,
+      "ts": "2026-12-16T14:09:54.997714+00:00"
+    },
+    {
+      "step": "bugfix_step_end",
+      "seq": 113,
+      "ts": "2026-12-16T14:09:54.997784+00:00",
+      "node": "test",
+      "duration_ms": 6075
+    },
+    {
+      "step": "bugfix_step",
+      "seq": 114,
+      "ts": "2026-12-16T14:09:54.999303+00:00",
+      "node": "decide"
+    },
+    {
+      "step": "bugfix_step_end",
+      "seq": 115,
+      "ts": "2026-12-16T14:09:54.999873+00:00",
+      "node": "decide",
+      "duration_ms": 0
+    },
+    {
+      "step": "tool_call",
+      "seq": 116,
+      "ts": "2026-12-16T14:09:55.001394+00:00",
+      "tool": "git_diff"
+    },
+    {
+      "step": "tool_result",
+      "seq": 117,
+      "ts": "2026-12-16T14:09:55.230745+00:00",
+      "tool": "git_diff",
+      "success": true,
+      "duration_ms": 229
+    },
+    {
+      "step": "bugfix_iteration",
+      "seq": 118,
+      "ts": "2026-12-16T14:09:55.264419+00:00"
+    },
+    {
+      "step": "bugfix_finish",
+      "seq": 119,
+      "ts": "2026-12-16T14:09:55.264628+00:00",
+      "status": "success",
+      "duration_ms": 28105,
+      "prompt_tokens": 8661,
+      "completion_tokens": 142
+    }
+  ]
+}

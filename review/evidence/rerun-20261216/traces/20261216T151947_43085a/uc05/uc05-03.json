@@ -1,0 +1,125 @@
+{
+  "case": "uc05-03",
+  "run_id": "eval-hitl-uc05-03",
+  "events": [
+    {
+      "step": "request_received",
+      "seq": 1,
+      "ts": "2026-12-16T15:19:48.347212+00:00"
+    },
+    {
+      "step": "skill_start",
+      "seq": 2,
+      "ts": "2026-12-16T15:19:48.353935+00:00",
+      "skill": "gather_context"
+    },
+    {
+      "step": "tool_call",
+      "seq": 3,
+      "ts": "2026-12-16T15:19:48.353960+00:00",
+      "tool": "rename_file"
+    },
+    {
+      "step": "approval_decision",
+      "user_decision": "edit"
+    },
+    {
+      "step": "request_received",
+      "seq": 1,
+      "ts": "2026-12-16T15:19:48.347212+00:00"
+    },
+    {
+      "step": "skill_start",
+      "seq": 2,
+      "ts": "2026-12-16T15:19:48.367516+00:00",
+      "skill": "gather_context"
+    },
+    {
+      "step": "tool_call",
+      "seq": 3,
+      "ts": "2026-12-16T15:19:48.367584+00:00",
+      "tool": "rename_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 4,
+      "ts": "2026-12-16T15:19:48.373502+00:00",
+      "tool": "rename_file",
+      "success": true,
+      "duration_ms": 5
+    },
+    {
+      "step": "skill_end",
+      "seq": 5,
+      "ts": "2026-12-16T15:19:48.373520+00:00",
+      "skill": "gather_context",
+      "status": "completed",
+      "success": true,
+      "duration_ms": 12
+    },
+    {
+      "step": "llm_request",
+      "seq": 6,
+      "ts": "2026-12-16T15:19:48.374139+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 7,
+      "ts": "2026-12-16T15:19:48.374613+00:00",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "duration_ms": 0
+    },
+    {
+      "step": "llm_response",
+      "seq": 8,
+      "ts": "2026-12-16T15:19:48.374693+00:00",
+      "duration_ms": 0
+    },
+    {
+      "step": "validation",
+      "seq": 9,
+      "ts": "2026-12-16T15:19:48.375354+00:00"
+    },
+    {
+      "step": "route",
+      "seq": 10,
+      "ts": "2026-12-16T15:19:48.376586+00:00",
+      "selected": "fix"
+    },
+    {
+      "step": "finish",
+      "seq": 11,
+      "ts": "2026-12-16T15:19:48.376596+00:00",
+      "status": "completed"
+    },
+    {
+      "step": "audit",
+      "action_type": "rename_file",
+      "executed_status": "pending",
+      "user_decision": "pending"
+    },
+    {
+      "step": "audit",
+      "action_type": "rename_file",
+      "executed_status": "authorized",
+      "user_decision": "edit"
+    },
+    {
+      "step": "audit",
+      "action_type": "rename_file",
+      "executed_status": "started",
+      "user_decision": "edit"
+    },
+    {
+      "step": "audit",
+      "action_type": "rename_file",
+      "executed_status": "succeeded",
+      "user_decision": "edit"
+    },
+    {
+      "step": "execution_count",
+      "count": 1
+    }
+  ]
+}

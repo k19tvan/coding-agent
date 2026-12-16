@@ -1,0 +1,1102 @@
+diff --git a/backend/src/agent_system/core/contracts.py b/backend/src/agent_system/core/contracts.py
+index 75132c1..cc551fd 100644
+--- a/backend/src/agent_system/core/contracts.py
++++ b/backend/src/agent_system/core/contracts.py
+@@ -82,6 +82,9 @@ class IssueResult(BaseModel):
+         default_factory=list, description="Pending tool approvals; resume the same IssueAgent run"
+     )
+     bugfix_report: dict[str, Any] | None = Field(default=None, description="Sandbox repair report; not an applied patch")
++    specialist_report: dict[str, Any] | None = Field(
++        default=None, description="Complete specialist report, including verification and pending decisions"
++    )
+ 
+ 
+ class ToolInput(BaseModel):
+diff --git a/backend/src/agent_system/core/redaction.py b/backend/src/agent_system/core/redaction.py
+index d20ed0c..ce866ee 100644
+--- a/backend/src/agent_system/core/redaction.py
++++ b/backend/src/agent_system/core/redaction.py
+@@ -7,6 +7,7 @@ heuristic, not a full secret detector.
+ 
+ from __future__ import annotations
+ 
++import ast
+ import re
+ 
+ REDACTED = "[REDACTED]"
+@@ -23,8 +24,26 @@ _SECRET_PATTERNS = (
+ )
+ 
+ 
++def is_code_reference(value: str) -> bool:
++    """Recognize a complete call expression without embedded string credentials."""
++    try:
++        expression = ast.parse(value.strip(), mode="eval").body
++    except (SyntaxError, ValueError):
++        return False
++    return isinstance(expression, ast.Call) and not any(
++        isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes))
++        for node in ast.walk(expression)
++    )
++
++
+ def redact_secrets(text: str, placeholder: str = REDACTED) -> str:
+     """Replace every secret-looking span in `text` with `placeholder`."""
+-    for pattern in _SECRET_PATTERNS:
++    def assignment(match: re.Match[str]) -> str:
++        value_start = text.index("=", match.start()) + 1
++        value = text[value_start:].split("\n", 1)[0]
++        return match.group() if is_code_reference(value) else placeholder
++
++    text = _SECRET_PATTERNS[0].sub(assignment, text)
++    for pattern in _SECRET_PATTERNS[1:]:
+         text = pattern.sub(placeholder, text)
+     return text
+diff --git a/backend/src/agent_system/interfaces/server.py b/backend/src/agent_system/interfaces/server.py
+index af3ad32..cfccf55 100644
+--- a/backend/src/agent_system/interfaces/server.py
++++ b/backend/src/agent_system/interfaces/server.py
+@@ -1504,6 +1504,12 @@ def handle_send_message(
+         repo_path = requested_repo or session.repo_path
+         history = session.orchestrator_history(repo_path)
+         pending = session.pending if repo_path == session.repo_path else None
++        previous = next((m for m in reversed(session.messages) if m["role"] == "assistant"), None)
++        if (action is None and previous is not None and previous.get("route") == ISSUE
++                and previous.get("repo_path") == repo_path
++                and ((previous.get("result") or {}).get("ticket") or {}).get("route") in ("fix", "implement", "answer")
++                and (previous.get("issue_followup") or {}).get("decision", "pending") == "pending"):
++            triage_only = True
+         if action is not None:
+             source = next((m for m in reversed(session.messages) if m["role"] == "assistant"), None)
+             if source is None or source.get("id") != action["message_id"]:
+@@ -1775,12 +1781,29 @@ def handle_respond_approval(
+     effective_resumer = resumer if resumer is not None else _TEST_RESUMER
+     target_run_id = str(approval.get("run_id") or approval["approval_id"])
+ 
+-    resumed_result, trace = call_resume_run(
+-        target_run_id,
+-        decision_input,
+-        resumer=effective_resumer,
+-        original_payload=approval.get("payload"),
+-    )
++    if approval.get("tool_name") == "safe_refactor_agent":
++        from agent_system.core.trace import TraceRecorder
++        from agent_system.orchestrator.specialists import refactor_outcome
++        from agent_system.subagents.safe_refactor_agent import RefactorReport
++
++        binding = approval["payload"]["kwargs"]
++        report = RefactorReport.model_validate(handle_safe_refactor_resume({
++            **{key: binding[key] for key in ("thread_id", "run_id", "request_id", "payload_fingerprint")},
++            "decision": decision_str,
++            "approver": "web-user",
++            **({"edited_payload": decision_input.get("payload")} if decision_str == "edit" else {}),
++        }))
++        recorder = TraceRecorder(report.run_id)
++        recorder.steps.extend(report.trace)
++        resumed_result = refactor_outcome(report, binding["repo_path"], recorder).result.model_dump(mode="json")
++        trace = resumed_result["trace"]
++    else:
++        resumed_result, trace = call_resume_run(
++            target_run_id,
++            decision_input,
++            resumer=effective_resumer,
++            original_payload=approval.get("payload"),
++        )
+ 
+     status_map = {
+         "approve": "approved",
+@@ -1836,7 +1859,7 @@ def handle_respond_approval(
+             assistant_msg = _new_message(
+                 "assistant",
+                 msg_content,
+-                route="issue_agent",
++                route="safe_refactor_agent" if approval.get("tool_name") == "safe_refactor_agent" else "issue_agent",
+                 repo_path=session_obj.repo_path,
+                 result=resumed_result,
+                 trace=trace,
+diff --git a/backend/src/agent_system/orchestrator/specialists.py b/backend/src/agent_system/orchestrator/specialists.py
+index aa1d691..5e6d924 100644
+--- a/backend/src/agent_system/orchestrator/specialists.py
++++ b/backend/src/agent_system/orchestrator/specialists.py
+@@ -13,13 +13,14 @@ from __future__ import annotations
+ import json
+ import logging
+ import os
++import re
+ from dataclasses import dataclass
+ from pathlib import Path
+-from typing import Any, Callable, Sequence
++from typing import TYPE_CHECKING, Any, Callable, Sequence
+ 
+ from agent_system.core.contracts import IssueRequest, IssueResult
+ from .handoff import review_delivery, review_repair
+-from agent_system.core.llm.client import LLMClient, LLMMessage
++from agent_system.core.llm.client import LLMClient, LLMError, LLMMessage
+ from agent_system.core.llm.metered import complete_traced
+ from agent_system.core.trace import TraceRecorder
+ from agent_system.orchestrator.compaction import ChatMessage
+@@ -37,6 +38,9 @@ from agent_system.orchestrator.router import (
+ 
+ logger = logging.getLogger(__name__)
+ 
++if TYPE_CHECKING:
++    from agent_system.subagents.safe_refactor_agent import RefactorReport
++
+ TITLE_MAX_CHARS = 80
+ DIFF_PREVIEW_CHARS = 3000
+ EXTRACT_MARKER = "[PARAMS]"
+@@ -83,8 +87,14 @@ def run_specialist(
+     return outcome
+ 
+ 
+-def _done(trace: TraceRecorder, reply: str, status: str = "completed") -> SpecialistOutcome:
+-    result = IssueResult(status=status, message=reply, run_id=trace.run_id, trace=list(trace.steps))
++def _done(
++    trace: TraceRecorder, reply: str, status: str = "completed",
++    *, report: dict[str, Any] | None = None,
++) -> SpecialistOutcome:
++    result = IssueResult(
++        status=status, message=reply, run_id=trace.run_id, trace=list(trace.steps),
++        specialist_report=report,
++    )
+     return SpecialistOutcome(reply, result)
+ 
+ 
+@@ -99,7 +109,17 @@ def _offline_llm(llm: LLMClient) -> LLMClient | None:
+ def _extract_params(
+     llm: LLMClient, trace: TraceRecorder, user_text: str, fields: dict[str, str]
+ ) -> dict[str, Any]:
+-    """Ask the LLM for optional parameters mentioned in the message; any failure yields no parameters."""
++    """Preserve explicit JSON values; use the model only for free-form requests."""
++    decoder = json.JSONDecoder()
++    for match in re.finditer(r"(?m)^\s*(\{)", user_text):
++        try:
++            data, _ = decoder.raw_decode(user_text[match.start(1):])
++        except json.JSONDecodeError:
++            continue
++        if isinstance(data, dict) and fields.keys() & data.keys():
++            params = {k: v for k, v in data.items() if k in fields and v is not None}
++            trace.add("specialist_parameters", source="explicit_json", fields=sorted(params))
++            return params
+     spec = "\n".join(f'- "{name}": {description}' for name, description in fields.items())
+     system = (
+         f"{EXTRACT_MARKER}\nExtract parameters from the user's message. Return only a JSON object with these "
+@@ -113,8 +133,9 @@ def _extract_params(
+             schema,
+         )
+         data = json.loads(response.text)
+-    except Exception:
+-        return {}
++    except (ValueError, LLMError) as exc:
++        trace.add("specialist_parameter_error", error_type=type(exc).__name__)
++        raise ValueError("Could not extract specialist parameters; provide an explicit JSON object.") from exc
+     return {k: v for k, v in data.items() if k in fields and v not in (None, "", [])} if isinstance(data, dict) else {}
+ 
+ 
+@@ -200,12 +221,20 @@ def _run_release_notes(user_text: str, repo: str | None, llm: LLMClient, trace:
+         "base_ref": "git base commit, tag or branch to compare from",
+         "head_ref": "git head commit, tag or branch to compare to",
+         "version_tag": "changelog version heading, e.g. v1.2.0",
++        "release_date": "explicit release date in YYYY-MM-DD format",
++        "comparison_mode": "merge_base or two_dot, only when explicitly requested",
++        "include_uncommitted": "none, staged or working_tree, only when explicitly requested",
++        "issues": "list of linked issues with issue_id, title and body",
++        "test_evidence": "caller-supplied test execution evidence object; never invent test results",
+     })
+-    request = ReleaseNotesRequest(repo_path=repo, **{k: v for k, v in params.items() if isinstance(v, str)})
++    request = ReleaseNotesRequest(repo_path=repo, **params)
++    trace.add("specialist_request", agent=RELEASE_NOTES, request=request.model_dump(mode="json"))
+     report = generate_release_notes(request, llm=_offline_llm(llm))
+     if report.status != "completed":
+-        return _done(trace, f"Could not generate release notes: {report.message or report.error_code}", "failed")
+-    return _done(trace, _join(report.pr_markdown, report.changelog_markdown))
++        return _done(trace, f"Could not generate release notes: {report.message or report.error_code}", "failed",
++                     report=report.model_dump(mode="json"))
++    return _done(trace, _join(report.pr_markdown, report.changelog_markdown),
++                 report=report.model_dump(mode="json"))
+ 
+ 
+ def _run_test_generation(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRecorder) -> SpecialistOutcome:
+@@ -214,14 +243,20 @@ def _run_test_generation(user_text: str, repo: str | None, llm: LLMClient, trace
+     params = _extract_params(llm, trace, user_text, {
+         "target_file": "relative path of the Python module to test, e.g. src/pkg/mod.py",
+         "target_symbols": "list of function or class names to test",
++        "specification": "expected behavior specification text or a repository-relative specification file",
++        "requirements": "structured oracle requirements with requirement_id, symbol, description and source",
++        "min_coverage_delta": "explicit minimum coverage increase in percentage points",
++        "max_retries": "explicit bounded retry count",
++        "timeout": "explicit per-test timeout in seconds",
++        "max_symbols_per_group": "explicit maximum symbols per generation group",
++        "enable_mutation_check": "whether mutation checking was explicitly requested",
+     })
+     target = params.get("target_file")
+     if not isinstance(target, str):
+         return _done(trace, "Which Python module should I write tests for? Mention its relative path, e.g. `src/pkg/mod.py`.",
+                      "needs_user")
+-    request = TestGenerationRequest(
+-        repo_path=repo, target_file=target, target_symbols=_str_list(params.get("target_symbols")) or None
+-    )
++    request = TestGenerationRequest(repo_path=repo, **params)
++    trace.add("specialist_request", agent=TEST_GENERATION, request=request.model_dump(mode="json"))
+     report = generate_unit_tests(request, llm=_offline_llm(llm))
+     ok = report.status in ("completed", "bug_detected")
+     review = review_delivery(repo, report.generated_test_diff, trace) if report.generated_test_diff else None
+@@ -234,8 +269,8 @@ def _run_test_generation(user_text: str, repo: str | None, llm: LLMClient, trace
+         "Your working tree was not modified; apply the generated tests yourself if they look right." if ok else "",
+     )
+     if review and review.outcome.status != "approved":
+-        return _done(trace, reply, "needs_user")
+-    return _done(trace, reply, "completed" if ok else "failed")
++        return _done(trace, reply, "needs_user", report=report.model_dump(mode="json"))
++    return _done(trace, reply, "completed" if ok else "failed", report=report.model_dump(mode="json"))
+ 
+ 
+ def _run_refactor(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRecorder) -> SpecialistOutcome:
+@@ -245,28 +280,55 @@ def _run_refactor(user_text: str, repo: str | None, llm: LLMClient, trace: Trace
+         "scope_paths": "list of relative files or directories the refactor is limited to",
+         "target_symbol": "name of the symbol to rename",
+         "new_symbol_name": "new name for the symbol",
++        "goal": "explicit refactoring goal",
++        "allow_api_change": "whether API changes may be proposed for human approval, never automatic approval",
++        "strict_api_invariance": "whether additive public API changes also require approval; never infer false",
++        "max_steps": "explicit maximum number of refactor steps",
++        "max_retries_per_step": "explicit retry limit for each step",
++        "test_timeout_seconds": "explicit per-test timeout",
++        "total_timeout_seconds": "explicit total refactor timeout",
+     })
+-    request = RefactorRequest(
+-        repo_path=repo,
+-        goal=user_text.strip(),
+-        scope_paths=_str_list(params.get("scope_paths")),
+-        target_symbol=params["target_symbol"] if isinstance(params.get("target_symbol"), str) else None,
+-        new_symbol_name=params["new_symbol_name"] if isinstance(params.get("new_symbol_name"), str) else None,
+-    )
++    request = RefactorRequest(repo_path=repo, **{"goal": user_text.strip(), **params})
++    trace.add("specialist_request", agent=SAFE_REFACTOR, request=request.model_dump(mode="json"))
+     report = run_safe_refactor(request, llm_client=_offline_llm(llm))
++    return refactor_outcome(report, repo, trace)
++
++
++def refactor_outcome(report: RefactorReport, repo: str, trace: TraceRecorder) -> SpecialistOutcome:
++    """Keep initial and resumed refactor reports in the same chat/approval contract."""
+     review = review_delivery(repo, report.final_diff, trace) if report.final_diff else None
+     reply = _join(
+         f"**Safe refactor: {report.status}.** {report.reason}",
+         review.message if review else "",
+         _diff_block(report.final_diff),
+-        f"A human decision is required before continuing (thread `{report.thread_id}`; resume via "
+-        "`POST /api/safe-refactor/resume`)." if report.status == "awaiting_approval" else "",
++        f"A human decision is required before continuing (thread `{report.thread_id}`). "
++        "Review the pending approval below." if report.status == "awaiting_approval" else "",
+         "Your working tree was not modified." if report.final_diff else "",
+     )
+-    if review and review.outcome.status != "approved":
+-        return _done(trace, reply, "needs_user")
+-    return _done(trace, reply, "completed" if report.status == "completed" else
+-                 "needs_user" if report.status == "awaiting_approval" else "failed")
++    status = ("needs_user" if review and review.outcome.status != "approved" else
++              "completed" if report.status == "completed" else
++              "needs_user" if report.status == "awaiting_approval" else "failed")
++    outcome = _done(trace, reply, status, report=report.model_dump(mode="json"))
++    if report.status == "awaiting_approval" and report.pending_approval is not None:
++        binding = report.pending_approval
++        outcome.result.approval_requests = [{
++            "request_id": binding.request_id,
++            "run_id": binding.run_id,
++            "tool_name": SAFE_REFACTOR,
++            "action_type": binding.action_type,
++            "reason": binding.reason,
++            "diff_preview": binding.unified_diff,
++            "allowed_decisions": binding.allowed_decisions,
++            "payload": {
++                "input": {"unified_diff": binding.unified_diff},
++                "kwargs": {
++                    "repo_path": repo, "thread_id": binding.thread_id,
++                    "run_id": binding.run_id, "request_id": binding.request_id,
++                    "payload_fingerprint": binding.payload_fingerprint,
++                },
++            },
++        }]
++    return outcome
+ 
+ 
+ def _run_bugfix(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRecorder) -> SpecialistOutcome:
+@@ -277,7 +339,7 @@ def _run_bugfix(user_text: str, repo: str | None, llm: LLMClient, trace: TraceRe
+     with Workspace.create(repo) as ws:
+         backend = T03RepairBackend(ws.root, trace.run_id, require_network_namespace=(os.name != "nt"))
+         request = BugFixRequest(issue=IssueRequest(title=_title(user_text), description=user_text, repo_path=str(ws.root)))
+-        report = BugFixAgent(llm, backend, config=BugFixConfig(max_iterations=3)).run(request, trace)
++        report = BugFixAgent(llm, backend, config=BugFixConfig()).run(request, trace)
+     report = review_repair(report, repo, trace, llm)
+     fixed = report.status == "success" and bool(report.diff.strip())
+     reply = _join(
+diff --git a/backend/src/agent_system/subagents/bugfix_agent/contracts.py b/backend/src/agent_system/subagents/bugfix_agent/contracts.py
+index e258383..d9000d5 100644
+--- a/backend/src/agent_system/subagents/bugfix_agent/contracts.py
++++ b/backend/src/agent_system/subagents/bugfix_agent/contracts.py
+@@ -18,7 +18,7 @@ class Contract(BaseModel):
+ class BugFixConfig(Contract):
+     max_iterations: int = Field(default=5, ge=1, le=5)
+     max_patch_retries: int = Field(default=2, ge=0, le=4)
+-    max_tokens: int = Field(default=30_000, ge=1)
++    max_tokens: int = Field(default=120_000, ge=1)
+     time_limit_seconds: float = Field(default=600, gt=0, allow_inf_nan=False)
+     test_timeout_seconds: float = Field(default=120, gt=0, allow_inf_nan=False)
+     max_context_chars: int = Field(default=20_000, ge=1000, le=100_000)
+diff --git a/backend/src/agent_system/subagents/feature_agent/python_edits.py b/backend/src/agent_system/subagents/feature_agent/python_edits.py
+index 75ce853..de601e4 100644
+--- a/backend/src/agent_system/subagents/feature_agent/python_edits.py
++++ b/backend/src/agent_system/subagents/feature_agent/python_edits.py
+@@ -111,7 +111,23 @@ class PythonFile:
+         """Expose the data model and traversal APIs without importing the target."""
+         lines = text.splitlines()
+         parts = []
+-        for cls in ast.parse(text).body:
++        module = ast.parse(text)
++        constructors = set()
++        values = []
++        for node in module.body:
++            if not isinstance(node, ast.Assign) or not isinstance(node.value, (ast.Name, ast.Attribute, ast.Call)):
++                continue
++            if any(isinstance(item, ast.Constant) and isinstance(item.value, (str, bytes))
++                   for item in ast.walk(node.value)):
++                continue
++            if isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name):
++                constructors.add(node.value.func.id)
++            declaration = ast.unparse(node)
++            if len(declaration) <= 200 and sum(map(len, values)) + len(declaration) <= 900:
++                values.append(declaration)
++        if values:
++            parts.extend(["Module-level values (not class declarations):", *values])
++        for cls in module.body:
+             if not isinstance(cls, ast.ClassDef):
+                 continue
+             methods = []
+@@ -120,7 +136,7 @@ class PythonFile:
+                     method.name in {"__str__", "__iter__", "__getitem__", "flatten"} or method.name in specification
+                 ):
+                     methods.extend(lines[method.lineno - 1:min(method.end_lineno, method.lineno + 12)])
+-            if methods or cls.name in specification:
++            if methods or cls.name in specification or cls.name in constructors:
+                 parts.extend([lines[cls.lineno - 1], *methods])
+         return "\n".join(parts)[:2400]
+ 
+diff --git a/backend/src/agent_system/subagents/rag_agent/live_dense.py b/backend/src/agent_system/subagents/rag_agent/live_dense.py
+index ec9d4af..41c7f8e 100644
+--- a/backend/src/agent_system/subagents/rag_agent/live_dense.py
++++ b/backend/src/agent_system/subagents/rag_agent/live_dense.py
+@@ -74,5 +74,5 @@ def rank_sources(indexer: IncrementalIndexer, query: str, top_k: int, trace: Tra
+         priority.setdefault(chunk.file_path, []).append((chunk.start_line, chunk.end_line))
+     trace.add("rag_dense_ranking", model=os.getenv("RAG_EMBEDDING_MODEL", getattr(embedder, "model_id", "")),
+               dimensions=embedder.dimensions, count=len(hits), embedded_chunks=embedded,
+-              top_files=list(priority), fusion="rrf")
++              top_files=list(priority), top_citations=[hit.citation for hit in hits], fusion="rrf")
+     return priority
+diff --git a/backend/src/agent_system/subagents/release_notes_agent/validator.py b/backend/src/agent_system/subagents/release_notes_agent/validator.py
+index cf50734..7136793 100644
+--- a/backend/src/agent_system/subagents/release_notes_agent/validator.py
++++ b/backend/src/agent_system/subagents/release_notes_agent/validator.py
+@@ -1835,8 +1835,7 @@ def validate_release_notes(
+             if bc.change_type == "module_removed" and "/" in leaf_sym:
+                 leaf_sym = PurePosixPath(leaf_sym).stem
+ 
+-            represented = False
+-            for bclaim in pr.risks.breaking_changes:
++            def _represents_change(bclaim: GroundedClaim | ChangelogItem) -> bool:
+                 b_text_low = bclaim.text.lower()
+                 sym_ok = (
+                     bc.symbol.lower() in b_text_low
+@@ -1844,7 +1843,7 @@ def validate_release_notes(
+                     or (bool(leaf_sym) and leaf_sym.lower() in b_text_low)
+                 )
+                 if not sym_ok:
+-                    continue
++                    return False
+ 
+                 b_files = {_norm_path(f) for f in bclaim.files}
+                 rel_m, bare_m = _extract_inline_file_mentions(bclaim.text)
+@@ -1855,15 +1854,22 @@ def validate_release_notes(
+                         if rec.old_path:
+                             b_files.add(_norm_path(rec.old_path))
+ 
+-                if not expected_files.isdisjoint(b_files):
+-                    represented = True
+-                    break
++                return not expected_files.isdisjoint(b_files)
+ 
+-            if not represented:
++            if not any(_represents_change(claim) for claim in pr.risks.breaking_changes):
+                 errors.append(
+                     f"Breaking API change '{bc.symbol}' ({bc.change_type}) in '{bc_file}' is not "
+                     f"reported with file and symbol evidence in pr_description.risks.breaking_changes."
+                 )
++            category = "removed" if bc.change_type in {"removed_symbol", "module_removed"} else "changed"
++            if not any(
++                item.breaking and _represents_change(item)
++                for item in changelog.all_items_by_category()[category]
++            ):
++                errors.append(
++                    f"Breaking API change '{bc.symbol}' in '{bc_file}' must be reported with "
++                    f"file and symbol evidence and breaking=True in changelog_entry.{category}."
++                )
+ 
+         has_changelog_breaking_item = any(
+             it.breaking for it in (*changelog.changed, *changelog.removed)
+diff --git a/backend/src/agent_system/subagents/reviewer_agent/agent.py b/backend/src/agent_system/subagents/reviewer_agent/agent.py
+index 4010967..bc2a9d8 100644
+--- a/backend/src/agent_system/subagents/reviewer_agent/agent.py
++++ b/backend/src/agent_system/subagents/reviewer_agent/agent.py
+@@ -17,10 +17,10 @@ from agent_system.subagents.issue_agent.tools.read_file import read_file
+ from agent_system.subagents.issue_agent.tools.registry import ToolRegistry
+ from agent_system.subagents.issue_agent.tools.search_code import search_code
+ 
+-from .consumer_impact import consumer_findings
++from .consumer_impact import consumer_findings, repository_images
+ from .checks import static_findings
+ from .contracts import ReviewReport
+-from .diff import ReviewError, parse_diff
++from .diff import FileChange, ReviewError, parse_diff
+ from .sanitize import sanitize_evidence
+ 
+ 
+@@ -32,6 +32,12 @@ SYSTEM_PROMPT = (
+     "deletion-only hunk. State the consequence and a specific correction. Never repeat credentials. "
+     "Use these rule IDs where applicable: hardcoded-secret, dynamic-evaluation, shell-execution, "
+     "sql-construction, zero-division, index-bound, function-naming, class-naming, missing-test. "
++    "Use source_context to verify types, guards and callers before reporting a problem. It is the "
++    "reconstructed post-image, not another diff. A conditional risk that existing guards prevent "
++    "is not an introduced bug. Never assume a container type. Do not equate missing test changes "
++    "with missing coverage: private helpers and protocol methods may be tested through public "
++    "entry points. Do not report generic requests for more tests, speculative external consumers, "
++    "or use a naming/test rule to describe an unrelated concern. "
+     "Return only JSON matching this schema: "
+ ) + json.dumps(ReviewReport.model_json_schema())
+ 
+@@ -97,10 +103,13 @@ class ReviewerAgent:
+             changes = parse_diff(diff, self.root)
+             conventions = self._conventions()
+             static = static_findings(changes, conventions)
+-            static.extend(consumer_findings(self.registry, self.root, diff, changes))
++            images = repository_images(self.registry, self.root, diff)
++            static.extend(consumer_findings(self.registry, self.root, diff, changes, images=images))
+             anchors = {path: change.anchors for path, change in changes.items()}
+             if changes:
+                 payload = sanitize_evidence(conventions, changes)
++                payload["source_context"] = self._source_context(changes, images) if images else {}
++                payload["verified_findings"] = [finding.model_dump() for finding in static]
+                 messages = [LLMMessage("system", SYSTEM_PROMPT), LLMMessage("user",
+                     render_skill_prompt_block(self.skill) + "\n" + json.dumps(
+                         payload, ensure_ascii=False))]
+@@ -111,7 +120,17 @@ class ReviewerAgent:
+                     proposed = ReviewReport.model_validate(parse_json_object(response.text))
+                 except ValueError as exc:
+                     raise ReviewError("Model returned an invalid review report") from exc
+-                candidates = [*static, *proposed.findings]
++                structural_rules = {"missing-test", "function-naming", "class-naming", "naming"}
++                corroborated = {(finding.file, finding.line, finding.rule) for finding in static}
++                supported = []
++                for finding in proposed.findings:
++                    if (finding.rule in structural_rules
++                            and (finding.file, finding.line, finding.rule) not in corroborated):
++                        self.trace.add("review_finding_unverified", file=finding.file, line=finding.line,
++                                       rule=finding.rule, reason="No corresponding structural evidence")
++                    else:
++                        supported.append(finding)
++                candidates = [*static, *supported]
+             else:
+                 candidates = []
+             report = ReviewReport.model_validate(
+@@ -125,3 +144,29 @@ class ReviewerAgent:
+         self.trace.add("review_report", verdict=report.verdict,
+                        findings=[item.model_dump() for item in report.findings], **event)
+         return report
++
++    def _source_context(self, changes, images):
++        context = {}
++        remaining = 24_000
++        for path, change in list(changes.items())[:12]:
++            pair = images(path)
++            if pair is None:
++                continue
++            lines = pair[1].splitlines()
++            selected = set(range(min(60, len(lines))))
++            if len(pair[1]) <= 8_000:
++                selected.update(range(len(lines)))
++            else:
++                for anchor in change.added:
++                    selected.update(range(max(0, anchor - 41), min(len(lines), anchor + 40)))
++            rows = []
++            for index in sorted(selected):
++                cost = len(lines[index]) + 1
++                if cost > remaining:
++                    break
++                rows.append((" ", index + 1, lines[index]))
++                remaining -= cost
++            context[path] = FileChange(path, new=change.new, evidence=rows)
++            if remaining <= 0:
++                break
++        return sanitize_evidence("", context)["diff"]
+diff --git a/backend/src/agent_system/subagents/reviewer_agent/checks.py b/backend/src/agent_system/subagents/reviewer_agent/checks.py
+index b2a4026..e58baa3 100644
+--- a/backend/src/agent_system/subagents/reviewer_agent/checks.py
++++ b/backend/src/agent_system/subagents/reviewer_agent/checks.py
+@@ -145,6 +145,7 @@ def static_findings(changes: dict[str, FileChange], conventions: str) -> list[Fi
+                             emit("function-naming", line)
+                         had_definition = any(kind == "-" and re.search(r"\bdef\s+" + re.escape(node.name) + r"\s*\(", content)
+                                              for kind, _, content in file.evidence)
+-                        if not had_definition and node.name not in tested_functions:
++                        public_function = not node.name.startswith("_") and not file.added.get(line, "").startswith((" ", "\t"))
++                        if public_function and not had_definition and node.name not in tested_functions:
+                             emit("missing-test", line)
+     return findings
+diff --git a/backend/src/agent_system/subagents/reviewer_agent/consumer_impact.py b/backend/src/agent_system/subagents/reviewer_agent/consumer_impact.py
+index ea641b2..aed8893 100644
+--- a/backend/src/agent_system/subagents/reviewer_agent/consumer_impact.py
++++ b/backend/src/agent_system/subagents/reviewer_agent/consumer_impact.py
+@@ -116,15 +116,12 @@ def _responses(source):
+     return routes
+ 
+ 
+-def consumer_findings(registry, root, diff, changes):
+-    producers = [path for path, change in changes.items() if path.endswith(".py") and change.added
+-                 and any(kind == "-" for kind, _, _ in change.evidence)]
+-    if not producers:
+-        return []
++def repository_images(registry, root, diff):
++    """Share verified before/after source between review and consumer analysis."""
+     try:
+         patches = {f.path: f for f in PatchSet(diff)}
+     except (ValueError, UnidiffParseError):
+-        return []
++        return None
+     repo = str(root)
+ 
+     @lru_cache(maxsize=None)
+@@ -139,6 +136,19 @@ def consumer_findings(registry, root, diff, changes):
+             return None
+         return _images(read.content, patch) if patch is not None else (read.content, read.content)
+ 
++    return images
++
++
++def consumer_findings(registry, root, diff, changes, *, images=None):
++    producers = [path for path, change in changes.items() if path.endswith(".py") and change.added
++                 and any(kind == "-" for kind, _, _ in change.evidence)]
++    if not producers:
++        return []
++    images = images or repository_images(registry, root, diff)
++    if images is None:
++        return []
++    repo = str(root)
++
+     @lru_cache(maxsize=None)
+     def client_tree(path):
+         pair = images(path)
+diff --git a/backend/src/agent_system/subagents/reviewer_agent/sanitize.py b/backend/src/agent_system/subagents/reviewer_agent/sanitize.py
+index c39eb88..fe4161b 100644
+--- a/backend/src/agent_system/subagents/reviewer_agent/sanitize.py
++++ b/backend/src/agent_system/subagents/reviewer_agent/sanitize.py
+@@ -2,6 +2,7 @@
+ 
+ import re
+ 
++from agent_system.core.redaction import is_code_reference
+ from agent_system.skills import neutralize_skill_delimiters
+ 
+ 
+@@ -13,7 +14,7 @@ _CREDENTIAL = re.compile(
+ 
+ def clean_line(text: str) -> str:
+     match = _CREDENTIAL.search(text)
+-    if match:
++    if match and not is_code_reference(text[match.end():]):
+         text = text[:match.start()] + "[REDACTED]"
+     return neutralize_skill_delimiters(text)
+ 
+@@ -26,7 +27,7 @@ def _clean_lines(lines):
+     for text in lines:
+         match = _CREDENTIAL.search(text)
+         clean.append("[REDACTED]" if hide_rest else clean_line(text))
+-        if match:
++        if match and not is_code_reference(text[match.end():]):
+             value = text[match.end():].strip()
+             hide_rest |= (not value or value.endswith(("\\", "(", "[", "{"))
+                           or '"""' in value or "'''" in value)
+diff --git a/backend/src/agent_system/subagents/test_generation_agent/agent.py b/backend/src/agent_system/subagents/test_generation_agent/agent.py
+index a6aa8c9..c01d85d 100644
+--- a/backend/src/agent_system/subagents/test_generation_agent/agent.py
++++ b/backend/src/agent_system/subagents/test_generation_agent/agent.py
+@@ -344,7 +344,8 @@ class TestGenerationAgent:
+         )
+         builder.add_edge("verify_coverage_and_invariance", "finalize")
+         builder.add_edge("finalize", END)
+-        return builder.compile()
++        # Runtime owns live handles and a disposable workspace, never checkpoint state.
++        return builder.compile(checkpointer=False)
+ 
+     def _node_validate_request(self, state: _GraphState) -> dict[str, Any]:
+         rt = state["runtime"]
+@@ -1216,6 +1217,7 @@ class TestGenerationAgent:
+             final_state = self._graph.invoke(
+                 initial_state,
+                 config={"recursion_limit": recursion_limit},
++                durability="async",
+             )
+             report = final_state["report"]
+             return report
+diff --git a/backend/src/agent_system/subagents/test_generation_agent/assertion_checker.py b/backend/src/agent_system/subagents/test_generation_agent/assertion_checker.py
+index 606909c..400fbe2 100644
+--- a/backend/src/agent_system/subagents/test_generation_agent/assertion_checker.py
++++ b/backend/src/agent_system/subagents/test_generation_agent/assertion_checker.py
+@@ -831,6 +831,27 @@ def _check_test_function(
+             state.target_instances[param.arg] = cls_name
+             state.target_derived.add(param.arg)
+ 
++    positional = [*fn_node.args.posonlyargs, *fn_node.args.args]
++    mock_index = int(bool(positional and positional[0].arg in {"self", "cls"}))
++    for decorator in reversed(fn_node.decorator_list):
++        if not isinstance(decorator, ast.Call) or not _is_patch_call(decorator, ctx):
++            continue
++        if finding := _check_patch_or_monkeypatch_call(decorator, ctx, state.target_instances):
++            finding.test_name = test_display_name
++            state.findings.append(finding)
++        name = _dotted_name(decorator.func) or ""
++        argument_count = 2 if name.endswith(".object") else 1
++        if len(decorator.args) > argument_count or any(kw.arg == "new" for kw in decorator.keywords):
++            continue
++        if mock_index < len(positional):
++            name = positional[mock_index].arg
++            mock_index += 1
++            state.target_instances.pop(name, None)
++            state.target_derived.discard(name)
++            state.mock_vars.add(name)
++            if _patch_targets_collaborator(decorator, ctx):
++                state.patched_or_passed_mocks.add(name)
++
+     if _is_empty_test_body(fn_node.body):
+         state.findings.append(
+             AssertionFinding(
+diff --git a/backend/tests/integration/test_uc07_test_generation_e2e.py b/backend/tests/integration/test_uc07_test_generation_e2e.py
+index c55946b..a0173e5 100644
+--- a/backend/tests/integration/test_uc07_test_generation_e2e.py
++++ b/backend/tests/integration/test_uc07_test_generation_e2e.py
+@@ -169,6 +169,36 @@ def test_public_api_and_adapter_on_isolated_sample_repo(
+     assert adapter_out["invariance"]["verified"] is True
+ 
+ 
++@pytest.mark.parametrize("parent_durability", ["async", "sync"])
++def test_nested_test_generation_does_not_inherit_parent_checkpointer(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parent_durability: str,
++) -> None:
++    from langgraph.checkpoint.memory import InMemorySaver
++    from langgraph.graph import END, START, StateGraph
++    from agent_system.core.config import config
++
++    monkeypatch.setattr(config, "LLM_PROVIDER", "fake")
++    repo = _make_isolated_sample_repo(tmp_path)
++
++    def generate(state: dict) -> dict:
++        report = generate_unit_tests(
++            TestGenerationRequest(repo_path=str(repo), target_file="calculator.py")
++        )
++        return {"report": report.model_dump(mode="json")}
++
++    builder = StateGraph(dict)
++    builder.add_node("generate", generate)
++    builder.add_edge(START, "generate")
++    builder.add_edge("generate", END)
++    graph = builder.compile(checkpointer=InMemorySaver())
++    result = graph.invoke({}, {"configurable": {"thread_id": "nested-generation"}},
++                          durability=parent_durability)
++
++    assert result["report"]["status"] == "completed"
++    assert result["report"]["invariance"]["verified"] is True
++    assert result["report"]["generated_tests_run"]["passed"] > 0
++
++
+ def test_standalone_and_unified_cli_with_out_dir_and_json(
+     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+ ) -> None:
+diff --git a/backend/tests/integration/test_uc10_hitl_and_agent.py b/backend/tests/integration/test_uc10_hitl_and_agent.py
+index 6f62150..b8177a3 100644
+--- a/backend/tests/integration/test_uc10_hitl_and_agent.py
++++ b/backend/tests/integration/test_uc10_hitl_and_agent.py
+@@ -423,6 +423,44 @@ def test_hitl_api_change_reject_blocks_bypass_and_never_mutates(tmp_path: Path)
+     assert bypass_res["result"]["success"] is False
+ 
+ 
++@pytest.mark.parametrize("decision", ["approve", "reject", "edit"])
++def test_chat_refactor_approval_resumes_bound_thread_and_persists(tmp_path: Path, decision: str) -> None:
++    from agent_system.interfaces import server
++    from agent_system.orchestrator.specialists import refactor_outcome
++
++    repo = _make_long_function_repo(tmp_path)
++    original = (repo / "billing.py").read_text()
++    agent = SafeRefactorAgent()
++    paused = agent.run(RefactorRequest(
++        repo_path=str(repo), goal="Add optional parameter currency to public API process_order",
++        scope_paths=["billing.py"], allow_api_change=True,
++        audit_log_path=str(tmp_path / "audit.jsonl"),
++    ))
++    assert paused.status == "awaiting_approval"
++    outcome = refactor_outcome(paused, str(repo), TraceRecorder(paused.run_id))
++    store = server.SessionStore(db_path=str(tmp_path / "chat.db"))
++    session = store.create(str(repo))
++    approval = store.register_approval(
++        outcome.result.approval_requests[0], session_id=session.id, run_id=paused.run_id,
++    )
++    assert approval["editable_input"] == {"unified_diff": paused.pending_approval.unified_diff}
++    body = {"decision": decision, "session_id": session.id, "run_id": paused.run_id}
++    if decision == "edit":
++        body["payload"] = approval["editable_input"]
++    response = server.handle_respond_approval(approval["approval_id"], body, store)
++    expected_status = "rejected" if decision == "reject" else "completed"
++    assert response["result"]["specialist_report"]["status"] == expected_status
++    assert response["assistant_message"]["route"] == "safe_refactor_agent"
++    assert response["session"]["has_pending"] is False
++    assert agent.node_call_counts["init_and_baseline"] == 1
++    assert agent.node_call_counts["plan_steps"] == 1
++    assert (repo / "billing.py").read_text() == original
++    restored = server.SessionStore(db_path=str(tmp_path / "chat.db")).get(session.id)
++    assert restored.messages[-1]["result"]["specialist_report"]["status"] == expected_status
++    with pytest.raises(server.ConflictError):
++        server.handle_respond_approval(approval["approval_id"], body, store)
++
++
+ def test_hitl_api_change_approve_resume_no_reexecution_and_audit_fields(tmp_path: Path) -> None:
+     repo = _make_long_function_repo(tmp_path)
+     audit_path = tmp_path / "audit_approve.jsonl"
+diff --git a/backend/tests/unit/test_feature_correction.py b/backend/tests/unit/test_feature_correction.py
+index 493ed7a..23922db 100644
+--- a/backend/tests/unit/test_feature_correction.py
++++ b/backend/tests/unit/test_feature_correction.py
+@@ -89,12 +89,17 @@ def test_select_traceback_before_dispatcher_and_recognize_junit_modules():
+ 
+ 
+ def test_review_omits_masked_draft_and_protects_sensitive_preimage():
+-    draft = "def count():\n    token = next(items)\n    return 1\n"
++    draft = "def count():\n    token = 'private-credential-value'\n    return 1\n"
+     assert correction._review_source("app.py", "replace count", OLD, draft) == OLD
+     assert correction._review_source("app.py", "replace count", "", draft) == "def count():\n    pass"
+     assert correction._review_source("app.py", "replace count", draft, draft) is None
+ 
+ 
++def test_review_preserves_token_iteration_code():
++    draft = "def count():\n    token = next(items)\n    return 1\n"
++    assert correction._review_source("app.py", "replace count", OLD, draft) == draft
++
++
+ def test_unwrap_only_one_python_fence():
+     code = correction._definition_text("```python\n    def count():\n        return 2\n```")
+     assert code == FINAL.strip()
+@@ -139,6 +144,19 @@ def test_class_outline_exposes_attribute_names_without_values():
+     assert all(term not in outline for term in ("_hidden", "private value", "example"))
+ 
+ 
++def test_dependency_outline_distinguishes_instances_from_classes():
++    source = """class Category(tuple):
++    pass
++Root = Category()
++Leaf = Root.Leaf
++api_token = 'private-credential'
++client = connect('private-credential')
++"""
++    outline = PythonFile.api_excerpt(source, "Add a new filter")
++    assert all(value in outline for value in ("class Category(tuple):", "Root = Category()", "Leaf = Root.Leaf"))
++    assert "private-credential" not in outline
++
++
+ def test_newly_generated_regression_can_use_only_unspent_source_retry():
+     from agent_system.subagents.feature_agent.contracts import PlanStep
+ 
+diff --git a/backend/tests/unit/test_issue_confirmation.py b/backend/tests/unit/test_issue_confirmation.py
+index 6b79e59..122da4e 100644
+--- a/backend/tests/unit/test_issue_confirmation.py
++++ b/backend/tests/unit/test_issue_confirmation.py
+@@ -191,3 +191,25 @@ def test_specialist_missing_input_does_not_resume_issue_triage(saved_issue, tmp_
+     )
+     assert response["assistant_message"]["result"]["status"] == "needs_user"
+     assert session.pending is None
++
++
++def test_plain_followup_refines_unapproved_ticket_instead_of_dispatching(saved_issue, tmp_path, monkeypatch):
++    store, session = saved_issue
++    monkeypatch.setattr(graph, "route_message", lambda *args: "bugfix_agent")
++    monkeypatch.setattr(graph, "run_specialist", lambda *args, **kwargs: pytest.fail("No execution approval"))
++    seen = []
++
++    class IssueAgent:
++        def run(self, request, trace, **kwargs):
++            seen.append(request.description)
++            return IssueResult(status="completed", ticket=make_ticket(type="bug", route="fix"))
++
++    monkeypatch.setattr(graph, "create_issue_agent", lambda *args, **kwargs: IssueAgent())
++    response = server.handle_send_message(
++        session.id, {"content": "The failure happens with an empty list."}, store,
++        chat_fn=lambda turn: run_chat_turn(turn, llm=FakeLLM(["unused"]), checkpoint_path=tmp_path / "runs.db"),
++    )
++    assert seen == ["The failure happens with an empty list."]
++    assert response["assistant_message"]["route"] == "issue_agent"
++    assert response["assistant_message"]["result"]["ticket"]["route"] == "fix"
++    assert response["assistant_message"]["issue_followup"]["decision"] == "pending"
+diff --git a/backend/tests/unit/test_live_dense.py b/backend/tests/unit/test_live_dense.py
+index 14e2f3b..7d96056 100644
+--- a/backend/tests/unit/test_live_dense.py
++++ b/backend/tests/unit/test_live_dense.py
+@@ -72,6 +72,7 @@ def test_chat_and_query_api_share_ranking_without_filtering_other_sources(config
+     result = _ask(root, llm)
+     dense = _step(result.trace)
+     assert dense["top_files"] == ["z.py"] and dense["count"] == 1
++    assert dense["top_citations"] == ["z.py:L1-L1"]
+     assert dense["embedded_chunks"] == dense["dimensions"] == 2
+     assert dense["model"] == "Qwen/Qwen3-Embedding-0.6B"
+     assert "internal.invalid" not in repr(dense) and "receivable" not in repr(dense)
+diff --git a/backend/tests/unit/test_redaction.py b/backend/tests/unit/test_redaction.py
+index e0d968d..a7801a1 100644
+--- a/backend/tests/unit/test_redaction.py
++++ b/backend/tests/unit/test_redaction.py
+@@ -33,12 +33,23 @@ def test_secret_shaped_text_is_redacted(text: str) -> None:
+         "if token == None: crash",
+         "test_calculate_total_with_invalid_items_2 fails",
+         "UserService.create_user rejects empty username",
++        "    tidx, token = tlist.token_next_by(t=ttypes.Whitespace)",
++        "+    token = next_token(stream, skip_ws=True)",
+     ],
+ )
+ def test_identifiers_and_comparisons_are_not_redacted(text: str) -> None:
+     assert redact_secrets(text) == text
+ 
+ 
++@pytest.mark.parametrize("text", [
++    'password = hash_password("private-password")',
++    'token = create_token(secret="private-token")',
++    "password=private-value",
++])
++def test_call_literals_and_plain_credentials_are_still_redacted(text: str) -> None:
++    assert "private-" not in redact_secrets(text)
++
++
+ def test_mixed_case_secret_is_not_a_search_keyword() -> None:
+     keywords = _extract_keywords("Login broken", "token=AbCd1234EfGh and key sk-AbCd1234EfGh5678IjKl", None)
+ 
+diff --git a/backend/tests/unit/test_release_notes_validator.py b/backend/tests/unit/test_release_notes_validator.py
+index 0275ccb..51ed797 100644
+--- a/backend/tests/unit/test_release_notes_validator.py
++++ b/backend/tests/unit/test_release_notes_validator.py
+@@ -192,6 +192,54 @@ def _make_valid_bundle_and_draft() -> tuple[ReleaseEvidenceBundle, ReleaseNotesD
+     return bundle, draft
+ 
+ 
++@pytest.mark.parametrize("missing_category", ["changed", "removed"])
++def test_each_breaking_api_change_needs_its_own_changelog_evidence(missing_category):
++    bundle, draft = _make_valid_bundle_and_draft()
++    changes = [
++        APIChangeItem(
++            change_type="removed_symbol", classification="breaking",
++            symbol="legacy_divide", symbol_kind="function", file_path="src/calc.py",
++            before_signature="def legacy_divide(a, b)", after_signature=None,
++            reason="Removed public function.", evidence_refs=[COMMIT_A_SHA],
++        ),
++        APIChangeItem(
++            change_type="incompatible_signature_change", classification="breaking",
++            symbol="divide", symbol_kind="function", file_path="src/calc.py",
++            before_signature="def divide(numerator, denominator)",
++            after_signature="def divide(numerator, denominator, precision)",
++            reason="Added required parameter.", evidence_refs=[COMMIT_A_SHA],
++        ),
++    ]
++    bundle.api_diff = PublicAPIDiff(has_breaking_changes=True, breaking_changes=changes)
++    draft.pr_description.risks = RisksSection(
++        status="identified",
++        breaking_changes=[
++            GroundedClaim(text=f"Breaking change to `{change.symbol}` in src/calc.py.",
++                          refs=[COMMIT_A_SHA], files=["src/calc.py"])
++            for change in changes
++        ],
++    )
++    items = {
++        "removed": ChangelogItem(
++            text="Removed legacy_divide in src/calc.py.", refs=[COMMIT_A_SHA],
++            files=["src/calc.py"], breaking=True,
++        ),
++        "changed": ChangelogItem(
++            text="Changed divide signature in src/calc.py.", refs=[COMMIT_A_SHA],
++            files=["src/calc.py"], breaking=True,
++        ),
++    }
++    for category, item in items.items():
++        if category != missing_category:
++            setattr(draft.changelog_entry, category, [item])
++    _, report = validate_release_notes(draft, bundle)
++    assert not report.is_valid
++    assert any(f"changelog_entry.{missing_category}" in error for error in report.errors)
++    setattr(draft.changelog_entry, missing_category, [items[missing_category]])
++    _, report = validate_release_notes(draft, bundle)
++    assert report.is_valid, report.errors
++
++
+ class TestSchemaContractsAndFieldValidators:
+     """Test strict Pydantic schema contracts (`extra='forbid'`, placeholders, dates, issue IDs, sections)."""
+ 
+diff --git a/backend/tests/unit/test_reviewer_agent.py b/backend/tests/unit/test_reviewer_agent.py
+index 78e2a6d..b3f4274 100644
+--- a/backend/tests/unit/test_reviewer_agent.py
++++ b/backend/tests/unit/test_reviewer_agent.py
+@@ -225,8 +225,59 @@ def test_multiline_secret_redacted_from_both_sides(tmp_path):
+     assert "new example value" not in llm.calls[0][1].content
+ 
+ 
++def test_token_iterator_assignment_remains_visible_without_hiding_following_code(tmp_path):
++    llm = FakeLLM([APPROVE])
++    diff = patch(
++        "tidx, token = tlist.token_next_by(t=ttypes.Whitespace)",
++        "result = token.normalized",
++    )
++    assert ReviewerAgent(tmp_path, llm=llm).review(diff).verdict == "approve"
++    prompt = llm.calls[0][1].content
++    assert "tlist.token_next_by" in prompt and "token.normalized" in prompt
++    assert "[REDACTED]" not in prompt
++
++
+ def test_import_alone_does_not_cover_new_behavior(tmp_path):
+     diff = patch("def score(value):", "    return value * 2")
+     diff += patch("from source import score", file="tests/test_source.py")
+     report = ReviewerAgent(tmp_path).review(diff)
+     assert [f.rule for f in report.findings] == ["missing-test"]
++
++
++def test_private_helpers_and_protocol_methods_do_not_require_direct_test_calls(tmp_path):
++    diff = patch(
++        "def _scale(value):", "    return value * 2", "",
++        "class ScaleFilter:", "    def __init__(self):", "        self.factor = 2",
++        "    def process(self, value):", "        return _scale(value)",
++    )
++    diff += patch(
++        "from source import ScaleFilter", "def test_filter():",
++        "    assert ScaleFilter().process(3) == 6", file="tests/test_source.py",
++    )
++    assert ReviewerAgent(tmp_path).review(diff).verdict == "approve"
++
++
++@pytest.mark.parametrize("rule", ["missing-test", "function-naming", "class-naming", "naming"])
++def test_structural_findings_need_corresponding_source_evidence(tmp_path, rule):
++    llm = FakeLLM([{"verdict": "request_changes", "findings": [
++        finding(rule=rule, message="No tests were visible in the diff."),
++    ]}])
++    reviewer = ReviewerAgent(tmp_path, llm=llm)
++    assert reviewer.review(CLEAN).verdict == "approve"
++    assert any(step["step"] == "review_finding_unverified" for step in reviewer.trace.steps)
++
++
++def test_reviewer_receives_reconstructed_source_to_check_guards_and_types(tmp_path):
++    (tmp_path / "source.py").write_text("def last(values):\n    return values[-1]\n")
++    diff = (
++        "--- a/source.py\n+++ b/source.py\n@@ -1,2 +1,4 @@\n"
++        " def last(values):\n+    if not values:\n+        return None\n     return values[-1]\n"
++    )
++    llm = FakeLLM([APPROVE])
++    assert ReviewerAgent(tmp_path, llm=llm).review(diff).verdict == "approve"
++    payload = json.loads(llm.calls[0][1].content.splitlines()[-1])
++    rows = payload["source_context"]["source.py"]
++    assert rows == [
++        [" ", 1, "def last(values):"], [" ", 2, "    if not values:"],
++        [" ", 3, "        return None"], [" ", 4, "    return values[-1]"],
++    ]
+diff --git a/backend/tests/unit/test_uc07_assertion_checker.py b/backend/tests/unit/test_uc07_assertion_checker.py
+index 6fc753f..cbf357e 100644
+--- a/backend/tests/unit/test_uc07_assertion_checker.py
++++ b/backend/tests/unit/test_uc07_assertion_checker.py
+@@ -135,6 +135,37 @@ def test_nested_raises_exc_info():
+     assert res.passed is True, res.findings
+ 
+ 
++@pytest.mark.parametrize("extra_decorator", ["", '@patch("pkg.calc.other", new=None)\n'])
++def test_collaborator_patch_decorator_tracks_injected_mock(
++    sample_analysis: ModuleASTAnalysis, extra_decorator: str,
++) -> None:
++    source = f'''
++from unittest.mock import patch
++from pkg.calc import fetch_status
++@patch("pkg.calc.urllib.request.urlopen")
++{extra_decorator}def test_status(mock_urlopen):
++    mock_urlopen.return_value.__enter__.return_value.status = 200
++    status = fetch_status("https://example.com")
++    assert status == 200
++    mock_urlopen.assert_called_once()
++'''
++    result = check_generated_test_source(source, sample_analysis)
++    assert result.passed, result.findings
++
++
++def test_patch_decorator_cannot_mock_the_target(sample_analysis: ModuleASTAnalysis) -> None:
++    source = '''
++from unittest.mock import patch
++from pkg.calc import add
++@patch("pkg.calc.add", return_value=3)
++def test_add(fake_add):
++    assert add(1, 2) == 3
++'''
++    result = check_generated_test_source(source, sample_analysis)
++    assert not result.passed
++    assert "target_mocked_or_shadowed" in _codes(result)
++
++
+ # ---------------------------------------------------------------------------
+ # Negative & adversarial tests
+ # ---------------------------------------------------------------------------
+diff --git a/frontend/src/components/ChatView.tsx b/frontend/src/components/ChatView.tsx
+index bd212bd..5e9a153 100644
+--- a/frontend/src/components/ChatView.tsx
++++ b/frontend/src/components/ChatView.tsx
+@@ -1360,11 +1360,12 @@ export function MessageBubble({
+   ]);
+ 
+   const messageApprovals = useMemo(() => {
+-    return [
++    const approvals = [
+       ...(message.approval_requests ?? []),
+       ...(message.result?.approval_requests ?? []),
+       ...(message.outcome?.approval_requests ?? []),
+     ];
++    return Array.from(new Map(approvals.map((approval) => [approval.approval_id, approval])).values());
+   }, [message.approval_requests, message.result?.approval_requests, message.outcome?.approval_requests]);
+ 
+   const trace = message.result?.trace ?? message.outcome?.result?.trace ?? [];
+@@ -1483,6 +1484,12 @@ export function MessageBubble({
+ 
+         <div className="reply">
+           <Markdown text={displayReplyText} onOpenFile={onOpenFile} />
++          {message.result?.specialist_report && (
++            <details className="specialist-report">
++              <summary>Báo cáo đầy đủ (JSON)</summary>
++              <pre><code>{JSON.stringify(message.result.specialist_report, null, 2)}</code></pre>
++            </details>
++          )}
+         </div>
+ 
+         {message.result?.review_report && message.result.review_diff && (
+diff --git a/frontend/src/styles.css b/frontend/src/styles.css
+index 09666ba..2b6eaed 100644
+--- a/frontend/src/styles.css
++++ b/frontend/src/styles.css
+@@ -10166,7 +10166,7 @@ body.is-resizing * {
+ .eval-controls p, .eval-controls a, .eval-json { grid-column: 1 / -1; margin: 0; }
+ .eval-json { min-width: 0; }
+ .eval-json summary { cursor: pointer; }
+-.eval-json pre { max-height: 50vh; overflow: auto; }
++.eval-json pre, .specialist-report pre { max-height: 50vh; overflow: auto; }
+ .eval-button { cursor: pointer; white-space: nowrap; }
+ .eval-button:disabled { cursor: default; opacity: .58; }
+ .eval-muted { color: var(--muted); font-size: 13px; }
+diff --git a/frontend/src/types.ts b/frontend/src/types.ts
+index 64c34c7..39c53e6 100644
+--- a/frontend/src/types.ts
++++ b/frontend/src/types.ts
+@@ -141,6 +141,7 @@ export interface IssueResult {
+   citations?: Citation[];
+   evidence?: EvidenceItem[];
+   bugfix_report?: BugFixReport | null;
++  specialist_report?: Record<string, unknown> | null;
+   review_report?: ReviewReport;
+   review_diff?: string;
+   applied?: boolean;

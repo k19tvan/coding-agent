@@ -1,0 +1,473 @@
+{
+  "run_id": "ed433d1f68c343738a019e291bf23935",
+  "trace": [
+    {
+      "step": "run_start",
+      "status": "running"
+    },
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T15:45:33.532124+00:00",
+      "title": "Where is parse_jwt_token implemented?",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T15:45:33.532929+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T15:45:33.612687+00:00",
+      "total_files": 76,
+      "indexed_files": 0,
+      "skipped_files": 76,
+      "total_chunks": 652,
+      "embedded_chunks": 0,
+      "indexed_paths": [],
+      "deleted_paths": [],
+      "truncated": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 4,
+      "ts": "2026-12-16T15:45:33.640060+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 5,
+      "ts": "2026-12-16T15:45:34.937399+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 14439,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1296
+    },
+    {
+      "step": "llm_response",
+      "seq": 6,
+      "ts": "2026-12-16T15:45:34.937937+00:00",
+      "usage": {
+        "prompt_tokens": 14439,
+        "total_tokens": 14444,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1298
+    },
+    {
+      "step": "rag_batch",
+      "seq": 7,
+      "ts": "2026-12-16T15:45:34.939002+00:00",
+      "number": 1,
+      "sources": 43,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 8,
+      "ts": "2026-12-16T15:45:34.947003+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 9,
+      "ts": "2026-12-16T15:45:36.290277+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 14733,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1342
+    },
+    {
+      "step": "llm_response",
+      "seq": 10,
+      "ts": "2026-12-16T15:45:36.290680+00:00",
+      "usage": {
+        "prompt_tokens": 14733,
+        "total_tokens": 14738,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1344
+    },
+    {
+      "step": "rag_batch",
+      "seq": 11,
+      "ts": "2026-12-16T15:45:36.290930+00:00",
+      "number": 2,
+      "sources": 47,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 12,
+      "ts": "2026-12-16T15:45:36.304532+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 13,
+      "ts": "2026-12-16T15:45:37.621648+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 14655,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1316
+    },
+    {
+      "step": "llm_response",
+      "seq": 14,
+      "ts": "2026-12-16T15:45:37.622043+00:00",
+      "usage": {
+        "prompt_tokens": 14655,
+        "total_tokens": 14660,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1318
+    },
+    {
+      "step": "rag_batch",
+      "seq": 15,
+      "ts": "2026-12-16T15:45:37.622596+00:00",
+      "number": 3,
+      "sources": 50,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 16,
+      "ts": "2026-12-16T15:45:37.639783+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 17,
+      "ts": "2026-12-16T15:45:38.956832+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 14736,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1316
+    },
+    {
+      "step": "llm_response",
+      "seq": 18,
+      "ts": "2026-12-16T15:45:38.957327+00:00",
+      "usage": {
+        "prompt_tokens": 14736,
+        "total_tokens": 14741,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1318
+    },
+    {
+      "step": "rag_batch",
+      "seq": 19,
+      "ts": "2026-12-16T15:45:38.957900+00:00",
+      "number": 4,
+      "sources": 53,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 20,
+      "ts": "2026-12-16T15:45:38.970166+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 21,
+      "ts": "2026-12-16T15:45:40.249194+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 14254,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1278
+    },
+    {
+      "step": "llm_response",
+      "seq": 22,
+      "ts": "2026-12-16T15:45:40.249819+00:00",
+      "usage": {
+        "prompt_tokens": 14254,
+        "total_tokens": 14259,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1280
+    },
+    {
+      "step": "rag_batch",
+      "seq": 23,
+      "ts": "2026-12-16T15:45:40.250508+00:00",
+      "number": 5,
+      "sources": 42,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 24,
+      "ts": "2026-12-16T15:45:40.268083+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 25,
+      "ts": "2026-12-16T15:45:41.473715+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 13531,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1205
+    },
+    {
+      "step": "llm_response",
+      "seq": 26,
+      "ts": "2026-12-16T15:45:41.474162+00:00",
+      "usage": {
+        "prompt_tokens": 13531,
+        "total_tokens": 13536,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1206
+    },
+    {
+      "step": "rag_batch",
+      "seq": 27,
+      "ts": "2026-12-16T15:45:41.475075+00:00",
+      "number": 6,
+      "sources": 39,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 28,
+      "ts": "2026-12-16T15:45:41.485143+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 29,
+      "ts": "2026-12-16T15:45:42.972002+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 16243,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1485
+    },
+    {
+      "step": "llm_response",
+      "seq": 30,
+      "ts": "2026-12-16T15:45:42.972397+00:00",
+      "usage": {
+        "prompt_tokens": 16243,
+        "total_tokens": 16248,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1487
+    },
+    {
+      "step": "rag_batch",
+      "seq": 31,
+      "ts": "2026-12-16T15:45:42.973096+00:00",
+      "number": 7,
+      "sources": 45,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 32,
+      "ts": "2026-12-16T15:45:42.993839+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 33,
+      "ts": "2026-12-16T15:45:44.466790+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 15415,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1472
+    },
+    {
+      "step": "llm_response",
+      "seq": 34,
+      "ts": "2026-12-16T15:45:44.467194+00:00",
+      "usage": {
+        "prompt_tokens": 15415,
+        "total_tokens": 15420,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1473
+    },
+    {
+      "step": "rag_batch",
+      "seq": 35,
+      "ts": "2026-12-16T15:45:44.468078+00:00",
+      "number": 8,
+      "sources": 45,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 36,
+      "ts": "2026-12-16T15:45:44.487268+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 37,
+      "ts": "2026-12-16T15:45:45.920952+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 15331,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1432
+    },
+    {
+      "step": "llm_response",
+      "seq": 38,
+      "ts": "2026-12-16T15:45:45.921315+00:00",
+      "usage": {
+        "prompt_tokens": 15331,
+        "total_tokens": 15336,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1434
+    },
+    {
+      "step": "rag_batch",
+      "seq": 39,
+      "ts": "2026-12-16T15:45:45.922145+00:00",
+      "number": 9,
+      "sources": 39,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 40,
+      "ts": "2026-12-16T15:45:45.935318+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 41,
+      "ts": "2026-12-16T15:45:47.455563+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 16746,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1519
+    },
+    {
+      "step": "llm_response",
+      "seq": 42,
+      "ts": "2026-12-16T15:45:47.455947+00:00",
+      "usage": {
+        "prompt_tokens": 16746,
+        "total_tokens": 16751,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1521
+    },
+    {
+      "step": "rag_batch",
+      "seq": 43,
+      "ts": "2026-12-16T15:45:47.456318+00:00",
+      "number": 10,
+      "sources": 42,
+      "relevant": false
+    },
+    {
+      "step": "llm_request",
+      "seq": 44,
+      "ts": "2026-12-16T15:45:47.466580+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "evidence"
+    },
+    {
+      "step": "llm_call",
+      "seq": 45,
+      "ts": "2026-12-16T15:45:48.900620+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 15568,
+      "completion_tokens": 5,
+      "cost_usd": 0,
+      "duration_ms": 1433
+    },
+    {
+      "step": "llm_response",
+      "seq": 46,
+      "ts": "2026-12-16T15:45:48.901050+00:00",
+      "usage": {
+        "prompt_tokens": 15568,
+        "total_tokens": 15573,
+        "completion_tokens": 5
+      },
+      "duration_ms": 1434
+    },
+    {
+      "step": "rag_batch",
+      "seq": 47,
+      "ts": "2026-12-16T15:45:48.901843+00:00",
+      "number": 11,
+      "sources": 44,
+      "relevant": false
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 48,
+      "ts": "2026-12-16T15:45:48.902477+00:00",
+      "fusion": "whole_repository",
+      "files_read": 76,
+      "source_batches": 11,
+      "retrieved_count": 0,
+      "top_citations": []
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 49,
+      "ts": "2026-12-16T15:45:48.903413+00:00",
+      "answer": "Không tìm thấy trong repo (Not found in repository).",
+      "cited_files": []
+    },
+    {
+      "step": "run_summary",
+      "seq": 50,
+      "ts": "2026-12-16T15:45:48.904857+00:00",
+      "duration_ms": 15371,
+      "tokens": {
+        "prompt": 165651,
+        "completion": 55,
+        "total": 165706
+      },
+      "cost_usd": 0,
+      "tool_calls": 0,
+      "llm_calls": 11,
+      "status": "completed"
+    }
+  ]
+}

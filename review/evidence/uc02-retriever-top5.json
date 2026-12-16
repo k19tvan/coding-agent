@@ -1,0 +1,114 @@
+{
+  "method": "HybridRetriever without optional dense store; before generation",
+  "recall_at_5": 0.9,
+  "cases": [
+    {
+      "id": "symbol-parse",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "sqlparse/__init__.py:L20-L29",
+        "tests/test_parse.py:L31-L33",
+        "tests/test_parse.py:L63-L66",
+        "tests/test_tokenize.py:L198-L201",
+        "tests/test_parse.py:L110-L114"
+      ]
+    },
+    {
+      "id": "symbol-split",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "sqlparse/__init__.py:L63-L75",
+        "tests/test_split.py:L1-L202",
+        "tests/test_split.py:L184-L188",
+        "tests/test_split.py:L11-L17",
+        "tests/test_split.py:L191-L196"
+      ]
+    },
+    {
+      "id": "symbol-lexer",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "sqlparse/lexer.py:L106-L165",
+        "sqlparse/lexer.py:L168-L174",
+        "sqlparse/lexer.py:L22-L165",
+        "tests/test_parse.py:L1-L638",
+        "sqlparse/sql.py:L557-L562"
+      ]
+    },
+    {
+      "id": "symbol-validate",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "sqlparse/formatter.py:L14-L134",
+        "sqlparse/__init__.py:L46-L60",
+        "sqlparse/formatter.py:L137-L204",
+        "README.md:L56-L72",
+        "benchmarks/bench_grouping.py:L31-L35"
+      ]
+    },
+    {
+      "id": "flow-parse",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "sqlparse/engine/filter_stack.py:L29-L51",
+        "sqlparse/engine/grouping.py:L446-L479",
+        "sqlparse/__init__.py:L32-L43",
+        "sqlparse/lexer.py:L168-L174",
+        "sqlparse/engine/grouping.py:L88-L89"
+      ]
+    },
+    {
+      "id": "flow-format",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "sqlparse/__init__.py:L46-L60",
+        "sqlparse/formatter.py:L137-L204",
+        "tests/test_format.py:L180-L181",
+        "tests/test_format.py:L526-L536",
+        "sqlparse/engine/filter_stack.py:L1-L14"
+      ]
+    },
+    {
+      "id": "setup-install",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "README.md:L36-L41",
+        "README.md:L1-L35",
+        "AGENTS.md:L38-L50",
+        "CONTRIBUTING.md:L1-L11",
+        "sqlparse/exceptions.py:L11-L12"
+      ]
+    },
+    {
+      "id": "setup-cli",
+      "recall_at_5": 0.0,
+      "ranked_sources": [
+        "benchmarks/bench_reindent_offset.py:L40-L41",
+        "AGENTS.md:L72-L78",
+        "sqlparse/lexer.py:L88-L91",
+        "tests/test_format.py:L412-L420",
+        "tests/test_format.py:L402-L410"
+      ]
+    },
+    {
+      "id": "setup-conventions",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "CONTRIBUTING.md:L1-L11",
+        "sqlparse/utils.py:L1-L124",
+        "sqlparse/utils.py:L118-L121"
+      ]
+    },
+    {
+      "id": "after-edit",
+      "recall_at_5": 1.0,
+      "ranked_sources": [
+        "sqlparse/__init__.py:L78-L79",
+        "tests/test_grouping.py:L449-L452",
+        "sqlparse/sql.py:L557-L562",
+        "sqlparse/filters/tokens.py:L40-L42",
+        "sqlparse/filters/tokens.py:L44-L59"
+      ]
+    }
+  ]
+}

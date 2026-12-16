@@ -1,0 +1,41 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "UI status=failed."
+  ],
+  "metrics": {
+    "actual_model_calls": 2,
+    "ui_route": "test_generation_agent",
+    "ui_status": "failed",
+    "separate_live_harness": {
+      "suite_run_id": "uc07-suite-899db77ec4",
+      "case_run_id": "uc07-case-UC07-05-3d1675ba",
+      "case_id": "UC07-05",
+      "scenario": "large_module",
+      "title": "Large warehouse engine module split across >= 2 symbol groups",
+      "target_file": "inventory/warehouse_engine.py",
+      "expected_status": "completed",
+      "actual_status": "completed",
+      "case_passed": true,
+      "generated_test_count": 52,
+      "collected": 52,
+      "executed": 52,
+      "passed": 52,
+      "failed": 0,
+      "skipped": 0,
+      "coverage_before": 14.367816091954023,
+      "coverage_after": 100.0,
+      "coverage_delta": 85.63,
+      "bug_report_count": 0,
+      "oracle_fix_verified": "",
+      "assertion_findings_count": 0,
+      "invariance_verified": true,
+      "symbol_groups_count": 3,
+      "duration_ms": 55254.14,
+      "failures": [],
+      "passed_eval": true
+    },
+    "ui_full_report_available": false
+  },
+  "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+}

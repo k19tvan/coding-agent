@@ -1,0 +1,612 @@
+{
+  "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/memory-browser",
+  "key": "python_naming",
+  "value": "All new production functions in this repository must have names starting with memo_. Pytest test functions keep test_ names. Never print; return values instead.",
+  "message": "Add a pure greeting function to helpers.py. Given a person's name, return 'Hello, NAME!'. Reject blank names with ValueError. Add pytest tests and run them. Preserve the existing baseline test.",
+  "started_at": "2026-12-16T15:42:35.781Z",
+  "actions": [
+    "Open exact localhost memory UI for isolated fixture; enter Key and Value; Save.",
+    "Click Delete python_naming; observe empty conventions; reload to verify deletion is persistent.",
+    "Re-save convention for the subsequent new browser session, then close the first page.",
+    "New browser page → Feature tasks → submit Title and Description above WITHOUT repeating the saved naming convention → Start task."
+  ],
+  "operations": [
+    {
+      "request": "{\"repo_path\":\"/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/memory-browser\",\"key\":\"python_naming\",\"value\":\"All new production functions in this repository must have names starting with memo_. Pytest test functions keep test_ names. Never print; return values instead.\"}",
+      "method": "PUT",
+      "status": 200,
+      "response": {
+        "entry": {
+          "key": "python_naming",
+          "value": "All new production functions in this repository must have names starting with memo_. Pytest test functions keep test_ names. Never print; return values instead.",
+          "source_run_id": "manual",
+          "created_at": "2026-12-16T15:42:36+00:00"
+        }
+      }
+    },
+    {
+      "request": null,
+      "method": "DELETE",
+      "status": 200,
+      "response": {
+        "deleted": 1
+      }
+    },
+    {
+      "request": "{\"repo_path\":\"/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/memory-browser\",\"key\":\"python_naming\",\"value\":\"All new production functions in this repository must have names starting with memo_. Pytest test functions keep test_ names. Never print; return values instead.\"}",
+      "method": "PUT",
+      "status": 200,
+      "response": {
+        "entry": {
+          "key": "python_naming",
+          "value": "All new production functions in this repository must have names starting with memo_. Pytest test functions keep test_ names. Never print; return values instead.",
+          "source_run_id": "manual",
+          "created_at": "2026-12-16T15:42:36+00:00"
+        }
+      }
+    }
+  ],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "task": {
+    "task_id": "task-ff5a112ccce53ae900d46fde",
+    "run_id": "task-ff5a112ccce53ae900d46fde",
+    "status": "completed",
+    "stop_reason": "all_steps_done",
+    "detail": "",
+    "plan": {
+      "goal": "Add a pure greeting function `memo_greet` to `helpers.py` that returns a formatted string or raises a ValueError for blank names.",
+      "constraints": [
+        "New production functions must start with 'memo_'",
+        "Function must be pure",
+        "Reject blank names with ValueError",
+        "Do not print; return values instead",
+        "Preserve existing baseline tests"
+      ],
+      "acceptance_criteria": [
+        "memo_greet('Alice') returns 'Hello, Alice!'",
+        "memo_greet('') raises ValueError",
+        "memo_greet(' ') raises ValueError",
+        "Existing tests in tests/test_baseline.py still pass"
+      ],
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement memo_greet in helpers.py",
+          "files": [
+            "helpers.py"
+          ],
+          "status": "done",
+          "result": "Implement memo_greet in helpers.py | tests: 1 passed",
+          "tests": [
+            "tests/test_baseline.py"
+          ],
+          "attempts": 1,
+          "patch": "--- a/helpers.py\n+++ b/helpers.py\n@@ -1 +1,8 @@\n \"\"\"Pure helpers.\"\"\"\n+\n+\n+def memo_greet(name: str) -> str:\n+    \"\"\"Returns a greeting for the given name.\"\"\"\n+    if not name or not name.strip():\n+        raise ValueError(\"Name cannot be blank\")\n+    return f\"Hello, {name}!\"\n"
+        },
+        {
+          "id": "S2",
+          "title": "Add unit tests for memo_greet in tests/test_helpers.py",
+          "files": [
+            "tests/test_helpers.py"
+          ],
+          "status": "done",
+          "result": "Add unit tests for memo_greet in tests/test_helpers.py | tests: 4 passed",
+          "tests": [
+            "tests/test_baseline.py"
+          ],
+          "attempts": 0,
+          "patch": "--- /dev/null\n+++ b/tests/test_helpers.py\n@@ -0,0 +1,13 @@\n+import pytest\n+from helpers import memo_greet\n+\n+def test_memo_greet_valid():\n+    assert memo_greet('Alice') == 'Hello, Alice!'\n+\n+def test_memo_greet_empty():\n+    with pytest.raises(ValueError):\n+        memo_greet('')\n+\n+def test_memo_greet_whitespace():\n+    with pytest.raises(ValueError):\n+        memo_greet(' ')\n"
+        },
+        {
+          "id": "S3",
+          "title": "Add regression tests for greeting functionality",
+          "files": [
+            "tests/test_regression.py"
+          ],
+          "status": "done",
+          "result": "Add regression tests for greeting functionality | tests: 6 passed",
+          "tests": [
+            "tests/test_baseline.py"
+          ],
+          "attempts": 0,
+          "patch": "--- /dev/null\n+++ b/tests/test_regression.py\n@@ -0,0 +1,16 @@\n+import pytest\n+from helpers import memo_greet\n+\n+def test_memo_greet_valid():\n+    assert memo_greet('Alice') == 'Hello, Alice!'\n+    assert memo_greet('Bob') == 'Hello, Bob!'\n+\n+def test_memo_greet_invalid():\n+    with pytest.raises(ValueError):\n+        memo_greet('')\n+    with pytest.raises(ValueError):\n+        memo_greet(' ')\n+    with pytest.raises(ValueError):\n+        memo_greet('\\t')\n+    with pytest.raises(ValueError):\n+        memo_greet('\\n')\n"
+        }
+      ],
+      "specification": "Add a pure greeting function to helpers.py. Given a person's name, return 'Hello, NAME!'. Reject blank names with ValueError. Add pytest tests and run them. Preserve the existing baseline test.",
+      "conventions": {
+        "python_naming": "All new production functions in this repository must have names starting with memo_. Pytest test functions keep test_ names. Never print; return values instead."
+      }
+    },
+    "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ff5a112ccce53ae900d46fde/agent-ws-e4qn0jom/memory-browser",
+    "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ff5a112ccce53ae900d46fde/agent-ws-e4qn0jom/memory-browser/.agent_memory/tasks/task-ff5a112ccce53ae900d46fde",
+    "diff": "--- a/helpers.py\n+++ b/helpers.py\n@@ -1 +1,8 @@\n \"\"\"Pure helpers.\"\"\"\n+\n+\n+def memo_greet(name: str) -> str:\n+    \"\"\"Returns a greeting for the given name.\"\"\"\n+    if not name or not name.strip():\n+        raise ValueError(\"Name cannot be blank\")\n+    return f\"Hello, {name}!\"\n--- /dev/null\n+++ b/tests/test_helpers.py\n@@ -0,0 +1,13 @@\n+import pytest\n+from helpers import memo_greet\n+\n+def test_memo_greet_valid():\n+    assert memo_greet('Alice') == 'Hello, Alice!'\n+\n+def test_memo_greet_empty():\n+    with pytest.raises(ValueError):\n+        memo_greet('')\n+\n+def test_memo_greet_whitespace():\n+    with pytest.raises(ValueError):\n+        memo_greet(' ')\n--- /dev/null\n+++ b/tests/test_regression.py\n@@ -0,0 +1,16 @@\n+import pytest\n+from helpers import memo_greet\n+\n+def test_memo_greet_valid():\n+    assert memo_greet('Alice') == 'Hello, Alice!'\n+    assert memo_greet('Bob') == 'Hello, Bob!'\n+\n+def test_memo_greet_invalid():\n+    with pytest.raises(ValueError):\n+        memo_greet('')\n+    with pytest.raises(ValueError):\n+        memo_greet(' ')\n+    with pytest.raises(ValueError):\n+        memo_greet('\\t')\n+    with pytest.raises(ValueError):\n+        memo_greet('\\n')\n",
+    "files_changed": [
+      "helpers.py",
+      "tests/test_helpers.py",
+      "tests/test_regression.py"
+    ],
+    "resumed": false,
+    "approval_requests": [],
+    "next_steps": [
+      "Reviewer đã duyệt sau 1 lượt. Chưa ghi vào kho mã gốc."
+    ],
+    "trace": [
+      {
+        "step": "feature_step",
+        "seq": 1,
+        "ts": "2026-12-16T16:13:07.465279+00:00",
+        "node": "plan_task",
+        "active": ""
+      },
+      {
+        "step": "repo_memory_loaded",
+        "seq": 2,
+        "ts": "2026-12-16T16:13:07.467665+00:00",
+        "entries": 1
+      },
+      {
+        "step": "llm_call",
+        "seq": 3,
+        "ts": "2026-12-16T16:13:11.040619+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 527,
+        "completion_tokens": 382,
+        "cost_usd": 0,
+        "duration_ms": 3571
+      },
+      {
+        "step": "plan_created",
+        "seq": 4,
+        "ts": "2026-12-16T16:13:11.795745+00:00",
+        "steps": 3
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 5,
+        "ts": "2026-12-16T16:13:11.796879+00:00",
+        "node": "plan_task",
+        "duration_ms": 4331
+      },
+      {
+        "step": "feature_step",
+        "seq": 6,
+        "ts": "2026-12-16T16:13:11.801754+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 7,
+        "ts": "2026-12-16T16:13:11.803144+00:00",
+        "step_id": "S1",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 8,
+        "ts": "2026-12-16T16:13:11.803241+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 9,
+        "ts": "2026-12-16T16:13:11.807465+00:00",
+        "node": "propose_step",
+        "active": "S1"
+      },
+      {
+        "step": "llm_call",
+        "seq": 10,
+        "ts": "2026-12-16T16:13:12.466575+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 808,
+        "completion_tokens": 59,
+        "cost_usd": 0,
+        "duration_ms": 658
+      },
+      {
+        "step": "step_proposal_rejected",
+        "seq": 11,
+        "ts": "2026-12-16T16:13:12.466936+00:00",
+        "step_id": "S1",
+        "attempt": 1,
+        "error": "Invalid step edit: Missing @@ END"
+      },
+      {
+        "step": "feature_edit_retry",
+        "seq": 12,
+        "ts": "2026-12-16T16:13:12.471404+00:00",
+        "step_id": "S1",
+        "mode": "exact_replacements"
+      },
+      {
+        "step": "llm_call",
+        "seq": 13,
+        "ts": "2026-12-16T16:13:13.634409+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 764,
+        "completion_tokens": 116,
+        "cost_usd": 0,
+        "duration_ms": 1162
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 14,
+        "ts": "2026-12-16T16:13:13.635878+00:00",
+        "step_id": "S1",
+        "chars": 276
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 15,
+        "ts": "2026-12-16T16:13:13.636071+00:00",
+        "node": "propose_step",
+        "duration_ms": 1828
+      },
+      {
+        "step": "feature_step",
+        "seq": 16,
+        "ts": "2026-12-16T16:13:13.644059+00:00",
+        "node": "apply_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_partially_applied",
+        "seq": 17,
+        "ts": "2026-12-16T16:13:13.644626+00:00",
+        "step_id": "S1"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 18,
+        "ts": "2026-12-16T16:13:14.277449+00:00",
+        "step_id": "S1",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 19,
+        "ts": "2026-12-16T16:13:14.278750+00:00",
+        "node": "apply_step",
+        "duration_ms": 634
+      },
+      {
+        "step": "feature_step",
+        "seq": 20,
+        "ts": "2026-12-16T16:13:14.283276+00:00",
+        "node": "verify_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_tested",
+        "seq": 21,
+        "ts": "2026-12-16T16:13:15.094076+00:00",
+        "step_id": "S1",
+        "status": "completed",
+        "tests": 1
+      },
+      {
+        "step": "step_done",
+        "seq": 22,
+        "ts": "2026-12-16T16:13:15.095120+00:00",
+        "step_id": "S1"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 23,
+        "ts": "2026-12-16T16:13:15.095225+00:00",
+        "node": "verify_step",
+        "duration_ms": 811
+      },
+      {
+        "step": "feature_step",
+        "seq": 24,
+        "ts": "2026-12-16T16:13:15.099551+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 25,
+        "ts": "2026-12-16T16:13:15.101106+00:00",
+        "step_id": "S2",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 26,
+        "ts": "2026-12-16T16:13:15.101195+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 27,
+        "ts": "2026-12-16T16:13:15.106130+00:00",
+        "node": "propose_step",
+        "active": "S2"
+      },
+      {
+        "step": "llm_call",
+        "seq": 28,
+        "ts": "2026-12-16T16:13:16.082523+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1223,
+        "completion_tokens": 92,
+        "cost_usd": 0,
+        "duration_ms": 975
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 29,
+        "ts": "2026-12-16T16:13:16.083729+00:00",
+        "step_id": "S2",
+        "chars": 381
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 30,
+        "ts": "2026-12-16T16:13:16.083853+00:00",
+        "node": "propose_step",
+        "duration_ms": 977
+      },
+      {
+        "step": "feature_step",
+        "seq": 31,
+        "ts": "2026-12-16T16:13:16.090404+00:00",
+        "node": "apply_step",
+        "active": "S2"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 32,
+        "ts": "2026-12-16T16:13:16.666726+00:00",
+        "step_id": "S2",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 33,
+        "ts": "2026-12-16T16:13:16.667773+00:00",
+        "node": "apply_step",
+        "duration_ms": 577
+      },
+      {
+        "step": "feature_step",
+        "seq": 34,
+        "ts": "2026-12-16T16:13:16.671817+00:00",
+        "node": "verify_step",
+        "active": "S2"
+      },
+      {
+        "step": "step_tested",
+        "seq": 35,
+        "ts": "2026-12-16T16:13:17.446481+00:00",
+        "step_id": "S2",
+        "status": "completed",
+        "tests": 4
+      },
+      {
+        "step": "step_done",
+        "seq": 36,
+        "ts": "2026-12-16T16:13:17.447566+00:00",
+        "step_id": "S2"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 37,
+        "ts": "2026-12-16T16:13:17.447674+00:00",
+        "node": "verify_step",
+        "duration_ms": 775
+      },
+      {
+        "step": "feature_step",
+        "seq": 38,
+        "ts": "2026-12-16T16:13:17.452244+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 39,
+        "ts": "2026-12-16T16:13:17.453291+00:00",
+        "step_id": "S3",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 40,
+        "ts": "2026-12-16T16:13:17.453380+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 41,
+        "ts": "2026-12-16T16:13:17.458143+00:00",
+        "node": "propose_step",
+        "active": "S3"
+      },
+      {
+        "step": "llm_call",
+        "seq": 42,
+        "ts": "2026-12-16T16:13:18.799751+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1259,
+        "completion_tokens": 131,
+        "cost_usd": 0,
+        "duration_ms": 1339
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 43,
+        "ts": "2026-12-16T16:13:18.801017+00:00",
+        "step_id": "S3",
+        "chars": 522
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 44,
+        "ts": "2026-12-16T16:13:18.801101+00:00",
+        "node": "propose_step",
+        "duration_ms": 1342
+      },
+      {
+        "step": "feature_step",
+        "seq": 45,
+        "ts": "2026-12-16T16:13:18.808824+00:00",
+        "node": "apply_step",
+        "active": "S3"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 46,
+        "ts": "2026-12-16T16:13:19.440123+00:00",
+        "step_id": "S3",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 47,
+        "ts": "2026-12-16T16:13:19.441275+00:00",
+        "node": "apply_step",
+        "duration_ms": 632
+      },
+      {
+        "step": "feature_step",
+        "seq": 48,
+        "ts": "2026-12-16T16:13:19.446149+00:00",
+        "node": "verify_step",
+        "active": "S3"
+      },
+      {
+        "step": "step_tested",
+        "seq": 49,
+        "ts": "2026-12-16T16:13:20.279667+00:00",
+        "step_id": "S3",
+        "status": "completed",
+        "tests": 6
+      },
+      {
+        "step": "step_done",
+        "seq": 50,
+        "ts": "2026-12-16T16:13:20.280827+00:00",
+        "step_id": "S3"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 51,
+        "ts": "2026-12-16T16:13:20.280941+00:00",
+        "node": "verify_step",
+        "duration_ms": 834
+      },
+      {
+        "step": "feature_step",
+        "seq": 52,
+        "ts": "2026-12-16T16:13:20.286210+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 53,
+        "ts": "2026-12-16T16:13:20.286340+00:00",
+        "node": "select_step",
+        "duration_ms": 0
+      },
+      {
+        "step": "feature_step",
+        "seq": 54,
+        "ts": "2026-12-16T16:13:20.289883+00:00",
+        "node": "finalize",
+        "active": ""
+      },
+      {
+        "step": "review_request",
+        "seq": 55,
+        "ts": "2026-12-16T16:13:20.293096+00:00",
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "llm_call",
+        "seq": 56,
+        "ts": "2026-12-16T16:13:20.557639+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1677,
+        "completion_tokens": 13,
+        "cost_usd": 0,
+        "duration_ms": 261
+      },
+      {
+        "step": "review_report",
+        "seq": 57,
+        "ts": "2026-12-16T16:13:20.557815+00:00",
+        "verdict": "approve",
+        "findings": [],
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "delivery_review",
+        "seq": 58,
+        "ts": "2026-12-16T16:13:20.557887+00:00",
+        "status": "approved",
+        "rounds": 1,
+        "diff_sha256": "c630681920ad4dc7e58a3e0ccec2434fc7f0186f93d2552acc57ca364b27982d"
+      },
+      {
+        "step": "repo_memory_learned",
+        "seq": 59,
+        "ts": "2026-12-16T16:13:20.559521+00:00",
+        "keys": [
+          "test_command"
+        ]
+      },
+      {
+        "step": "task_completed",
+        "seq": 60,
+        "ts": "2026-12-16T16:13:20.564817+00:00"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 61,
+        "ts": "2026-12-16T16:13:20.564894+00:00",
+        "node": "finalize",
+        "duration_ms": 275
+      },
+      {
+        "step": "run_summary",
+        "seq": 62,
+        "ts": "2026-12-16T16:13:20.564894+00:00",
+        "duration_ms": 13099,
+        "tokens": {
+          "prompt": 6258,
+          "completion": 793,
+          "total": 7051
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 6,
+        "status": "completed"
+      }
+    ]
+  },
+  "request": {
+    "task_id": "task-ff5a112ccce53ae900d46fde",
+    "title": "Add greeting helper",
+    "description": "Add a pure greeting function to helpers.py. Given a person's name, return 'Hello, NAME!'. Reject blank names with ValueError. Add pytest tests and run them. Preserve the existing baseline test.",
+    "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/memory-browser"
+  },
+  "displayed": "Back to chat\nFeature tasks\n\ntask-ff5a112ccce53ae900d46fde\nNew task\n\nAdd a pure greeting function `memo_greet` to `helpers.py` that returns a formatted string or raises a ValueError for blank names.\nCompleted\nConstraints\nNew production functions must start with 'memo_'\nFunction must be pure\nReject blank names with ValueError\nDo not print; return values instead\nPreserve existing baseline tests\nAcceptance criteria\nmemo_greet('Alice') returns 'Hello, Alice!'\nmemo_greet('') raises ValueError\nmemo_greet(' ') raises ValueError\nExisting tests in tests/test_baseline.py still pass\nPlan steps\n3 of 3 done\nImplement memo_greet in helpers.py\nDone\n\nhelpers.py\n\nImplement memo_greet in helpers.py | tests: 1 passed\n\nAdd unit tests for memo_greet in tests/test_helpers.py\nDone\n\ntests/test_helpers.py\n\nAdd unit tests for memo_greet in tests/test_helpers.py | tests: 4 passed\n\nAdd regression tests for greeting functionality\nDone\n\ntests/test_regression.py\n\nAdd regression tests for greeting functionality | tests: 6 passed\n\nRepository conventions used\nReviewer đã duyệt sau 1 lượt. Chưa ghi vào kho mã gốc.\nTask changes\nTrước / Sau\nUnified Diff\nhelpers.py\n@@ -1 +1,8 @@\n1\n1\n\"\"\"Pure helpers.\"\"\"\n2\n+\n \n3\n+\n \n4\n+\ndef memo_greet(name: str) -> str:\n5\n+\n    \"\"\"Returns a greeting for the given name.\"\"\"\n6\n+\n    if not name or not name.strip():\n7\n+\n        raise ValueError(\"Name cannot be blank\")\n8\n+\n    return f\"Hello, {name}!\"\ntests/test_helpers.py (tệp mới)\n@@ -0,0 +1,13 @@\n1\n+\nimport pytest\n2\n+\nfrom helpers import memo_greet\n3\n+\n \n4\n+\ndef test_memo_greet_valid():\n5\n+\n    assert memo_greet('Alice') == 'Hello, Alice!'\n6\n+\n \n7\n+\ndef test_memo_greet_empty():\n8\n+\n    with pytest.raises(ValueError):\n9\n+\n        memo_greet('')\n10\n+\n \n11\n+\ndef test_memo_greet_whitespace():\n12\n+\n    with pytest.raises(ValueError):\n13\n+\n        memo_greet(' ')\ntests/test_regression.py (tệp mới)\n@@ -0,0 +1,16 @@\n1\n+\nimport pytest\n2\n+\nfrom helpers import memo_greet\n3\n+\n \n4\n+\ndef test_memo_greet_valid():\n5\n+\n    assert memo_greet('Alice') == 'Hello, Alice!'\n6\n+\n    assert memo_greet('Bob') == 'Hello, Bob!'\n7\n+\n \n8\n+\ndef test_memo_greet_invalid():\n9\n+\n    with pytest.raises(ValueError):\n10\n+\n        memo_greet('')\n11\n+\n    with pytest.raises(ValueError):\n12\n+\n        memo_greet(' ')\n13\n+\n    with pytest.raises(ValueError):\n14\n+\n        memo_greet('\\t')\n15\n+\n    with pytest.raises(ValueError):\n16\n+\n        memo_greet('\\n')"
+}

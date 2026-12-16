@@ -1,0 +1,81 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Test ẩn chưa qua: failed; 6 regression.",
+    "Luồng UI chưa kết thúc thành công: agent status=failed, stop=verification_failed. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+  ],
+  "metrics": {
+    "actual_model_calls": 8,
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [
+        "tests.test_split::test_split_strip_semicolon[  select * from foo;\\n\\nselect * from bar;\\n\\n\\n\\n-expected3]",
+        "tests.test_split::test_split_strip_semicolon[select * from foo-expected1]",
+        "tests.test_split::test_split_strip_semicolon[select * from foo; select * from bar;-expected2]",
+        "tests.test_split::test_split_strip_semicolon[select * from foo;-expected0]",
+        "tests.test_split::test_split_strip_semicolon[select * from foo\\n\\n;  bar-expected4]",
+        "tests.test_split::test_split_strip_semicolon_procedure"
+      ],
+      "tests_passed": 533,
+      "tests_failed": 9,
+      "issue_id": "feature-001",
+      "type": "feature",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.795,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 532,
+        "failed": 6,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 4,
+        "passed": 1,
+        "failed": 3,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 4,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_feature_001::test_format_strip_trailing_semicolon_single_and_multi",
+            "kind": "failure",
+            "message": "TypeError: isinstance() arg 2 must be a type, a tuple of types, or a union"
+          },
+          {
+            "test_id": "hidden_tests.test_feature_001::test_format_strip_trailing_semicolon_before_trailing_comment",
+            "kind": "failure",
+            "message": "TypeError: isinstance() arg 2 must be a type, a tuple of types, or a union"
+          },
+          {
+            "test_id": "hidden_tests.test_feature_001::test_cli_strip_semicolon_flag",
+            "kind": "failure",
+            "message": "TypeError: isinstance() arg 2 must be a type, a tuple of types, or a union"
+          }
+        ]
+      }
+    },
+    "agent_status": "failed",
+    "stop_reason": "verification_failed",
+    "changed_files": [
+      "sqlparse/cli.py",
+      "sqlparse/filters/others.py",
+      "sqlparse/formatter.py"
+    ],
+    "diff_present": true
+  },
+  "mode": "UI + test ẩn trên đúng diff"
+}

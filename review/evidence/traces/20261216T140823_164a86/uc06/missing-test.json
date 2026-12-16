@@ -1,0 +1,29 @@
+{
+  "case": "missing-test",
+  "run_id": "missing-test",
+  "events": [
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T14:08:33.251666+00:00",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T14:08:33.296259+00:00",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "duration_ms": 0
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T14:08:33.296516+00:00",
+      "verdict": "request_changes",
+      "round": 1,
+      "skill": "code-review"
+    }
+  ]
+}

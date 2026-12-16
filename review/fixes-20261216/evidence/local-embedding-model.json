@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-16T16:40:35.111521+00:00",
+  "model": "intfloat/multilingual-e5-small",
+  "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "device": "cpu",
+  "dimensions": 384,
+  "max_length": 512,
+  "threads": 2,
+  "source_code_uploaded": false,
+  "installation": "cd backend && uv sync --frozen --extra rag-local"
+}

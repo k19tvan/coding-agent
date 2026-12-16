@@ -1,0 +1,29 @@
+{
+  "case": "http-patch",
+  "run_id": "live-retry-http-patch",
+  "events": [
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T14:16:03.815771+00:00",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T14:16:05.014704+00:00",
+      "prompt_tokens": 1200,
+      "completion_tokens": 13,
+      "duration_ms": 197
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T14:16:05.014939+00:00",
+      "verdict": "request_changes",
+      "round": 1,
+      "skill": "code-review"
+    }
+  ]
+}

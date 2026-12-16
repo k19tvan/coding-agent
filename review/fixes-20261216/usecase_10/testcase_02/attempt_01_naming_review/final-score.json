@@ -1,0 +1,53 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "UI handoff chưa completed: needs_user."
+  ],
+  "metrics": {
+    "ui_result_status": "needs_user",
+    "actual_model_calls_in_parent_trace": 2,
+    "unexpected_source_changes": [],
+    "refactor_status": "completed",
+    "api_invariant": "preserved",
+    "baseline_tests": {
+      "phase": "baseline",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.012,
+      "failures": [],
+      "error": null,
+      "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+    },
+    "final_tests": {
+      "phase": "final_full",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.011,
+      "failures": [],
+      "error": null,
+      "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+    },
+    "hidden_oracle": {
+      "case_id": "uc10-02",
+      "passed": true,
+      "returncode": 0,
+      "stdout": "..                                                                       [100%]\n2 passed in 0.01s\n",
+      "stderr": "",
+      "error": null
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "d81cc1e4c9a924a854c847753815e503f509fbe269e9b84829ecc919e3ee29af"
+}

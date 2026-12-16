@@ -1,0 +1,181 @@
+{
+  "case": "UC09-05",
+  "run_id": "uc09-suite-27d2710ddf60-uc09-05",
+  "events": [
+    {
+      "step": "validate_request",
+      "seq": 1,
+      "ts": "2026-12-16T14:12:29.606716+00:00",
+      "status": "completed",
+      "duration_ms": 0
+    },
+    {
+      "step": "tool_call",
+      "seq": 2,
+      "ts": "2026-12-16T14:12:29.609587+00:00",
+      "tool": "git_resolve_refs"
+    },
+    {
+      "step": "tool_result",
+      "seq": 3,
+      "ts": "2026-12-16T14:12:29.620876+00:00",
+      "tool": "git_resolve_refs",
+      "success": true,
+      "duration_ms": 11
+    },
+    {
+      "step": "tool_call",
+      "seq": 4,
+      "ts": "2026-12-16T14:12:29.620940+00:00",
+      "tool": "git_log"
+    },
+    {
+      "step": "tool_result",
+      "seq": 5,
+      "ts": "2026-12-16T14:12:29.627992+00:00",
+      "tool": "git_log",
+      "success": true,
+      "duration_ms": 7
+    },
+    {
+      "step": "tool_call",
+      "seq": 6,
+      "ts": "2026-12-16T14:12:29.628329+00:00",
+      "tool": "git_diff"
+    },
+    {
+      "step": "tool_result",
+      "seq": 7,
+      "ts": "2026-12-16T14:12:29.636375+00:00",
+      "tool": "git_diff",
+      "success": true,
+      "duration_ms": 8
+    },
+    {
+      "step": "tool_call",
+      "seq": 8,
+      "ts": "2026-12-16T14:12:29.636643+00:00",
+      "tool": "git_diff"
+    },
+    {
+      "step": "tool_result",
+      "seq": 9,
+      "ts": "2026-12-16T14:12:29.644832+00:00",
+      "tool": "git_diff",
+      "success": true,
+      "duration_ms": 8
+    },
+    {
+      "step": "tool_call",
+      "seq": 10,
+      "ts": "2026-12-16T14:12:29.645491+00:00",
+      "tool": "git_show_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 11,
+      "ts": "2026-12-16T14:12:29.658339+00:00",
+      "tool": "git_show_file",
+      "success": true,
+      "duration_ms": 12
+    },
+    {
+      "step": "tool_call",
+      "seq": 12,
+      "ts": "2026-12-16T14:12:29.658382+00:00",
+      "tool": "git_show_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 13,
+      "ts": "2026-12-16T14:12:29.670572+00:00",
+      "tool": "git_show_file",
+      "success": true,
+      "duration_ms": 12
+    },
+    {
+      "step": "collect_evidence",
+      "seq": 14,
+      "ts": "2026-12-16T14:12:29.671795+00:00",
+      "status": "completed",
+      "duration_ms": 64
+    },
+    {
+      "step": "skill_start",
+      "seq": 15,
+      "ts": "2026-12-16T14:12:29.691071+00:00",
+      "skill": "release-note-generation"
+    },
+    {
+      "step": "tool_call",
+      "seq": 16,
+      "ts": "2026-12-16T14:12:29.691136+00:00",
+      "tool": "list_files"
+    },
+    {
+      "step": "tool_result",
+      "seq": 17,
+      "ts": "2026-12-16T14:12:29.697649+00:00",
+      "tool": "list_files",
+      "success": true,
+      "duration_ms": 6
+    },
+    {
+      "step": "tool_call",
+      "seq": 18,
+      "ts": "2026-12-16T14:12:29.697709+00:00",
+      "tool": "git_log"
+    },
+    {
+      "step": "tool_result",
+      "seq": 19,
+      "ts": "2026-12-16T14:12:29.705291+00:00",
+      "tool": "git_log",
+      "success": true,
+      "duration_ms": 7
+    },
+    {
+      "step": "tool_call",
+      "seq": 20,
+      "ts": "2026-12-16T14:12:29.705384+00:00",
+      "tool": "git_diff"
+    },
+    {
+      "step": "tool_result",
+      "seq": 21,
+      "ts": "2026-12-16T14:12:29.714192+00:00",
+      "tool": "git_diff",
+      "success": true,
+      "duration_ms": 8
+    },
+    {
+      "step": "skill_end",
+      "seq": 22,
+      "ts": "2026-12-16T14:12:29.720913+00:00",
+      "skill": "release-note-generation",
+      "status": "completed",
+      "success": true,
+      "duration_ms": 48
+    },
+    {
+      "step": "llm_call",
+      "seq": 23,
+      "ts": "2026-12-16T14:12:42.609799+00:00",
+      "status": "completed",
+      "duration_ms": 12878
+    },
+    {
+      "step": "validate_output",
+      "seq": 24,
+      "ts": "2026-12-16T14:12:42.613413+00:00",
+      "duration_ms": 2
+    },
+    {
+      "step": "render_markdown",
+      "seq": 25,
+      "ts": "2026-12-16T14:12:42.615015+00:00",
+      "status": "completed",
+      "duration_ms": 1
+    }
+  ]
+}

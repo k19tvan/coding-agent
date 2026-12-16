@@ -1,0 +1,55 @@
+Add an option to preserve keyword case i
+Context
+Code Explorer
+Add an option to preserve keyword case in the formatter
+
+Implement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT.
+10:23 PM
+ISSUE ANALYSIS
+Loại: feature
+Đề xuất: implement
+17 steps (9 tools) · 8,607 tokens · $0.0000
+skill:gather_context
+list_files
+search_code
+read_file
+Xem trong Session →
+8.4s
+
+Đã phân tích xong và phân loại issue là feature (P2), định tuyến sang nhánh implement (chế độ hiện tại chỉ phân tích, chưa tự động sửa mã nguồn). Chi tiết báo cáo bên dưới:
+
+PHIẾU ISSUE — UC-01
+Trạng thái	Loại (type)	Ưu tiên (priority)	Nhánh xử lý (route)
+Completed	feature	P2	implement
+1. Tóm tắt phân tích
+
+Implement a new formatting option in sqlparse/formatter.py that allows users to preserve the original casing of SQL keywords (e.g., 'SeLeCt') instead of applying standard normalization. This includes adding test coverage for mixed-case keywords like 'SELECT'.
+
+Lý do ưu tiên (priority_reason): This is a request for a new formatting option to improve user control over output, which is a standard feature enhancement.
+
+2. Tệp ảnh hưởng (affected_files)
+sqlparse/formatter.py
+3. Bước tái hiện (reproduction_steps)
+Use sqlparse.format() on a SQL string containing mixed-case keywords (e.g., 'SeLeCt * FrOm table').
+Observe that the current implementation likely normalizes keyword case (e.g., to uppercase).
+Attempt to find an option to prevent this normalization.
+4. Tiêu chí chấp nhận (acceptance_criteria)
+A new parameter is added to the formatter (likely in sqlparse.format or sqlparse/formatter.py) to preserve the original case of keywords.
+When the option is enabled, 'SeLeCt' remains 'SeLeCt' in the formatted output.
+When the option is disabled (default), keywords follow the existing normalization behavior.
+New tests are added to cover mixed-case keyword preservation.
+5. Thông tin còn thiếu (missing_info)
+
+Không có thông tin cần bổ sung.
+
+SOURCES
+sqlparse/formatter.py:L1
+10:23 PM
+?
+Đã tạo phiếu issue. Bạn có muốn gọi FeatureAgent để triển khai tính năng trong sandbox không?
+1.
+Có, thực hiện
+2.
+Bỏ qua
+sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32
+×

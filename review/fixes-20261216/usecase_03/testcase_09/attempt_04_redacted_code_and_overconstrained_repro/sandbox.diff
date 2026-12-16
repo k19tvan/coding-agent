@@ -1,0 +1,55 @@
+--- a/sqlparse/filters/aligned_indent.py
++++ b/sqlparse/filters/aligned_indent.py
+@@ -109,12 +109,11 @@
+                 token.match(T.Keyword, self.join_words, regex=True)
+                 or token.match(T.Keyword, self.by_words, regex=True)
+             ):
+-                [REDACTED]
++                token_indent = str(token)
+             else:
+                 token_indent = str(token)
+             tlist.insert_before(token, self.nl(token_indent))
+-            if token.normalized not in ('UNION', 'EXCEPT'):
+-                tidx += 1
++            tidx += 1
+             tidx, token = self._next_token(tlist, tidx)
+ 
+     def _process_default(self, tlist):
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,35 @@
++import sqlparse
++import pytest
++
++def test_reindent_aligned_union_hang():
++    """
++    Reproduce the infinite loop when using reindent_aligned=True with UNION.
++    """
++    sql = "SELECT id, name FROM users UNION SELECT id, name FROM archived_users"
++    # The issue states this hangs indefinitely.
++    # We expect it to complete and return the expected formatted string.
++    formatted = sqlparse.format(sql, reindent_aligned=True)
++    
++    expected = (
++        "SELECT id,\n"
++        "       name\n"
++        "  FROM users\n"
++        " UNION\n"
++        "SELECT id,\n"
++        "       name\n"
++        "  FROM archived_users"
++    )
++    
++    # We use strip() to avoid issues with trailing newlines if the formatter adds them
++    assert formatted.strip() == expected.strip()
++
++def test_reindent_aligned_except_hang():
++    """
++    Reproduce the infinite loop when using reindent_aligned=True with EXCEPT.
++    """
++    sql = "SELECT a FROM t1 EXCEPT SELECT a FROM t2"
++    formatted = sqlparse.format(sql, reindent_aligned=True)
++    
++    # Based on the acceptance criteria, it should complete and align EXCEPT.
++    # We check for the presence of the keyword to ensure it didn't just crash or return empty.
++    assert "EXCEPT" in formatted

@@ -169,6 +169,36 @@ def test_public_api_and_adapter_on_isolated_sample_repo(
     assert adapter_out["invariance"]["verified"] is True
 
 
+@pytest.mark.parametrize("parent_durability", ["async", "sync"])
+def test_nested_test_generation_does_not_inherit_parent_checkpointer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parent_durability: str,
+) -> None:
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.graph import END, START, StateGraph
+    from agent_system.core.config import config
+
+    monkeypatch.setattr(config, "LLM_PROVIDER", "fake")
+    repo = _make_isolated_sample_repo(tmp_path)
+
+    def generate(state: dict) -> dict:
+        report = generate_unit_tests(
+            TestGenerationRequest(repo_path=str(repo), target_file="calculator.py")
+        )
+        return {"report": report.model_dump(mode="json")}
+
+    builder = StateGraph(dict)
+    builder.add_node("generate", generate)
+    builder.add_edge(START, "generate")
+    builder.add_edge("generate", END)
+    graph = builder.compile(checkpointer=InMemorySaver())
+    result = graph.invoke({}, {"configurable": {"thread_id": "nested-generation"}},
+                          durability=parent_durability)
+
+    assert result["report"]["status"] == "completed"
+    assert result["report"]["invariance"]["verified"] is True
+    assert result["report"]["generated_tests_run"]["passed"] > 0
+
+
 def test_standalone_and_unified_cli_with_out_dir_and_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

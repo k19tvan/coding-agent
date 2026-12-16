@@ -1,0 +1,68 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Oracle chưa qua; regression=2.",
+    "Agent failed, stop=iteration_limit."
+  ],
+  "metrics": {
+    "ui_result_status": "failed",
+    "actual_model_calls_in_parent_trace": 3,
+    "unexpected_source_changes": [],
+    "agent_status": "failed",
+    "stop_reason": "iteration_limit",
+    "changed_files": [
+      "sqlparse/engine/grouping.py",
+      "sqlparse/sql.py"
+    ],
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [
+        "tests.test_regressions::test_comment_between_cte_clauses_issue632",
+        "tests.test_regressions::test_issue227_gettype_cte"
+      ],
+      "tests_passed": 537,
+      "tests_failed": 3,
+      "issue_id": "bug-008",
+      "type": "bug",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.418,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 536,
+        "failed": 2,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 2,
+        "passed": 1,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 2,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_bug_008::test_multi_cte_statement_get_type",
+            "kind": "failure",
+            "message": "AssertionError: assert 'WITH' == 'SELECT'"
+          }
+        ]
+      }
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "d16d83e64c639978bf2df02f32f85a3a2cb491ecaa3480516057bd195d4e429f"
+}

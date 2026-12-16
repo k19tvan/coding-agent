@@ -1,0 +1,230 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "hardcoded-secret",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-20-review-hardcoded-secret",
+    "message": "/review\n--- a/settings.py\n+++ b/settings.py\n@@ -3 +3 @@\n-API_KEY = load_from_environment()\n+API_KEY = \"synthetic-review-fixture\"\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_03",
+    "expected": [
+      [
+        "settings.py",
+        3,
+        "hardcoded-secret"
+      ]
+    ],
+    "anchors": {
+      "settings.py": [
+        3
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_hardcoded-secret",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_03",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-hardcoded-secret"
+  },
+  "started_at": "2026-12-16T16:52:24.494Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-20-review-hardcoded-secret → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T16:52:25.138Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- a/settings.py\n+++ b/settings.py\n@@ -3 +3 @@\n-API_KEY = load_from_environment()\n+API_KEY = \"synthetic-review-fixture\"\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-20-review-hardcoded-secret"
+        },
+        "session_id": "c795022ca94c"
+      },
+      "response": {
+        "run_id": "aa17f147183849c394bba7acce1cf382",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- a/settings.py\n+++ b/settings.py\n@@ -3 +3 @@\n-API_KEY = load_from_environment()\n+API_KEY = \"synthetic-review-fixture\"\n"
+  ],
+  "job_ids": [
+    "aa17f147183849c394bba7acce1cf382"
+  ],
+  "jobs": [
+    {
+      "run_id": "aa17f147183849c394bba7acce1cf382",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "1428df90232a4aed82d60569f47c3564",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:52:25.102551+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:52:27.497808+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1342,
+            "completion_tokens": 100,
+            "cost_usd": 0,
+            "duration_ms": 1056
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:52:27.498531+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "settings.py",
+                "line": 3,
+                "severity": "high",
+                "rule": "hardcoded-secret",
+                "message": "A credential is assigned a nonempty string literal.",
+                "suggestion": "Load the credential from configuration or a secret store."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:52:27.498531+00:00",
+            "duration_ms": 2395,
+            "tokens": {
+              "prompt": 1342,
+              "completion": 100,
+              "total": 1442
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "settings.py",
+              "line": 3,
+              "severity": "high",
+              "rule": "hardcoded-secret",
+              "message": "A credential is assigned a nonempty string literal.",
+              "suggestion": "Load the credential from configuration or a secret store."
+            }
+          ]
+        },
+        "review_diff": "--- a/settings.py\n+++ b/settings.py\n@@ -3,1 +3,1 @@\n-API_KEY = load_from_environment()\n+[REDACTED]\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "fe8065b5302f",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T16:52:27.499893+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "1428df90232a4aed82d60569f47c3564",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:52:25.102551+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:52:27.497808+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1342,
+            "completion_tokens": 100,
+            "cost_usd": 0,
+            "duration_ms": 1056
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:52:27.498531+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "settings.py",
+                "line": 3,
+                "severity": "high",
+                "rule": "hardcoded-secret",
+                "message": "A credential is assigned a nonempty string literal.",
+                "suggestion": "Load the credential from configuration or a secret store."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:52:27.498531+00:00",
+            "duration_ms": 2395,
+            "tokens": {
+              "prompt": 1342,
+              "completion": 100,
+              "total": 1442
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "settings.py",
+              "line": 3,
+              "severity": "high",
+              "rule": "hardcoded-secret",
+              "message": "A credential is assigned a nonempty string literal.",
+              "suggestion": "Load the credential from configuration or a secret store."
+            }
+          ]
+        },
+        "review_diff": "--- a/settings.py\n+++ b/settings.py\n@@ -3,1 +3,1 @@\n-API_KEY = load_from_environment()\n+[REDACTED]\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n2 steps · 1,442 tokens · $0.0000\nXem trong Session →\n2.4s\nCode review\nChanges requested\nsettings.py:3high · hardcoded-secret\n\nA credential is assigned a nonempty string literal.\n\nLoad the credential from configuration or a secret store.\n\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\nsettings.py\n@@ -3,1 +3,1 @@\n3\n-\nAPI_KEY = load_from_environment()\n3\n+\n[REDACTED]\nhigh · A credential is assigned a nonempty string literal.Open source\n04:52 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T16:52:29.250Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

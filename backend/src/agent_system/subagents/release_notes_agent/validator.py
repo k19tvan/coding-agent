@@ -1835,8 +1835,7 @@ def validate_release_notes(
             if bc.change_type == "module_removed" and "/" in leaf_sym:
                 leaf_sym = PurePosixPath(leaf_sym).stem
 
-            represented = False
-            for bclaim in pr.risks.breaking_changes:
+            def _represents_change(bclaim: GroundedClaim | ChangelogItem) -> bool:
                 b_text_low = bclaim.text.lower()
                 sym_ok = (
                     bc.symbol.lower() in b_text_low
@@ -1844,7 +1843,7 @@ def validate_release_notes(
                     or (bool(leaf_sym) and leaf_sym.lower() in b_text_low)
                 )
                 if not sym_ok:
-                    continue
+                    return False
 
                 b_files = {_norm_path(f) for f in bclaim.files}
                 rel_m, bare_m = _extract_inline_file_mentions(bclaim.text)
@@ -1855,14 +1854,21 @@ def validate_release_notes(
                         if rec.old_path:
                             b_files.add(_norm_path(rec.old_path))
 
-                if not expected_files.isdisjoint(b_files):
-                    represented = True
-                    break
+                return not expected_files.isdisjoint(b_files)
 
-            if not represented:
+            if not any(_represents_change(claim) for claim in pr.risks.breaking_changes):
                 errors.append(
                     f"Breaking API change '{bc.symbol}' ({bc.change_type}) in '{bc_file}' is not "
                     f"reported with file and symbol evidence in pr_description.risks.breaking_changes."
+                )
+            category = "removed" if bc.change_type in {"removed_symbol", "module_removed"} else "changed"
+            if not any(
+                item.breaking and _represents_change(item)
+                for item in changelog.all_items_by_category()[category]
+            ):
+                errors.append(
+                    f"Breaking API change '{bc.symbol}' in '{bc_file}' must be reported with "
+                    f"file and symbol evidence and breaking=True in changelog_entry.{category}."
                 )
 
         has_changelog_breaking_item = any(

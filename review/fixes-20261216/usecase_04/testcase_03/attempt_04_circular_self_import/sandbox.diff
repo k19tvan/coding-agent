@@ -1,0 +1,56 @@
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -447,6 +447,53 @@
+         # Hmm, probably invalid syntax, so return unknown.
+         return 'UNKNOWN'
+ 
++    def get_tables(self):
++            tables = []
++            cte_aliases = set()
++            def add_table(name):
++                name = name.replace('"', '')
++                if name not in tables and name not in cte_aliases:
++                    tables.append(name)
++            def walk(tokens):
++                pending = False
++                i = 0
++                while i < len(tokens):
++                    t = tokens[i]
++                    if t.is_whitespace:
++                        i += 1
++                        continue
++                    if pending:
++                        if isinstance(t, IdentifierList):
++                            for ident in t.get_identifiers():
++                                if isinstance(ident, Identifier):
++                                    name = f"{ident.get_parent_name()}.{ident.get_real_name()}" if ident.get_parent_name() else ident.get_real_name()
++                                    add_table(name)
++                                else:
++                                    add_table(ident.get_name())
++                        elif isinstance(t, Identifier):
++                            name = f"{t.get_parent_name()}.{t.get_real_name()}" if t.get_parent_name() else t.get_real_name()
++                            add_table(name)
++                        elif isinstance(t, Parenthesis):
++                            walk(t.tokens)
++                        pending = False
++                    elif t.ttype is T.Keyword:
++                        val = t.value.upper()
++                        if val == 'WITH':
++                            idx = i + 1
++                            while idx < len(tokens):
++                                if isinstance(tokens[idx], Identifier):
++                                    cte_aliases.add(tokens[idx].get_real_name().lower())
++                                if tokens[idx].ttype is T.Keyword and tokens[idx].value.upper() == 'SELECT':
++                                    break
++                                idx += 1
++                        if val in ('FROM', 'JOIN', 'UPDATE', 'INTO') or val.endswith('JOIN'):
++                            pending = True
++                    elif isinstance(t, Parenthesis):
++                        walk(t.tokens)
++                    i += 1
++            walk(self.tokens)
++            return tables
++
+ 
+ class Identifier(NameAliasMixin, TokenList):
+     """Represents an identifier.

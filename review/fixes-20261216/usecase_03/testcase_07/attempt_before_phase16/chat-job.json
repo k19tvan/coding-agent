@@ -1,0 +1,617 @@
+{
+  "run_id": "0ff2feeb9ebc4f0aac5133af8eb202a8",
+  "status": "completed",
+  "result": {
+    "user_message": {
+      "id": "07490dc2bffd",
+      "role": "user",
+      "content": "# `sqlparse.format(..., reindent=True, compact=True)` fails to keep `CASE ... END` expressions compact\n\n## Description\n\nWhen formatting SQL containing a `CASE ... WHEN ... THEN ... ELSE ... END` expression with both `reindent=True` and `compact=True`, the output still expands the `CASE` branches onto multiple lines and inserts a line break before `END`.\n\n## Steps to Reproduce\n\n```python\nimport sqlparse\n\nsql = \"case when foo then 1 else bar end\"\nformatted = sqlparse.format(sql, reindent=True, compact=True)\nprint(repr(formatted))\n```\n\n## Expected Behavior\n\nWith `reindent=True, compact=True`, the `CASE` expression should remain on a single compact line:\n```sql\ncase when foo then 1 else bar end\n```\n\n## Actual Behavior\n\nLine breaks are inserted before `else` and before `end`:\n```sql\ncase\n    when foo then 1\n    else bar\nend\n```\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"case when foo then 1 else bar end\", reindent=True, compact=True)` returns `\"case when foo then 1 else bar end\"`.\n2. `ReindentFilter(compact=True)` suppresses both intermediate branch line breaks and the closing `END` line break in `_process_case`.\n3. `sqlparse.format(\"case when foo then 1 else bar end\", reindent=True, compact=False)` still produces the multi-line indented `CASE` block.",
+      "created_at": "2026-12-16T20:43:35.132074+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-10-bug-007"
+    },
+    "assistant_message": {
+      "id": "ab074729ff07",
+      "role": "assistant",
+      "content": "Classified the issue as 'bug' (priority P1) and routed it to the 'fix' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+      "created_at": "2026-12-16T20:43:35.132116+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-10-bug-007",
+      "route": "issue_agent",
+      "result": {
+        "status": "completed",
+        "ticket": {
+          "type": "bug",
+          "priority": "P1",
+          "priority_reason": "The bug affects a core formatting feature (reindent/compact) where the output does not match the user's specified configuration, leading to incorrect SQL formatting.",
+          "affected_files": [
+            "sqlparse/filters/reindent.py",
+            "sqlparse/formatter.py"
+          ],
+          "reproduction_steps": [
+            "import sqlparse",
+            "sql = \"case when foo then 1 else bar end\"",
+            "formatted = sqlparse.format(sql, reindent=True, compact=True)",
+            "print(repr(formatted))"
+          ],
+          "acceptance_criteria": [
+            "sqlparse.format(\"case when foo then 1 else bar end\", reindent=True, compact=True) returns \"case when foo then 1 else bar end\".",
+            "ReindentFilter(compact=True) suppresses both intermediate branch line breaks and the closing END line break in _process_case.",
+            "sqlparse.format(\"case when foo then 1 else bar end\", reindent=True, compact=False) still produces the multi-line indented CASE block."
+          ],
+          "missing_info": [],
+          "route": "fix",
+          "clarification_questions": [],
+          "summary": "When using `sqlparse.format` with both `reindent=True` and `compact=True`, `CASE ... END` expressions are incorrectly expanded into multiple lines instead of remaining on a single line. Specifically, line breaks are being inserted before `ELSE` and `END` tokens."
+        },
+        "message": "Classified the issue as 'bug' (priority P1) and routed it to the 'fix' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+        "warnings": [],
+        "run_id": "422c36aa9552",
+        "trace": [
+          {
+            "step": "llm_call",
+            "seq": 1,
+            "ts": "2026-12-16T20:43:19.253674+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 797,
+            "completion_tokens": 8,
+            "cost_usd": 0,
+            "duration_ms": 179
+          },
+          {
+            "step": "route",
+            "seq": 2,
+            "ts": "2026-12-16T20:43:19.254037+00:00",
+            "selected": "bugfix_agent"
+          },
+          {
+            "step": "triage_only",
+            "seq": 3,
+            "ts": "2026-12-16T20:43:19.254530+00:00",
+            "requested": "bugfix_agent",
+            "selected": "issue_agent"
+          },
+          {
+            "step": "subagent_request",
+            "seq": 4,
+            "ts": "2026-12-16T20:43:19.262064+00:00",
+            "task": {
+              "task_id": "422c36aa9552:0",
+              "agent": "issue_agent",
+              "user_message": "# `sqlparse.format(..., reindent=True, compact=True)` fails to keep `CASE ... END` expressions compact\n\n## Description\n\nWhen formatting SQL containing a `CASE ... WHEN ... THEN ... ELSE ... END` expression with both `reindent=True` and `compact=True`, the output still expands the `CASE` branches onto multiple lines and inserts a line break before `END`.\n\n## Steps to Reproduce\n\n```python\nimport sqlparse\n\nsql = \"case when foo then 1 else bar end\"\nformatted = sqlparse.format(sql, reindent=True, compact=True)\nprint(repr(formatted))\n```\n\n## Expected Behavior\n\nWith `reindent=True, compact=True`, the `CASE` expression should remain on a single compact line:\n```sql\ncase when foo then 1 else bar end\n```\n\n## Actual Behavior\n\nLine breaks are inserted before `else` and before `end`:\n```sql\ncase\n    when foo then 1\n    else bar\nend\n```\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"case when foo then 1 else bar end\", reindent=True, compact=True)` returns `\"case when foo then 1 else bar end\"`.\n2. `ReindentFilter(compact=True)` suppresses both intermediate branch line breaks and the closing `END` line break in `_process_case`.\n3. `sqlparse.format(\"case when foo then 1 else bar end\", reindent=True, compact=False)` still produces the multi-line indented `CASE` block.",
+              "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-10-bug-007",
+              "action": "Classify the issue using verified repository evidence; ask for missing details.",
+              "expected_outcome": "IssueTicket with a validated route, affected files and clarification questions.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "request_received",
+            "seq": 5,
+            "ts": "2026-12-16T20:43:19.286233+00:00",
+            "request_id": null,
+            "title": "# `sqlparse.format(..., reindent=True, compact=True)` fails to keep `CASE ... EN",
+            "has_clarified_text": false,
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-10-bug-007"
+          },
+          {
+            "step": "skill_start",
+            "seq": 6,
+            "ts": "2026-12-16T20:43:19.298555+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "422c36aa9552"
+          },
+          {
+            "step": "tool_call",
+            "seq": 7,
+            "ts": "2026-12-16T20:43:19.299609+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "input": {
+              "subdirectory": "",
+              "extensions": [
+                ".py",
+                ".md",
+                ".yaml",
+                ".yml",
+                ".toml"
+              ],
+              "max_results": 50
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 8,
+            "ts": "2026-12-16T20:43:20.548451+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_count": 50,
+              "files": [
+                ".pre-commit-hooks.yaml",
+                ".readthedocs.yaml",
+                "AGENTS.md",
+                "CLAUDE.md",
+                "CONTRIBUTING.md",
+                "ISSUE.md",
+                "README.md",
+                "SECURITY.md",
+                "pyproject.toml",
+                "docs/source/conf.py",
+                "examples/column_defs_lowlevel.py",
+                "examples/extract_table_names.py",
+                ".github/CODE_OF_CONDUCT.md",
+                ".github/PULL_REQUEST_TEMPLATE.md",
+                ".github/workflows/codeql-analysis.yml",
+                ".github/workflows/python-app.yml",
+                ".github/ISSUE_TEMPLATE/bug_report.md",
+                ".github/ISSUE_TEMPLATE/config.yml",
+                ".github/ISSUE_TEMPLATE/feature_request.md",
+                "tests/__init__.py",
+                "tests/conftest.py",
+                "tests/test_cli.py",
+                "tests/test_dos_prevention.py",
+                "tests/test_format.py",
+                "tests/test_grouping.py"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 1248
+          },
+          {
+            "step": "tool_call",
+            "seq": 9,
+            "ts": "2026-12-16T20:43:20.549564+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "True",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 10,
+            "ts": "2026-12-16T20:43:21.810136+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L75",
+                "docs/source/conf.py:L76",
+                "docs/source/conf.py:L78",
+                "docs/source/conf.py:L80",
+                "docs/source/conf.py:L82",
+                "docs/source/conf.py:L133",
+                "docs/source/conf.py:L135",
+                "docs/source/conf.py:L145",
+                "docs/source/conf.py:L148",
+                "docs/source/conf.py:L150",
+                "docs/source/conf.py:L153",
+                "docs/source/conf.py:L154",
+                "docs/source/conf.py:L156",
+                "docs/source/conf.py:L187",
+                "docs/source/conf.py:L198"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 1260
+          },
+          {
+            "step": "tool_call",
+            "seq": 11,
+            "ts": "2026-12-16T20:43:21.810611+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "CASE",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 12,
+            "ts": "2026-12-16T20:43:23.137442+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "tests/test_dos_prevention.py:L10",
+                "tests/test_dos_prevention.py:L29",
+                "tests/test_dos_prevention.py:L69",
+                "tests/test_dos_prevention.py:L70",
+                "tests/test_dos_prevention.py:L71",
+                "tests/test_dos_prevention.py:L73",
+                "tests/test_dos_prevention.py:L74",
+                "tests/test_dos_prevention.py:L92",
+                "tests/test_dos_prevention.py:L113",
+                "tests/test_format.py:L8",
+                "tests/test_format.py:L10",
+                "tests/test_format.py:L12",
+                "tests/test_format.py:L14",
+                "tests/test_format.py:L17",
+                "tests/test_format.py:L20"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 1326
+          },
+          {
+            "step": "tool_call",
+            "seq": 13,
+            "ts": "2026-12-16T20:43:23.137972+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "END",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 14,
+            "ts": "2026-12-16T20:43:24.432079+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L18",
+                "docs/source/conf.py:L75",
+                "docs/source/conf.py:L78",
+                "docs/source/conf.py:L140",
+                "docs/source/conf.py:L194",
+                "docs/source/conf.py:L195",
+                "examples/column_defs_lowlevel.py:L33",
+                "examples/column_defs_lowlevel.py:L36",
+                "examples/column_defs_lowlevel.py:L38",
+                "tests/test_dos_prevention.py:L23",
+                "tests/test_dos_prevention.py:L45",
+                "tests/test_dos_prevention.py:L73",
+                "tests/test_dos_prevention.py:L109",
+                "tests/test_dos_prevention.py:L125",
+                "tests/test_format.py:L239"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 1293
+          },
+          {
+            "step": "tool_call",
+            "seq": 15,
+            "ts": "2026-12-16T20:43:24.432553+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Description",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 16,
+            "ts": "2026-12-16T20:43:25.731244+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 7,
+              "matches": [
+                "docs/source/conf.py:L78",
+                "docs/source/conf.py:L156",
+                "examples/column_defs_lowlevel.py:L46",
+                "tests/test_regressions.py:L197",
+                "tests/test_regressions.py:L210",
+                "sqlparse/cli.py:L35",
+                "benchmarks/_harness.py:L164"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 1298
+          },
+          {
+            "step": "tool_call",
+            "seq": 17,
+            "ts": "2026-12-16T20:43:25.731890+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "SQL",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 18,
+            "ts": "2026-12-16T20:43:26.975231+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L1",
+                "docs/source/conf.py:L21",
+                "docs/source/conf.py:L43",
+                "docs/source/conf.py:L51",
+                "docs/source/conf.py:L53",
+                "docs/source/conf.py:L165",
+                "docs/source/conf.py:L179",
+                "examples/column_defs_lowlevel.py:L3",
+                "examples/column_defs_lowlevel.py:L6",
+                "examples/column_defs_lowlevel.py:L12",
+                "examples/column_defs_lowlevel.py:L23",
+                "examples/column_defs_lowlevel.py:L26",
+                "examples/column_defs_lowlevel.py:L31",
+                "examples/column_defs_lowlevel.py:L43",
+                "examples/column_defs_lowlevel.py:L48"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 1242
+          },
+          {
+            "step": "tool_call",
+            "seq": 19,
+            "ts": "2026-12-16T20:43:26.975839+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "docs/source/conf.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 20,
+            "ts": "2026-12-16T20:43:28.206670+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "docs/source/conf.py",
+              "total_lines": 199,
+              "truncated": true
+            },
+            "duration_ms": 1230
+          },
+          {
+            "step": "tool_call",
+            "seq": 21,
+            "ts": "2026-12-16T20:43:28.207142+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "tests/test_dos_prevention.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 22,
+            "ts": "2026-12-16T20:43:29.510733+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "tests/test_dos_prevention.py",
+              "total_lines": 133,
+              "truncated": true
+            },
+            "duration_ms": 1303
+          },
+          {
+            "step": "tool_call",
+            "seq": 23,
+            "ts": "2026-12-16T20:43:29.511250+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "tests/test_regressions.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 24,
+            "ts": "2026-12-16T20:43:30.731571+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "tests/test_regressions.py",
+              "total_lines": 529,
+              "truncated": true
+            },
+            "duration_ms": 1219
+          },
+          {
+            "step": "skill_end",
+            "seq": 25,
+            "ts": "2026-12-16T20:43:30.732048+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "422c36aa9552",
+            "status": "completed",
+            "success": true,
+            "tools": [
+              "list_files",
+              "search_code",
+              "read_file"
+            ],
+            "source_count": 30,
+            "files_found": 50,
+            "keywords": [
+              "True",
+              "CASE",
+              "END",
+              "Description",
+              "SQL",
+              "ELSE",
+              "Steps",
+              "Reproduce",
+              "Expected",
+              "Behavior"
+            ],
+            "duration_ms": 11442
+          },
+          {
+            "step": "llm_request",
+            "seq": 26,
+            "ts": "2026-12-16T20:43:30.736219+00:00",
+            "attempt": 1,
+            "max_attempts": 3,
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "message_count": 2
+          },
+          {
+            "step": "llm_call",
+            "seq": 27,
+            "ts": "2026-12-16T20:43:35.077474+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 8680,
+            "completion_tokens": 370,
+            "cost_usd": 0,
+            "duration_ms": 4340
+          },
+          {
+            "step": "llm_response",
+            "seq": 28,
+            "ts": "2026-12-16T20:43:35.077842+00:00",
+            "attempt": 1,
+            "chars": 1320,
+            "usage": {
+              "prompt_tokens": 8680,
+              "total_tokens": 9050,
+              "completion_tokens": 370
+            },
+            "duration_ms": 4341
+          },
+          {
+            "step": "validation",
+            "seq": 29,
+            "ts": "2026-12-16T20:43:35.084966+00:00",
+            "attempt": 1,
+            "valid": true,
+            "errors": [],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "route",
+            "seq": 30,
+            "ts": "2026-12-16T20:43:35.093611+00:00",
+            "selected": "fix",
+            "proposed": "fix",
+            "reason": "Issue of type 'bug', priority P1, enough information (2 affected file(s)): routed to the fix branch."
+          },
+          {
+            "step": "finish",
+            "seq": 31,
+            "ts": "2026-12-16T20:43:35.094113+00:00",
+            "status": "completed",
+            "warning_count": 0
+          },
+          {
+            "step": "subagent_result",
+            "seq": 32,
+            "ts": "2026-12-16T20:43:35.104258+00:00",
+            "task_id": "422c36aa9552:0",
+            "agent": "issue_agent",
+            "status": "completed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 33,
+            "ts": "2026-12-16T20:43:35.104258+00:00",
+            "duration_ms": 15850,
+            "tokens": {
+              "prompt": 9477,
+              "completion": 378,
+              "total": 9855
+            },
+            "cost_usd": 0,
+            "tool_calls": 9,
+            "llm_calls": 2,
+            "status": "completed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "specialist_report": null,
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-10-bug-007"
+      },
+      "citations": [],
+      "issue_followup": {
+        "agent": "bugfix_agent",
+        "decision": "pending"
+      }
+    },
+    "session": {
+      "id": "70ec1307051a",
+      "session_id": "70ec1307051a",
+      "title": "# `sqlparse.format(..., reindent=True, c",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-10-bug-007",
+      "created_at": "2026-12-16T20:43:18.653488+00:00",
+      "updated_at": "2026-12-16T20:43:35.132167+00:00",
+      "message_count": 2,
+      "has_pending": false,
+      "pending_approvals": []
+    },
+    "citations": [],
+    "approval_requests": [],
+    "pending_approvals": []
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "actual_model_calls": 3,
+    "hidden_grading": {
+      "resolved": true,
+      "regressions": [],
+      "tests_passed": 543,
+      "tests_failed": 0,
+      "issue_id": "bug-005",
+      "type": "bug",
+      "status": "resolved",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.564,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 0,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 5,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": []
+      }
+    },
+    "agent_status": "success",
+    "stop_reason": "verified",
+    "changed_files": [
+      "sqlparse/engine/statement_splitter.py",
+      "tests/test_repro.py"
+    ],
+    "diff_present": true
+  },
+  "mode": "UI + test ẩn trên đúng diff"
+}

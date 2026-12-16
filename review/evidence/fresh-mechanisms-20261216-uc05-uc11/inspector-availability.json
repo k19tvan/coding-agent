@@ -1,0 +1,65 @@
+{
+  "timestamp": "2026-12-16T15:43:04.197243+00:00",
+  "no_installation": true,
+  "probes": [
+    {
+      "argv": [
+        "node",
+        "-e",
+        "for(const name of ['@modelcontextprotocol/inspector','@modelcontextprotocol/inspector-client','@modelcontextprotocol/inspector-server']){try{console.log(name,require.resolve(name,{paths:['/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser','/home/enn/.nvm/versions/node/v24.18.0/lib/node_modules']}));}catch(e){console.log(name,e.code);}}"
+      ],
+      "returncode": 0,
+      "stdout": "@modelcontextprotocol/inspector MODULE_NOT_FOUND\n@modelcontextprotocol/inspector-client MODULE_NOT_FOUND\n@modelcontextprotocol/inspector-server MODULE_NOT_FOUND\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "find",
+        "/home/enn/.npm",
+        "/home/enn/.cache",
+        "/home/enn/.nvm/versions/node/v24.18.0/lib/node_modules",
+        "/home/enn/.copilot",
+        "-type",
+        "f",
+        "-path",
+        "*/@modelcontextprotocol/inspector/package.json",
+        "-print"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "curl",
+        "--max-time",
+        "2",
+        "-sS",
+        "-o",
+        "/dev/null",
+        "-w",
+        "localhost:6274 HTTP %{http_code}\n",
+        "http://localhost:6274/"
+      ],
+      "returncode": 7,
+      "stdout": "localhost:6274 HTTP 000\n",
+      "stderr": "curl: (7) Failed to connect to localhost port 6274 after 0 ms: Could not connect to server\n"
+    },
+    {
+      "argv": [
+        "curl",
+        "--max-time",
+        "2",
+        "-sS",
+        "-o",
+        "/dev/null",
+        "-w",
+        "localhost:6277 HTTP %{http_code}\n",
+        "http://localhost:6277/"
+      ],
+      "returncode": 7,
+      "stdout": "localhost:6277 HTTP 000\n",
+      "stderr": "curl: (7) Failed to connect to localhost port 6277 after 0 ms: Could not connect to server\n"
+    }
+  ]
+}

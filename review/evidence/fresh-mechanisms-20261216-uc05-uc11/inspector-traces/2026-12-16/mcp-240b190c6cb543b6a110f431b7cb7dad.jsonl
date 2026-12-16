@@ -1,0 +1,5 @@
+{"run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad", "step": "mcp_start", "seq": 1, "ts": "2026-12-16T15:51:45.680997+00:00", "operation": "resources/read", "tool": "agents_rule"}
+{"run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad", "step": "mcp_decision", "seq": 2, "ts": "2026-12-16T15:51:45.684599+00:00", "tool": "agents_rule", "status": "started", "decision": "authorized", "scopes": ["read"], "argument_names": ["file"]}
+{"run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad", "step": "mcp_decision", "seq": 3, "ts": "2026-12-16T15:51:45.686832+00:00", "tool": "agents_rule", "status": "succeeded", "decision": "authorized", "scopes": ["read"], "argument_names": ["file"]}
+{"run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad", "step": "mcp_end", "seq": 4, "ts": "2026-12-16T15:51:45.687055+00:00", "tool": "agents_rule", "status": "succeeded", "duration_ms": 6}
+{"run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad", "step": "run_summary", "seq": 5, "ts": "2026-12-16T15:51:45.687055+00:00", "duration_ms": 6, "tokens": "[REDACTED]", "cost_usd": 0, "tool_calls": 0, "llm_calls": 0, "status": "succeeded"}

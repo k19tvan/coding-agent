@@ -1,0 +1,61 @@
+{
+  "run_id": "c9532fa42595494a9025d4dd62be15ea",
+  "trace": [
+    {
+      "step": "run_start",
+      "status": "running"
+    },
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T16:54:46.058026+00:00",
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T16:54:48.548135+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 1372,
+      "completion_tokens": 113,
+      "cost_usd": 0,
+      "duration_ms": 1120
+    },
+    {
+      "step": "review_finding_unverified",
+      "seq": 3,
+      "ts": "2026-12-16T16:54:48.548593+00:00",
+      "file": "api.py",
+      "line": 3,
+      "rule": "missing-test",
+      "reason": "No corresponding structural evidence"
+    },
+    {
+      "step": "review_report",
+      "seq": 4,
+      "ts": "2026-12-16T16:54:48.549156+00:00",
+      "verdict": "approve",
+      "findings": [],
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "run_summary",
+      "seq": 5,
+      "ts": "2026-12-16T16:54:48.549883+00:00",
+      "duration_ms": 2491,
+      "tokens": {
+        "prompt": 1372,
+        "completion": 113,
+        "total": 1485
+      },
+      "cost_usd": 0,
+      "tool_calls": 0,
+      "llm_calls": 1,
+      "status": "completed"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 16,
+    "unexpected_source_changes": [],
+    "expected_span_hits": 1,
+    "expected_spans": 1,
+    "actual_dense_top5": [
+      "benchmarks/bench_reindent_offset.py:L40-L41",
+      "tests/test_format.py:L412-L420",
+      "tests/test_format.py:L402-L410",
+      "tests/test_format.py:L180-L181",
+      "README.md:L99-L110"
+    ],
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "embedded_chunks": 0,
+    "live_recall_at_5": 1.0
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "c439956fb5c9c4b9ec19e97cf85d86a2cdbf3f2379e20787a6cb304f6cb3261d"
+}

@@ -1,0 +1,67 @@
+{
+  "run_id": "0da1fd84aea349ba95d24657fbc00139",
+  "status": "completed",
+  "result": {
+    "status": "completed",
+    "run_id": "0a336ee15ac54bb1bcf852949d621d26",
+    "trace": [
+      {
+        "step": "review_request",
+        "seq": 1,
+        "ts": "2026-12-16T19:16:54.286721+00:00",
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "llm_call",
+        "seq": 2,
+        "ts": "2026-12-16T19:16:59.883377+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1450,
+        "completion_tokens": 99,
+        "cost_usd": 0,
+        "duration_ms": 1211
+      },
+      {
+        "step": "review_finding_unverified",
+        "seq": 3,
+        "ts": "2026-12-16T19:16:59.883823+00:00",
+        "file": "api.py",
+        "line": 3,
+        "rule": "missing-test",
+        "reason": "No corresponding structural evidence"
+      },
+      {
+        "step": "review_report",
+        "seq": 4,
+        "ts": "2026-12-16T19:16:59.884336+00:00",
+        "verdict": "approve",
+        "findings": [],
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "run_summary",
+        "seq": 5,
+        "ts": "2026-12-16T19:16:59.884336+00:00",
+        "duration_ms": 5597,
+        "tokens": {
+          "prompt": 1450,
+          "completion": 99,
+          "total": 1549
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 1,
+        "status": "completed"
+      }
+    ],
+    "review_report": {
+      "verdict": "approve",
+      "findings": []
+    },
+    "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.post('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+  }
+}

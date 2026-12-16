@@ -1,0 +1,190 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "http-wrapper-other-path",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-34-review-http-wrapper-other-path",
+    "message": "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_17",
+    "expected": [],
+    "anchors": {
+      "api.py": [
+        1,
+        2,
+        3
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_http-wrapper-other-path",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_17",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-wrapper-other-path"
+  },
+  "started_at": "2026-12-16T19:17:05.015Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-34-review-http-wrapper-other-path → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T19:17:05.803Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-34-review-http-wrapper-other-path"
+        },
+        "session_id": "f6fdcbfe088f"
+      },
+      "response": {
+        "run_id": "03d9425e1a784f9597c31dec1d29bf05",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+  ],
+  "job_ids": [
+    "03d9425e1a784f9597c31dec1d29bf05"
+  ],
+  "jobs": [
+    {
+      "run_id": "03d9425e1a784f9597c31dec1d29bf05",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "e7eb2da6f5754210a57f3805e3c8eba4",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T19:17:05.766348+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T19:17:09.220871+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1450,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 254
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T19:17:09.221317+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T19:17:09.221317+00:00",
+            "duration_ms": 3454,
+            "tokens": {
+              "prompt": 1450,
+              "completion": 13,
+              "total": 1463
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "approve",
+          "findings": []
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "bb6e287f65b5",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T19:17:09.222568+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "e7eb2da6f5754210a57f3805e3c8eba4",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T19:17:05.766348+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T19:17:09.220871+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1450,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 254
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T19:17:09.221317+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T19:17:09.221317+00:00",
+            "duration_ms": 3454,
+            "tokens": {
+              "prompt": 1450,
+              "completion": 13,
+              "total": 1463
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "approve",
+          "findings": []
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n2 steps · 1,463 tokens · $0.0000\nXem trong Session →\n3.5s\nCode review\nApproved\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\napi.py\n@@ -1,3 +1,3 @@\n1\n@app.patch('/api/cart')\n1\n@app.patch('/api/cart')\n2\ndef cart():\n2\ndef cart():\n3\n-\n    return {'total': 0}\n3\n+\n    return {'subtotal': 0}\n07:17 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T19:17:12.432Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

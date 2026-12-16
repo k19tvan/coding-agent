@@ -1,0 +1,16 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collected 86 items
+
+tests/unit/test_feature_agent.py .....................                   [ 24%]
+tests/unit/test_feature_correction.py ..................                 [ 45%]
+tests/unit/test_feature_edits.py .....................                   [ 69%]
+tests/unit/test_feature_interfaces.py ........                           [ 79%]
+tests/unit/test_feature_plan.py .............                            [ 94%]
+tests/integration/test_review_handoff.py .....                           [100%]
+
+- generated xml file: /workspace/uit/nhom-20/review/fixes-20261216/evidence/phase4-feature-context.xml -
+============================== 86 passed in 4.96s ==============================

@@ -1,0 +1,76 @@
+{
+  "run_id": "1d3e1b3772b54bcfaeee74c4c5d9ba4c",
+  "status": "completed",
+  "result": {
+    "status": "completed",
+    "run_id": "6b55b6f4f2434581b79c874901a47424",
+    "trace": [
+      {
+        "step": "review_request",
+        "seq": 1,
+        "ts": "2026-12-16T16:52:37.762181+00:00",
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "llm_call",
+        "seq": 2,
+        "ts": "2026-12-16T16:52:39.479219+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1499,
+        "completion_tokens": 84,
+        "cost_usd": 0,
+        "duration_ms": 917
+      },
+      {
+        "step": "review_report",
+        "seq": 3,
+        "ts": "2026-12-16T16:52:39.479889+00:00",
+        "verdict": "request_changes",
+        "findings": [
+          {
+            "file": "labels.py",
+            "line": 1,
+            "severity": "low",
+            "rule": "function-naming",
+            "message": "The function name conflicts with the repository's snake_case convention.",
+            "suggestion": "Rename the function and update its callers."
+          }
+        ],
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "run_summary",
+        "seq": 4,
+        "ts": "2026-12-16T16:52:39.479889+00:00",
+        "duration_ms": 1717,
+        "tokens": {
+          "prompt": 1499,
+          "completion": 84,
+          "total": 1583
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 1,
+        "status": "completed"
+      }
+    ],
+    "review_report": {
+      "verdict": "request_changes",
+      "findings": [
+        {
+          "file": "labels.py",
+          "line": 1,
+          "severity": "low",
+          "rule": "function-naming",
+          "message": "The function name conflicts with the repository's snake_case convention.",
+          "suggestion": "Rename the function and update its callers."
+        }
+      ]
+    },
+    "review_diff": "--- /dev/null\n+++ b/labels.py\n@@ -0,0 +1,2 @@\n+def makeLabel(text):\n+    return text.strip()\n--- /dev/null\n+++ b/tests/test_labels.py\n@@ -0,0 +1,4 @@\n+from labels import makeLabel\n+\n+def test_trims_padding():\n+    assert makeLabel(' hi ') == 'hi'\n"
+  }
+}

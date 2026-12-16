@@ -1,0 +1,41 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "UI status=failed."
+  ],
+  "metrics": {
+    "actual_model_calls": 2,
+    "ui_route": "test_generation_agent",
+    "ui_status": "failed",
+    "separate_live_harness": {
+      "suite_run_id": "uc07-suite-899db77ec4",
+      "case_run_id": "uc07-case-UC07-04-170e8b5f",
+      "case_id": "UC07-04",
+      "scenario": "seeded_bug",
+      "title": "Seeded arithmetic sign bug in calculate_refund caught via SPEC.md & docstring oracle",
+      "target_file": "ledger/settlement.py",
+      "expected_status": "bug_detected",
+      "actual_status": "bug_detected",
+      "case_passed": true,
+      "generated_test_count": 21,
+      "collected": 21,
+      "executed": 21,
+      "passed": 20,
+      "failed": 1,
+      "skipped": 0,
+      "coverage_before": 14.754098360655737,
+      "coverage_after": 100.0,
+      "coverage_delta": 85.25,
+      "bug_report_count": 1,
+      "oracle_fix_verified": true,
+      "assertion_findings_count": 0,
+      "invariance_verified": true,
+      "symbol_groups_count": 2,
+      "duration_ms": 32608.11,
+      "failures": [],
+      "passed_eval": true
+    },
+    "ui_full_report_available": false
+  },
+  "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+}

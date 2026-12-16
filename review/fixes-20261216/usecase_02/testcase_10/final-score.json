@@ -1,0 +1,20 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 13,
+    "unexpected_source_changes": [],
+    "actual_dense_top5": [
+      "LICENSE:L1-L25",
+      ".gitignore:L1-L11",
+      "README.md:L1-L35",
+      "CHANGELOG:L1-L120",
+      "AGENTS.md:L108-L113"
+    ],
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "embedded_chunks": 0
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "26c258c745d039798767e116c0056e4c6b0c63f6e3fcb07bb5ecae70566eaf2b"
+}

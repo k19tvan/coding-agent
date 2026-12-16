@@ -1,0 +1,61 @@
+{
+  "run_id": "ef7d832ef2fe4c98b97eb7a5a0c3763e",
+  "trace": [
+    {
+      "step": "run_start",
+      "status": "running"
+    },
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T16:07:39.955157+00:00",
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T16:07:43.083961+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 1206,
+      "completion_tokens": 111,
+      "cost_usd": 0,
+      "duration_ms": 1090
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T16:07:43.084589+00:00",
+      "verdict": "request_changes",
+      "findings": [
+        {
+          "file": "api.py",
+          "line": 3,
+          "severity": "low",
+          "rule": "missing-test",
+          "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+          "suggestion": "Ensure that all existing tests and client-side consumers are updated to expect 'subtotal' instead of 'total'. Add a regression test to verify the new key structure."
+        }
+      ],
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "run_summary",
+      "seq": 4,
+      "ts": "2026-12-16T16:07:43.085193+00:00",
+      "duration_ms": 3129,
+      "tokens": {
+        "prompt": 1206,
+        "completion": 111,
+        "total": 1317
+      },
+      "cost_usd": 0,
+      "tool_calls": 0,
+      "llm_calls": 1,
+      "status": "completed"
+    }
+  ]
+}

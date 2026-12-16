@@ -1,0 +1,31 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "failed",
+    "actual_model_calls_in_parent_trace": 1,
+    "unexpected_source_changes": [],
+    "refactor_status": "rejected",
+    "api_invariant": "preserved",
+    "baseline_tests": {
+      "phase": "baseline",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 1,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.011,
+      "failures": [],
+      "error": null,
+      "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    },
+    "final_tests": null,
+    "init_calls": 1,
+    "plan_calls": 1
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "7ab34baf669f46d5773b51b18ddeed45dbe90080d5c698d0d42f918d12a724b0"
+}

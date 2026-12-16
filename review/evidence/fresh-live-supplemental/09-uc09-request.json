@@ -1,0 +1,18 @@
+{
+  "repo_path": "/tmp/uc09-uc09-04-vgwzq3ev/repo",
+  "base_ref": "8b538090e672c95430780946dd8a4925c562949d",
+  "head_ref": "HEAD",
+  "comparison_mode": "merge_base",
+  "include_uncommitted": "none",
+  "issues": [
+    {
+      "issue_id": "AUTH-42",
+      "title": "Retire verify_legacy_token and enforce audience in TokenValidator.decode_token",
+      "body": "Remove deprecated verify_legacy_token helper and require audience parameter in TokenValidator.decode_token."
+    }
+  ],
+  "version_tag": "v2.0.0",
+  "release_date": "2026-11-27",
+  "test_evidence": null,
+  "request_id": "uc09-suite-5be4858e21e8-uc09-04"
+}

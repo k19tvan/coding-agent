@@ -1,0 +1,1242 @@
+{
+  "case": {
+    "uc": 1,
+    "id": "sqlparse-feature",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+    "message": "/issue Add an option to preserve keyword case in the formatter\nImplement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT.",
+    "case_dir": "/workspace/uit/nhom-20/review/usecase_01/testcase_sqlparse-feature",
+    "expected": {
+      "type": "feature",
+      "route": "implement"
+    },
+    "source": "backend/evals/datasets/uc01_sqlparse.jsonl"
+  },
+  "started_at": "2026-12-16T15:35:44.568Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T15:35:45.972Z",
+      "label": "chat",
+      "request": {
+        "kind": "chat",
+        "body": {
+          "content": "Add an option to preserve keyword case in the formatter\nImplement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT.",
+          "triage_only": true,
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+        },
+        "session_id": "1f4c7280e313"
+      },
+      "response": {
+        "run_id": "819210cf21d84857a41a11eb553ddb2c",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/issue Add an option to preserve keyword case in the formatter\nImplement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT."
+  ],
+  "job_ids": [
+    "819210cf21d84857a41a11eb553ddb2c"
+  ],
+  "jobs": [
+    {
+      "run_id": "819210cf21d84857a41a11eb553ddb2c",
+      "status": "completed",
+      "result": {
+        "user_message": {
+          "id": "f1b1b077b1b7",
+          "role": "user",
+          "content": "Add an option to preserve keyword case in the formatter\nImplement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT.",
+          "created_at": "2026-12-16T15:35:54.883986+00:00",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+        },
+        "assistant_message": {
+          "id": "2ee8eaf0dec3",
+          "role": "assistant",
+          "content": "Classified the issue as 'feature' (priority P2) and routed it to the 'implement' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+          "created_at": "2026-12-16T15:35:54.884111+00:00",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+          "route": "issue_agent",
+          "result": {
+            "status": "completed",
+            "ticket": {
+              "type": "feature",
+              "priority": "P2",
+              "priority_reason": "This is a request for a new formatting option to improve user control over output, which is a standard feature enhancement.",
+              "affected_files": [
+                "sqlparse/formatter.py"
+              ],
+              "reproduction_steps": [
+                "Use sqlparse.format() on a SQL string containing mixed-case keywords (e.g., 'SeLeCt * FrOm table').",
+                "Observe that the current implementation likely normalizes keyword case (e.g., to uppercase).",
+                "Attempt to find an option to prevent this normalization."
+              ],
+              "acceptance_criteria": [
+                "A new parameter is added to the formatting function (likely in sqlparse/formatter.py) to preserve keyword case.",
+                "When the option is enabled, 'SeLeCt' remains 'SeLeCt' in the formatted output.",
+                "When the option is disabled (default), keyword case normalization continues as before.",
+                "New test cases are added to cover mixed-case keyword scenarios."
+              ],
+              "missing_info": [],
+              "route": "implement",
+              "clarification_questions": [],
+              "summary": "Add a formatting option to preserve the original case of SQL keywords during formatting, rather than normalizing them. This includes implementing the option in `sqlparse/formatter.py` and adding test coverage for mixed-case keywords like 'SELECT'."
+            },
+            "message": "Classified the issue as 'feature' (priority P2) and routed it to the 'implement' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+            "warnings": [],
+            "run_id": "2c0da6622ffb",
+            "trace": [
+              {
+                "step": "llm_call",
+                "seq": 1,
+                "ts": "2026-12-16T15:35:46.165578+00:00",
+                "model": "gemma-4-26b",
+                "prompt_tokens": 499,
+                "completion_tokens": 7,
+                "cost_usd": 0,
+                "duration_ms": 141
+              },
+              {
+                "step": "route",
+                "seq": 2,
+                "ts": "2026-12-16T15:35:46.166140+00:00",
+                "selected": "feature_agent"
+              },
+              {
+                "step": "triage_only",
+                "seq": 3,
+                "ts": "2026-12-16T15:35:46.167064+00:00",
+                "requested": "feature_agent",
+                "selected": "issue_agent"
+              },
+              {
+                "step": "subagent_request",
+                "seq": 4,
+                "ts": "2026-12-16T15:35:46.173524+00:00",
+                "task": {
+                  "task_id": "2c0da6622ffb:0",
+                  "agent": "issue_agent",
+                  "user_message": "Add an option to preserve keyword case in the formatter\nImplement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT.",
+                  "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+                  "action": "Classify the issue using verified repository evidence; ask for missing details.",
+                  "expected_outcome": "IssueTicket with a validated route, affected files and clarification questions.",
+                  "history": [],
+                  "repository_memory": {}
+                }
+              },
+              {
+                "step": "request_received",
+                "seq": 5,
+                "ts": "2026-12-16T15:35:46.238921+00:00",
+                "request_id": null,
+                "title": "Add an option to preserve keyword case in the formatter",
+                "has_clarified_text": false,
+                "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+              },
+              {
+                "step": "skill_start",
+                "seq": 6,
+                "ts": "2026-12-16T15:35:46.261159+00:00",
+                "skill": "gather_context",
+                "version": "sha256:9464ee8529ba",
+                "run_id": "2c0da6622ffb"
+              },
+              {
+                "step": "tool_call",
+                "seq": 7,
+                "ts": "2026-12-16T15:35:46.262061+00:00",
+                "tool": "list_files",
+                "transport": "direct",
+                "input": {
+                  "subdirectory": "",
+                  "extensions": [
+                    ".py",
+                    ".md",
+                    ".yaml",
+                    ".yml",
+                    ".toml"
+                  ],
+                  "max_results": 50
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 8,
+                "ts": "2026-12-16T15:35:47.018222+00:00",
+                "tool": "list_files",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "file_count": 50,
+                  "files": [
+                    ".pre-commit-hooks.yaml",
+                    ".readthedocs.yaml",
+                    "AGENTS.md",
+                    "CLAUDE.md",
+                    "CONTRIBUTING.md",
+                    "README.md",
+                    "SECURITY.md",
+                    "pyproject.toml",
+                    "docs/source/conf.py",
+                    "examples/column_defs_lowlevel.py",
+                    "examples/extract_table_names.py",
+                    ".github/CODE_OF_CONDUCT.md",
+                    ".github/PULL_REQUEST_TEMPLATE.md",
+                    ".github/workflows/codeql-analysis.yml",
+                    ".github/workflows/python-app.yml",
+                    ".github/ISSUE_TEMPLATE/bug_report.md",
+                    ".github/ISSUE_TEMPLATE/config.yml",
+                    ".github/ISSUE_TEMPLATE/feature_request.md",
+                    "tests/__init__.py",
+                    "tests/conftest.py",
+                    "tests/test_cli.py",
+                    "tests/test_dos_prevention.py",
+                    "tests/test_format.py",
+                    "tests/test_grouping.py",
+                    "tests/test_keywords.py"
+                  ],
+                  "truncated": true
+                },
+                "duration_ms": 753
+              },
+              {
+                "step": "tool_call",
+                "seq": 9,
+                "ts": "2026-12-16T15:35:47.019414+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "input": {
+                  "query": "Add",
+                  "is_regex": false,
+                  "file_extensions": [
+                    ".py"
+                  ],
+                  "case_sensitive": false,
+                  "max_results": 20,
+                  "context_lines": 2
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 10,
+                "ts": "2026-12-16T15:35:47.509631+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "match_count": 20,
+                  "matches": [
+                    "docs/source/conf.py:L16",
+                    "docs/source/conf.py:L25",
+                    "docs/source/conf.py:L30",
+                    "docs/source/conf.py:L76",
+                    "docs/source/conf.py:L80",
+                    "docs/source/conf.py:L105",
+                    "docs/source/conf.py:L124",
+                    "docs/source/conf.py:L140",
+                    "docs/source/conf.py:L142",
+                    "docs/source/conf.py:L153",
+                    "docs/source/conf.py:L191",
+                    "tests/test_format.py:L310",
+                    "tests/test_parse.py:L543",
+                    "tests/test_parse.py:L613",
+                    "tests/test_parse.py:L614"
+                  ],
+                  "truncated": true
+                },
+                "duration_ms": 489
+              },
+              {
+                "step": "tool_call",
+                "seq": 11,
+                "ts": "2026-12-16T15:35:47.510438+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "input": {
+                  "query": "Implement",
+                  "is_regex": false,
+                  "file_extensions": [
+                    ".py"
+                  ],
+                  "case_sensitive": false,
+                  "max_results": 20,
+                  "context_lines": 2
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 12,
+                "ts": "2026-12-16T15:35:47.967529+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "match_count": 10,
+                  "matches": [
+                    "sqlparse/keywords.py:L151",
+                    "sqlparse/keywords.py:L413",
+                    "sqlparse/lexer.py:L38",
+                    "sqlparse/lexer.py:L43",
+                    "sqlparse/sql.py:L17",
+                    "sqlparse/tokens.py:L8",
+                    "sqlparse/engine/statement_splitter.py:L175",
+                    "sqlparse/filters/output.py:L20",
+                    "sqlparse/filters/reindent.py:L50",
+                    "sqlparse/filters/right_margin.py:L49"
+                  ],
+                  "truncated": false
+                },
+                "duration_ms": 456
+              },
+              {
+                "step": "tool_call",
+                "seq": 13,
+                "ts": "2026-12-16T15:35:47.967979+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "input": {
+                  "query": "SELECT",
+                  "is_regex": false,
+                  "file_extensions": [
+                    ".py"
+                  ],
+                  "case_sensitive": false,
+                  "max_results": 20,
+                  "context_lines": 2
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 14,
+                "ts": "2026-12-16T15:35:48.495627+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "match_count": 20,
+                  "matches": [
+                    "docs/source/conf.py:L88",
+                    "examples/extract_table_names.py:L10",
+                    "examples/extract_table_names.py:L20",
+                    "examples/extract_table_names.py:L24",
+                    "examples/extract_table_names.py:L33",
+                    "examples/extract_table_names.py:L63",
+                    "examples/extract_table_names.py:L64",
+                    "tests/test_cli.py:L129",
+                    "tests/test_cli.py:L131",
+                    "tests/test_cli.py:L138",
+                    "tests/test_cli.py:L139",
+                    "tests/test_cli.py:L145",
+                    "tests/test_cli.py:L147",
+                    "tests/test_cli.py:L167",
+                    "tests/test_cli.py:L169"
+                  ],
+                  "truncated": true
+                },
+                "duration_ms": 527
+              },
+              {
+                "step": "tool_call",
+                "seq": 15,
+                "ts": "2026-12-16T15:35:48.496362+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "input": {
+                  "query": "sqlparse/formatter.py",
+                  "is_regex": false,
+                  "file_extensions": [
+                    ".py"
+                  ],
+                  "case_sensitive": false,
+                  "max_results": 20,
+                  "context_lines": 2
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 16,
+                "ts": "2026-12-16T15:35:48.932487+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "match_count": 0,
+                  "matches": [],
+                  "truncated": false
+                },
+                "duration_ms": 435
+              },
+              {
+                "step": "tool_call",
+                "seq": 17,
+                "ts": "2026-12-16T15:35:48.932972+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "input": {
+                  "query": "option",
+                  "is_regex": false,
+                  "file_extensions": [
+                    ".py"
+                  ],
+                  "case_sensitive": false,
+                  "max_results": 20,
+                  "context_lines": 2
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 18,
+                "ts": "2026-12-16T15:35:49.478603+00:00",
+                "tool": "search_code",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "match_count": 20,
+                  "matches": [
+                    "docs/source/conf.py:L59",
+                    "docs/source/conf.py:L95",
+                    "docs/source/conf.py:L100",
+                    "docs/source/conf.py:L101",
+                    "docs/source/conf.py:L103",
+                    "docs/source/conf.py:L157",
+                    "docs/source/conf.py:L168",
+                    "tests/test_cli.py:L21",
+                    "tests/test_cli.py:L43",
+                    "tests/test_cli.py:L71",
+                    "tests/test_format.py:L17",
+                    "tests/test_format.py:L31",
+                    "tests/test_format.py:L71",
+                    "tests/test_format.py:L148",
+                    "tests/test_format.py:L377"
+                  ],
+                  "truncated": true
+                },
+                "duration_ms": 544
+              },
+              {
+                "step": "tool_call",
+                "seq": 19,
+                "ts": "2026-12-16T15:35:49.481150+00:00",
+                "tool": "read_file",
+                "transport": "direct",
+                "input": {
+                  "file_path": "docs/source/conf.py",
+                  "start_line": null,
+                  "end_line": null,
+                  "max_chars": 3000
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 20,
+                "ts": "2026-12-16T15:35:49.945252+00:00",
+                "tool": "read_file",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "file_path": "docs/source/conf.py",
+                  "total_lines": 199,
+                  "truncated": true
+                },
+                "duration_ms": 462
+              },
+              {
+                "step": "tool_call",
+                "seq": 21,
+                "ts": "2026-12-16T15:35:49.945679+00:00",
+                "tool": "read_file",
+                "transport": "direct",
+                "input": {
+                  "file_path": "examples/extract_table_names.py",
+                  "start_line": null,
+                  "end_line": null,
+                  "max_chars": 3000
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 22,
+                "ts": "2026-12-16T15:35:50.533013+00:00",
+                "tool": "read_file",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "file_path": "examples/extract_table_names.py",
+                  "total_lines": 68,
+                  "truncated": false
+                },
+                "duration_ms": 586
+              },
+              {
+                "step": "tool_call",
+                "seq": 23,
+                "ts": "2026-12-16T15:35:50.533396+00:00",
+                "tool": "read_file",
+                "transport": "direct",
+                "input": {
+                  "file_path": "sqlparse/keywords.py",
+                  "start_line": null,
+                  "end_line": null,
+                  "max_chars": 3000
+                }
+              },
+              {
+                "step": "tool_result",
+                "seq": 24,
+                "ts": "2026-12-16T15:35:50.946953+00:00",
+                "tool": "read_file",
+                "transport": "direct",
+                "success": true,
+                "error": null,
+                "output": {
+                  "file_path": "sqlparse/keywords.py",
+                  "total_lines": 1111,
+                  "truncated": true
+                },
+                "duration_ms": 413
+              },
+              {
+                "step": "skill_end",
+                "seq": 25,
+                "ts": "2026-12-16T15:35:50.947501+00:00",
+                "skill": "gather_context",
+                "version": "sha256:9464ee8529ba",
+                "run_id": "2c0da6622ffb",
+                "status": "completed",
+                "success": true,
+                "tools": [
+                  "list_files",
+                  "search_code",
+                  "read_file"
+                ],
+                "source_count": 25,
+                "files_found": 50,
+                "keywords": [
+                  "Add",
+                  "Implement",
+                  "SELECT",
+                  "sqlparse/formatter.py",
+                  "option",
+                  "preserve",
+                  "keyword",
+                  "case",
+                  "formatter",
+                  "formatting"
+                ],
+                "duration_ms": 4701
+              },
+              {
+                "step": "llm_request",
+                "seq": 26,
+                "ts": "2026-12-16T15:35:50.953488+00:00",
+                "attempt": 1,
+                "max_attempts": 3,
+                "provider": "openai_compatible",
+                "model": "gemma-4-26b",
+                "message_count": 2
+              },
+              {
+                "step": "llm_call",
+                "seq": 27,
+                "ts": "2026-12-16T15:35:54.798266+00:00",
+                "model": "gemma-4-26b",
+                "prompt_tokens": 7753,
+                "completion_tokens": 328,
+                "cost_usd": 0,
+                "duration_ms": 3843
+              },
+              {
+                "step": "llm_response",
+                "seq": 28,
+                "ts": "2026-12-16T15:35:54.799091+00:00",
+                "attempt": 1,
+                "chars": 1291,
+                "usage": {
+                  "prompt_tokens": 7753,
+                  "total_tokens": 8081,
+                  "completion_tokens": 328
+                },
+                "duration_ms": 3844
+              },
+              {
+                "step": "validation",
+                "seq": 29,
+                "ts": "2026-12-16T15:35:54.807708+00:00",
+                "attempt": 1,
+                "valid": true,
+                "errors": [],
+                "warnings": [],
+                "invalid_files": []
+              },
+              {
+                "step": "route",
+                "seq": 30,
+                "ts": "2026-12-16T15:35:54.826454+00:00",
+                "selected": "implement",
+                "proposed": "implement",
+                "reason": "Issue of type 'feature', priority P2, enough information (1 affected file(s)): routed to the implement branch."
+              },
+              {
+                "step": "finish",
+                "seq": 31,
+                "ts": "2026-12-16T15:35:54.827132+00:00",
+                "status": "completed",
+                "warning_count": 0
+              },
+              {
+                "step": "subagent_result",
+                "seq": 32,
+                "ts": "2026-12-16T15:35:54.852711+00:00",
+                "task_id": "2c0da6622ffb:0",
+                "agent": "issue_agent",
+                "status": "completed"
+              },
+              {
+                "step": "run_summary",
+                "seq": 33,
+                "ts": "2026-12-16T15:35:54.852711+00:00",
+                "duration_ms": 8687,
+                "tokens": {
+                  "prompt": 8252,
+                  "completion": 335,
+                  "total": 8587
+                },
+                "cost_usd": 0,
+                "tool_calls": 9,
+                "llm_calls": 2,
+                "status": "completed"
+              }
+            ],
+            "approval_requests": [],
+            "bugfix_report": null,
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+          },
+          "citations": [],
+          "issue_followup": {
+            "agent": "feature_agent",
+            "decision": "pending"
+          }
+        },
+        "session": {
+          "id": "1f4c7280e313",
+          "session_id": "1f4c7280e313",
+          "title": "Add an option to preserve keyword case i",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+          "created_at": "2026-12-16T15:35:45.224604+00:00",
+          "updated_at": "2026-12-16T15:35:54.884194+00:00",
+          "message_count": 2,
+          "has_pending": false,
+          "pending_approvals": []
+        },
+        "citations": [],
+        "approval_requests": [],
+        "pending_approvals": []
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "2ee8eaf0dec3",
+      "role": "assistant",
+      "content": "Classified the issue as 'feature' (priority P2) and routed it to the 'implement' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+      "created_at": "2026-12-16T15:35:54.884111+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+      "route": "issue_agent",
+      "result": {
+        "status": "completed",
+        "ticket": {
+          "type": "feature",
+          "priority": "P2",
+          "priority_reason": "This is a request for a new formatting option to improve user control over output, which is a standard feature enhancement.",
+          "affected_files": [
+            "sqlparse/formatter.py"
+          ],
+          "reproduction_steps": [
+            "Use sqlparse.format() on a SQL string containing mixed-case keywords (e.g., 'SeLeCt * FrOm table').",
+            "Observe that the current implementation likely normalizes keyword case (e.g., to uppercase).",
+            "Attempt to find an option to prevent this normalization."
+          ],
+          "acceptance_criteria": [
+            "A new parameter is added to the formatting function (likely in sqlparse/formatter.py) to preserve keyword case.",
+            "When the option is enabled, 'SeLeCt' remains 'SeLeCt' in the formatted output.",
+            "When the option is disabled (default), keyword case normalization continues as before.",
+            "New test cases are added to cover mixed-case keyword scenarios."
+          ],
+          "missing_info": [],
+          "route": "implement",
+          "clarification_questions": [],
+          "summary": "Add a formatting option to preserve the original case of SQL keywords during formatting, rather than normalizing them. This includes implementing the option in `sqlparse/formatter.py` and adding test coverage for mixed-case keywords like 'SELECT'."
+        },
+        "message": "Classified the issue as 'feature' (priority P2) and routed it to the 'implement' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+        "warnings": [],
+        "run_id": "2c0da6622ffb",
+        "trace": [
+          {
+            "step": "llm_call",
+            "seq": 1,
+            "ts": "2026-12-16T15:35:46.165578+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 499,
+            "completion_tokens": 7,
+            "cost_usd": 0,
+            "duration_ms": 141
+          },
+          {
+            "step": "route",
+            "seq": 2,
+            "ts": "2026-12-16T15:35:46.166140+00:00",
+            "selected": "feature_agent"
+          },
+          {
+            "step": "triage_only",
+            "seq": 3,
+            "ts": "2026-12-16T15:35:46.167064+00:00",
+            "requested": "feature_agent",
+            "selected": "issue_agent"
+          },
+          {
+            "step": "subagent_request",
+            "seq": 4,
+            "ts": "2026-12-16T15:35:46.173524+00:00",
+            "task": {
+              "task_id": "2c0da6622ffb:0",
+              "agent": "issue_agent",
+              "user_message": "Add an option to preserve keyword case in the formatter\nImplement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT.",
+              "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+              "action": "Classify the issue using verified repository evidence; ask for missing details.",
+              "expected_outcome": "IssueTicket with a validated route, affected files and clarification questions.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "request_received",
+            "seq": 5,
+            "ts": "2026-12-16T15:35:46.238921+00:00",
+            "request_id": null,
+            "title": "Add an option to preserve keyword case in the formatter",
+            "has_clarified_text": false,
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+          },
+          {
+            "step": "skill_start",
+            "seq": 6,
+            "ts": "2026-12-16T15:35:46.261159+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "2c0da6622ffb"
+          },
+          {
+            "step": "tool_call",
+            "seq": 7,
+            "ts": "2026-12-16T15:35:46.262061+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "input": {
+              "subdirectory": "",
+              "extensions": [
+                ".py",
+                ".md",
+                ".yaml",
+                ".yml",
+                ".toml"
+              ],
+              "max_results": 50
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 8,
+            "ts": "2026-12-16T15:35:47.018222+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_count": 50,
+              "files": [
+                ".pre-commit-hooks.yaml",
+                ".readthedocs.yaml",
+                "AGENTS.md",
+                "CLAUDE.md",
+                "CONTRIBUTING.md",
+                "README.md",
+                "SECURITY.md",
+                "pyproject.toml",
+                "docs/source/conf.py",
+                "examples/column_defs_lowlevel.py",
+                "examples/extract_table_names.py",
+                ".github/CODE_OF_CONDUCT.md",
+                ".github/PULL_REQUEST_TEMPLATE.md",
+                ".github/workflows/codeql-analysis.yml",
+                ".github/workflows/python-app.yml",
+                ".github/ISSUE_TEMPLATE/bug_report.md",
+                ".github/ISSUE_TEMPLATE/config.yml",
+                ".github/ISSUE_TEMPLATE/feature_request.md",
+                "tests/__init__.py",
+                "tests/conftest.py",
+                "tests/test_cli.py",
+                "tests/test_dos_prevention.py",
+                "tests/test_format.py",
+                "tests/test_grouping.py",
+                "tests/test_keywords.py"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 753
+          },
+          {
+            "step": "tool_call",
+            "seq": 9,
+            "ts": "2026-12-16T15:35:47.019414+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Add",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 10,
+            "ts": "2026-12-16T15:35:47.509631+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L16",
+                "docs/source/conf.py:L25",
+                "docs/source/conf.py:L30",
+                "docs/source/conf.py:L76",
+                "docs/source/conf.py:L80",
+                "docs/source/conf.py:L105",
+                "docs/source/conf.py:L124",
+                "docs/source/conf.py:L140",
+                "docs/source/conf.py:L142",
+                "docs/source/conf.py:L153",
+                "docs/source/conf.py:L191",
+                "tests/test_format.py:L310",
+                "tests/test_parse.py:L543",
+                "tests/test_parse.py:L613",
+                "tests/test_parse.py:L614"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 489
+          },
+          {
+            "step": "tool_call",
+            "seq": 11,
+            "ts": "2026-12-16T15:35:47.510438+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Implement",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 12,
+            "ts": "2026-12-16T15:35:47.967529+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 10,
+              "matches": [
+                "sqlparse/keywords.py:L151",
+                "sqlparse/keywords.py:L413",
+                "sqlparse/lexer.py:L38",
+                "sqlparse/lexer.py:L43",
+                "sqlparse/sql.py:L17",
+                "sqlparse/tokens.py:L8",
+                "sqlparse/engine/statement_splitter.py:L175",
+                "sqlparse/filters/output.py:L20",
+                "sqlparse/filters/reindent.py:L50",
+                "sqlparse/filters/right_margin.py:L49"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 456
+          },
+          {
+            "step": "tool_call",
+            "seq": 13,
+            "ts": "2026-12-16T15:35:47.967979+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "SELECT",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 14,
+            "ts": "2026-12-16T15:35:48.495627+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L88",
+                "examples/extract_table_names.py:L10",
+                "examples/extract_table_names.py:L20",
+                "examples/extract_table_names.py:L24",
+                "examples/extract_table_names.py:L33",
+                "examples/extract_table_names.py:L63",
+                "examples/extract_table_names.py:L64",
+                "tests/test_cli.py:L129",
+                "tests/test_cli.py:L131",
+                "tests/test_cli.py:L138",
+                "tests/test_cli.py:L139",
+                "tests/test_cli.py:L145",
+                "tests/test_cli.py:L147",
+                "tests/test_cli.py:L167",
+                "tests/test_cli.py:L169"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 527
+          },
+          {
+            "step": "tool_call",
+            "seq": 15,
+            "ts": "2026-12-16T15:35:48.496362+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "sqlparse/formatter.py",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 16,
+            "ts": "2026-12-16T15:35:48.932487+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 0,
+              "matches": [],
+              "truncated": false
+            },
+            "duration_ms": 435
+          },
+          {
+            "step": "tool_call",
+            "seq": 17,
+            "ts": "2026-12-16T15:35:48.932972+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "option",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 18,
+            "ts": "2026-12-16T15:35:49.478603+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L59",
+                "docs/source/conf.py:L95",
+                "docs/source/conf.py:L100",
+                "docs/source/conf.py:L101",
+                "docs/source/conf.py:L103",
+                "docs/source/conf.py:L157",
+                "docs/source/conf.py:L168",
+                "tests/test_cli.py:L21",
+                "tests/test_cli.py:L43",
+                "tests/test_cli.py:L71",
+                "tests/test_format.py:L17",
+                "tests/test_format.py:L31",
+                "tests/test_format.py:L71",
+                "tests/test_format.py:L148",
+                "tests/test_format.py:L377"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 544
+          },
+          {
+            "step": "tool_call",
+            "seq": 19,
+            "ts": "2026-12-16T15:35:49.481150+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "docs/source/conf.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 20,
+            "ts": "2026-12-16T15:35:49.945252+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "docs/source/conf.py",
+              "total_lines": 199,
+              "truncated": true
+            },
+            "duration_ms": 462
+          },
+          {
+            "step": "tool_call",
+            "seq": 21,
+            "ts": "2026-12-16T15:35:49.945679+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "examples/extract_table_names.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 22,
+            "ts": "2026-12-16T15:35:50.533013+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "examples/extract_table_names.py",
+              "total_lines": 68,
+              "truncated": false
+            },
+            "duration_ms": 586
+          },
+          {
+            "step": "tool_call",
+            "seq": 23,
+            "ts": "2026-12-16T15:35:50.533396+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "sqlparse/keywords.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 24,
+            "ts": "2026-12-16T15:35:50.946953+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "sqlparse/keywords.py",
+              "total_lines": 1111,
+              "truncated": true
+            },
+            "duration_ms": 413
+          },
+          {
+            "step": "skill_end",
+            "seq": 25,
+            "ts": "2026-12-16T15:35:50.947501+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "2c0da6622ffb",
+            "status": "completed",
+            "success": true,
+            "tools": [
+              "list_files",
+              "search_code",
+              "read_file"
+            ],
+            "source_count": 25,
+            "files_found": 50,
+            "keywords": [
+              "Add",
+              "Implement",
+              "SELECT",
+              "sqlparse/formatter.py",
+              "option",
+              "preserve",
+              "keyword",
+              "case",
+              "formatter",
+              "formatting"
+            ],
+            "duration_ms": 4701
+          },
+          {
+            "step": "llm_request",
+            "seq": 26,
+            "ts": "2026-12-16T15:35:50.953488+00:00",
+            "attempt": 1,
+            "max_attempts": 3,
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "message_count": 2
+          },
+          {
+            "step": "llm_call",
+            "seq": 27,
+            "ts": "2026-12-16T15:35:54.798266+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 7753,
+            "completion_tokens": 328,
+            "cost_usd": 0,
+            "duration_ms": 3843
+          },
+          {
+            "step": "llm_response",
+            "seq": 28,
+            "ts": "2026-12-16T15:35:54.799091+00:00",
+            "attempt": 1,
+            "chars": 1291,
+            "usage": {
+              "prompt_tokens": 7753,
+              "total_tokens": 8081,
+              "completion_tokens": 328
+            },
+            "duration_ms": 3844
+          },
+          {
+            "step": "validation",
+            "seq": 29,
+            "ts": "2026-12-16T15:35:54.807708+00:00",
+            "attempt": 1,
+            "valid": true,
+            "errors": [],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "route",
+            "seq": 30,
+            "ts": "2026-12-16T15:35:54.826454+00:00",
+            "selected": "implement",
+            "proposed": "implement",
+            "reason": "Issue of type 'feature', priority P2, enough information (1 affected file(s)): routed to the implement branch."
+          },
+          {
+            "step": "finish",
+            "seq": 31,
+            "ts": "2026-12-16T15:35:54.827132+00:00",
+            "status": "completed",
+            "warning_count": 0
+          },
+          {
+            "step": "subagent_result",
+            "seq": 32,
+            "ts": "2026-12-16T15:35:54.852711+00:00",
+            "task_id": "2c0da6622ffb:0",
+            "agent": "issue_agent",
+            "status": "completed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 33,
+            "ts": "2026-12-16T15:35:54.852711+00:00",
+            "duration_ms": 8687,
+            "tokens": {
+              "prompt": 8252,
+              "completion": 335,
+              "total": 8587
+            },
+            "cost_usd": 0,
+            "tool_calls": 9,
+            "llm_calls": 2,
+            "status": "completed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+      },
+      "citations": [],
+      "issue_followup": {
+        "agent": "feature_agent",
+        "decision": "pending"
+      }
+    }
+  ],
+  "displayed": [
+    "ISSUE ANALYSIS\nLoại: feature\nĐề xuất: implement\n17 steps (9 tools) · 8,587 tokens · $0.0000\nskill:gather_context\nlist_files\nsearch_code\nread_file\nXem trong Session →\n8.7s\n\nĐã phân tích xong và phân loại issue là feature (P2), định tuyến sang nhánh implement (chế độ hiện tại chỉ phân tích, chưa tự động sửa mã nguồn). Chi tiết báo cáo bên dưới:\n\nPHIẾU ISSUE — UC-01\nTrạng thái\tLoại (type)\tƯu tiên (priority)\tNhánh xử lý (route)\nCompleted\tfeature\tP2\timplement\n1. Tóm tắt phân tích\n\nAdd a formatting option to preserve the original case of SQL keywords during formatting, rather than normalizing them. This includes implementing the option in sqlparse/formatter.py and adding test coverage for mixed-case keywords like 'SELECT'.\n\nLý do ưu tiên (priority_reason): This is a request for a new formatting option to improve user control over output, which is a standard feature enhancement.\n\n2. Tệp ảnh hưởng (affected_files)\nsqlparse/formatter.py\n3. Bước tái hiện (reproduction_steps)\nUse sqlparse.format() on a SQL string containing mixed-case keywords (e.g., 'SeLeCt * FrOm table').\nObserve that the current implementation likely normalizes keyword case (e.g., to uppercase).\nAttempt to find an option to prevent this normalization.\n4. Tiêu chí chấp nhận (acceptance_criteria)\nA new parameter is added to the formatting function (likely in sqlparse/formatter.py) to preserve keyword case.\nWhen the option is enabled, 'SeLeCt' remains 'SeLeCt' in the formatted output.\nWhen the option is disabled (default), keyword case normalization continues as before.\nNew test cases are added to cover mixed-case keyword scenarios.\n5. Thông tin còn thiếu (missing_info)\n\nKhông có thông tin cần bổ sung.\n\nSOURCES\nsqlparse/formatter.py:L1\n03:35 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T15:35:56.166Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

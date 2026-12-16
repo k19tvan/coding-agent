@@ -1,0 +1,48 @@
+diff --git a/ledger/_reexports.py b/ledger/_reexports.py
+index 15854d4..106e84f 100644
+--- a/ledger/_reexports.py
++++ b/ledger/_reexports.py
+@@ -1,5 +1,5 @@
+ """Internal re-export shim."""
+ 
+-from .fees import _compute_fee
++from .fees import _calculate_settlement_fee
+ 
+-__all__ = ["_compute_fee"]
++__all__ = ["_calculate_settlement_fee"]
+diff --git a/ledger/fees.py b/ledger/fees.py
+index daa2880..d1e320f 100644
+--- a/ledger/fees.py
++++ b/ledger/fees.py
+@@ -1,7 +1,7 @@
+ """Settlement fee primitives."""
+ 
+ 
+-def _compute_fee(amount_cents: int, tier: str = "standard") -> int:
++def _calculate_settlement_fee(amount_cents: int, tier: str = "standard") -> int:
+     """Internal helper _compute_fee for settlement tier pricing."""
+     if amount_cents < 0:
+         raise ValueError("amount_cents must be non-negative")
+diff --git a/ledger/service.py b/ledger/service.py
+index 88771b8..352eef5 100644
+--- a/ledger/service.py
++++ b/ledger/service.py
+@@ -1,7 +1,7 @@
+ """Ledger settlement orchestration."""
+ 
+-from .fees import _compute_fee
+-from ._reexports import _compute_fee as _aliased_fee
++from .fees import _calculate_settlement_fee
++from ._reexports import _calculate_settlement_fee as _aliased_fee
+ 
+ # Note: _compute_fee handles rounding up to whole cents
+ FEE_NOTICE = "Fee schedule applied via _compute_fee"
+@@ -9,7 +9,7 @@ FEE_NOTICE = "Fee schedule applied via _compute_fee"
+ 
+ def settle_invoice(amount_cents: int, tier: str = "standard") -> dict[str, object]:
+     """Settle an invoice and return fee breakdown."""
+-    primary_fee = _compute_fee(amount_cents, tier=tier)
++    primary_fee = _calculate_settlement_fee(amount_cents, tier=tier)
+     check_fee = _aliased_fee(amount_cents, tier=tier)
+     return {
+         "amount_cents": amount_cents,

@@ -1,0 +1,19 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Không áp được diff do UI bàn giao; test ẩn chưa chạy: RuntimeError: Patch check failed (forward): error: patch failed: sqlparse/filters/others.py:140\nerror: sqlparse/filters/others.py: patch does not apply",
+    "Luồng UI chưa kết thúc thành công: agent status=needs_user, stop=review_required. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+  ],
+  "metrics": {
+    "actual_model_calls": 4,
+    "hidden_grading": "RuntimeError: Patch check failed (forward): error: patch failed: sqlparse/filters/others.py:140\nerror: sqlparse/filters/others.py: patch does not apply",
+    "agent_status": "needs_user",
+    "stop_reason": "review_required",
+    "changed_files": [
+      "sqlparse/filters/others.py",
+      "sqlparse/formatter.py"
+    ],
+    "diff_present": true
+  },
+  "mode": "UI + test ẩn trên đúng diff"
+}

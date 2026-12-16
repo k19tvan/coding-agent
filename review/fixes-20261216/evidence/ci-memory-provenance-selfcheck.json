@@ -1,0 +1,15 @@
+{
+  "recorded_appends": "passed",
+  "changed_preexisting_entry": {
+    "passed": true,
+    "rejected": "CI memory preimage does not match original SHA: ci-01"
+  },
+  "unrecorded_append": {
+    "passed": true,
+    "rejected": "Unexplained CI history length: repeat-memory"
+  },
+  "changed_recorded_entry": {
+    "passed": true,
+    "rejected": "CI entry does not match recorded UI result: repeat-memory"
+  }
+}

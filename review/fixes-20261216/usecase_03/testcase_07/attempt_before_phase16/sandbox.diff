@@ -1,0 +1,31 @@
+--- a/sqlparse/filters/reindent.py
++++ b/sqlparse/filters/reindent.py
+@@ -242,7 +242,7 @@
+                     str_value = ''.join(str(x) for x in value)
+                     end_pos = self.offset + 1 + len(str_cond) + len(str_value)
+                     if (not self.compact and end_pos > self.wrap_after):
+-                        [REDACTED] if cond is None else cond[0]
++                        [REDACTED] if cond is None else cond[0]
+                         tlist.insert_before(token, self.nl())
+ 
+                 # Line breaks on group level are done. let's add an offset of
+@@ -251,6 +251,8 @@
+                     self._process_default(tlist)
+             end_idx, end = tlist.token_next_by(m=sql.Case.M_CLOSE)
+             if end_idx is not None:
++                if not self.compact:
++                    tlist.insert_before(end_idx, self.nl())
+                 tlist.insert_before(end_idx, self.nl())
+ 
+     def _process_values(self, tlist):
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -177,7 +177,7 @@
+                 indent_columns=options['indent_columns'],
+                 wrap_after=options['wrap_after'],
+                 comma_first=options['comma_first'],
+-                compact=False,))
++                compact=options.get('compact', False),))
+ 
+     if options.get('reindent_aligned', False):
+         stack.enable_grouping()

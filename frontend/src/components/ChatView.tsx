@@ -1360,11 +1360,12 @@ export function MessageBubble({
   ]);
 
   const messageApprovals = useMemo(() => {
-    return [
+    const approvals = [
       ...(message.approval_requests ?? []),
       ...(message.result?.approval_requests ?? []),
       ...(message.outcome?.approval_requests ?? []),
     ];
+    return Array.from(new Map(approvals.map((approval) => [approval.approval_id, approval])).values());
   }, [message.approval_requests, message.result?.approval_requests, message.outcome?.approval_requests]);
 
   const trace = message.result?.trace ?? message.outcome?.result?.trace ?? [];
@@ -1483,6 +1484,12 @@ export function MessageBubble({
 
         <div className="reply">
           <Markdown text={displayReplyText} onOpenFile={onOpenFile} />
+          {message.result?.specialist_report && (
+            <details className="specialist-report">
+              <summary>Báo cáo đầy đủ (JSON)</summary>
+              <pre><code>{JSON.stringify(message.result.specialist_report, null, 2)}</code></pre>
+            </details>
+          )}
         </div>
 
         {message.result?.review_report && message.result.review_diff && (

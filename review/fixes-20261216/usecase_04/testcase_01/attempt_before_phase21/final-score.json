@@ -1,0 +1,58 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": null,
+    "actual_model_calls_in_parent_trace": 0,
+    "unexpected_source_changes": [],
+    "agent_status": "completed",
+    "stop_reason": "all_steps_done",
+    "changed_files": [
+      "sqlparse/cli.py",
+      "sqlparse/filters/others.py",
+      "sqlparse/formatter.py",
+      "tests/test_strip_semicolon_regression.py"
+    ],
+    "hidden_grading": {
+      "resolved": true,
+      "regressions": [],
+      "tests_passed": 542,
+      "tests_failed": 0,
+      "issue_id": "feature-001",
+      "type": "feature",
+      "status": "resolved",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 4.989,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 0,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 4,
+        "passed": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 4,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": []
+      }
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "daf9f89e0ff1cbb1ca32395c483f8b285e74efa76186ab89d5d42e96fa823ed8"
+}

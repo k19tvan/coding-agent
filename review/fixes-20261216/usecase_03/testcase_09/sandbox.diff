@@ -1,0 +1,78 @@
+--- a/sqlparse/filters/aligned_indent.py
++++ b/sqlparse/filters/aligned_indent.py
+@@ -113,8 +113,7 @@
+             else:
+                 token_indent = str(token)
+             tlist.insert_before(token, self.nl(token_indent))
+-            if token.normalized not in ('UNION', 'EXCEPT'):
+-                tidx += 1
++            tidx += 1
+             tidx, token = self._next_token(tlist, tidx)
+ 
+     def _process_default(self, tlist):
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,63 @@
++import sqlparse
++import pytest
++import subprocess
++import sys
++import time
++
++def test_reindent_aligned_union_hang():
++    """
++    Reproduce the reported hang in sqlparse.format(..., reindent_aligned=True)
++    when using UNION.
++    """
++    sql = "SELECT id, name FROM users UNION SELECT id, name FROM archived_users"
++    
++    # We use a subprocess to ensure that if it hangs, we can kill it and fail the test.
++    # The issue report says it hangs indefinitely.
++    start_time = time.time()
++    try:
++        # Run the formatting in a subprocess with a 2-second timeout
++        # to catch the infinite loop.
++        process = subprocess.run(
++            [sys.executable, "-c", f"import sqlparse; print(sqlparse.format('{sql}', reindent_aligned=True))"],
++            capture_output=True,
++            text=True,
++            timeout=2
++        )
++        
++        assert process.returncode == 0
++        formatted = process.stdout.strip()
++        assert formatted != ""
++        # Check that UNION is present in the output
++        assert "UNION" in formatted.upper()
++        
++    except subprocess.TimeoutExpired:
++        pytest.fail("sqlparse.format(..., reindent_aligned=True) hung indefinitely on UNION query")
++    except Exception as e:
++        pytest.fail(f"An unexpected error occurred: {e}")
++
++def test_reindent_aligned_except_hang():
++    """
++    Reproduce the reported hang in sqlparse.format(..., reindent_aligned=True)
++    when using EXCEPT.
++    """
++    sql = "SELECT id, name FROM users EXCEPT SELECT id, name FROM archived_users"
++    
++    start_time = time.time()
++    try:
++        process = subprocess.run(
++            [sys.executable, "-c", f"import sqlparse; print(sqlparse.format('{sql}', reindent_aligned=True))"],
++            capture_output=True,
++            text=True,
++            timeout=2
++        )
++        
++        assert process.returncode == 0
++        formatted = process.stdout.strip()
++        assert formatted != ""
++        # Check that EXCEPT is present in the output
++        assert "EXCEPT" in formatted.upper()
++        
++    except subprocess.TimeoutExpired:
++        pytest.fail("sqlparse.format(..., reindent_aligned=True) hung indefinitely on EXCEPT query")
++    except Exception as e:
++        pytest.fail(f"An unexpected error occurred: {e}")

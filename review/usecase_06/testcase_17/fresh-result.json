@@ -1,0 +1,225 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "http-wrapper-other-path",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-wrapper-other-path",
+    "message": "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+    "case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_http-wrapper-other-path",
+    "expected": [],
+    "anchors": {
+      "api.py": [
+        1,
+        2,
+        3
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl"
+  },
+  "started_at": "2026-12-16T16:07:39.297Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-wrapper-other-path → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T16:07:39.969Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-wrapper-other-path"
+        },
+        "session_id": "48d7232519d3"
+      },
+      "response": {
+        "run_id": "ef7d832ef2fe4c98b97eb7a5a0c3763e",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+  ],
+  "job_ids": [
+    "ef7d832ef2fe4c98b97eb7a5a0c3763e"
+  ],
+  "jobs": [
+    {
+      "run_id": "ef7d832ef2fe4c98b97eb7a5a0c3763e",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "82fee92aca9f43d28ec6a598210d69d1",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:07:39.955157+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:07:43.083961+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1206,
+            "completion_tokens": 111,
+            "cost_usd": 0,
+            "duration_ms": 1090
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:07:43.084589+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "api.py",
+                "line": 3,
+                "severity": "low",
+                "rule": "missing-test",
+                "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+                "suggestion": "Ensure that all existing tests and client-side consumers are updated to expect 'subtotal' instead of 'total'. Add a regression test to verify the new key structure."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:07:43.084589+00:00",
+            "duration_ms": 3129,
+            "tokens": {
+              "prompt": 1206,
+              "completion": 111,
+              "total": 1317
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "api.py",
+              "line": 3,
+              "severity": "low",
+              "rule": "missing-test",
+              "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+              "suggestion": "Ensure that all existing tests and client-side consumers are updated to expect 'subtotal' instead of 'total'. Add a regression test to verify the new key structure."
+            }
+          ]
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "c4cf1f920ebf",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T16:07:43.086689+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "82fee92aca9f43d28ec6a598210d69d1",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:07:39.955157+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:07:43.083961+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1206,
+            "completion_tokens": 111,
+            "cost_usd": 0,
+            "duration_ms": 1090
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:07:43.084589+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "api.py",
+                "line": 3,
+                "severity": "low",
+                "rule": "missing-test",
+                "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+                "suggestion": "Ensure that all existing tests and client-side consumers are updated to expect 'subtotal' instead of 'total'. Add a regression test to verify the new key structure."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:07:43.084589+00:00",
+            "duration_ms": 3129,
+            "tokens": {
+              "prompt": 1206,
+              "completion": 111,
+              "total": 1317
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "api.py",
+              "line": 3,
+              "severity": "low",
+              "rule": "missing-test",
+              "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+              "suggestion": "Ensure that all existing tests and client-side consumers are updated to expect 'subtotal' instead of 'total'. Add a regression test to verify the new key structure."
+            }
+          ]
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.patch('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n2 steps · 1,317 tokens · $0.0000\nXem trong Session →\n3.1s\nCode review\nChanges requested\napi.py:3low · missing-test\n\nThe API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.\n\nEnsure that all existing tests and client-side consumers are updated to expect 'subtotal' instead of 'total'. Add a regression test to verify the new key structure.\n\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\napi.py\n@@ -1,3 +1,3 @@\n1\n@app.patch('/api/cart')\n1\n@app.patch('/api/cart')\n2\ndef cart():\n2\ndef cart():\n3\n-\n    return {'total': 0}\n3\n+\n    return {'subtotal': 0}\nlow · The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.Open source\n04:07 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T16:07:46.595Z",
+  "verdict": {
+    "status": "Chưa đạt",
+    "reasons": [
+      "Clean diff did not receive approve."
+    ]
+  }
+}

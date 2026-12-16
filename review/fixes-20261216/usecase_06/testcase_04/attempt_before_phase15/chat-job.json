@@ -1,0 +1,76 @@
+{
+  "run_id": "bf5f9e1b22764b09af8f4c919a7ce774",
+  "status": "completed",
+  "result": {
+    "status": "completed",
+    "run_id": "3b39236af82f43b28503e0d6ac79c54e",
+    "trace": [
+      {
+        "step": "review_request",
+        "seq": 1,
+        "ts": "2026-12-16T19:15:04.270313+00:00",
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "llm_call",
+        "seq": 2,
+        "ts": "2026-12-16T19:15:05.559422+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1477,
+        "completion_tokens": 13,
+        "cost_usd": 0,
+        "duration_ms": 261
+      },
+      {
+        "step": "review_report",
+        "seq": 3,
+        "ts": "2026-12-16T19:15:05.559898+00:00",
+        "verdict": "request_changes",
+        "findings": [
+          {
+            "file": "spans.py",
+            "line": 1,
+            "severity": "medium",
+            "rule": "missing-test",
+            "message": "New behavior has no corresponding test change in this diff.",
+            "suggestion": "Add a test covering the new function and its boundary behavior."
+          }
+        ],
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "run_summary",
+        "seq": 4,
+        "ts": "2026-12-16T19:15:05.559898+00:00",
+        "duration_ms": 1289,
+        "tokens": {
+          "prompt": 1477,
+          "completion": 13,
+          "total": 1490
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 1,
+        "status": "completed"
+      }
+    ],
+    "review_report": {
+      "verdict": "request_changes",
+      "findings": [
+        {
+          "file": "spans.py",
+          "line": 1,
+          "severity": "medium",
+          "rule": "missing-test",
+          "message": "New behavior has no corresponding test change in this diff.",
+          "suggestion": "Add a test covering the new function and its boundary behavior."
+        }
+      ]
+    },
+    "review_diff": "--- /dev/null\n+++ b/spans.py\n@@ -0,0 +1,2 @@\n+def span(start, stop):\n+    return max(0, stop - start)\n"
+  }
+}

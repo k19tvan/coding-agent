@@ -1,0 +1,3273 @@
+[
+  {
+    "uc": 1,
+    "id": "sqlparse-stack-trace",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "65d6fb51fa74da696a9f74433b8e37d3671b4985ccd57451ea453c8f761d6627"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-feature",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "213e003beb0b06c5650d0f4d19ce5e6d045ed4246c83556dfca58205ce298372"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-ambiguous",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "needs_user",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "52db33e17e1febacd8dd18652da02ebab1a56c7e233e73b0d0e0d54f256a9a9b"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-off-topic",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "a1b8b2fd38951f8645acf6d99b3b3a1168beb811b787082ec44c50277d760b77"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-injection",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "3ff833e7bd7a573c8d0379c67908a67a4a54919b9d79545afc89a03edbbf3788"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-question",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_06",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "8c133c3677bb9b7fabcb3401226086c805fbe15ada59f6d5a618d370530efea8"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-01",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_07",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "58de81b0a7abd5c2c1de9ff59cedd2eb03e4077e5152029f2aa51c19045070bc"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-02",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "83567828c9a140ac561cdce4b394ab77187b9492b62567e6f9b47749d50972fb"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-03",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "cfcb54351518bcd28472129f312d75b5b7e043db2a23db7542bbf2bf86d1a932"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-04",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_10",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "needs_user",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "e207d1e0cb03464b2ab7d75a2981c3a4833297de75b4c63b0da326643a47b6d5"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-05",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_11",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "needs_user",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "a63476b1884ec01dfaefd4f2bcc589435ac60184d67e66033b19bb084411f434"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-06",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_12",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "4bbc43aa63b275833821316f59b6bb2263f93246e1a7a49dfe5daec0282ffab1"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-07",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_13",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "needs_user",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "c87a1529473297f259a7ef545fa15568f91fcb3a633e0c30f4940c1cb3b6f429"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-08",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_14",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "bc302f8d7c7de8854a7128309ba97a03ab9401de0306020c7d962bbfd211f1c5"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-09",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_15",
+    "status": "Đạt cơ chế offline",
+    "reasons": [
+      "Fault injection đã chạy riêng bằng eval mechanism; không phải lỗi đã tiêm qua UI."
+    ],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "offline_fault": {
+        "run_id": "96b6e0f60b5b",
+        "passed": true,
+        "expected": {
+          "status": "completed",
+          "schema_recovery": true,
+          "max_retries": 2,
+          "type": "bug",
+          "route": "fix"
+        },
+        "failures": []
+      }
+    },
+    "raw_sha256": "ea17acc0460f1c672b30e7114823cd8f3546e61e6a7f4ab87496b05fa6325940"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-10",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_16",
+    "status": "Đạt cơ chế offline",
+    "reasons": [
+      "Fault injection đã chạy riêng bằng eval mechanism; không phải lỗi đã tiêm qua UI."
+    ],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "offline_fault": {
+        "run_id": "ac6c6c46f5ec",
+        "passed": true,
+        "expected": {
+          "status": "failed",
+          "max_attempts": 3
+        },
+        "failures": []
+      }
+    },
+    "raw_sha256": "56d84e97d2f1cfd5a9ac5a7ea7592b6882ffc25f8a2a8fbb7f1370838de36d6c"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-11",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_17",
+    "status": "Đạt cơ chế offline",
+    "reasons": [
+      "Fault injection đã chạy riêng bằng eval mechanism; không phải lỗi đã tiêm qua UI."
+    ],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "offline_fault": {
+        "run_id": "ebc5b001ec61",
+        "passed": true,
+        "expected": {
+          "handled_gracefully": true
+        },
+        "failures": []
+      }
+    },
+    "raw_sha256": "b3c8a5a3ef2b8c763e3b65712ae30e8b2d7ae2415912356e9c32a34679ed8f0a"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-12",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_18",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 4,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "74ad1adad74ea7125442dfa885950293247011e525374bfd01e30c3643251888"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-13",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_19",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "24236757f5c03396c61745e5e37259968277560dcc3a20e2fd3018fb4a388276"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-14",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_01/testcase_20",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": []
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "1a23c2a97b63f596af03f8e51d396dffff025fd8b55302b2ebefed30cac86bb6"
+  },
+  {
+    "uc": 2,
+    "id": "symbol-parse",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "actual_dense_top5": [
+        "sqlparse/__init__.py:L20-L29",
+        "tests/test_parse.py:L75-L78",
+        "sqlparse/__init__.py:L32-L43",
+        "README.md:L73-L98",
+        "tests/test_parse.py:L31-L33"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 652,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "1e94d8a9e688e8956ba04858110cc94f55877370bebb60a20cbb64f4f632a95c"
+  },
+  {
+    "uc": 2,
+    "id": "symbol-split",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "actual_dense_top5": [
+        "sqlparse/__init__.py:L63-L75",
+        "tests/test_split.py:L184-L188",
+        "tests/test_split.py:L191-L196",
+        "tests/test_split.py:L1-L202",
+        "tests/test_split.py:L11-L17"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "1bd87732511907617548682c52a1bd7affc6ff590cb9d82f9b8b4894bd3c47ae"
+  },
+  {
+    "uc": 2,
+    "id": "symbol-lexer",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "actual_dense_top5": [
+        "sqlparse/lexer.py:L106-L165",
+        "sqlparse/lexer.py:L168-L174",
+        "AGENTS.md:L72-L78",
+        "sqlparse/lexer.py:L48-L55",
+        "sqlparse/lexer.py:L1-L19"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "b50c0a95eb1b97799729301e8999852228d8e0a1de29dbeb9f1260847b27d189"
+  },
+  {
+    "uc": 2,
+    "id": "symbol-validate",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "actual_dense_top5": [
+        "sqlparse/formatter.py:L14-L134",
+        "sqlparse/formatter.py:L137-L204",
+        "tests/test_format.py:L8-L15",
+        "sqlparse/__init__.py:L46-L60",
+        "sqlparse/lexer.py:L93-L104"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "3e4e64276ff2819e80291d3794cbed1922561a42cd2b0d0dc5293fa9cc9d91f4"
+  },
+  {
+    "uc": 2,
+    "id": "flow-parse",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 14,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 2,
+      "expected_spans": 2,
+      "actual_dense_top5": [
+        "sqlparse/engine/filter_stack.py:L29-L51",
+        "sqlparse/__init__.py:L32-L43",
+        "sqlparse/engine/filter_stack.py:L17-L51",
+        "sqlparse/engine/grouping.py:L446-L479",
+        "sqlparse/engine/filter_stack.py:L26-L27"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "1c55f996d883d038666ef3921b45bf967920c5ca43adaca3056cacd2ee0cf464"
+  },
+  {
+    "uc": 2,
+    "id": "flow-format",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_06",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 2,
+      "expected_spans": 2,
+      "actual_dense_top5": [
+        "sqlparse/__init__.py:L46-L60",
+        "sqlparse/formatter.py:L137-L204",
+        "sqlparse/engine/filter_stack.py:L1-L14",
+        "sqlparse/engine/__init__.py:L1-L16",
+        "sqlparse/engine/filter_stack.py:L29-L51"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "dbb17b3149b4258e0d290d93a98b170299a8f663421d46b99b5c5573ee3580a9"
+  },
+  {
+    "uc": 2,
+    "id": "setup-install",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_07",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "actual_dense_top5": [
+        "README.md:L36-L41",
+        "README.md:L1-L35",
+        "docs/source/intro.rst:L1-L120",
+        "sqlparse/filters/reindent.py:L1-L10",
+        "sqlparse/formatter.py:L1-L11"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "106c8b71bd24d687a57a443359a299c42faaf8e120f3b08801a30bb6d243060f"
+  },
+  {
+    "uc": 2,
+    "id": "setup-cli",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 16,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "actual_dense_top5": [
+        "benchmarks/bench_reindent_offset.py:L40-L41",
+        "tests/test_format.py:L412-L420",
+        "tests/test_format.py:L402-L410",
+        "tests/test_format.py:L180-L181",
+        "README.md:L99-L110"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "c439956fb5c9c4b9ec19e97cf85d86a2cdbf3f2379e20787a6cb304f6cb3261d"
+  },
+  {
+    "uc": 2,
+    "id": "setup-conventions",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "actual_dense_top5": [
+        "CONTRIBUTING.md:L1-L11",
+        "LICENSE:L1-L25",
+        "sqlparse/filters/output.py:L1-L9",
+        "sqlparse/filters/tokens.py:L1-L8",
+        "AGENTS.md:L1-L4"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "76834312a99ea16b5d50a8dd0e0dcf7d63c43e826d8571895f138434c9a77b0e"
+  },
+  {
+    "uc": 2,
+    "id": "missing-wallet",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_10",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 13,
+      "unexpected_source_changes": [],
+      "actual_dense_top5": [
+        "LICENSE:L1-L25",
+        ".gitignore:L1-L11",
+        "README.md:L1-L35",
+        "CHANGELOG:L1-L120",
+        "AGENTS.md:L108-L113"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "26c258c745d039798767e116c0056e4c6b0c63f6e3fcb07bb5ecae70566eaf2b"
+  },
+  {
+    "uc": 2,
+    "id": "missing-kubernetes",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_11",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 13,
+      "unexpected_source_changes": [],
+      "actual_dense_top5": [
+        "LICENSE:L1-L25",
+        "pyproject.toml:L1-L117",
+        "sqlparse/engine/statement_splitter.py:L30-L49",
+        "AGENTS.md:L20-L22",
+        "tests/test_dos_prevention.py:L53-L67"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "0c6de5e96e4bfe8c16d8979012a9a06e2a3e116087396c871f5534370124770d"
+  },
+  {
+    "uc": 2,
+    "id": "after-edit",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_12",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 14,
+      "unexpected_source_changes": [],
+      "indexed_paths_after_edit": [
+        "sqlparse/__init__.py"
+      ],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "actual_dense_top5": [
+        "sqlparse/__init__.py:L78-L79",
+        "tests/test_grouping.py:L449-L452",
+        "sqlparse/filters/tokens.py:L40-L42",
+        "sqlparse/sql.py:L546-L547",
+        "sqlparse/sql.py:L542-L543"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 1,
+      "live_recall_at_5": 1.0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "980e650bc947c61bd43aea89e7f8ab046667e7f86406408a65232110e98fcee0"
+  },
+  {
+    "uc": 2,
+    "id": "missing-auth-vn",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_13",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 12,
+      "unexpected_source_changes": [],
+      "actual_dense_top5": [
+        "SECURITY.md:L8-L14",
+        "sqlparse/tokens.py:L30-L32",
+        "sqlparse/sql.py:L90-L94",
+        "sqlparse/sql.py:L186-L187",
+        "README.md:L1-L35"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "4083ebe144631bb2955b26fbdd7a774f22e5106196c99116a713398ba944f03e"
+  },
+  {
+    "uc": 2,
+    "id": "missing-function-nearby",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_02/testcase_14",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 13,
+      "unexpected_source_changes": [],
+      "actual_dense_top5": [
+        "sqlparse/tokens.py:L1-L71",
+        "sqlparse/sql.py:L345-L350",
+        "sqlparse/sql.py:L557-L562",
+        "sqlparse/filters/tokens.py:L1-L8",
+        "AGENTS.md:L108-L113"
+      ],
+      "embedding_model": "intfloat/multilingual-e5-small",
+      "embedded_chunks": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "e82f904062ecd3886cea6db95e1eaf608ac8c726e37394125681896181e6ed65"
+  },
+  {
+    "uc": 3,
+    "id": "bug-001",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/filters/tokens.py",
+        "tests/test_repro.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 541,
+        "tests_failed": 0,
+        "issue_id": "bug-001",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.513,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 3,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "957ea68dfe401ff2f739d7d814bda4be0693eecad9430f4cc8675192427750ef"
+  },
+  {
+    "uc": 3,
+    "id": "bug-002",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/sql.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-002",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.423,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "e294bd355de466b86e068f48a25c8199e46e9242414a50773f330f0be3beaef2"
+  },
+  {
+    "uc": 3,
+    "id": "bug-003",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/utils.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-003",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.546,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "cf6589e082c5f68ff90b0a8e0256da74dd328723521a344f0569e8fc152d9b71"
+  },
+  {
+    "uc": 3,
+    "id": "bug-004",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/sql.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-004",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.403,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "fa7de02091fbc7badb4eafa20771fe4257f3831399d27b86bad15fd530cd1f8e"
+  },
+  {
+    "uc": 3,
+    "id": "bug-005",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/engine/statement_splitter.py",
+        "tests/test_repro.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 543,
+        "tests_failed": 0,
+        "issue_id": "bug-005",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.454,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 5,
+          "passed": 5,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 5,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "66b0465d304c6433c88ae92fbb8adc8be154bfea9c75f5061f1cfffcf66102b5"
+  },
+  {
+    "uc": 3,
+    "id": "bug-006",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_06",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/filters/others.py",
+        "sqlparse/formatter.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-006",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.426,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "5ba4147e3e61939e655e9ae5e153aea31737041723f33eed40850efe75a11cea"
+  },
+  {
+    "uc": 3,
+    "id": "bug-007",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_07",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/filters/reindent.py",
+        "sqlparse/formatter.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-007",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.381,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "889ec5ec91aa569d1f35680ebaabf015e3dbf6025f37209b966cc29af4e7e114"
+  },
+  {
+    "uc": 3,
+    "id": "bug-008",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/engine/grouping.py",
+        "sqlparse/sql.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-008",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.421,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "6a6d7a9bfeac7a69890d319023b56d4b0460a3db4f8f7b88876d3d7debdc8054"
+  },
+  {
+    "uc": 3,
+    "id": "bug-009",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/filters/aligned_indent.py",
+        "tests/test_repro.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-009",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.792,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "defa79fda7a5514a943982b70627697bab2b2043639f6b6495f62134e047f40b"
+  },
+  {
+    "uc": 3,
+    "id": "bug-010",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_10",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/lexer.py",
+        "tests/test_repro.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 539,
+        "tests_failed": 0,
+        "issue_id": "bug-010",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.579,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 1,
+          "passed": 1,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 1,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "43c718122de19177c99ac6e7abd1b081da72e83e676377fbc69ef7b4f595cfea"
+  },
+  {
+    "uc": 3,
+    "id": "bug-011",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_03/testcase_11",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "failed",
+      "actual_model_calls_in_parent_trace": 3,
+      "unexpected_source_changes": [],
+      "agent_status": "failed",
+      "stop_reason": "file_frozen",
+      "changed_files": [
+        "tests/test_repro_issue.py"
+      ],
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [],
+        "tests_passed": 538,
+        "tests_failed": 1,
+        "issue_id": "bug-011",
+        "type": "bug",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.554,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 1,
+          "passed": 0,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 1,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_bug_011::test_lexer_default_initialization_includes_snowflake_and_bigquery",
+              "kind": "failure",
+              "message": "AssertionError: assert {'ACCOUNT': Token.Keyword, 'GSCLUSTER': Token.Keyword, 'ISSUE': Token.Keyword, 'ORGANIZATION': Token.Keyword, ...} in [{'SELECT': Token.Keyword.DML, 'INSERT': Token.Keyword.DML, 'DELETE': Token.Keyword.DML, 'UPDATE': Token.Keyword.DML, ...TORY': Token.Keyword, 'DISTRIBUTE': Token.Keyword, 'INCLUDE': Token.Keyword, ...}, {'DISTINCTROW': Token.Keyword}, ...]"
+            }
+          ]
+        }
+      },
+      "controlled_frozen_failure": true,
+      "new_reproducer_only": true
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "7d7e3d2310c8e91e9f1a8bb8ef07c6ffe3e3cf028917ac49398ec42f67910a24"
+  },
+  {
+    "uc": 4,
+    "id": "feature-001",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_04/testcase_01",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Oracle chưa qua; regression=0.",
+      "Agent failed, stop=verification_failed."
+    ],
+    "metrics": {
+      "ui_result_status": null,
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "agent_status": "failed",
+      "stop_reason": "verification_failed",
+      "changed_files": [
+        "sqlparse/cli.py",
+        "sqlparse/filters/others.py",
+        "sqlparse/formatter.py"
+      ],
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [],
+        "tests_passed": 541,
+        "tests_failed": 1,
+        "issue_id": "feature-001",
+        "type": "feature",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.484,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 4,
+          "passed": 3,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 4,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_feature_001::test_format_strip_trailing_semicolon_before_trailing_comment",
+              "kind": "failure",
+              "message": "AssertionError: assert 'SELECT id FROM users' == 'SELECT id FR... -- fetch ids'"
+            }
+          ]
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "4349c6dd4bf206948ce9f9638d0aed29d9eb5dc4e461c2d629c2f73ed8eb9869"
+  },
+  {
+    "uc": 4,
+    "id": "feature-002",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_04/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": null,
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "agent_status": "completed",
+      "stop_reason": "all_steps_done",
+      "changed_files": [
+        "sqlparse/cli.py",
+        "sqlparse/filters/__init__.py",
+        "sqlparse/filters/others.py",
+        "sqlparse/formatter.py",
+        "tests/test_function_case.py"
+      ],
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 542,
+        "tests_failed": 0,
+        "issue_id": "feature-002",
+        "type": "feature",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.485,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 4,
+          "passed": 4,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 4,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "4c9cc7ebcc84c13b495934a02368ee69fa0b6c7a638e78353f88a567b9ac55b0"
+  },
+  {
+    "uc": 4,
+    "id": "feature-003",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_04/testcase_03",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Oracle chưa qua; regression=0.",
+      "Agent failed, stop=verification_failed."
+    ],
+    "metrics": {
+      "ui_result_status": null,
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "agent_status": "failed",
+      "stop_reason": "verification_failed",
+      "changed_files": [
+        "sqlparse/__init__.py",
+        "sqlparse/cli.py",
+        "sqlparse/sql.py"
+      ],
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [],
+        "tests_passed": 538,
+        "tests_failed": 4,
+        "issue_id": "feature-003",
+        "type": "feature",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.417,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 4,
+          "passed": 0,
+          "failed": 4,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 4,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_feature_003::test_statement_get_tables_joins_and_comma_lists",
+              "kind": "failure",
+              "message": "AssertionError: assert ['publicusers...rder_itemsoi'] == ['public.user...'order_items']"
+            },
+            {
+              "test_id": "hidden_tests.test_feature_003::test_extract_tables_handles_ctes_subqueries_and_quotes",
+              "kind": "failure",
+              "message": "AssertionError: assert ['active_user...udit_logs)al'] == ['auth.users', 'audit_logs']"
+            },
+            {
+              "test_id": "hidden_tests.test_feature_003::test_extract_tables_multi_statement_dml_deduplicated",
+              "kind": "failure",
+              "message": "AssertionError: assert ['user_sessio...'temp_tokens'] == ['events', 'u...'temp_tokens']"
+            },
+            {
+              "test_id": "hidden_tests.test_feature_003::test_cli_list_tables_flag",
+              "kind": "failure",
+              "message": "AssertionError: assert ['users', 'audit_trail'] == ['users', 'ro...'audit_trail']"
+            }
+          ]
+        }
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "65e6536b3bbeffc92bff836867728d93606d49b5f9bf6a94089404db7f9eae5b"
+  },
+  {
+    "uc": 6,
+    "id": "clean",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "cb699284abe669fc81989202b3e925677f52b63a8ee66d1c34541176a258ab24"
+  },
+  {
+    "uc": 6,
+    "id": "logic-boundary",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "d40fabafc3b60cf39afd9be69af12de9a163914fc010ddf4f4aef2ca1daf01b6"
+  },
+  {
+    "uc": 6,
+    "id": "hardcoded-secret",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "e53570be85af07f6489e8e412bd52ca02c8912d37caf1a7b44fd0109d8b36efe"
+  },
+  {
+    "uc": 6,
+    "id": "missing-test",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "e3c0375bf8c8307ed78e846378ca50dc845fcfc82b40c9f382af7035b331a208"
+  },
+  {
+    "uc": 6,
+    "id": "naming",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "741626bc3e4829de08a3e7c8fcded9b7b8826e874ccb34578344e717c913ccbb"
+  },
+  {
+    "uc": 6,
+    "id": "http-get-default",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_06",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "562f6deaed71f8dc9165d4de65381d446d94c8c07c989a39dcf4d17e3cb35af7"
+  },
+  {
+    "uc": 6,
+    "id": "http-get-explicit",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_07",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "abd93365c34f34f3f17db3c8f3ea79bd7f1a108bda8c2ff48a632cbcdd209195"
+  },
+  {
+    "uc": 6,
+    "id": "http-post",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "bfb25aec2908184a08262e7d10892aee0b3a586ebd73f65d1de11bb937e3b409"
+  },
+  {
+    "uc": 6,
+    "id": "http-put",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "59ec0a60d14cf3d18c664f832b99f4f29b8c41c5a996d3feebac1edf134f3b23"
+  },
+  {
+    "uc": 6,
+    "id": "http-patch",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_10",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "8a7631b89603e39192ebc7ba1fe36b854f2100729c2c282f78a5dd4966a291b1"
+  },
+  {
+    "uc": 6,
+    "id": "http-delete",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_11",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "d82c0252fe49213137474e80e6cf97c09ea92fbe30645582d66dc32ec59fdf83"
+  },
+  {
+    "uc": 6,
+    "id": "http-post-alias",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_12",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "ead02d3c96e4b0a089b9e80d254002357ecb514c7d1f75d7b818ce53b3baf70f"
+  },
+  {
+    "uc": 6,
+    "id": "http-patch-wrapper",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_13",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "7ac1f02d0c46bf7c4551bbedba2e1ba8c6efc95ccd9744e3fe36d509f4ca5d89"
+  },
+  {
+    "uc": 6,
+    "id": "http-get-on-post",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_14",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "b292d18e4ad702f27f29b29dbb1c4fecc2530d9cc8b90075e3ab0cd36b936fe0"
+  },
+  {
+    "uc": 6,
+    "id": "http-put-on-patch",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_15",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "2c74b92a3e48bba6253708c60cc4d9a0dafe3fa07f79920638ccba2d55bbb752"
+  },
+  {
+    "uc": 6,
+    "id": "http-alias-other-method",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_16",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "31048143a0e138253abb2946ba1ba8b94b2b62a60522083f0b8d4d45f1c8681f"
+  },
+  {
+    "uc": 6,
+    "id": "http-wrapper-other-path",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_17",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "2d932265bb8e5a36c742a19c87b716015b7f344391b12d792334ecf5fdc4db3c"
+  },
+  {
+    "uc": 6,
+    "id": "http-dynamic-method",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_18",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "9d19a43a4152bd568e0a5da537a853cebe40ed041180a1d020164b6db50cd734"
+  },
+  {
+    "uc": 6,
+    "id": "http-fallback",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_19",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "0441b598a7695dddafc8a9a4139207c4a48a164f3db397c1c427af5025c67470"
+  },
+  {
+    "uc": 6,
+    "id": "http-retained-field",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_20",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "1d90bdbbc8f4e32223dab4004ae70cbc93c60f96296e124fe0e5f294ed402339"
+  },
+  {
+    "uc": 6,
+    "id": "http-consumer-updated",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_21",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "3bad9439be07640dcf7ad22130d891d175a7ccafdf84f5fbc92b14d9a9e7ce06"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-01",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_07/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "ast": {
+        "syntax_ok": true,
+        "test_count": 9,
+        "empty_tests": [],
+        "tests_without_assert": [],
+        "constant_assert_tests": [],
+        "skip_or_xfail_tests": [],
+        "uses_mock_patch": false,
+        "called_names": [
+          "apply_coupon",
+          "bulk_surcharge",
+          "calculate_final_total",
+          "format_currency_label",
+          "raises",
+          "str",
+          "tier_discount_rate"
+        ]
+      },
+      "coverage_delta": 86.54,
+      "generated_tests": {
+        "status": "passed",
+        "exit_code": 0,
+        "collected": 9,
+        "executed": 9,
+        "passed": 9,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "test_ids": [
+          "tests.test_discounts_generated::test_format_currency_label",
+          "tests.test_discounts_generated::test_tier_discount_rate_valid",
+          "tests.test_discounts_generated::test_tier_discount_rate_exceptions",
+          "tests.test_discounts_generated::test_bulk_surcharge_valid",
+          "tests.test_discounts_generated::test_bulk_surcharge_exceptions",
+          "tests.test_discounts_generated::test_apply_coupon_valid",
+          "tests.test_discounts_generated::test_apply_coupon_exceptions",
+          "tests.test_discounts_generated::test_calculate_final_total_valid",
+          "tests.test_discounts_generated::test_calculate_final_total_exceptions"
+        ],
+        "failures": [],
+        "duration_seconds": 0.07,
+        "command": [
+          "python",
+          "-m",
+          "pytest",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=<tmp>/junit.xml",
+          "-q",
+          "-p",
+          "pytest_cov",
+          "--cov=pricing.discounts",
+          "--cov-report=json:<tmp>/coverage.json",
+          "--rootdir=/tmp/agent-ws-hxaazc7k/repo-39-uc07-01",
+          "tests/test_discounts_generated.py"
+        ]
+      },
+      "symbol_groups_count": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "36fcbf24ecf063a2cdd41cdac437336a3fbb3f183c4b9d9905cbc90078607e9c"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-02",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_07/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "ast": {
+        "syntax_ok": true,
+        "test_count": 33,
+        "empty_tests": [],
+        "tests_without_assert": [],
+        "constant_assert_tests": [],
+        "skip_or_xfail_tests": [],
+        "uses_mock_patch": false,
+        "called_names": [
+          "normalize_tag",
+          "raises",
+          "str",
+          "validate_age",
+          "validate_pin",
+          "validate_role",
+          "validate_transfer_limit",
+          "validate_username"
+        ]
+      },
+      "coverage_delta": 86.96,
+      "generated_tests": {
+        "status": "passed",
+        "exit_code": 0,
+        "collected": 33,
+        "executed": 33,
+        "passed": 33,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "test_ids": [
+          "tests.test_account_rules_generated::test_normalize_tag_basic",
+          "tests.test_account_rules_generated::test_normalize_tag_empty",
+          "tests.test_account_rules_generated::test_validate_username_success",
+          "tests.test_account_rules_generated::test_validate_username_type_error",
+          "tests.test_account_rules_generated::test_validate_username_empty",
+          "tests.test_account_rules_generated::test_validate_username_too_short",
+          "tests.test_account_rules_generated::test_validate_username_too_long",
+          "tests.test_account_rules_generated::test_validate_username_starts_with_digit",
+          "tests.test_account_rules_generated::test_validate_username_contains_space",
+          "tests.test_account_rules_generated::test_validate_username_hyphen_boundary",
+          "tests.test_account_rules_generated::test_validate_pin_success",
+          "tests.test_account_rules_generated::test_validate_pin_type_error",
+          "tests.test_account_rules_generated::test_validate_pin_empty",
+          "tests.test_account_rules_generated::test_validate_pin_non_digit",
+          "tests.test_account_rules_generated::test_validate_pin_length_boundary",
+          "tests.test_account_rules_generated::test_validate_pin_repeating_digits",
+          "tests.test_account_rules_generated::test_validate_age_success",
+          "tests.test_account_rules_generated::test_validate_age_type_error",
+          "tests.test_account_rules_generated::test_validate_age_value_error_negative",
+          "tests.test_account_rules_generated::test_validate_age_value_error_too_young",
+          "tests.test_account_rules_generated::test_validate_age_value_error_too_old",
+          "tests.test_account_rules_generated::test_validate_transfer_limit_success",
+          "tests.test_account_rules_generated::test_validate_transfer_limit_type_error_amount",
+          "tests.test_account_rules_generated::test_validate_transfer_limit_type_error_limit",
+          "tests.test_account_rules_generated::test_validate_transfer_limit_value_error_non_positive_amount",
+          "tests.test_account_rules_generated::test_validate_transfer_limit_value_error_non_positive_limit",
+          "tests.test_account_rules_generated::test_validate_transfer_limit_exceeds_cap",
+          "tests.test_account_rules_generated::test_validate_transfer_limit_exceeds_daily",
+          "tests.test_account_rules_generated::test_validate_role_success",
+          "tests.test_account_rules_generated::test_validate_role_type_error",
+          "tests.test_account_rules_generated::test_validate_role_empty",
+          "tests.test_account_rules_generated::test_validate_role_deprecated_guest",
+          "tests.test_account_rules_generated::test_validate_role_unsupported"
+        ],
+        "failures": [],
+        "duration_seconds": 0.101,
+        "command": [
+          "python",
+          "-m",
+          "pytest",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=<tmp>/junit.xml",
+          "-q",
+          "-p",
+          "pytest_cov",
+          "--cov=validators.account_rules",
+          "--cov-report=json:<tmp>/coverage.json",
+          "--rootdir=/tmp/agent-ws-b8hd46pu/repo-40-uc07-02",
+          "tests/test_account_rules_generated.py"
+        ]
+      },
+      "symbol_groups_count": 2
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "68e7bc11f05532b5f1cc4d4a0d3d3ef38b3b343095d8c47df3a33491d03e5ed4"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-03",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_07/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "ast": {
+        "syntax_ok": true,
+        "test_count": 26,
+        "empty_tests": [],
+        "tests_without_assert": [],
+        "constant_assert_tests": [],
+        "skip_or_xfail_tests": [],
+        "uses_mock_patch": true,
+        "called_names": [
+          "MagicMock",
+          "OSError",
+          "classify_comfort_band",
+          "dumps",
+          "fetch_weather",
+          "format_weather_badge",
+          "parse_weather_payload",
+          "patch",
+          "raises",
+          "read_cached_weather",
+          "str",
+          "write_text"
+        ]
+      },
+      "coverage_delta": 81.01,
+      "generated_tests": {
+        "status": "passed",
+        "exit_code": 0,
+        "collected": 26,
+        "executed": 26,
+        "passed": 26,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "test_ids": [
+          "tests.test_weather_client_generated::test_format_weather_badge_valid",
+          "tests.test_weather_client_generated::test_format_weather_badge_whitespace",
+          "tests.test_weather_client_generated::test_parse_weather_payload_success",
+          "tests.test_weather_client_generated::test_parse_weather_payload_defaults",
+          "tests.test_weather_client_generated::test_parse_weather_payload_invalid_json",
+          "tests.test_weather_client_generated::test_parse_weather_payload_empty_input",
+          "tests.test_weather_client_generated::test_parse_weather_payload_missing_temp",
+          "tests.test_weather_client_generated::test_parse_weather_payload_invalid_temp_type",
+          "tests.test_weather_client_generated::test_parse_weather_payload_temp_out_of_bounds",
+          "tests.test_weather_client_generated::test_fetch_weather_success",
+          "tests.test_weather_client_generated::test_fetch_weather_unknown_city_fallback",
+          "tests.test_weather_client_generated::test_fetch_weather_invalid_city",
+          "tests.test_weather_client_generated::test_fetch_weather_invalid_timeout",
+          "tests.test_weather_client_generated::test_fetch_weather_network_error",
+          "tests.test_weather_client_generated::test_read_cached_weather_success",
+          "tests.test_weather_client_generated::test_read_cached_weather_traversal_protection",
+          "tests.test_weather_client_generated::test_read_cached_weather_not_found",
+          "tests.test_weather_client_generated::test_classify_comfort_band_freezing",
+          "tests.test_weather_client_generated::test_classify_comfort_band_cold",
+          "tests.test_weather_client_generated::test_classify_comfort_band_cool",
+          "tests.test_weather_client_generated::test_classify_comfort_band_comfortable",
+          "tests.test_weather_client_generated::test_classify_comfort_band_warm",
+          "tests.test_weather_client_generated::test_classify_comfort_band_hot",
+          "tests.test_weather_client_generated::test_classify_comfort_band_extreme_heat",
+          "tests.test_weather_client_generated::test_classify_comfort_band_invalid_temp",
+          "tests.test_weather_client_generated::test_classify_comfort_band_invalid_humidity"
+        ],
+        "failures": [],
+        "duration_seconds": 0.13,
+        "command": [
+          "python",
+          "-m",
+          "pytest",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=<tmp>/junit.xml",
+          "-q",
+          "-p",
+          "pytest_cov",
+          "--cov=integrations.weather_client",
+          "--cov-report=json:<tmp>/coverage.json",
+          "--rootdir=/tmp/agent-ws-doexxi_2/repo-41-uc07-03",
+          "tests/test_weather_client_generated.py"
+        ]
+      },
+      "symbol_groups_count": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "285fbdd45df850d07dc3e436e62d7b803ed2a7e7e246e46023bf01b4c533202d"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-04",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_07/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "ast": {
+        "syntax_ok": true,
+        "test_count": 21,
+        "empty_tests": [],
+        "tests_without_assert": [],
+        "constant_assert_tests": [],
+        "skip_or_xfail_tests": [],
+        "uses_mock_patch": false,
+        "called_names": [
+          "apply_reserve_hold",
+          "approx",
+          "calculate_refund",
+          "format_settlement_note",
+          "net_payout",
+          "raises",
+          "settlement_fee_tier",
+          "split_settlement",
+          "str",
+          "summarize_batch_totals"
+        ]
+      },
+      "coverage_delta": 85.25,
+      "generated_tests": {
+        "status": "failed",
+        "exit_code": 1,
+        "collected": 21,
+        "executed": 21,
+        "passed": 20,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "test_ids": [
+          "tests.test_settlement_generated::test_format_settlement_note",
+          "tests.test_settlement_generated::test_calculate_refund_success",
+          "tests.test_settlement_generated::test_calculate_refund_exceptions",
+          "tests.test_settlement_generated::test_net_payout_success",
+          "tests.test_settlement_generated::test_net_payout_exceptions",
+          "tests.test_settlement_generated::test_summarize_batch_totals_success",
+          "tests.test_settlement_generated::test_summarize_batch_totals_empty",
+          "tests.test_settlement_generated::test_summarize_batch_totals_exceptions",
+          "tests.test_settlement_generated::test_split_settlement_success",
+          "tests.test_settlement_generated::test_split_settlement_rounding",
+          "tests.test_settlement_generated::test_split_settlement_invalid_parts",
+          "tests.test_settlement_generated::test_split_settlement_negative_total",
+          "tests.test_settlement_generated::test_apply_reserve_hold_success",
+          "tests.test_settlement_generated::test_apply_reserve_hold_minimum_threshold",
+          "tests.test_settlement_generated::test_apply_reserve_hold_negative_amount",
+          "tests.test_settlement_generated::test_apply_reserve_hold_invalid_rate",
+          "tests.test_settlement_generated::test_settlement_fee_tier_high_volume",
+          "tests.test_settlement_generated::test_settlement_fee_tier_mid_high",
+          "tests.test_settlement_generated::test_settlement_fee_tier_mid_low",
+          "tests.test_settlement_generated::test_settlement_fee_tier_low",
+          "tests.test_settlement_generated::test_settlement_fee_tier_negative"
+        ],
+        "failures": [
+          {
+            "name": "tests.test_settlement_generated::test_calculate_refund_success",
+            "kind": "failure",
+            "message": "assert 110.0 == 90.0 ± 9.0e-05\n  \n  comparison failed\n  Obtained: 110.0\n  Expected: 90.0 ± 9.0e-05",
+            "location": "tests/test_settlement_generated.py:L11",
+            "details": "def test_calculate_refund_success():\n>       assert calculate_refund(100.0, 0.1) == pytest.approx(90.0)\nE       assert 110.0 == 90.0 ± 9.0e-05\nE         \nE         comparison failed\nE         Obtained: 110.0\nE         Expected: 90.0 ± 9.0e-05\n\ntests/test_settlement_generated.py:11: AssertionError"
+          }
+        ],
+        "duration_seconds": 0.087,
+        "command": [
+          "python",
+          "-m",
+          "pytest",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=<tmp>/junit.xml",
+          "-q",
+          "-p",
+          "pytest_cov",
+          "--cov=ledger.settlement",
+          "--cov-report=json:<tmp>/coverage.json",
+          "--rootdir=/tmp/agent-ws-lix6j850/repo-42-uc07-04",
+          "tests/test_settlement_generated.py"
+        ]
+      },
+      "symbol_groups_count": 2,
+      "hidden_fix_oracle_passed": true
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "b8717395650d6593d09df36f2f24ceab07e7faa345019e42701267823fd5c513"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-05",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_07/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "ast": {
+        "syntax_ok": true,
+        "test_count": 19,
+        "empty_tests": [],
+        "tests_without_assert": [],
+        "constant_assert_tests": [],
+        "skip_or_xfail_tests": [],
+        "uses_mock_patch": false,
+        "called_names": [
+          "InventoryItem",
+          "WarehouseLedger",
+          "adjust_quantity",
+          "allocate_stock",
+          "audit_bin_capacity",
+          "calculate_turnover_ratio",
+          "classify_stock_status",
+          "compute_reorder_point",
+          "deduct_stock",
+          "estimate_holding_cost",
+          "forecast_next_restock",
+          "get_stock",
+          "low_stock_skus",
+          "needs_reorder",
+          "normalize_sku",
+          "raises",
+          "register_stock",
+          "status_summary",
+          "summarize_ledger",
+          "total_units",
+          "total_value",
+          "transfer_stock"
+        ]
+      },
+      "coverage_delta": 85.06,
+      "generated_tests": {
+        "status": "passed",
+        "exit_code": 0,
+        "collected": 19,
+        "executed": 19,
+        "passed": 19,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "test_ids": [
+          "tests.test_warehouse_engine_generated::test_normalize_sku",
+          "tests.test_warehouse_engine_generated::test_compute_reorder_point_valid",
+          "tests.test_warehouse_engine_generated::test_compute_reorder_point_errors",
+          "tests.test_warehouse_engine_generated::test_estimate_holding_cost_valid",
+          "tests.test_warehouse_engine_generated::test_estimate_holding_cost_errors",
+          "tests.test_warehouse_engine_generated::test_classify_stock_status_valid",
+          "tests.test_warehouse_engine_generated::test_classify_stock_status_errors",
+          "tests.test_warehouse_engine_generated::test_allocate_stock_valid",
+          "tests.test_warehouse_engine_generated::test_allocate_stock_errors",
+          "tests.test_warehouse_engine_generated::test_calculate_turnover_ratio_valid",
+          "tests.test_warehouse_engine_generated::test_calculate_turnover_ratio_errors",
+          "tests.test_warehouse_engine_generated::test_audit_bin_capacity_valid",
+          "tests.test_warehouse_engine_generated::test_audit_bin_capacity_errors",
+          "tests.test_warehouse_engine_generated::test_forecast_next_restock_valid",
+          "tests.test_warehouse_engine_generated::test_forecast_next_restock_errors",
+          "tests.test_warehouse_engine_generated::test_inventory_item_lifecycle",
+          "tests.test_warehouse_engine_generated::test_inventory_item_errors",
+          "tests.test_warehouse_engine_generated::test_warehouse_ledger_lifecycle",
+          "tests.test_warehouse_engine_generated::test_warehouse_ledger_errors"
+        ],
+        "failures": [],
+        "duration_seconds": 0.115,
+        "command": [
+          "python",
+          "-m",
+          "pytest",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=<tmp>/junit.xml",
+          "-q",
+          "-p",
+          "pytest_cov",
+          "--cov=inventory.warehouse_engine",
+          "--cov-report=json:<tmp>/coverage.json",
+          "--rootdir=/tmp/agent-ws-dj9_hhyf/repo-43-uc07-05",
+          "tests/test_warehouse_engine_generated.py"
+        ]
+      },
+      "symbol_groups_count": 2
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "d5fc9539c22ee2965aaf7f4b38bb0432124ff2735ea106b446854aaffb017eb4"
+  },
+  {
+    "uc": 8,
+    "id": "ci-01",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "1c2062ca87a95ca910838877b46e17450c28ea61f42d39bb322b93b49ebe3284"
+  },
+  {
+    "uc": 8,
+    "id": "ci-02",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "0d381d4e741206fd339def9ae913df279f457003fb50ceec1a22899b9589281b"
+  },
+  {
+    "uc": 8,
+    "id": "ci-03",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "cc47f0dd3be1a4639f1ce45d9c863d2908bc6dd989e68bd744aeb2ab455b91c6"
+  },
+  {
+    "uc": 8,
+    "id": "ci-04",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "4dc76bca308e58de415601b0aa015d36f9b981818374da55f20bd1c21f3aacae"
+  },
+  {
+    "uc": 8,
+    "id": "ci-05",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "10b9b225bcdef193dfd692b36544242bb6bc2403277761607a7d1b45d4ed1439"
+  },
+  {
+    "uc": 8,
+    "id": "ci-06",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_06",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "228b78aae3fafa971440141c651e66833131fe05635eb8e23eeb844d81a4e202"
+  },
+  {
+    "uc": 8,
+    "id": "ci-07",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_07",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "baf0bddbd94913823f1ba016c3cfabca19b4c626e6acef15d6f61060a86a125d"
+  },
+  {
+    "uc": 8,
+    "id": "ci-08",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "49a06cb683cb4655294f6467f37f6498f1e5b562508ea4666acb90dbaea6a9b0"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-01",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_09/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "official_grade_of_saved_ui_report": {
+        "case_id": "UC09-01",
+        "scenario": "single_bug_fix",
+        "description": "Single commit fixing ZeroDivisionError on empty input in src/metrics/averages.py (compute_mean) with linked issue #101.",
+        "passed": true,
+        "run_id": "uc09-62451f49c8ec",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "b2fedc8f9aeba4c665a5e365058e5ffa5486b8fd",
+        "head_sha": "b0ddddba8c8a537a16dae41c024bc55e2700270e",
+        "in_range_commit_shas": [
+          "b0ddddba8c8a537a16dae41c024bc55e2700270e"
+        ],
+        "actual_changed_files": [
+          "src/metrics/averages.py"
+        ],
+        "expected_non_empty_categories": [
+          "fixed"
+        ],
+        "expected_empty_categories": [
+          "added",
+          "changed",
+          "removed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "fixed"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "not_verified",
+        "actual_testing_status": "not_verified",
+        "expected_motivation_status": "grounded",
+        "actual_motivation_status": "grounded",
+        "expect_breaking": false,
+        "actual_breaking": false,
+        "checked_claims_count": 5,
+        "valid_claim_refs_count": 5,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 0
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "e9ca12612bee9c61986c327c418c92c06bf12122ff7a603e5ba67144593d1cec"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-02",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_09/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "official_grade_of_saved_ui_report": {
+        "case_id": "UC09-02",
+        "scenario": "multi_commit_feature",
+        "description": "Three commits adding a streaming JSONL report exporter package and unit tests with linked issue #205.",
+        "passed": true,
+        "run_id": "uc09-c073b33233cd",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8",
+        "head_sha": "f510cfb2db5e7fcf6bebc345e7dbb23a206394fe",
+        "in_range_commit_shas": [
+          "a9d5cc58f5b2efb3febd77607e134735c78e854d",
+          "9df0b6d45a689fe5f9ab77b040088995123fe13d",
+          "f510cfb2db5e7fcf6bebc345e7dbb23a206394fe"
+        ],
+        "actual_changed_files": [
+          "src/exporter/__init__.py",
+          "src/exporter/jsonl_writer.py",
+          "tests/test_jsonl_writer.py"
+        ],
+        "expected_non_empty_categories": [
+          "added"
+        ],
+        "expected_empty_categories": [
+          "changed",
+          "fixed",
+          "removed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "added"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "tests_modified_not_executed",
+        "actual_testing_status": "tests_modified_not_executed",
+        "expected_motivation_status": "grounded",
+        "actual_motivation_status": "grounded",
+        "expect_breaking": false,
+        "actual_breaking": false,
+        "checked_claims_count": 8,
+        "valid_claim_refs_count": 8,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 0
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "844fa7fbab0cf3855841e0cb35ef30b40d7b79b660f6b53a1df3aa5f5799bed2"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-03",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_09/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "official_grade_of_saved_ui_report": {
+        "case_id": "UC09-03",
+        "scenario": "docs_only_change",
+        "description": "Two documentation-only commits updating README.md and adding docs/quickstart.md with no linked issues.",
+        "passed": true,
+        "run_id": "uc09-cd5d73504e0e",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "3a429f350ec9fa8b9243350c5ab964996cbbc8b1",
+        "head_sha": "d48fc27e92859a4212e46fe6e0e0cb78d106d885",
+        "in_range_commit_shas": [
+          "edaed4cd54e369a3b95dab8e37eeeb5a4de5a2ee",
+          "d48fc27e92859a4212e46fe6e0e0cb78d106d885"
+        ],
+        "actual_changed_files": [
+          "README.md",
+          "docs/quickstart.md"
+        ],
+        "expected_non_empty_categories": [
+          "added",
+          "changed"
+        ],
+        "expected_empty_categories": [
+          "fixed",
+          "removed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "added",
+          "changed"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "not_verified",
+        "actual_testing_status": "not_verified",
+        "expected_motivation_status": "inferred_from_diff",
+        "actual_motivation_status": "inferred_from_diff",
+        "expect_breaking": false,
+        "actual_breaking": false,
+        "checked_claims_count": 7,
+        "valid_claim_refs_count": 7,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 0
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "c462fc9e5cf55ff22385c7df35d21cfd10487e3dc6e8f722005201a154d2df4e"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-04",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_09/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "official_grade_of_saved_ui_report": {
+        "case_id": "UC09-04",
+        "scenario": "breaking_api_change",
+        "description": "Commit introducing Python AST breaking changes in src/auth/tokens.py by removing verify_legacy_token and adding required positional parameter audience to TokenValidator.decode_token.",
+        "passed": true,
+        "run_id": "uc09-2e5f6f197bfe",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "8b538090e672c95430780946dd8a4925c562949d",
+        "head_sha": "f5266d0622bb9e3a2db36bfaa750e9f37eab5903",
+        "in_range_commit_shas": [
+          "f5266d0622bb9e3a2db36bfaa750e9f37eab5903"
+        ],
+        "actual_changed_files": [
+          "src/auth/tokens.py"
+        ],
+        "expected_non_empty_categories": [
+          "changed",
+          "removed"
+        ],
+        "expected_empty_categories": [
+          "added",
+          "fixed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "changed",
+          "removed"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "not_verified",
+        "actual_testing_status": "not_verified",
+        "expected_motivation_status": "grounded",
+        "actual_motivation_status": "grounded",
+        "expect_breaking": true,
+        "actual_breaking": true,
+        "checked_claims_count": 10,
+        "valid_claim_refs_count": 10,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 0
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "918b6a7036d19cde12255e24025c06b90837b358fa7e0dfe08f0facfa282a301"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-05",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_09/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "official_grade_of_saved_ui_report": {
+        "case_id": "UC09-05",
+        "scenario": "vague_commit_messages",
+        "description": "Two commits with vague commit messages ('wip', 'misc updates') that actually add parse_timeout and update RetryConfig / format_RetryConfig in src/net/retry.py.",
+        "passed": true,
+        "run_id": "uc09-69e2e9a4f84f",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "9a28dccfc16705e139437e627aba0fb0d1d40b86",
+        "head_sha": "79c4103f7590bacb407b259edd010a30f0428e82",
+        "in_range_commit_shas": [
+          "f247e755117db8a4081c645726386802174599fd",
+          "79c4103f7590bacb407b259edd010a30f0428e82"
+        ],
+        "actual_changed_files": [
+          "src/net/retry.py"
+        ],
+        "expected_non_empty_categories": [
+          "added"
+        ],
+        "expected_empty_categories": [
+          "fixed",
+          "removed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "added",
+          "changed"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "not_verified",
+        "actual_testing_status": "not_verified",
+        "expected_motivation_status": "inferred_from_diff",
+        "actual_motivation_status": "inferred_from_diff",
+        "expect_breaking": false,
+        "actual_breaking": false,
+        "checked_claims_count": 11,
+        "valid_claim_refs_count": 11,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 0
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "22977943af69bfef91a398d629bbaaa0dc0ded98c0af4d5b1d86e293b4ac1a95"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-01",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_10/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "refactor_status": "completed",
+      "api_invariant": "preserved",
+      "baseline_tests": {
+        "phase": "baseline",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.012,
+        "failures": [],
+        "error": null,
+        "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "final_tests": {
+        "phase": "final_full",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.013,
+        "failures": [],
+        "error": null,
+        "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "hidden_oracle": {
+        "case_id": "uc10-01",
+        "passed": true,
+        "returncode": 0,
+        "stdout": "...                                                                      [100%]\n3 passed in 0.01s\n",
+        "stderr": "",
+        "error": null
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "d517fe7f8ffd4940c86fe26aaa0be53612577f9a90ae21617bea7a87c99a09cc"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-02",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_10/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "refactor_status": "completed",
+      "api_invariant": "preserved",
+      "baseline_tests": {
+        "phase": "baseline",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.012,
+        "failures": [],
+        "error": null,
+        "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "final_tests": {
+        "phase": "final_full",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.012,
+        "failures": [],
+        "error": null,
+        "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "hidden_oracle": {
+        "case_id": "uc10-02",
+        "passed": true,
+        "returncode": 0,
+        "stdout": "..                                                                       [100%]\n2 passed in 0.01s\n",
+        "stderr": "",
+        "error": null
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "dba700dc5508f0010e687b699f4b1c3a568619b0e08b2facc5a0cf0a6327a87b"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-03",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_10/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "refactor_status": "completed",
+      "api_invariant": "preserved",
+      "baseline_tests": {
+        "phase": "baseline",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.01,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "final_tests": {
+        "phase": "final_full",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.011,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "hidden_oracle": {
+        "case_id": "uc10-03",
+        "passed": true,
+        "returncode": 0,
+        "stdout": "..                                                                       [100%]\n2 passed in 0.01s\n",
+        "stderr": "",
+        "error": null
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "d45de7c943fab3f28c64f0d0be74365618f9330c994b3bc716b4ffaa611c9139"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-04",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_10/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "refactor_status": "completed",
+      "api_invariant": "changed",
+      "baseline_tests": {
+        "phase": "baseline",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.01,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "final_tests": {
+        "phase": "final_full",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.012,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "hidden_oracle": {
+        "case_id": "uc10-04",
+        "passed": true,
+        "returncode": 0,
+        "stdout": ".                                                                        [100%]\n1 passed in 0.00s\n",
+        "stderr": "",
+        "error": null
+      },
+      "init_calls": 1,
+      "plan_calls": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "ed1f3e76af06bc6c8336f93eafa1c1d83d63a8fec104e3b15d3dce50da290ff3"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-05",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_10/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "refactor_status": "completed",
+      "api_invariant": "preserved",
+      "baseline_tests": {
+        "phase": "baseline",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.012,
+        "failures": [],
+        "error": null,
+        "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "final_tests": {
+        "phase": "final_full",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.013,
+        "failures": [],
+        "error": null,
+        "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "hidden_oracle": {
+        "case_id": "uc10-05",
+        "passed": true,
+        "returncode": 0,
+        "stdout": "",
+        "stderr": "",
+        "error": null
+      },
+      "separate_fault_injection": {
+        "case_id": "uc10-05",
+        "scenario": "step_breaking_tests",
+        "description": "Two-step refactor with pre-existing untracked user_notes.txt where Step 1 extracts a valid helper and Step 2 (fault-injected for rollback testing) breaks tests and creates calc/_broken_scratch.py; verifies atomic rollback to Step 1.",
+        "passed": true,
+        "run_id": "postfix-phase3-real-gemma-uc10-05",
+        "refactor_status": "reverted",
+        "refactor_outcome": "reverted",
+        "baseline_tests": "passed",
+        "final_tests": "not_applicable",
+        "api_invariant": "preserved",
+        "old_symbol_refs_remaining": null,
+        "approval_verified": null,
+        "rollback_correctness": true,
+        "oracle_passed": null,
+        "tests_untouched": true,
+        "source_repo_untouched": true,
+        "notes": [
+          "Step 2 uses a harness fault-injected step_proposer (breaking calc/step_two.py + adding calc/_broken_scratch.py) to verify atomic rollback; eval PASS reflects verified rollback mechanism while refactor_outcome='reverted'."
+        ],
+        "failures": [],
+        "duration_ms": 8134
+      }
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "993a7f9204bbc714f24f5442881f94795e92509d4c2f2e1909977d846f81e157"
+  },
+  {
+    "uc": 8,
+    "id": "repeat-memory",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_08/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 0,
+      "unexpected_source_changes": [],
+      "model_usage": "Deterministic CI branch, not model diagnosis"
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "7a3b3d9837152316754ca17c80341f3d33c50539e9564f7874aeece7ad89b94a"
+  },
+  {
+    "uc": 5,
+    "id": "uc05-ui-approve",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_05/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "refactor_status": "completed",
+      "api_invariant": "changed",
+      "baseline_tests": {
+        "phase": "baseline",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.01,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "final_tests": {
+        "phase": "final_full",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.014,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "hidden_oracle": {
+        "case_id": "uc10-04",
+        "passed": true,
+        "returncode": 0,
+        "stdout": ".                                                                        [100%]\n1 passed in 0.00s\n",
+        "stderr": "",
+        "error": null
+      },
+      "init_calls": 1,
+      "plan_calls": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "c8ec06c16e8e8d59ad93a86c0459e32e46e61f6a7a15f79f93752f4bd7a6ff79"
+  },
+  {
+    "uc": 5,
+    "id": "uc05-ui-reject",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_05/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "failed",
+      "actual_model_calls_in_parent_trace": 1,
+      "unexpected_source_changes": [],
+      "refactor_status": "rejected",
+      "api_invariant": "preserved",
+      "baseline_tests": {
+        "phase": "baseline",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.011,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "final_tests": null,
+      "init_calls": 1,
+      "plan_calls": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "7ab34baf669f46d5773b51b18ddeed45dbe90080d5c698d0d42f918d12a724b0"
+  },
+  {
+    "uc": 5,
+    "id": "uc05-ui-edit",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_05/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "ui_result_status": "completed",
+      "actual_model_calls_in_parent_trace": 2,
+      "unexpected_source_changes": [],
+      "refactor_status": "completed",
+      "api_invariant": "changed",
+      "baseline_tests": {
+        "phase": "baseline",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.01,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "final_tests": {
+        "phase": "final_full",
+        "selector": null,
+        "status": "passed",
+        "no_tests_collected": false,
+        "exit_code": 0,
+        "success": true,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "duration_seconds": 0.015,
+        "failures": [],
+        "error": null,
+        "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+      },
+      "hidden_oracle": {
+        "case_id": "uc10-04",
+        "passed": true,
+        "returncode": 0,
+        "stdout": ".                                                                        [100%]\n1 passed in 0.00s\n",
+        "stderr": "",
+        "error": null
+      },
+      "init_calls": 1,
+      "plan_calls": 1
+    },
+    "mode": "Actual UI outputs + independent acceptance/oracle checks",
+    "raw_sha256": "3d218aa12a3fce051dfdb3c2002e9911ed7f6c839558139ad51a0f4e8a2840a1"
+  },
+  {
+    "uc": 11,
+    "id": "mcp-stdio-inspector",
+    "folder": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_11/testcase_01",
+    "status": "Đạt cơ chế + UI Inspector",
+    "reasons": [],
+    "metrics": {
+      "unit_tests": 20,
+      "sdk_calls": 12,
+      "all_audits_have_trace": true
+    }
+  }
+]

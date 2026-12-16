@@ -1,0 +1,57 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Agent needs_user, stop=review_required."
+  ],
+  "metrics": {
+    "ui_result_status": "needs_user",
+    "actual_model_calls_in_parent_trace": 4,
+    "unexpected_source_changes": [],
+    "agent_status": "needs_user",
+    "stop_reason": "review_required",
+    "changed_files": [
+      "sqlparse/sql.py"
+    ],
+    "hidden_grading": {
+      "resolved": true,
+      "regressions": [],
+      "tests_passed": 540,
+      "tests_failed": 0,
+      "issue_id": "bug-002",
+      "type": "bug",
+      "status": "resolved",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.497,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 0,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 2,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": []
+      }
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "33c0c3245e04bd322ce3b57db063fe2bfd1d8070bab7e87459b3e84cf4cc8647"
+}

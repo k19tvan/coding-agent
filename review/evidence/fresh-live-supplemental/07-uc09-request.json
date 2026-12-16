@@ -1,0 +1,18 @@
+{
+  "repo_path": "/tmp/uc09-uc09-02-uvnr8xgf/repo",
+  "base_ref": "e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8",
+  "head_ref": "HEAD",
+  "comparison_mode": "merge_base",
+  "include_uncommitted": "none",
+  "issues": [
+    {
+      "issue_id": "#205",
+      "title": "Add streaming JSONL exporter",
+      "body": "Implement JsonlReportWriter and serialize_record under src/exporter with unit tests."
+    }
+  ],
+  "version_tag": "v0.3.0",
+  "release_date": "2026-11-27",
+  "test_evidence": null,
+  "request_id": "uc09-suite-5be4858e21e8-uc09-02"
+}

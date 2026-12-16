@@ -1,0 +1,144 @@
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -164,9 +164,61 @@
+ class StripTrailingSemicolonFilter:
+ 
+     def process(self, stmt):
+-        while stmt.tokens and (stmt.tokens[-1].is_whitespace
+-                               or stmt.tokens[-1].value == ';'):
++        if not stmt.tokens:
++            return stmt
++
++        # Check if the last token is a comment
++        last_token = stmt.tokens[-1]
++        if last_token.ttype in T.Comment or isinstance(last_token, sql.Comment):
++            # Find the semicolon and whitespace before the comment
++            # We want to remove the semicolon and any whitespace immediately preceding it,
++            # but ensure exactly one space remains before the comment if there was content before.
++            idx = len(stmt.tokens) - 1
++            found_semicolon = False
++            semicolon_idx = -1
++
++            # Search backwards for the semicolon
++            for i in range(idx - 1, -1, -1):
++                token = stmt.tokens[i]
++                if token.value == ';':
++                    semicolon_idx = i
++                    found_semicolon = True
++                    break
++                elif not token.is_whitespace:
++                    break
++
++            if found_semicolon:
++                # Identify the range of tokens to remove: the semicolon and all whitespace before it
++                # We also need to handle whitespace between the semicolon and the comment
++                # to ensure we can replace the whole gap with a single space.
++
++                # 1. Find the start of the whitespace/semicolon block preceding the comment
++                # The block ends at the comment (idx)
++                # The block starts at the first non-whitespace/non-semicolon token before the comment
++
++                # Let's find the last token that is NOT whitespace and NOT a semicolon
++                # that appears before the comment.
++                content_idx = -1
++                for i in range(idx - 1, -1, -1):
++                    token = stmt.tokens[i]
++                    if token.value == ';' or token.is_whitespace:
++                        continue
++                    else:
++                        content_idx = i
++                        break
++
++                if content_idx != -1:
++                    # We found content. The gap is from content_idx + 1 to idx.
++                    # We replace the entire gap with a single whitespace token.
++                    stmt.tokens[content_idx + 1:idx] = [sql.Token(T.Whitespace, ' ')]
++                else:
++                    # No content before the semicolon/whitespace block. Just remove the block.
++                    stmt.tokens[0:idx] = []
++
++        # Standard trailing semicolon and whitespace removal for the end of the statement
++        while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):
+             stmt.tokens.pop()
++
+         return stmt
+ 
+ 
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -42,6 +42,12 @@
+     if strip_ws not in [True, False]:
+         raise SQLParseError('Invalid value for strip_whitespace: '
+                             f'{strip_ws!r}')
++
++    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)
++    if strip_trailing_semicolon not in [True, False]:
++        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '
++                            f'{strip_trailing_semicolon!r}')
++    options['strip_trailing_semicolon'] = strip_trailing_semicolon
+ 
+     truncate_strings = options.get('truncate_strings')
+     if truncate_strings is not None:
+@@ -163,6 +169,10 @@
+         stack.enable_grouping()
+         stack.stmtprocess.append(filters.StripCommentsFilter())
+ 
++    if options.get('strip_trailing_semicolon'):
++        stack.enable_grouping()
++        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())
++
+     if options.get('strip_whitespace') or options.get('reindent'):
+         stack.enable_grouping()
+         stack.stmtprocess.append(filters.StripWhitespaceFilter())
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -160,6 +160,12 @@
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
+ 
++    group.add_argument(
++        '--strip-semicolon',
++        dest='strip_trailing_semicolon',
++        action='store_true',
++        default=False,
++        help='strip trailing semicolons')
+     return parser
+ 
+ 
+--- /dev/null
++++ b/tests/test_strip_semicolon_regression.py
+@@ -0,0 +1,34 @@
++import sqlparse
++import pytest
++from sqlparse.exceptions import SQLParseError
++from sqlparse.cli import main
++
++def test_strip_trailing_semicolon_basic():
++    assert sqlparse.format("SELECT a, b FROM users;", strip_trailing_semicolon=True) == "SELECT a, b FROM users"
++
++def test_strip_trailing_semicolon_reindent():
++    # Note: reindent=True adds newlines. The spec says "SELECT 1\n\nSELECT 2"
++    # We check if the semicolon is gone.
++    formatted = sqlparse.format("SELECT 1; SELECT 2;", reindent=True, strip_trailing_semicolon=True)
++    assert "SELECT 1" in formatted
++    assert "SELECT 2" in formatted
++    assert ";" not in formatted
++
++def test_strip_trailing_semicolon_comment():
++    assert sqlparse.format("SELECT 1; -- trailing comment", strip_trailing_semicolon=True) == "SELECT 1 -- trailing comment"
++
++def test_strip_trailing_semicolon_invalid_option():
++    with pytest.raises(SQLParseError) as excinfo:
++        sqlparse.format("SELECT 1;", strip_trailing_semicolon="yes")
++    assert str(excinfo.value) == "Invalid value for strip_trailing_semicolon: 'yes'"
++
++def test_cli_strip_semicolon(tmp_path, capsys):
++    sql_file = tmp_path / "test.sql"
++    sql_file.write_text("SELECT 1; -- comment")
++
++    main(["--strip-semicolon", str(sql_file)])
++
++    out, _ = capsys.readouterr()
++    # The CLI output might include trailing newline depending on implementation
++    assert "SELECT 1 -- comment" in out
++    assert ";" not in out

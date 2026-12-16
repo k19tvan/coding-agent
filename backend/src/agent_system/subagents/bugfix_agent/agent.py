@@ -22,10 +22,10 @@ from agent_system.core.llm.client import (
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 
-from .candidates import collection_sites, materialize_extensions, missing_group
+from .candidates import collection_sites, function_site, materialize_extensions, materialize_function, missing_group
 from .context import RepositoryContext, lookup_sources, numbered_excerpts
 from .contracts import (
-    BugFixConfig, BugFixReport, BugFixRequest, CollectionEdits, Hypothesis, Iteration, LineReplacement, LocatedContext,
+    BugFixConfig, BugFixReport, BugFixRequest, CollectionEdits, FunctionEdit, Hypothesis, Iteration, LineReplacement, LocatedContext,
     NewTestFile, PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
     RangeEditSet, RangeReplacement, SourceLookup, regression_ids, verified_reproduction,
 )
@@ -285,6 +285,13 @@ class _Run:
                      "Omit size_justification for small patches. Return code only in after.")
             suspects = state["hypothesis"].files
             observation = state.get("target") or state.get("reproduction")
+            timed_out = observation is not None and (
+                observation.status == "timeout" or any(
+                    "TimeoutExpired" in failure or re.search(r"\b(?:timed?\s*out|timeouts?|hangs?|hung|infinite loop)\b",
+                                                            failure, re.I)
+                    for failure in observation.failures
+                )
+            )
             exception_files = {ref.rpartition(":L")[0] for ref in observation.source_locations} if observation else set()
             anchor_failed = any(
                 "before must identify exactly one observed block" in item.error
@@ -300,11 +307,12 @@ class _Run:
                         "Return their replacements in after. Check expected results in the public "
                         "tests and leave behavior outside the failing branch unchanged.")
         sites = []
+        definition_site = None
         if schema is RepairEdit and not any(s.relevance_note.startswith("Check option wiring.") for s in context.option_sources):
             prior = state["iterations"][:-1]
             multi_file = len(suspects) > 1
             alternatives = set(re.findall(r"\b[A-Z][A-Z_]{2,}\b", state["hypothesis"].root_cause))
-            if (multi_file or len(alternatives) >= 3) and len(prior) < 3:
+            if (multi_file or len(alternatives) >= 3) and not prior and not timed_out:
                 sites = collection_sites(self.visible_context, suspects, state["hypothesis"].root_cause,
                                          state["hypothesis"].evidence)
             if sites:
@@ -318,12 +326,37 @@ class _Run:
                         "return their text, without extra Python quote characters. For classes or token "
                         "types use the qualified names from the issue and code. Cover each affected file "
                         "when the diagnosis identifies multiple independent checks.")
+        if schema is RepairEdit and any(item.error for item in state["iterations"][:-1]):
+            definition_site = function_site(context, suspects, state["hypothesis"].evidence)
+            if definition_site:
+                wire_schema = FunctionEdit
+                path, start, end, original = definition_site
+                payload = {"issue": payload.pop("issue"), "function_target": {
+                    "path": path, "start_line": start, "end_line": end, "original": original,
+                }, **payload}
+                self.visible_context = self.visible_context.model_copy(update={"sources": [
+                    *self.visible_context.sources,
+                    ContextSource(tool_name="read_file", file_path=path, line_number=start, content=original),
+                ]})
+                self.event("bugfix_function_target", path=path, start_line=start, end_line=end)
+                task = ("Return the complete corrected function in function_target, not a line edit. "
+                        "Keep its original name, signature and unrelated behavior. Return only its def, "
+                        "without a class wrapper, decorators or line-number prefixes. The host resolves "
+                        "the exact function range and indentation. Do not duplicate neighboring statements.")
         if schema is ReproductionPlan:
             wire_schema = NewTestFile
         if schema is not ReproductionPlan:
             task += (" Trace the reported input from its caller to the failing statement. "
                      "For option-driven behavior, verify the mapping key, forwarded argument and "
                      "receiving implementation against all acceptance criteria.")
+            if schema is RepairEdit:
+                task += (" Keep replacement blocks syntactically complete. When removing a compound-statement "
+                         "header, include its affected body in the replacement range or before lines and "
+                         "dedent the retained statements. Do not leave an orphaned body or empty suite.")
+                if timed_out:
+                    task += (" The reproducer timed out. Repair termination or forward progress, not just "
+                             "the set of accepted values. Check that every loop path advances or terminates "
+                             "while preserving the required processing.")
             observation = state.get("target") or state.get("reproduction")
             if observation and any("IndexError" in failure for failure in observation.failures):
                 task += (" For an out-of-range access, trace the first input through the producer and "
@@ -340,9 +373,13 @@ class _Run:
             NewTestFile: '{"path":"tests/test_repro.py","content":"complete Python module"}',
             LineReplacement: '{"path":"module.py","before":["    original line"],"after":["    corrected line"]}',
             RangeEditSet: '{"edits":[{"path":"module.py","start_line":12,"end_line":12,"after":["    corrected line"]}]}',
+            FunctionEdit: '{"code":"def original_name(value):\\n    return value"}',
         }
         if wire_schema is CollectionEdits:
-            payload = {key: payload[key] for key in ("issue", "hypothesis", "expression_choices")}
+            payload = {key: payload[key] for key in (
+                "issue", "recent_iterations", "reproduction", "hypothesis",
+                "expression_choices", "forbidden_edit_files", "context",
+            ) if key in payload}
         messages = messages_for(task, forms[wire_schema], payload, self.config.max_context_chars)
         for attempt in range(3):
             self.check_budget()
@@ -391,6 +428,8 @@ class _Run:
                    estimated_tokens=self.estimated_tokens)
         self.check_budget()  # Never apply a response obtained after exhausting the budget.
         data = parse_json_object(response.text)
+        if definition_site and "code" in data:
+            return RepairEdit(root=materialize_function(FunctionEdit.model_validate(data), definition_site))
         if sites and "extensions" in data:
             edit = materialize_extensions(CollectionEdits.model_validate(data), sites)
             return RepairEdit(root=edit)
@@ -490,7 +529,11 @@ class _Run:
         issue_text = self.request.issue.title + " " + self.request.issue.description
         if re.search(r"\b(hangs?|timeouts?|infinite loop)\b", issue_text, re.I):
             task += (" Use the supplied input literally and verify completion. Only assert output "
-                     "properties explicitly required by the issue. Do not invent exact whitespace or punctuation.")
+                     "properties explicitly required by the acceptance criteria. Run the reported call "
+                     "in a subprocess with a short timeout and assert successful completion plus the "
+                     "required non-empty result. Do not turn illustrative pretty-printed examples into "
+                     "exact whitespace assertions unless an acceptance criterion requires byte-for-byte equality. "
+                     "Preserve the library's existing formatting contract.")
         for attempt in range(self.config.max_patch_retries + 1):
             try:
                 plan = self.model(task, ReproductionPlan, state)

@@ -2,6 +2,7 @@
 
 import re
 
+from agent_system.core.redaction import is_code_reference
 from agent_system.skills import neutralize_skill_delimiters
 
 
@@ -13,7 +14,7 @@ _CREDENTIAL = re.compile(
 
 def clean_line(text: str) -> str:
     match = _CREDENTIAL.search(text)
-    if match:
+    if match and not is_code_reference(text[match.end():]):
         text = text[:match.start()] + "[REDACTED]"
     return neutralize_skill_delimiters(text)
 
@@ -26,7 +27,7 @@ def _clean_lines(lines):
     for text in lines:
         match = _CREDENTIAL.search(text)
         clean.append("[REDACTED]" if hide_rest else clean_line(text))
-        if match:
+        if match and not is_code_reference(text[match.end():]):
             value = text[match.end():].strip()
             hide_rest |= (not value or value.endswith(("\\", "(", "[", "{"))
                           or '"""' in value or "'''" in value)

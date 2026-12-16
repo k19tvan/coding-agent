@@ -1,0 +1,43 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "UI handoff chưa completed: failed.",
+    "Expected completed; actual invalid_tests: Generated tests failed static assertion quality gate: mock_only_assertion (test_fetch_weather_success): Mock assertion 'mock_urlopen.assert_called_once(...)' is not tied to a target call.",
+    "Coverage delta=0.0, cần 20.0.",
+    "Test sinh ra chưa pass hoàn toàn."
+  ],
+  "metrics": {
+    "ui_result_status": "failed",
+    "actual_model_calls_in_parent_trace": 1,
+    "unexpected_source_changes": [],
+    "ast": {
+      "syntax_ok": true,
+      "test_count": 26,
+      "empty_tests": [],
+      "tests_without_assert": [],
+      "constant_assert_tests": [],
+      "skip_or_xfail_tests": [],
+      "uses_mock_patch": true,
+      "called_names": [
+        "MagicMock",
+        "OSError",
+        "assert_called_once",
+        "classify_comfort_band",
+        "dumps",
+        "fetch_weather",
+        "format_weather_badge",
+        "parse_weather_payload",
+        "patch",
+        "raises",
+        "read_cached_weather",
+        "str",
+        "write_text"
+      ]
+    },
+    "coverage_delta": 0.0,
+    "generated_tests": null,
+    "symbol_groups_count": 1
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "0e6caa200b02800ac55148f296872aacd36c9aa659cabaa6bf142426e8bdea39"
+}

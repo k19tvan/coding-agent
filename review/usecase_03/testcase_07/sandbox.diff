@@ -1,0 +1,11 @@
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -177,7 +177,7 @@
+                 indent_columns=options['indent_columns'],
+                 wrap_after=options['wrap_after'],
+                 comma_first=options['comma_first'],
+-                compact=False,))
++                compact=options.get('compact', False),))
+ 
+     if options.get('reindent_aligned', False):
+         stack.enable_grouping()

@@ -1,0 +1,76 @@
+{
+  "run_id": "46e7deaf38104b88a0a3077781e492a9",
+  "status": "completed",
+  "result": {
+    "status": "completed",
+    "run_id": "d53b2071f4aa4f2bb61eb42459e4cb68",
+    "trace": [
+      {
+        "step": "review_request",
+        "seq": 1,
+        "ts": "2026-12-16T16:52:16.332056+00:00",
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "llm_call",
+        "seq": 2,
+        "ts": "2026-12-16T16:52:19.310713+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1384,
+        "completion_tokens": 110,
+        "cost_usd": 0,
+        "duration_ms": 1238
+      },
+      {
+        "step": "review_report",
+        "seq": 3,
+        "ts": "2026-12-16T16:52:19.311377+00:00",
+        "verdict": "request_changes",
+        "findings": [
+          {
+            "file": "series.py",
+            "line": 10,
+            "severity": "high",
+            "rule": "index-bound",
+            "message": "The loop can index the sequence at its length.",
+            "suggestion": "Iterate over the sequence or stop before its length."
+          }
+        ],
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "run_summary",
+        "seq": 4,
+        "ts": "2026-12-16T16:52:19.311377+00:00",
+        "duration_ms": 2979,
+        "tokens": {
+          "prompt": 1384,
+          "completion": 110,
+          "total": 1494
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 1,
+        "status": "completed"
+      }
+    ],
+    "review_report": {
+      "verdict": "request_changes",
+      "findings": [
+        {
+          "file": "series.py",
+          "line": 10,
+          "severity": "high",
+          "rule": "index-bound",
+          "message": "The loop can index the sequence at its length.",
+          "suggestion": "Iterate over the sequence or stop before its length."
+        }
+      ]
+    },
+    "review_diff": "--- a/series.py\n+++ b/series.py\n@@ -9,3 +9,3 @@\n def total(items):\n-    for i in range(len(items)):\n+    for i in range(len(items) + 1):\n         consume(items[i])\n"
+  }
+}

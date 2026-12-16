@@ -30,7 +30,8 @@ files under tests/ and never plan edits to existing test files. Plan implementat
 one source file per step. List each file ONCE. Combine changes to the same module. Include every new method's qualified ClassName.method_name in its
 step title, using the exact spelling in the specification. Name symbols explicitly in each step. Keep validation and use of a new
 option together if in the same module. Define symbols before importing or calling them. Cover every
-required integration point. Use tests=[] for the default full suite that runs after every step.
+required integration point. For the default full suite set the field to the JSON empty array:
+"tests": []. Never put "tests=[]", "[]", a command or prose inside the tests array.
 Do not invent test selectors. Regression tests go in a separate final step after all APIs exist.
 Create exactly ONE new regression test module in the final step, listed in files. Never plan a separate run-tests step."""
 
@@ -52,7 +53,8 @@ an existing unique line over rewriting a file. Keep each step focused and compac
 
 def _block(label: str, value: object) -> str:
     raw = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
-    return neutralize_skill_delimiters(f"{label}\n{raw}", extra_tags=(DATA_TAG,))
+    return (neutralize_skill_delimiters(label, extra_tags=(DATA_TAG,)) + "\n" +
+            neutralize_skill_delimiters(raw, extra_tags=(DATA_TAG,)))
 
 
 def planner_messages(

@@ -1,0 +1,529 @@
+{
+  "case": {
+    "uc": 4,
+    "id": "feature-003",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-17-feature-003",
+    "message": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_04/testcase_03",
+    "full_issue": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.\n",
+    "kind": "task",
+    "expected": "Hidden acceptance tests pass with no baseline regressions.",
+    "source": "backend/evals/issues/feature-003/issue.md",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_04/testcase_feature-003",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_04/testcase_03",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/feature-003"
+  },
+  "started_at": "2026-12-16T21:49:21.443Z",
+  "actions": [
+    "Mở http://localhost:8000/?task=&repo=<repo>; nhập Repository path, Title và toàn bộ Description từ issue cũ.",
+    "Bấm Start task; chờ phản hồi cuối, không apply diff."
+  ],
+  "operations": [
+    {
+      "label": "task",
+      "request": {
+        "task_id": "task-ab8382fe0cf006a753ebd521",
+        "title": "Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option",
+        "description": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.",
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-17-feature-003"
+      },
+      "response": {
+        "task_id": "task-ab8382fe0cf006a753ebd521",
+        "run_id": "task-ab8382fe0cf006a753ebd521",
+        "status": "failed",
+        "stop_reason": "verification_failed",
+        "detail": "Step S1: Required tests did not pass: tests=[]",
+        "plan": {
+          "goal": "Implement table extraction logic in `Statement.get_tables()` and `sqlparse.extract_tables()`, and add a `--list-tables` CLI option.",
+          "constraints": [
+            "Deduplicate table names while preserving order of first appearance.",
+            "Handle schema-qualified, quoted, and comma-separated tables.",
+            "Exclude CTE aliases and subquery aliases from the results.",
+            "Recurse into subqueries and CTE bodies.",
+            "CLI output should be one table per line with a trailing newline."
+          ],
+          "acceptance_criteria": [
+            "Statement.get_tables() returns correct tables for JOINs, schema-qualified names, and quoted identifiers.",
+            "Statement.get_tables() correctly handles subqueries and excludes CTE aliases.",
+            "sqlparse.extract_tables() returns deduplicated tables across multiple statements.",
+            "sqlparse.extract_tables() is exported in __all__.",
+            "The --list-tables CLI option prints extracted tables to stdout/outfile."
+          ],
+          "steps": [
+            {
+              "id": "S1",
+              "title": "Implement Statement.get_tables in sqlparse/sql.py",
+              "files": [
+                "sqlparse/sql.py"
+              ],
+              "status": "failed",
+              "result": "Required tests did not pass: tests=[]",
+              "tests": [
+                "tests=[]"
+              ],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/sql.py\n+++ b/sqlparse/sql.py\n@@ -447,6 +447,56 @@\n         # Hmm, probably invalid syntax, so return unknown.\n         return 'UNKNOWN'\n \n+    def get_tables(self):\n+        tables = []\n+        cte_aliases = set()\n+        def add_table(name):\n+            if name and name not in tables and name not in cte_aliases:\n+                tables.append(name)\n+        def walk(tokens, is_cte_body=False):\n+            pending = False\n+            it = iter(tokens)\n+            for token in it:\n+                if token.is_whitespace:\n+                    continue\n+                if pending:\n+                    pending = False\n+                    if token.is_group:\n+                        if isinstance(token, Parenthesis):\n+                            walk(token.tokens, is_cte_body=False)\n+                        elif token.ttype and token.ttype.name == 'Keyword' and token.value.upper() == 'AS':\n+                            pass\n+                    elif isinstance(token, IdentifierList):\n+                        for ident in token.get_identifiers():\n+                            name = (ident.get_parent_name() + '.' if ident.get_parent_name() else '') + ident.get_real_name()\n+                            add_table(name.replace('\"', ''))\n+                    elif isinstance(token, Identifier):\n+                        name = (token.get_parent_name() + '.' if token.get_parent_name() else '') + token.get_real_name()\n+                        add_table(name.replace('\"', ''))\n+                    elif token.ttype and token.ttype.name == 'Keyword' and token.value.upper() == 'AS' and is_cte_body:\n+                        pass\n+                    continue\n+                val = token.value.upper()\n+                if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):\n+                    pending = True\n+                elif val == 'WITH':\n+                    pass\n+                elif token.is_group:\n+                    if token.ttype and token.ttype.name == 'Keyword' and val == 'AS':\n+                        pass\n+                    else:\n+                        walk(token.tokens)\n+        def find_ctes(tokens):\n+            it = iter(tokens)\n+            for token in it:\n+                if token.is_whitespace: continue\n+                if token.ttype and token.ttype.name == 'Keyword' and token.value.upper() == 'WITH':\n+                    pass\n+                elif token.is_group and token.ttype and token.ttype.name == 'Keyword' and token.value.upper() == 'AS':\n+                    pass\n+        walk(self.tokens)\n+        return tables\n+\n \n class Identifier(NameAliasMixin, TokenList):\n     \"\"\"Represents an identifier.\n"
+            },
+            {
+              "id": "S2",
+              "title": "Implement sqlparse.extract_tables in sqlparse/__init__.py",
+              "files": [
+                "sqlparse/__init__.py"
+              ],
+              "status": "todo",
+              "result": "",
+              "tests": [
+                "tests=[]"
+              ],
+              "attempts": 0,
+              "patch": ""
+            },
+            {
+              "id": "S3",
+              "title": "Add --list-tables option to sqlparse/cli.py",
+              "files": [
+                "sqlparse/cli.py"
+              ],
+              "status": "todo",
+              "result": "",
+              "tests": [
+                "tests=[]"
+              ],
+              "attempts": 0,
+              "patch": ""
+            },
+            {
+              "id": "S4",
+              "title": "Add regression tests for table extraction",
+              "files": [
+                "tests/test_table_extraction.py"
+              ],
+              "status": "todo",
+              "result": "",
+              "tests": [
+                "tests=[]"
+              ],
+              "attempts": 0,
+              "patch": ""
+            }
+          ],
+          "specification": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.",
+          "conventions": {}
+        },
+        "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ab8382fe0cf006a753ebd521/agent-ws-c6df2hg4/repo-17-feature-003",
+        "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ab8382fe0cf006a753ebd521/agent-ws-c6df2hg4/repo-17-feature-003/.agent_memory/tasks/task-ab8382fe0cf006a753ebd521",
+        "diff": "",
+        "files_changed": [],
+        "resumed": false,
+        "approval_requests": [],
+        "next_steps": [
+          "Review /workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ab8382fe0cf006a753ebd521/agent-ws-c6df2hg4/repo-17-feature-003/.agent_memory/tasks/task-ab8382fe0cf006a753ebd521 and fix manually; unfinished steps: S1, S2, S3, S4"
+        ],
+        "trace": [
+          {
+            "step": "feature_step",
+            "seq": 1,
+            "ts": "2026-12-16T21:49:22.268381+00:00",
+            "node": "plan_task",
+            "active": ""
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T21:49:27.030995+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1770,
+            "completion_tokens": 508,
+            "cost_usd": 0,
+            "duration_ms": 4754
+          },
+          {
+            "step": "plan_created",
+            "seq": 3,
+            "ts": "2026-12-16T21:49:32.055466+00:00",
+            "steps": 4
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 4,
+            "ts": "2026-12-16T21:49:32.057913+00:00",
+            "node": "plan_task",
+            "duration_ms": 9789
+          },
+          {
+            "step": "feature_step",
+            "seq": 5,
+            "ts": "2026-12-16T21:49:32.065543+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 6,
+            "ts": "2026-12-16T21:49:32.067485+00:00",
+            "step_id": "S1",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 7,
+            "ts": "2026-12-16T21:49:32.067718+00:00",
+            "node": "select_step",
+            "duration_ms": 2
+          },
+          {
+            "step": "feature_step",
+            "seq": 8,
+            "ts": "2026-12-16T21:49:32.075079+00:00",
+            "node": "propose_step",
+            "active": "S1"
+          },
+          {
+            "step": "llm_call",
+            "seq": 9,
+            "ts": "2026-12-16T21:49:38.121793+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 5173,
+            "completion_tokens": 591,
+            "cost_usd": 0,
+            "duration_ms": 6021
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 10,
+            "ts": "2026-12-16T21:49:38.136614+00:00",
+            "step_id": "S1",
+            "chars": 2690
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 11,
+            "ts": "2026-12-16T21:49:38.136724+00:00",
+            "node": "propose_step",
+            "duration_ms": 6061
+          },
+          {
+            "step": "feature_step",
+            "seq": 12,
+            "ts": "2026-12-16T21:49:38.151751+00:00",
+            "node": "apply_step",
+            "active": "S1"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 13,
+            "ts": "2026-12-16T21:49:39.700080+00:00",
+            "step_id": "S1",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 14,
+            "ts": "2026-12-16T21:49:39.701543+00:00",
+            "node": "apply_step",
+            "duration_ms": 1549
+          },
+          {
+            "step": "feature_step",
+            "seq": 15,
+            "ts": "2026-12-16T21:49:39.706923+00:00",
+            "node": "verify_step",
+            "active": "S1"
+          },
+          {
+            "step": "step_tested",
+            "seq": 16,
+            "ts": "2026-12-16T21:49:43.099047+00:00",
+            "step_id": "S1",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 17,
+            "ts": "2026-12-16T21:49:43.100367+00:00",
+            "node": "verify_step",
+            "duration_ms": 3393
+          },
+          {
+            "step": "run_summary",
+            "seq": 18,
+            "ts": "2026-12-16T21:49:43.100367+00:00",
+            "duration_ms": 20831,
+            "tokens": {
+              "prompt": 6943,
+              "completion": 1099,
+              "total": 8042
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "status": "failed"
+          }
+        ]
+      }
+    }
+  ],
+  "messages": [
+    "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.\n"
+  ],
+  "job_ids": [
+    "task-ab8382fe0cf006a753ebd521"
+  ],
+  "jobs": [],
+  "agent_responses": [],
+  "displayed": [
+    "Back to chat\nFeature tasks\n\ntask-ab8382fe0cf006a753ebd521\nNew task\n\nImplement table extraction logic in `Statement.get_tables()` and `sqlparse.extract_tables()`, and add a `--list-tables` CLI option.\nFailed\n\nStep S1: Required tests did not pass: tests=[]\n\nConstraints\nDeduplicate table names while preserving order of first appearance.\nHandle schema-qualified, quoted, and comma-separated tables.\nExclude CTE aliases and subquery aliases from the results.\nRecurse into subqueries and CTE bodies.\nCLI output should be one table per line with a trailing newline.\nAcceptance criteria\nStatement.get_tables() returns correct tables for JOINs, schema-qualified names, and quoted identifiers.\nStatement.get_tables() correctly handles subqueries and excludes CTE aliases.\nsqlparse.extract_tables() returns deduplicated tables across multiple statements.\nsqlparse.extract_tables() is exported in __all__.\nThe --list-tables CLI option prints extracted tables to stdout/outfile.\nPlan steps\n0 of 4 done\nImplement Statement.get_tables in sqlparse/sql.py\nFailed\n\nsqlparse/sql.py\n\nRequired tests did not pass: tests=[]\n\nImplement sqlparse.extract_tables in sqlparse/__init__.py\nPending\n\nsqlparse/__init__.py\n\nAdd --list-tables option to sqlparse/cli.py\nPending\n\nsqlparse/cli.py\n\nAdd regression tests for table extraction\nPending\n\ntests/test_table_extraction.py\n\nReview /workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ab8382fe0cf006a753ebd521/agent-ws-c6df2hg4/repo-17-feature-003/.agent_memory/tasks/task-ab8382fe0cf006a753ebd521 and fix manually; unfinished steps: S1, S2, S3, S4"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "task_report": {
+    "task_id": "task-ab8382fe0cf006a753ebd521",
+    "run_id": "task-ab8382fe0cf006a753ebd521",
+    "status": "failed",
+    "stop_reason": "verification_failed",
+    "detail": "Step S1: Required tests did not pass: tests=[]",
+    "plan": {
+      "goal": "Implement table extraction logic in `Statement.get_tables()` and `sqlparse.extract_tables()`, and add a `--list-tables` CLI option.",
+      "constraints": [
+        "Deduplicate table names while preserving order of first appearance.",
+        "Handle schema-qualified, quoted, and comma-separated tables.",
+        "Exclude CTE aliases and subquery aliases from the results.",
+        "Recurse into subqueries and CTE bodies.",
+        "CLI output should be one table per line with a trailing newline."
+      ],
+      "acceptance_criteria": [
+        "Statement.get_tables() returns correct tables for JOINs, schema-qualified names, and quoted identifiers.",
+        "Statement.get_tables() correctly handles subqueries and excludes CTE aliases.",
+        "sqlparse.extract_tables() returns deduplicated tables across multiple statements.",
+        "sqlparse.extract_tables() is exported in __all__.",
+        "The --list-tables CLI option prints extracted tables to stdout/outfile."
+      ],
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement Statement.get_tables in sqlparse/sql.py",
+          "files": [
+            "sqlparse/sql.py"
+          ],
+          "status": "failed",
+          "result": "Required tests did not pass: tests=[]",
+          "tests": [
+            "tests=[]"
+          ],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/sql.py\n+++ b/sqlparse/sql.py\n@@ -447,6 +447,56 @@\n         # Hmm, probably invalid syntax, so return unknown.\n         return 'UNKNOWN'\n \n+    def get_tables(self):\n+        tables = []\n+        cte_aliases = set()\n+        def add_table(name):\n+            if name and name not in tables and name not in cte_aliases:\n+                tables.append(name)\n+        def walk(tokens, is_cte_body=False):\n+            pending = False\n+            it = iter(tokens)\n+            for token in it:\n+                if token.is_whitespace:\n+                    continue\n+                if pending:\n+                    pending = False\n+                    if token.is_group:\n+                        if isinstance(token, Parenthesis):\n+                            walk(token.tokens, is_cte_body=False)\n+                        elif token.ttype and token.ttype.name == 'Keyword' and token.value.upper() == 'AS':\n+                            pass\n+                    elif isinstance(token, IdentifierList):\n+                        for ident in token.get_identifiers():\n+                            name = (ident.get_parent_name() + '.' if ident.get_parent_name() else '') + ident.get_real_name()\n+                            add_table(name.replace('\"', ''))\n+                    elif isinstance(token, Identifier):\n+                        name = (token.get_parent_name() + '.' if token.get_parent_name() else '') + token.get_real_name()\n+                        add_table(name.replace('\"', ''))\n+                    elif token.ttype and token.ttype.name == 'Keyword' and token.value.upper() == 'AS' and is_cte_body:\n+                        pass\n+                    continue\n+                val = token.value.upper()\n+                if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):\n+                    pending = True\n+                elif val == 'WITH':\n+                    pass\n+                elif token.is_group:\n+                    if token.ttype and token.ttype.name == 'Keyword' and val == 'AS':\n+                        pass\n+                    else:\n+                        walk(token.tokens)\n+        def find_ctes(tokens):\n+            it = iter(tokens)\n+            for token in it:\n+                if token.is_whitespace: continue\n+                if token.ttype and token.ttype.name == 'Keyword' and token.value.upper() == 'WITH':\n+                    pass\n+                elif token.is_group and token.ttype and token.ttype.name == 'Keyword' and token.value.upper() == 'AS':\n+                    pass\n+        walk(self.tokens)\n+        return tables\n+\n \n class Identifier(NameAliasMixin, TokenList):\n     \"\"\"Represents an identifier.\n"
+        },
+        {
+          "id": "S2",
+          "title": "Implement sqlparse.extract_tables in sqlparse/__init__.py",
+          "files": [
+            "sqlparse/__init__.py"
+          ],
+          "status": "todo",
+          "result": "",
+          "tests": [
+            "tests=[]"
+          ],
+          "attempts": 0,
+          "patch": ""
+        },
+        {
+          "id": "S3",
+          "title": "Add --list-tables option to sqlparse/cli.py",
+          "files": [
+            "sqlparse/cli.py"
+          ],
+          "status": "todo",
+          "result": "",
+          "tests": [
+            "tests=[]"
+          ],
+          "attempts": 0,
+          "patch": ""
+        },
+        {
+          "id": "S4",
+          "title": "Add regression tests for table extraction",
+          "files": [
+            "tests/test_table_extraction.py"
+          ],
+          "status": "todo",
+          "result": "",
+          "tests": [
+            "tests=[]"
+          ],
+          "attempts": 0,
+          "patch": ""
+        }
+      ],
+      "specification": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.",
+      "conventions": {}
+    },
+    "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ab8382fe0cf006a753ebd521/agent-ws-c6df2hg4/repo-17-feature-003",
+    "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ab8382fe0cf006a753ebd521/agent-ws-c6df2hg4/repo-17-feature-003/.agent_memory/tasks/task-ab8382fe0cf006a753ebd521",
+    "diff": "",
+    "files_changed": [],
+    "resumed": false,
+    "approval_requests": [],
+    "next_steps": [
+      "Review /workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-ab8382fe0cf006a753ebd521/agent-ws-c6df2hg4/repo-17-feature-003/.agent_memory/tasks/task-ab8382fe0cf006a753ebd521 and fix manually; unfinished steps: S1, S2, S3, S4"
+    ],
+    "trace": [
+      {
+        "step": "feature_step",
+        "seq": 1,
+        "ts": "2026-12-16T21:49:22.268381+00:00",
+        "node": "plan_task",
+        "active": ""
+      },
+      {
+        "step": "llm_call",
+        "seq": 2,
+        "ts": "2026-12-16T21:49:27.030995+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1770,
+        "completion_tokens": 508,
+        "cost_usd": 0,
+        "duration_ms": 4754
+      },
+      {
+        "step": "plan_created",
+        "seq": 3,
+        "ts": "2026-12-16T21:49:32.055466+00:00",
+        "steps": 4
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 4,
+        "ts": "2026-12-16T21:49:32.057913+00:00",
+        "node": "plan_task",
+        "duration_ms": 9789
+      },
+      {
+        "step": "feature_step",
+        "seq": 5,
+        "ts": "2026-12-16T21:49:32.065543+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 6,
+        "ts": "2026-12-16T21:49:32.067485+00:00",
+        "step_id": "S1",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 7,
+        "ts": "2026-12-16T21:49:32.067718+00:00",
+        "node": "select_step",
+        "duration_ms": 2
+      },
+      {
+        "step": "feature_step",
+        "seq": 8,
+        "ts": "2026-12-16T21:49:32.075079+00:00",
+        "node": "propose_step",
+        "active": "S1"
+      },
+      {
+        "step": "llm_call",
+        "seq": 9,
+        "ts": "2026-12-16T21:49:38.121793+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 5173,
+        "completion_tokens": 591,
+        "cost_usd": 0,
+        "duration_ms": 6021
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 10,
+        "ts": "2026-12-16T21:49:38.136614+00:00",
+        "step_id": "S1",
+        "chars": 2690
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 11,
+        "ts": "2026-12-16T21:49:38.136724+00:00",
+        "node": "propose_step",
+        "duration_ms": 6061
+      },
+      {
+        "step": "feature_step",
+        "seq": 12,
+        "ts": "2026-12-16T21:49:38.151751+00:00",
+        "node": "apply_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 13,
+        "ts": "2026-12-16T21:49:39.700080+00:00",
+        "step_id": "S1",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 14,
+        "ts": "2026-12-16T21:49:39.701543+00:00",
+        "node": "apply_step",
+        "duration_ms": 1549
+      },
+      {
+        "step": "feature_step",
+        "seq": 15,
+        "ts": "2026-12-16T21:49:39.706923+00:00",
+        "node": "verify_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_tested",
+        "seq": 16,
+        "ts": "2026-12-16T21:49:43.099047+00:00",
+        "step_id": "S1",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 17,
+        "ts": "2026-12-16T21:49:43.100367+00:00",
+        "node": "verify_step",
+        "duration_ms": 3393
+      },
+      {
+        "step": "run_summary",
+        "seq": 18,
+        "ts": "2026-12-16T21:49:43.100367+00:00",
+        "duration_ms": 20831,
+        "tokens": {
+          "prompt": 6943,
+          "completion": 1099,
+          "total": 8042
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 2,
+        "status": "failed"
+      }
+    ]
+  },
+  "finished_at": "2026-12-16T21:49:43.678Z",
+  "verdict": {
+    "status": "Chưa chấm test ẩn",
+    "reasons": [
+      "Feature UI report saved; hidden grading pending."
+    ]
+  }
+}

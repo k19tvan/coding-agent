@@ -1,0 +1,28 @@
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,25 @@
++import sqlparse
++import pytest
++
++def test_reindent_aligned_union_hang():
++    """
++    Reproduces the infinite loop when using reindent_aligned=True with UNION.
++    """
++    sql = "SELECT id, name FROM users UNION SELECT id, name FROM archived_users"
++    # The issue states this hangs indefinitely. 
++    # We expect it to complete and return the expected formatted string.
++    formatted = sqlparse.format(sql, reindent_aligned=True)
++    
++    expected = "SELECT id,\n       name\n  FROM users\n UNION\nSELECT id,\n       name\n  FROM archived_users"
++    assert formatted == expected
++
++def test_reindent_aligned_except_hang():
++    """
++    Reproduces the infinite loop when using reindent_aligned=True with EXCEPT.
++    """
++    sql = "SELECT id, name FROM users EXCEPT SELECT id, name FROM archived_users"
++    formatted = sqlparse.format(sql, reindent_aligned=True)
++    
++    # Based on the pattern of UNION, EXCEPT should also be aligned.
++    # We check if it completes and contains the keyword.
++    assert "EXCEPT" in formatted

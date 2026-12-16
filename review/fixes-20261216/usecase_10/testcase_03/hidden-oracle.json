@@ -1,0 +1,17 @@
+{
+  "source": "Apply the actual saved UI diff to a fresh independent copy; no model execution",
+  "call": [
+    "run_uc10_oracle",
+    "uc10-03",
+    "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-specialist-grading/uc10-03-uc10-4dd3a20b274e",
+    "timeout_seconds=60"
+  ],
+  "result": {
+    "case_id": "uc10-03",
+    "passed": true,
+    "returncode": 0,
+    "stdout": "..                                                                       [100%]\n2 passed in 0.01s\n",
+    "stderr": "",
+    "error": null
+  }
+}

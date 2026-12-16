@@ -1,0 +1,12 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collected 47 items
+
+tests/unit/test_issue_agent.py ...................................       [ 74%]
+tests/unit/test_ci_log_analysis.py ............                          [100%]
+
+- generated xml file: /workspace/uit/nhom-20/review/evidence/fresh-mechanisms-parent/issue-ci-tests.xml -
+============================== 47 passed in 3.68s ==============================

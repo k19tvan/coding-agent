@@ -1,0 +1,19 @@
+Note: --server has no effect on the web UI yet; it lists every server in the file.
+Starting MCP inspector...
+
+[mcp-inspector] The OS keychain is not available, so secrets will be kept in: File (unencrypted) at /home/enn/.mcp-inspector/secrets.json — fell back from the OS keychain.
+[mcp-inspector] Keychain error: zbus error: org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.secrets was not provided by any .service files
+[mcp-inspector] Set MCP_INSPECTOR_SECRET_STORE=keyring|file|memory to choose explicitly.
+[mcp-inspector] Secrets are stored unencrypted (file mode 0600). Set MCP_INSPECTOR_SECRET_KEY or MCP_INSPECTOR_SECRET_KEY_FILE to encrypt them.
+[mcp-inspector] How the secret store is chosen, and how to secure it: https://github.com/modelcontextprotocol/inspector/blob/main/docs/secret-storage.md
+
+MCP Inspector Web is up and running at:
+   http://127.0.0.1:6374?MCP_INSPECTOR_API_TOKEN=dummy-review-inspector-ui
+
+   Sandbox (MCP Apps): http://127.0.0.1:6379/sandbox
+
+   Auth token: dummy-review-inspector-ui
+
+   Secrets: File (unencrypted) at /home/enn/.mcp-inspector/secrets.json — fell back from the OS keychain
+
+Opening browser...

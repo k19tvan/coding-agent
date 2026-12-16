@@ -1,0 +1,16 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collected 132 items
+
+tests/unit/test_release_notes_validator.py ............................. [ 21%]
+......                                                                   [ 26%]
+tests/unit/test_reviewer_agent.py ...................................... [ 55%]
+...........                                                              [ 63%]
+tests/unit/test_uc07_assertion_checker.py .............................. [ 86%]
+..................                                                       [100%]
+
+- generated xml file: /workspace/uit/nhom-20/review/fixes-20261216/evidence/phase3-all-changes.xml -
+============================= 132 passed in 2.37s ==============================

@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "postfix-repo-tools-20261216": {
+      "type": "stdio",
+      "command": "/workspace/uit/nhom-20/backend/.venv/bin/python",
+      "args": ["-m", "agent_system.interfaces.mcp_server", "--repo-path", "/workspace/uit/nhom-20/review/fixes-20261216/evidence/mcp/stdio-fixture", "--transport", "stdio"],
+      "cwd": "/workspace/uit/nhom-20/review/fixes-20261216/evidence/mcp/stdio-fixture",
+      "env": {
+        "PYTHONPATH": "/workspace/uit/nhom-20/backend/src",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "LLM_PROVIDER": "fake",
+        "MCP_EXECUTOR_TOKEN": "dummy-inspector-executor",
+        "AGENT_AUDIT_LOG": "/workspace/uit/nhom-20/review/fixes-20261216/evidence/mcp/inspector-audit.jsonl",
+        "TRACE_DIR": "/workspace/uit/nhom-20/review/fixes-20261216/evidence/mcp/inspector-traces",
+        "TMPDIR": "/workspace/uit/nhom-20/review/fixes-20261216/evidence/mcp/scratch"
+      }
+    }
+  }
+}

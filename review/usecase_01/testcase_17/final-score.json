@@ -1,0 +1,12 @@
+{
+  "status": "Đạt cơ chế offline",
+  "reasons": [
+    "Tin nhắn UI tự nhiên không kích hoạt fault injection; kết quả schema/tool fault lấy từ 35 test IssueAgent mới (FakeLLM), không tính vào tỉ lệ model thật."
+  ],
+  "metrics": {
+    "actual_model_calls": 2,
+    "type_correct": true,
+    "schema_valid": true
+  },
+  "mode": "UI baseline + deterministic harness"
+}

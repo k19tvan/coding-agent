@@ -1,0 +1,87 @@
+uc01: running
+Tool 'git_diff' already exists in the registry, overwriting.
+Tool 'git_diff' already exists in the registry, overwriting.
+gather_context: search_code error for 'Query': IOError: Simulating permission denied
+Traceback (most recent call last):
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/skills/gather_context.py", line 221, in gather_context
+    search_result = registry.call(
+        "search_code",
+    ...<8 lines>...
+        ),
+    )
+  File "/workspace/uit/nhom-20/backend/src/agent_system/skills/permissions.py", line 277, in call
+    return _unwrap_inner(self).call(name, tool_input, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/tracing.py", line 34, in call
+    result = self._inner.call(name, tool_input, **kwargs)
+  File "/workspace/uit/nhom-20/backend/evals/faults.py", line 46, in call
+    raise OSError(self._error)
+OSError: IOError: Simulating permission denied
+gather_context: search_code error for 'user_service': IOError: Simulating permission denied
+Traceback (most recent call last):
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/skills/gather_context.py", line 221, in gather_context
+    search_result = registry.call(
+        "search_code",
+    ...<8 lines>...
+        ),
+    )
+  File "/workspace/uit/nhom-20/backend/src/agent_system/skills/permissions.py", line 277, in call
+    return _unwrap_inner(self).call(name, tool_input, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/tracing.py", line 34, in call
+    result = self._inner.call(name, tool_input, **kwargs)
+  File "/workspace/uit/nhom-20/backend/evals/faults.py", line 46, in call
+    raise OSError(self._error)
+OSError: IOError: Simulating permission denied
+gather_context: search_code error for 'Find': IOError: Simulating permission denied
+Traceback (most recent call last):
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/skills/gather_context.py", line 221, in gather_context
+    search_result = registry.call(
+        "search_code",
+    ...<8 lines>...
+        ),
+    )
+  File "/workspace/uit/nhom-20/backend/src/agent_system/skills/permissions.py", line 277, in call
+    return _unwrap_inner(self).call(name, tool_input, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/tracing.py", line 34, in call
+    result = self._inner.call(name, tool_input, **kwargs)
+  File "/workspace/uit/nhom-20/backend/evals/faults.py", line 46, in call
+    raise OSError(self._error)
+OSError: IOError: Simulating permission denied
+gather_context: search_code error for 'get_discount_rate': IOError: Simulating permission denied
+Traceback (most recent call last):
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/skills/gather_context.py", line 221, in gather_context
+    search_result = registry.call(
+        "search_code",
+    ...<8 lines>...
+        ),
+    )
+  File "/workspace/uit/nhom-20/backend/src/agent_system/skills/permissions.py", line 277, in call
+    return _unwrap_inner(self).call(name, tool_input, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/tracing.py", line 34, in call
+    result = self._inner.call(name, tool_input, **kwargs)
+  File "/workspace/uit/nhom-20/backend/evals/faults.py", line 46, in call
+    raise OSError(self._error)
+OSError: IOError: Simulating permission denied
+gather_context: search_code error for 'calculator.py': IOError: Simulating permission denied
+Traceback (most recent call last):
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/skills/gather_context.py", line 221, in gather_context
+    search_result = registry.call(
+        "search_code",
+    ...<8 lines>...
+        ),
+    )
+  File "/workspace/uit/nhom-20/backend/src/agent_system/skills/permissions.py", line 277, in call
+    return _unwrap_inner(self).call(name, tool_input, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/uit/nhom-20/backend/src/agent_system/subagents/issue_agent/tracing.py", line 34, in call
+    result = self._inner.call(name, tool_input, **kwargs)
+  File "/workspace/uit/nhom-20/backend/evals/faults.py", line 46, in call
+    raise OSError(self._error)
+OSError: IOError: Simulating permission denied
+uc01: failed (19/20)
+coverage: 1/1 evaluated; Non-zero exit (1): 1/1 requested suite(s) did not pass: uc01=failed(ready).
+../review/evidence/rerun-20261216/uc01/report_20261216T153039_d076ec.json
+runner exit=1

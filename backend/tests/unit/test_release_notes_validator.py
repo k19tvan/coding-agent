@@ -192,6 +192,54 @@ def _make_valid_bundle_and_draft() -> tuple[ReleaseEvidenceBundle, ReleaseNotesD
     return bundle, draft
 
 
+@pytest.mark.parametrize("missing_category", ["changed", "removed"])
+def test_each_breaking_api_change_needs_its_own_changelog_evidence(missing_category):
+    bundle, draft = _make_valid_bundle_and_draft()
+    changes = [
+        APIChangeItem(
+            change_type="removed_symbol", classification="breaking",
+            symbol="legacy_divide", symbol_kind="function", file_path="src/calc.py",
+            before_signature="def legacy_divide(a, b)", after_signature=None,
+            reason="Removed public function.", evidence_refs=[COMMIT_A_SHA],
+        ),
+        APIChangeItem(
+            change_type="incompatible_signature_change", classification="breaking",
+            symbol="divide", symbol_kind="function", file_path="src/calc.py",
+            before_signature="def divide(numerator, denominator)",
+            after_signature="def divide(numerator, denominator, precision)",
+            reason="Added required parameter.", evidence_refs=[COMMIT_A_SHA],
+        ),
+    ]
+    bundle.api_diff = PublicAPIDiff(has_breaking_changes=True, breaking_changes=changes)
+    draft.pr_description.risks = RisksSection(
+        status="identified",
+        breaking_changes=[
+            GroundedClaim(text=f"Breaking change to `{change.symbol}` in src/calc.py.",
+                          refs=[COMMIT_A_SHA], files=["src/calc.py"])
+            for change in changes
+        ],
+    )
+    items = {
+        "removed": ChangelogItem(
+            text="Removed legacy_divide in src/calc.py.", refs=[COMMIT_A_SHA],
+            files=["src/calc.py"], breaking=True,
+        ),
+        "changed": ChangelogItem(
+            text="Changed divide signature in src/calc.py.", refs=[COMMIT_A_SHA],
+            files=["src/calc.py"], breaking=True,
+        ),
+    }
+    for category, item in items.items():
+        if category != missing_category:
+            setattr(draft.changelog_entry, category, [item])
+    _, report = validate_release_notes(draft, bundle)
+    assert not report.is_valid
+    assert any(f"changelog_entry.{missing_category}" in error for error in report.errors)
+    setattr(draft.changelog_entry, missing_category, [items[missing_category]])
+    _, report = validate_release_notes(draft, bundle)
+    assert report.is_valid, report.errors
+
+
 class TestSchemaContractsAndFieldValidators:
     """Test strict Pydantic schema contracts (`extra='forbid'`, placeholders, dates, issue IDs, sections)."""
 

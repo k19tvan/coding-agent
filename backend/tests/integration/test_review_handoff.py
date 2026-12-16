@@ -1,4 +1,6 @@
 """Real T03 sandbox and checks, scripted reviewer and coder responses."""
+import json
+
 import pytest
 
 from agent_system.core.llm.client import FakeLLM
@@ -24,9 +26,15 @@ def delivery(root, new, verdict=APPROVE, path="calc.py"):
     (root / "calc.py").write_text("def add(a, b):\n    return a - b\n")
     (root / "test_calc.py").write_text("from calc import add\ndef test_add():\n    assert add(-3, 2) == -1\n")
     trace = TraceRecorder("coord")
-    reviewer = ReviewerAgent(root, llm=FakeLLM([REJECT, verdict]), trace=trace)
+    review_llm = FakeLLM([REJECT, verdict])
+    reviewer = ReviewerAgent(root, llm=review_llm, trace=trace)
     coder = FakeLLM([{"edits": [{"path": path, "replacements": [{"old": "abs(a + b)", "new": new}]}]}])
-    result = review_delivery(root, PATCH, trace, coder=coder, reviewer=reviewer)
+    context = "Fix signed addition; preserve negative results."
+    result = review_delivery(root, PATCH, trace, coder=coder, reviewer=reviewer,
+                             task_context=context)
+    assert all(json.loads(call[-1].content.splitlines()[-1])["task_context"] == context
+               for call in review_llm.calls)
+    assert json.loads(coder.calls[0][-1].content)["task_context"] == context
     assert (root / "calc.py").read_text().endswith("return a - b\n")
     return result, [e["step"] for e in trace.steps]
 

@@ -1,0 +1,11 @@
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -610,6 +610,8 @@
+ 
+             # Append token depending of the current mode
+             if mode == CONDITION:
++                if not ret:
++                    ret.append(([], []))
+                 ret[-1][0].append(token)
+ 
+             elif mode == VALUE:

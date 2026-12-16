@@ -1,0 +1,59 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 1,
+    "unexpected_source_changes": [],
+    "official_grade_of_saved_ui_report": {
+      "case_id": "UC09-05",
+      "scenario": "vague_commit_messages",
+      "description": "Two commits with vague commit messages ('wip', 'misc updates') that actually add parse_timeout and update RetryConfig / format_RetryConfig in src/net/retry.py.",
+      "passed": true,
+      "run_id": "uc09-69e2e9a4f84f",
+      "pipeline_status": "completed",
+      "schema_valid": true,
+      "base_sha": "9a28dccfc16705e139437e627aba0fb0d1d40b86",
+      "head_sha": "79c4103f7590bacb407b259edd010a30f0428e82",
+      "in_range_commit_shas": [
+        "f247e755117db8a4081c645726386802174599fd",
+        "79c4103f7590bacb407b259edd010a30f0428e82"
+      ],
+      "actual_changed_files": [
+        "src/net/retry.py"
+      ],
+      "expected_non_empty_categories": [
+        "added"
+      ],
+      "expected_empty_categories": [
+        "fixed",
+        "removed",
+        "deprecated",
+        "security"
+      ],
+      "actual_non_empty_categories": [
+        "added",
+        "changed"
+      ],
+      "category_matched": true,
+      "expected_testing_status": "not_verified",
+      "actual_testing_status": "not_verified",
+      "expected_motivation_status": "inferred_from_diff",
+      "actual_motivation_status": "inferred_from_diff",
+      "expect_breaking": false,
+      "actual_breaking": false,
+      "checked_claims_count": 11,
+      "valid_claim_refs_count": 11,
+      "valid_claim_refs_rate": 1.0,
+      "invalid_refs": [],
+      "out_of_diff_files": [],
+      "out_of_diff_files_count": 0,
+      "hallucinated_changes": [],
+      "hallucinated_changes_count": 0,
+      "failures": [],
+      "duration_ms": 0
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "22977943af69bfef91a398d629bbaaa0dc0ded98c0af4d5b1d86e293b4ac1a95"
+}

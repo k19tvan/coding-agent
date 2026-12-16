@@ -1,0 +1,22 @@
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -140,7 +140,7 @@
+     @staticmethod
+     def _process(tlist):
+ 
+-        ttypes = (T.Operator,)
++        ttypes = (T.Operator, T.Comparison)
+         tidx, token = tlist.token_next_by(t=ttypes)
+         while token:
+             nidx, next_ = tlist.token_next(tidx, skip_ws=False)
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -154,7 +154,7 @@
+         stack.preprocess.append(filters.TruncateStringFilter(
+             width=options['truncate_strings'], char=options['truncate_char']))
+ 
+-    if options.get('space_around_operators', False):
++    if options.get('use_space_around_operators', False):
+         stack.enable_grouping()
+         stack.stmtprocess.append(filters.SpacesAroundOperatorsFilter())
+ 

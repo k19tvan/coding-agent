@@ -1,0 +1,186 @@
+{
+  "case": "UC07-05",
+  "run_id": "uc07-case-UC07-05-53547c03",
+  "events": [
+    {
+      "step": "request_validated",
+      "seq": 1,
+      "ts": "2026-12-16T14:10:49.329314+00:00"
+    },
+    {
+      "step": "workspace_created",
+      "seq": 2,
+      "ts": "2026-12-16T14:10:49.330379+00:00"
+    },
+    {
+      "step": "ast_analyzed",
+      "seq": 3,
+      "ts": "2026-12-16T14:10:49.338715+00:00"
+    },
+    {
+      "step": "baseline_coverage",
+      "seq": 4,
+      "ts": "2026-12-16T14:10:49.698911+00:00"
+    },
+    {
+      "step": "skill_start",
+      "seq": 5,
+      "ts": "2026-12-16T14:10:49.711251+00:00",
+      "skill": "unit-test-generation"
+    },
+    {
+      "step": "tool_call",
+      "seq": 6,
+      "ts": "2026-12-16T14:10:49.711301+00:00",
+      "tool": "list_files"
+    },
+    {
+      "step": "tool_result",
+      "seq": 7,
+      "ts": "2026-12-16T14:10:49.717415+00:00",
+      "tool": "list_files",
+      "success": true,
+      "duration_ms": 6
+    },
+    {
+      "step": "tool_call",
+      "seq": 8,
+      "ts": "2026-12-16T14:10:49.717451+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 9,
+      "ts": "2026-12-16T14:10:49.723376+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 5
+    },
+    {
+      "step": "tool_call",
+      "seq": 10,
+      "ts": "2026-12-16T14:10:49.723426+00:00",
+      "tool": "search_code"
+    },
+    {
+      "step": "tool_result",
+      "seq": 11,
+      "ts": "2026-12-16T14:10:49.730711+00:00",
+      "tool": "search_code",
+      "success": true,
+      "duration_ms": 7
+    },
+    {
+      "step": "tool_call",
+      "seq": 12,
+      "ts": "2026-12-16T14:10:49.730754+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 13,
+      "ts": "2026-12-16T14:10:49.737115+00:00",
+      "tool": "read_file",
+      "success": false,
+      "duration_ms": 6
+    },
+    {
+      "step": "tool_call",
+      "seq": 14,
+      "ts": "2026-12-16T14:10:49.737151+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 15,
+      "ts": "2026-12-16T14:10:49.743013+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 5
+    },
+    {
+      "step": "skill_end",
+      "seq": 16,
+      "ts": "2026-12-16T14:10:49.743026+00:00",
+      "skill": "unit-test-generation",
+      "status": "completed",
+      "success": true,
+      "duration_ms": 43
+    },
+    {
+      "step": "draft_parse_warning",
+      "seq": 17,
+      "ts": "2026-12-16T14:11:48.572611+00:00"
+    },
+    {
+      "step": "tests_generated",
+      "seq": 18,
+      "ts": "2026-12-16T14:11:48.577305+00:00"
+    },
+    {
+      "step": "assertion_checked",
+      "seq": 19,
+      "ts": "2026-12-16T14:11:48.587349+00:00",
+      "passed": true
+    },
+    {
+      "step": "tool_call",
+      "seq": 20,
+      "ts": "2026-12-16T14:11:48.588951+00:00",
+      "tool": "apply_patch"
+    },
+    {
+      "step": "tool_result",
+      "seq": 21,
+      "ts": "2026-12-16T14:11:48.614575+00:00",
+      "tool": "apply_patch",
+      "success": true,
+      "duration_ms": 25
+    },
+    {
+      "step": "tests_written_scoped",
+      "seq": 22,
+      "ts": "2026-12-16T14:11:48.614590+00:00"
+    },
+    {
+      "step": "tool_call",
+      "seq": 23,
+      "ts": "2026-12-16T14:11:48.615458+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 24,
+      "ts": "2026-12-16T14:11:49.065882+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 450
+    },
+    {
+      "step": "tool_call",
+      "seq": 25,
+      "ts": "2026-12-16T14:11:49.066905+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 26,
+      "ts": "2026-12-16T14:11:49.542815+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 475
+    },
+    {
+      "step": "generated_tests_ran",
+      "seq": 27,
+      "ts": "2026-12-16T14:11:49.543010+00:00",
+      "status": "passed",
+      "passed": 37
+    },
+    {
+      "step": "invariance_verified",
+      "seq": 28,
+      "ts": "2026-12-16T14:11:49.544411+00:00"
+    }
+  ]
+}

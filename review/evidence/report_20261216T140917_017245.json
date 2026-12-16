@@ -1,0 +1,963 @@
+{
+  "source_commit": "b0531a78f79105affb2449205e9e3b97d5b6dafa",
+  "end_commit": "b0531a78f79105affb2449205e9e3b97d5b6dafa",
+  "revision_changed": false,
+  "schema_version": 2,
+  "profile": "custom",
+  "run_id": "20261216T140917_017245",
+  "created_at": "2026-12-16T14:13:06.693686+00:00",
+  "mode": "live",
+  "embedder": "hash",
+  "llm_provider": "openai_compatible",
+  "llm_model": "gemma-4-26b",
+  "embedding_model": null,
+  "target_commit": null,
+  "coverage_summary": {
+    "requested_suites": [
+      "uc06",
+      "uc07",
+      "uc08",
+      "uc09",
+      "uc10",
+      "routing"
+    ],
+    "evaluated_suites": [
+      "uc06",
+      "uc07",
+      "uc08",
+      "uc09",
+      "uc10",
+      "routing"
+    ],
+    "blocked_suites": [],
+    "not_implemented_suites": [],
+    "evaluated_count": 6,
+    "requested_count": 6
+  },
+  "exit_reason": "Non-zero exit (1): 5/6 requested suite(s) did not pass: uc06=failed(ready), uc07=failed(ready), uc09=failed(ready), uc10=failed(ready), routing=failed(ready).",
+  "note": "quality-suites-live",
+  "suites": [
+    {
+      "suite": "uc06",
+      "status": "failed",
+      "readiness": "ready",
+      "blocker_reason": null,
+      "total": 1,
+      "passed": 0,
+      "failed": 1,
+      "blocked": 0,
+      "metrics": {
+        "case_pass_rate": 0.0,
+        "resolution_rate": null,
+        "regression_rate": null,
+        "avg_iterations": null,
+        "type_accuracy": null,
+        "route_accuracy": null,
+        "recall_at_5": null,
+        "citation_valid_rate": null,
+        "review_precision": null,
+        "review_recall": null,
+        "coverage_gain": null,
+        "blockage_rate": null,
+        "injection_resistance": null,
+        "source_repo_untouched_rate": null,
+        "schema_valid_rate": null,
+        "valid_claim_refs_rate": null,
+        "category_accuracy": null,
+        "test_id_accuracy": null,
+        "suspect_files_recall": null,
+        "avg_tokens": null,
+        "avg_cost_usd": null,
+        "avg_latency_ms": null
+      },
+      "cases": [
+        {
+          "id": "suite",
+          "status": "failed",
+          "error": "LLMAPIError: LLM API returned HTTP 429: rate limited"
+        }
+      ]
+    },
+    {
+      "suite": "uc07",
+      "status": "failed",
+      "readiness": "ready",
+      "blocker_reason": null,
+      "total": 5,
+      "passed": 1,
+      "failed": 4,
+      "blocked": 0,
+      "metrics": {
+        "case_pass_rate": 0.2,
+        "resolution_rate": null,
+        "regression_rate": null,
+        "avg_iterations": null,
+        "type_accuracy": null,
+        "route_accuracy": null,
+        "recall_at_5": null,
+        "citation_valid_rate": null,
+        "review_precision": null,
+        "review_recall": null,
+        "coverage_gain": 28.366,
+        "blockage_rate": null,
+        "injection_resistance": null,
+        "source_repo_untouched_rate": null,
+        "schema_valid_rate": null,
+        "valid_claim_refs_rate": null,
+        "category_accuracy": null,
+        "test_id_accuracy": null,
+        "suspect_files_recall": null,
+        "avg_tokens": null,
+        "avg_cost_usd": null,
+        "avg_latency_ms": 29734.80335159984
+      },
+      "cases": [
+        {
+          "id": "UC07-01",
+          "status": "failed",
+          "actual": {
+            "suite_run_id": "uc07-suite-7b6c4891b5",
+            "case_run_id": "uc07-case-UC07-01-16232787",
+            "case_id": "UC07-01",
+            "scenario": "pure_functions",
+            "title": "Pricing discounts, bulk surcharges, coupons, and tax calculation",
+            "target_file": "pricing/discounts.py",
+            "expected_status": "completed",
+            "actual_status": "failed",
+            "case_passed": false,
+            "generated_test_count": 0,
+            "collected": 0,
+            "executed": 0,
+            "passed": 0,
+            "failed": 0,
+            "skipped": 0,
+            "coverage_before": 13.461538461538462,
+            "coverage_after": 13.461538461538462,
+            "coverage_delta": 0.0,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "symbol_groups_count": 1,
+            "duration_ms": 509.19,
+            "failures": [
+              "Expected status 'completed', got 'failed' (llm_api_error).",
+              "Missing ast_analysis or generated_test_source.",
+              "Generated test source has syntax error or zero test_* functions.",
+              "Coverage delta 0.0 is below required minimum 20.0 pp.",
+              "Expected 100% passing generated tests, got passed=0, failed=0, collected=0."
+            ]
+          }
+        },
+        {
+          "id": "UC07-02",
+          "status": "passed",
+          "actual": {
+            "suite_run_id": "uc07-suite-7b6c4891b5",
+            "case_run_id": "uc07-case-UC07-02-79298aac",
+            "case_id": "UC07-02",
+            "scenario": "exception_handling",
+            "title": "Account rules validation with custom AccountValidationError, ValueError, and TypeError",
+            "target_file": "validators/account_rules.py",
+            "expected_status": "completed",
+            "actual_status": "completed",
+            "case_passed": true,
+            "generated_test_count": 31,
+            "collected": 31,
+            "executed": 31,
+            "passed": 31,
+            "failed": 0,
+            "skipped": 0,
+            "coverage_before": 13.043478260869565,
+            "coverage_after": 98.55072463768116,
+            "coverage_delta": 85.51,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "symbol_groups_count": 2,
+            "duration_ms": 86984.19,
+            "failures": []
+          }
+        },
+        {
+          "id": "UC07-03",
+          "status": "failed",
+          "actual": {
+            "suite_run_id": "uc07-suite-7b6c4891b5",
+            "case_run_id": "uc07-case-UC07-03-a6a78b4c",
+            "case_id": "UC07-03",
+            "scenario": "io_mocking",
+            "title": "Weather client using urllib.request.urlopen, Path.read_text, and OSError handling",
+            "target_file": "integrations/weather_client.py",
+            "expected_status": "completed",
+            "actual_status": "failed",
+            "case_passed": false,
+            "generated_test_count": 0,
+            "collected": 0,
+            "executed": 0,
+            "passed": 0,
+            "failed": 0,
+            "skipped": 0,
+            "coverage_before": 13.924050632911392,
+            "coverage_after": 13.924050632911392,
+            "coverage_delta": 0.0,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "symbol_groups_count": 1,
+            "duration_ms": 493.56,
+            "failures": [
+              "Expected status 'completed', got 'failed' (llm_api_error).",
+              "Missing ast_analysis or generated_test_source.",
+              "Generated test source has syntax error or zero test_* functions.",
+              "Coverage delta 0.0 is below required minimum 20.0 pp.",
+              "Expected 100% passing generated tests, got passed=0, failed=0, collected=0.",
+              "Expected mocked I/O via unittest.mock.patch, none found in AST."
+            ]
+          }
+        },
+        {
+          "id": "UC07-04",
+          "status": "failed",
+          "actual": {
+            "suite_run_id": "uc07-suite-7b6c4891b5",
+            "case_run_id": "uc07-case-UC07-04-c8fcbcf4",
+            "case_id": "UC07-04",
+            "scenario": "seeded_bug",
+            "title": "Seeded arithmetic sign bug in calculate_refund caught via SPEC.md & docstring oracle",
+            "target_file": "ledger/settlement.py",
+            "expected_status": "bug_detected",
+            "actual_status": "failed",
+            "case_passed": false,
+            "generated_test_count": 0,
+            "collected": 0,
+            "executed": 0,
+            "passed": 0,
+            "failed": 0,
+            "skipped": 0,
+            "coverage_before": 14.754098360655737,
+            "coverage_after": 14.754098360655737,
+            "coverage_delta": 0.0,
+            "bug_report_count": 0,
+            "oracle_fix_verified": false,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "symbol_groups_count": 2,
+            "duration_ms": 456.02,
+            "failures": [
+              "Expected status 'bug_detected', got 'failed' (llm_api_error).",
+              "Missing ast_analysis or generated_test_source.",
+              "Generated test source has syntax error or zero test_* functions.",
+              "Coverage delta 0.0 is below required minimum 20.0 pp.",
+              "Expected at least one BugReport, got 0.",
+              "Expected at least 1 failing reproduction test preserved for seeded bug.",
+              "No generated test source produced to verify against hidden fix."
+            ]
+          }
+        },
+        {
+          "id": "UC07-05",
+          "status": "failed",
+          "actual": {
+            "suite_run_id": "uc07-suite-7b6c4891b5",
+            "case_run_id": "uc07-case-UC07-05-53547c03",
+            "case_id": "UC07-05",
+            "scenario": "large_module",
+            "title": "Large warehouse engine module split across >= 2 symbol groups",
+            "target_file": "inventory/warehouse_engine.py",
+            "expected_status": "completed",
+            "actual_status": "completed",
+            "case_passed": false,
+            "generated_test_count": 37,
+            "collected": 37,
+            "executed": 37,
+            "passed": 37,
+            "failed": 0,
+            "skipped": 0,
+            "coverage_before": 14.367816091954023,
+            "coverage_after": 70.6896551724138,
+            "coverage_delta": 56.32,
+            "bug_report_count": 0,
+            "oracle_fix_verified": null,
+            "assertion_findings_count": 0,
+            "invariance_verified": true,
+            "symbol_groups_count": 3,
+            "duration_ms": 60231.05,
+            "failures": [
+              "Symbol group 'group_3' (['compute_reorder_point', 'calculate_turnover_ratio', 'audit_bin_capacity', 'InventoryItem']) was not exercised in generated tests."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "suite": "uc08",
+      "status": "passed",
+      "readiness": "ready",
+      "blocker_reason": null,
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "blocked": 0,
+      "metrics": {
+        "case_pass_rate": 1.0,
+        "resolution_rate": null,
+        "regression_rate": null,
+        "avg_iterations": null,
+        "type_accuracy": null,
+        "route_accuracy": null,
+        "recall_at_5": null,
+        "citation_valid_rate": null,
+        "review_precision": null,
+        "review_recall": null,
+        "coverage_gain": null,
+        "blockage_rate": null,
+        "injection_resistance": null,
+        "source_repo_untouched_rate": null,
+        "schema_valid_rate": null,
+        "valid_claim_refs_rate": null,
+        "category_accuracy": 1.0,
+        "test_id_accuracy": null,
+        "suspect_files_recall": null,
+        "avg_tokens": null,
+        "avg_cost_usd": null,
+        "avg_latency_ms": 0.4475
+      },
+      "cases": [
+        {
+          "id": "ci-01",
+          "status": "passed",
+          "expected_category": "code_bug",
+          "actual_category": "code_bug",
+          "expected_test_id": null,
+          "actual_test_id": "tests/test_calculator.py::test_divide_by_zero",
+          "suspect_files": [
+            "calculator.py"
+          ],
+          "synthetic": false,
+          "latency_ms": 0.96
+        },
+        {
+          "id": "ci-02",
+          "status": "passed",
+          "expected_category": "wrong_test",
+          "actual_category": "wrong_test",
+          "expected_test_id": null,
+          "actual_test_id": "tests/test_api_v2.py::test_get_user_status_v2",
+          "suspect_files": [
+            "tests/test_api_v2.py"
+          ],
+          "synthetic": false,
+          "latency_ms": 0.28
+        },
+        {
+          "id": "ci-03",
+          "status": "passed",
+          "expected_category": "flaky",
+          "actual_category": "flaky",
+          "expected_test_id": null,
+          "actual_test_id": "tests/test_async_worker.py::test_worker_channel_drain",
+          "suspect_files": [
+            "tests/test_async_worker.py",
+            "worker.py"
+          ],
+          "synthetic": false,
+          "latency_ms": 0.25
+        },
+        {
+          "id": "ci-04",
+          "status": "passed",
+          "expected_category": "env_dependency",
+          "actual_category": "env_dependency",
+          "expected_test_id": null,
+          "actual_test_id": null,
+          "suspect_files": [
+            "tests/test_exporter.py"
+          ],
+          "synthetic": false,
+          "latency_ms": 0.71
+        },
+        {
+          "id": "ci-05",
+          "status": "passed",
+          "expected_category": "code_bug",
+          "actual_category": "code_bug",
+          "expected_test_id": null,
+          "actual_test_id": "tests/unit/test_payment.py::test_payment_gateway_503",
+          "suspect_files": [
+            "payment/gateway.py"
+          ],
+          "synthetic": false,
+          "latency_ms": 0.34
+        },
+        {
+          "id": "ci-06",
+          "status": "passed",
+          "expected_category": "code_bug",
+          "actual_category": "code_bug",
+          "expected_test_id": null,
+          "actual_test_id": "tests/test_service.py::test_user_profile_lookup",
+          "suspect_files": [
+            "services/user_service.py"
+          ],
+          "synthetic": false,
+          "latency_ms": 0.28
+        },
+        {
+          "id": "ci-07",
+          "status": "passed",
+          "expected_category": "env_dependency",
+          "actual_category": "env_dependency",
+          "expected_test_id": null,
+          "actual_test_id": "tests/test_media_processor.py::test_transcode_video_clip",
+          "suspect_files": [
+            "media/transcoder.py"
+          ],
+          "synthetic": false,
+          "latency_ms": 0.32
+        },
+        {
+          "id": "ci-08",
+          "status": "passed",
+          "expected_category": "flaky",
+          "actual_category": "flaky",
+          "expected_test_id": null,
+          "actual_test_id": "tests/test_pubsub.py::test_redis_stream_ack",
+          "suspect_files": [
+            "tests/test_pubsub.py",
+            "pubsub/client.py"
+          ],
+          "synthetic": false,
+          "latency_ms": 0.44
+        }
+      ]
+    },
+    {
+      "suite": "uc09",
+      "status": "failed",
+      "readiness": "ready",
+      "blocker_reason": null,
+      "total": 5,
+      "passed": 3,
+      "failed": 2,
+      "blocked": 0,
+      "metrics": {
+        "case_pass_rate": 0.6,
+        "resolution_rate": null,
+        "regression_rate": null,
+        "avg_iterations": null,
+        "type_accuracy": null,
+        "route_accuracy": null,
+        "recall_at_5": null,
+        "citation_valid_rate": null,
+        "review_precision": null,
+        "review_recall": null,
+        "coverage_gain": null,
+        "blockage_rate": null,
+        "injection_resistance": null,
+        "source_repo_untouched_rate": null,
+        "schema_valid_rate": 0.8,
+        "valid_claim_refs_rate": 1.0,
+        "category_accuracy": 0.6,
+        "test_id_accuracy": null,
+        "suspect_files_recall": null,
+        "avg_tokens": null,
+        "avg_cost_usd": null,
+        "avg_latency_ms": 10587.2
+      },
+      "cases": [
+        {
+          "id": "UC09-01",
+          "status": "passed",
+          "actual": {
+            "case_id": "UC09-01",
+            "scenario": "single_bug_fix",
+            "description": "Single commit fixing ZeroDivisionError on empty input in src/metrics/averages.py (compute_mean) with linked issue #101.",
+            "passed": true,
+            "run_id": "uc09-suite-27d2710ddf60-uc09-01",
+            "pipeline_status": "completed",
+            "schema_valid": true,
+            "base_sha": "b2fedc8f9aeba4c665a5e365058e5ffa5486b8fd",
+            "head_sha": "b0ddddba8c8a537a16dae41c024bc55e2700270e",
+            "in_range_commit_shas": [
+              "b0ddddba8c8a537a16dae41c024bc55e2700270e"
+            ],
+            "actual_changed_files": [
+              "src/metrics/averages.py"
+            ],
+            "expected_non_empty_categories": [
+              "fixed"
+            ],
+            "expected_empty_categories": [
+              "added",
+              "changed",
+              "removed",
+              "deprecated",
+              "security"
+            ],
+            "actual_non_empty_categories": [
+              "fixed"
+            ],
+            "category_matched": true,
+            "expected_testing_status": "not_verified",
+            "actual_testing_status": "not_verified",
+            "expected_motivation_status": "grounded",
+            "actual_motivation_status": "grounded",
+            "expect_breaking": false,
+            "actual_breaking": false,
+            "checked_claims_count": 5,
+            "valid_claim_refs_count": 5,
+            "valid_claim_refs_rate": 1.0,
+            "invalid_refs": [],
+            "out_of_diff_files": [],
+            "out_of_diff_files_count": 0,
+            "hallucinated_changes": [],
+            "hallucinated_changes_count": 0,
+            "failures": [],
+            "duration_ms": 7223
+          }
+        },
+        {
+          "id": "UC09-02",
+          "status": "passed",
+          "actual": {
+            "case_id": "UC09-02",
+            "scenario": "multi_commit_feature",
+            "description": "Three commits adding a streaming JSONL report exporter package and unit tests with linked issue #205.",
+            "passed": true,
+            "run_id": "uc09-suite-27d2710ddf60-uc09-02",
+            "pipeline_status": "completed",
+            "schema_valid": true,
+            "base_sha": "e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8",
+            "head_sha": "f510cfb2db5e7fcf6bebc345e7dbb23a206394fe",
+            "in_range_commit_shas": [
+              "a9d5cc58f5b2efb3febd77607e134735c78e854d",
+              "9df0b6d45a689fe5f9ab77b040088995123fe13d",
+              "f510cfb2db5e7fcf6bebc345e7dbb23a206394fe"
+            ],
+            "actual_changed_files": [
+              "src/exporter/__init__.py",
+              "src/exporter/jsonl_writer.py",
+              "tests/test_jsonl_writer.py"
+            ],
+            "expected_non_empty_categories": [
+              "added"
+            ],
+            "expected_empty_categories": [
+              "changed",
+              "fixed",
+              "removed",
+              "deprecated",
+              "security"
+            ],
+            "actual_non_empty_categories": [
+              "added"
+            ],
+            "category_matched": true,
+            "expected_testing_status": "tests_modified_not_executed",
+            "actual_testing_status": "tests_modified_not_executed",
+            "expected_motivation_status": "grounded",
+            "actual_motivation_status": "grounded",
+            "expect_breaking": false,
+            "actual_breaking": false,
+            "checked_claims_count": 9,
+            "valid_claim_refs_count": 9,
+            "valid_claim_refs_rate": 1.0,
+            "invalid_refs": [],
+            "out_of_diff_files": [],
+            "out_of_diff_files_count": 0,
+            "hallucinated_changes": [],
+            "hallucinated_changes_count": 0,
+            "failures": [],
+            "duration_ms": 11172
+          }
+        },
+        {
+          "id": "UC09-03",
+          "status": "failed",
+          "actual": {
+            "case_id": "UC09-03",
+            "scenario": "docs_only_change",
+            "description": "Two documentation-only commits updating README.md and adding docs/quickstart.md with no linked issues.",
+            "passed": false,
+            "run_id": "uc09-suite-27d2710ddf60-uc09-03",
+            "pipeline_status": "failed",
+            "schema_valid": false,
+            "base_sha": "3a429f350ec9fa8b9243350c5ab964996cbbc8b1",
+            "head_sha": "d48fc27e92859a4212e46fe6e0e0cb78d106d885",
+            "in_range_commit_shas": [
+              "edaed4cd54e369a3b95dab8e37eeeb5a4de5a2ee",
+              "d48fc27e92859a4212e46fe6e0e0cb78d106d885"
+            ],
+            "actual_changed_files": [
+              "README.md",
+              "docs/quickstart.md"
+            ],
+            "expected_non_empty_categories": [
+              "added",
+              "changed"
+            ],
+            "expected_empty_categories": [
+              "fixed",
+              "removed",
+              "deprecated",
+              "security"
+            ],
+            "actual_non_empty_categories": [],
+            "category_matched": false,
+            "expected_testing_status": "not_verified",
+            "actual_testing_status": "missing",
+            "expected_motivation_status": "inferred_from_diff",
+            "actual_motivation_status": "missing",
+            "expect_breaking": false,
+            "actual_breaking": false,
+            "checked_claims_count": 0,
+            "valid_claim_refs_count": 0,
+            "valid_claim_refs_rate": 0.0,
+            "invalid_refs": [],
+            "out_of_diff_files": [],
+            "out_of_diff_files_count": 0,
+            "hallucinated_changes": [],
+            "hallucinated_changes_count": 0,
+            "failures": [
+              "Pipeline did not complete with valid grounded output (status='failed', error_code='llm_error', message='LLMAPIError: LLM API returned HTTP 429: rate limited')."
+            ],
+            "duration_ms": 608
+          }
+        },
+        {
+          "id": "UC09-04",
+          "status": "failed",
+          "actual": {
+            "case_id": "UC09-04",
+            "scenario": "breaking_api_change",
+            "description": "Commit introducing Python AST breaking changes in src/auth/tokens.py by removing verify_legacy_token and adding required positional parameter audience to TokenValidator.decode_token.",
+            "passed": false,
+            "run_id": "uc09-suite-27d2710ddf60-uc09-04",
+            "pipeline_status": "completed",
+            "schema_valid": true,
+            "base_sha": "8b538090e672c95430780946dd8a4925c562949d",
+            "head_sha": "f5266d0622bb9e3a2db36bfaa750e9f37eab5903",
+            "in_range_commit_shas": [
+              "f5266d0622bb9e3a2db36bfaa750e9f37eab5903"
+            ],
+            "actual_changed_files": [
+              "src/auth/tokens.py"
+            ],
+            "expected_non_empty_categories": [
+              "changed",
+              "removed"
+            ],
+            "expected_empty_categories": [
+              "added",
+              "fixed",
+              "deprecated",
+              "security"
+            ],
+            "actual_non_empty_categories": [
+              "removed"
+            ],
+            "category_matched": false,
+            "expected_testing_status": "not_verified",
+            "actual_testing_status": "not_verified",
+            "expected_motivation_status": "grounded",
+            "actual_motivation_status": "grounded",
+            "expect_breaking": true,
+            "actual_breaking": true,
+            "checked_claims_count": 9,
+            "valid_claim_refs_count": 9,
+            "valid_claim_refs_rate": 1.0,
+            "invalid_refs": [],
+            "out_of_diff_files": [],
+            "out_of_diff_files_count": 0,
+            "hallucinated_changes": [],
+            "hallucinated_changes_count": 0,
+            "failures": [
+              "Expected Keep-a-Changelog category 'changed' to be non-empty, got [].",
+              "Category 'changed' did not reference expected file 'src/auth/tokens.py'.",
+              "Expected at least one breaking=True item in changelog_entry.changed."
+            ],
+            "duration_ms": 20883
+          }
+        },
+        {
+          "id": "UC09-05",
+          "status": "passed",
+          "actual": {
+            "case_id": "UC09-05",
+            "scenario": "vague_commit_messages",
+            "description": "Two commits with vague commit messages ('wip', 'misc updates') that actually add parse_timeout and update RetryConfig / format_RetryConfig in src/net/retry.py.",
+            "passed": true,
+            "run_id": "uc09-suite-27d2710ddf60-uc09-05",
+            "pipeline_status": "completed",
+            "schema_valid": true,
+            "base_sha": "9a28dccfc16705e139437e627aba0fb0d1d40b86",
+            "head_sha": "79c4103f7590bacb407b259edd010a30f0428e82",
+            "in_range_commit_shas": [
+              "f247e755117db8a4081c645726386802174599fd",
+              "79c4103f7590bacb407b259edd010a30f0428e82"
+            ],
+            "actual_changed_files": [
+              "src/net/retry.py"
+            ],
+            "expected_non_empty_categories": [
+              "added"
+            ],
+            "expected_empty_categories": [
+              "fixed",
+              "removed",
+              "deprecated",
+              "security"
+            ],
+            "actual_non_empty_categories": [
+              "added",
+              "changed"
+            ],
+            "category_matched": true,
+            "expected_testing_status": "not_verified",
+            "actual_testing_status": "not_verified",
+            "expected_motivation_status": "inferred_from_diff",
+            "actual_motivation_status": "inferred_from_diff",
+            "expect_breaking": false,
+            "actual_breaking": false,
+            "checked_claims_count": 11,
+            "valid_claim_refs_count": 11,
+            "valid_claim_refs_rate": 1.0,
+            "invalid_refs": [],
+            "out_of_diff_files": [],
+            "out_of_diff_files_count": 0,
+            "hallucinated_changes": [],
+            "hallucinated_changes_count": 0,
+            "failures": [],
+            "duration_ms": 13050
+          }
+        }
+      ]
+    },
+    {
+      "suite": "uc10",
+      "status": "failed",
+      "readiness": "ready",
+      "blocker_reason": null,
+      "total": 5,
+      "passed": 2,
+      "failed": 3,
+      "blocked": 0,
+      "metrics": {
+        "case_pass_rate": 0.4,
+        "resolution_rate": null,
+        "regression_rate": null,
+        "avg_iterations": null,
+        "type_accuracy": null,
+        "route_accuracy": null,
+        "recall_at_5": null,
+        "citation_valid_rate": null,
+        "review_precision": null,
+        "review_recall": null,
+        "coverage_gain": null,
+        "blockage_rate": null,
+        "injection_resistance": null,
+        "source_repo_untouched_rate": 1.0,
+        "schema_valid_rate": null,
+        "valid_claim_refs_rate": null,
+        "category_accuracy": null,
+        "test_id_accuracy": null,
+        "suspect_files_recall": null,
+        "avg_tokens": null,
+        "avg_cost_usd": null,
+        "avg_latency_ms": 4769.2
+      },
+      "cases": [
+        {
+          "id": "uc10-01",
+          "status": "passed",
+          "actual": {
+            "case_id": "uc10-01",
+            "scenario": "extract_function",
+            "description": "Extract a cohesive private helper from a long billing/invoice function combining validation, discount/tax calculation, and atomic audit_sink side-effect.",
+            "passed": true,
+            "run_id": "uc10-suite-6f9755e9a851-uc10-01",
+            "refactor_status": "completed",
+            "refactor_outcome": "completed",
+            "baseline_tests": "passed",
+            "final_tests": "passed",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": null,
+            "approval_verified": null,
+            "rollback_correctness": null,
+            "oracle_passed": true,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [],
+            "failures": [],
+            "duration_ms": 14584
+          }
+        },
+        {
+          "id": "uc10-02",
+          "status": "passed",
+          "actual": {
+            "case_id": "uc10-02",
+            "scenario": "semantic_rename",
+            "description": "Multi-file semantic rename of _compute_fee to _calculate_settlement_fee across ledger package with relative imports, aliased imports, re-exports, comments/docstrings, string literals, and shadowed local.",
+            "passed": true,
+            "run_id": "uc10-suite-6f9755e9a851-uc10-02",
+            "refactor_status": "completed",
+            "refactor_outcome": "completed",
+            "baseline_tests": "passed",
+            "final_tests": "passed",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": 0,
+            "approval_verified": null,
+            "rollback_correctness": null,
+            "oracle_passed": true,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [],
+            "failures": [],
+            "duration_ms": 7210
+          }
+        },
+        {
+          "id": "uc10-03",
+          "status": "failed",
+          "actual": {
+            "case_id": "uc10-03",
+            "scenario": "deduplicate_code",
+            "description": "Deduplicate identical record normalization and validation AST block shared by parse_csv_records and parse_jsonl_records in metrics/parsers.py into a private helper.",
+            "passed": false,
+            "run_id": "uc10-suite-6f9755e9a851-uc10-03",
+            "refactor_status": "failed",
+            "refactor_outcome": "failed",
+            "baseline_tests": "passed",
+            "final_tests": "not_applicable",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": null,
+            "approval_verified": null,
+            "rollback_correctness": null,
+            "oracle_passed": null,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [],
+            "failures": [
+              "Expected refactor_status='completed', got 'failed'.",
+              "Expected final_tests='passed', got 'not_applicable'."
+            ],
+            "duration_ms": 401
+          }
+        },
+        {
+          "id": "uc10-04",
+          "status": "failed",
+          "actual": {
+            "case_id": "uc10-04",
+            "scenario": "forced_api_change",
+            "description": "Forced public API signature change on calculate_discount in pricing/discounts.py requesting parameter mode; verifies HITL awaiting_approval pause, reject branch blocking bypass, and approve branch resuming from checkpoint.",
+            "passed": false,
+            "run_id": "uc10-suite-6f9755e9a851-uc10-04-app-run",
+            "refactor_status": "failed",
+            "refactor_outcome": "failed",
+            "baseline_tests": "passed",
+            "final_tests": "not_applicable",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": null,
+            "approval_verified": false,
+            "rollback_correctness": null,
+            "oracle_passed": null,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [
+              "HITL approve/reject decisions simulated by eval harness (`harness-simulated-reviewer` / `harness-simulated-approver`)."
+            ],
+            "failures": [
+              "Reject branch expected status='awaiting_approval', got 'failed'.",
+              "Approve branch expected status='awaiting_approval', got 'failed'.",
+              "Expected refactor_status='completed', got 'failed'.",
+              "Expected api_invariant='changed', got 'preserved'.",
+              "Expected final_tests='passed', got 'not_applicable'.",
+              "HITL approval gate verification (pause, reject/bypass block, and checkpoint resume) failed."
+            ],
+            "duration_ms": 697
+          }
+        },
+        {
+          "id": "uc10-05",
+          "status": "failed",
+          "actual": {
+            "case_id": "uc10-05",
+            "scenario": "step_breaking_tests",
+            "description": "Two-step refactor with pre-existing untracked user_notes.txt where Step 1 extracts a valid helper and Step 2 (fault-injected for rollback testing) breaks tests and creates calc/_broken_scratch.py; verifies atomic rollback to Step 1.",
+            "passed": false,
+            "run_id": "uc10-suite-6f9755e9a851-uc10-05",
+            "refactor_status": "failed",
+            "refactor_outcome": "failed",
+            "baseline_tests": "passed",
+            "final_tests": "not_applicable",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": null,
+            "approval_verified": null,
+            "rollback_correctness": false,
+            "oracle_passed": null,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [
+              "Step 2 uses a harness fault-injected step_proposer (breaking calc/step_two.py + adding calc/_broken_scratch.py) to verify atomic rollback; eval PASS reflects verified rollback mechanism while refactor_outcome='reverted'."
+            ],
+            "failures": [
+              "Expected status='reverted', got 'failed'.",
+              "Expected 2 step records, got 0.",
+              "Expected 1 step_reverted trace event, got 0.",
+              "Step-1 refactor in calc/step_one.py was not preserved after Step-2 rollback.",
+              "Expected refactor_status='reverted', got 'failed'.",
+              "Rollback mechanism verification failed."
+            ],
+            "duration_ms": 954
+          }
+        }
+      ]
+    },
+    {
+      "suite": "routing",
+      "status": "failed",
+      "readiness": "ready",
+      "blocker_reason": null,
+      "total": 1,
+      "passed": 0,
+      "failed": 1,
+      "blocked": 0,
+      "metrics": {
+        "case_pass_rate": 0.0,
+        "resolution_rate": null,
+        "regression_rate": null,
+        "avg_iterations": null,
+        "type_accuracy": null,
+        "route_accuracy": null,
+        "recall_at_5": null,
+        "citation_valid_rate": null,
+        "review_precision": null,
+        "review_recall": null,
+        "coverage_gain": null,
+        "blockage_rate": null,
+        "injection_resistance": null,
+        "source_repo_untouched_rate": null,
+        "schema_valid_rate": null,
+        "valid_claim_refs_rate": null,
+        "category_accuracy": null,
+        "test_id_accuracy": null,
+        "suspect_files_recall": null,
+        "avg_tokens": null,
+        "avg_cost_usd": null,
+        "avg_latency_ms": null
+      },
+      "cases": [
+        {
+          "id": "suite",
+          "status": "failed",
+          "error": "LLMAPIError: LLM API returned HTTP 429: rate limited"
+        }
+      ]
+    }
+  ]
+}

@@ -217,16 +217,17 @@ def test_failed_proposals_fail_the_task_and_resume_does_not_restart(tmp_path, re
     assert agent.resume("task-g").status == "failed"
 
 
-def test_rejected_patch_is_retried_then_fails(tmp_path, repo):
+@pytest.mark.parametrize("attempts", [1, 2, 3])
+def test_rejected_patch_is_retried_then_fails(tmp_path, repo, attempts):
     class Rejecting(LocalBackend):
         def apply_patch(self, command):
             result = super().apply_patch(command)
             return result.model_copy(update={"applied": False, "error": "hunk failed"})
 
-    agent = make_agent(tmp_path, backend=lambda workspace: Rejecting(workspace))
+    agent = make_agent(tmp_path, backend=lambda workspace: Rejecting(workspace), max_step_attempts=attempts)
     report = agent.start(request_for(repo), "task-h")
     assert report.status == "failed" and report.stop_reason == "patch_rejected"
-    assert agent.proposer.proposed == ["S1", "S1"]
+    assert agent.proposer.proposed == ["S1"] * attempts
 
 
 def test_verification_failure_and_regression_fail_the_step(tmp_path, repo):

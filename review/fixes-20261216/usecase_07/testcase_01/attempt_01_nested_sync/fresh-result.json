@@ -1,0 +1,395 @@
+{
+  "case": {
+    "uc": 7,
+    "id": "uc07-01",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01",
+    "message": "Generate and run pytest unit tests for module pricing/discounts.py.\n{\n  \"target_file\": \"pricing/discounts.py\",\n  \"target_symbols\": null,\n  \"specification\": null,\n  \"requirements\": []\n}",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_07/testcase_01",
+    "expected": {
+      "expected_status": "completed",
+      "min_coverage_delta": 20,
+      "expect_all_generated_pass": true,
+      "expect_bug_detected": false,
+      "expected_bug_symbol": null,
+      "min_symbol_groups": 1,
+      "require_mocked_io": false,
+      "require_source_invariant": true,
+      "require_zero_empty_or_tautology": true
+    },
+    "source": "backend/evals/cases_uc07_test_generation.jsonl",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_07/testcase_uc07-01",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_07/testcase_01",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc07-01"
+  },
+  "started_at": "2026-12-16T16:55:00.568Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01 → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send.",
+    "Mở Báo cáo đầy đủ (JSON) của đúng phản hồi UI; không tạo execution mới."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T16:55:01.260Z",
+      "label": "chat",
+      "request": {
+        "kind": "chat",
+        "body": {
+          "content": "Generate and run pytest unit tests for module pricing/discounts.py.\n{\n  \"target_file\": \"pricing/discounts.py\",\n  \"target_symbols\": null,\n  \"specification\": null,\n  \"requirements\": []\n}",
+          "triage_only": false,
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01"
+        },
+        "session_id": "d6e1306fb6b4"
+      },
+      "response": {
+        "run_id": "806794f4612c4aa5832f092dfca61326",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "Generate and run pytest unit tests for module pricing/discounts.py.\n{\n  \"target_file\": \"pricing/discounts.py\",\n  \"target_symbols\": null,\n  \"specification\": null,\n  \"requirements\": []\n}"
+  ],
+  "job_ids": [
+    "806794f4612c4aa5832f092dfca61326"
+  ],
+  "jobs": [
+    {
+      "run_id": "806794f4612c4aa5832f092dfca61326",
+      "status": "completed",
+      "result": {
+        "user_message": {
+          "id": "5510649280e7",
+          "role": "user",
+          "content": "Generate and run pytest unit tests for module pricing/discounts.py.\n{\n  \"target_file\": \"pricing/discounts.py\",\n  \"target_symbols\": null,\n  \"specification\": null,\n  \"requirements\": []\n}",
+          "created_at": "2026-12-16T16:55:01.619064+00:00",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01"
+        },
+        "assistant_message": {
+          "id": "bb09754197e2",
+          "role": "assistant",
+          "content": "**Test generation: failed** for `pricing/discounts.py`. AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n\n# UC-07 Unit Test Generation Report (`failed`)\n\n- **Run ID:** `uc07-1bc7d3b686cc`\n- **Target File:** `pricing/discounts.py`\n- **Error Code:** `unexpected_error`\n- **Summary:** AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n",
+          "created_at": "2026-12-16T16:55:01.619099+00:00",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01",
+          "route": "test_generation_agent",
+          "result": {
+            "status": "failed",
+            "ticket": null,
+            "message": "**Test generation: failed** for `pricing/discounts.py`. AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n\n# UC-07 Unit Test Generation Report (`failed`)\n\n- **Run ID:** `uc07-1bc7d3b686cc`\n- **Target File:** `pricing/discounts.py`\n- **Error Code:** `unexpected_error`\n- **Summary:** AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n",
+            "warnings": [],
+            "run_id": "3eb0e7ff7178",
+            "trace": [
+              {
+                "step": "llm_call",
+                "seq": 1,
+                "ts": "2026-12-16T16:55:01.466096+00:00",
+                "model": "gemma-4-26b",
+                "prompt_tokens": 515,
+                "completion_tokens": 9,
+                "cost_usd": 0,
+                "duration_ms": 183
+              },
+              {
+                "step": "route",
+                "seq": 2,
+                "ts": "2026-12-16T16:55:01.466722+00:00",
+                "selected": "test_generation_agent"
+              },
+              {
+                "step": "subagent_request",
+                "seq": 3,
+                "ts": "2026-12-16T16:55:01.473653+00:00",
+                "task": {
+                  "task_id": "3eb0e7ff7178:0",
+                  "agent": "test_generation_agent",
+                  "user_message": "Generate and run pytest unit tests for module pricing/discounts.py.\n{\n  \"target_file\": \"pricing/discounts.py\",\n  \"target_symbols\": null,\n  \"specification\": null,\n  \"requirements\": []\n}",
+                  "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01",
+                  "action": "Generate and verify unit tests for the requested module in an isolated workspace.",
+                  "expected_outcome": "Test diff and verification evidence, or a request for the missing target.",
+                  "history": [],
+                  "repository_memory": {}
+                }
+              },
+              {
+                "step": "specialist_start",
+                "seq": 4,
+                "ts": "2026-12-16T16:55:01.496646+00:00",
+                "agent": "test_generation_agent"
+              },
+              {
+                "step": "specialist_parameters",
+                "seq": 5,
+                "ts": "2026-12-16T16:55:01.570551+00:00",
+                "source": "explicit_json",
+                "fields": [
+                  "requirements",
+                  "target_file"
+                ]
+              },
+              {
+                "step": "specialist_request",
+                "seq": 6,
+                "ts": "2026-12-16T16:55:01.571113+00:00",
+                "agent": "test_generation_agent",
+                "request": {
+                  "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01",
+                  "target_file": "pricing/discounts.py",
+                  "dotted_module": null,
+                  "target_symbols": null,
+                  "specification": null,
+                  "requirements": [],
+                  "min_coverage_delta": 20,
+                  "max_retries": 2,
+                  "timeout": 120,
+                  "max_symbols_per_group": 5,
+                  "request_id": null,
+                  "enable_mutation_check": false,
+                  "max_mutants": 10,
+                  "mutant_timeout_seconds": 15,
+                  "mutation_total_timeout_seconds": 90
+                }
+              },
+              {
+                "step": "specialist_end",
+                "seq": 7,
+                "ts": "2026-12-16T16:55:01.594563+00:00",
+                "agent": "test_generation_agent",
+                "status": "failed"
+              },
+              {
+                "step": "subagent_result",
+                "seq": 8,
+                "ts": "2026-12-16T16:55:01.599450+00:00",
+                "task_id": "3eb0e7ff7178:0",
+                "agent": "test_generation_agent",
+                "status": "failed"
+              },
+              {
+                "step": "run_summary",
+                "seq": 9,
+                "ts": "2026-12-16T16:55:01.599450+00:00",
+                "duration_ms": 133,
+                "tokens": {
+                  "prompt": 515,
+                  "completion": 9,
+                  "total": 524
+                },
+                "cost_usd": 0,
+                "tool_calls": 0,
+                "llm_calls": 1,
+                "status": "failed"
+              }
+            ],
+            "approval_requests": [],
+            "bugfix_report": null,
+            "specialist_report": {
+              "status": "failed",
+              "error_code": "unexpected_error",
+              "message": "AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'",
+              "run_id": "uc07-1bc7d3b686cc",
+              "target_file": "pricing/discounts.py",
+              "import_module": "",
+              "generated_test_path": null,
+              "generated_test_source": "",
+              "generated_test_diff": "",
+              "ast_analysis": null,
+              "assertion_check": null,
+              "baseline_tests": null,
+              "generated_tests_run": null,
+              "full_suite_run": null,
+              "coverage": null,
+              "bug_reports": [],
+              "repair_history": [],
+              "invariance": null,
+              "mutation": null,
+              "summary_markdown": "# UC-07 Unit Test Generation Report (`failed`)\n\n- **Run ID:** `uc07-1bc7d3b686cc`\n- **Target File:** `pricing/discounts.py`\n- **Error Code:** `unexpected_error`\n- **Summary:** AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n",
+              "warnings": [],
+              "trace": []
+            },
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01"
+          },
+          "citations": []
+        },
+        "session": {
+          "id": "d6e1306fb6b4",
+          "session_id": "d6e1306fb6b4",
+          "title": "Generate and run pytest unit tests for m",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01",
+          "created_at": "2026-12-16T16:55:00.873203+00:00",
+          "updated_at": "2026-12-16T16:55:01.619167+00:00",
+          "message_count": 2,
+          "has_pending": false,
+          "pending_approvals": []
+        },
+        "citations": [],
+        "approval_requests": [],
+        "pending_approvals": []
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "bb09754197e2",
+      "role": "assistant",
+      "content": "**Test generation: failed** for `pricing/discounts.py`. AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n\n# UC-07 Unit Test Generation Report (`failed`)\n\n- **Run ID:** `uc07-1bc7d3b686cc`\n- **Target File:** `pricing/discounts.py`\n- **Error Code:** `unexpected_error`\n- **Summary:** AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n",
+      "created_at": "2026-12-16T16:55:01.619099+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01",
+      "route": "test_generation_agent",
+      "result": {
+        "status": "failed",
+        "ticket": null,
+        "message": "**Test generation: failed** for `pricing/discounts.py`. AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n\n# UC-07 Unit Test Generation Report (`failed`)\n\n- **Run ID:** `uc07-1bc7d3b686cc`\n- **Target File:** `pricing/discounts.py`\n- **Error Code:** `unexpected_error`\n- **Summary:** AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n",
+        "warnings": [],
+        "run_id": "3eb0e7ff7178",
+        "trace": [
+          {
+            "step": "llm_call",
+            "seq": 1,
+            "ts": "2026-12-16T16:55:01.466096+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 515,
+            "completion_tokens": 9,
+            "cost_usd": 0,
+            "duration_ms": 183
+          },
+          {
+            "step": "route",
+            "seq": 2,
+            "ts": "2026-12-16T16:55:01.466722+00:00",
+            "selected": "test_generation_agent"
+          },
+          {
+            "step": "subagent_request",
+            "seq": 3,
+            "ts": "2026-12-16T16:55:01.473653+00:00",
+            "task": {
+              "task_id": "3eb0e7ff7178:0",
+              "agent": "test_generation_agent",
+              "user_message": "Generate and run pytest unit tests for module pricing/discounts.py.\n{\n  \"target_file\": \"pricing/discounts.py\",\n  \"target_symbols\": null,\n  \"specification\": null,\n  \"requirements\": []\n}",
+              "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01",
+              "action": "Generate and verify unit tests for the requested module in an isolated workspace.",
+              "expected_outcome": "Test diff and verification evidence, or a request for the missing target.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "specialist_start",
+            "seq": 4,
+            "ts": "2026-12-16T16:55:01.496646+00:00",
+            "agent": "test_generation_agent"
+          },
+          {
+            "step": "specialist_parameters",
+            "seq": 5,
+            "ts": "2026-12-16T16:55:01.570551+00:00",
+            "source": "explicit_json",
+            "fields": [
+              "requirements",
+              "target_file"
+            ]
+          },
+          {
+            "step": "specialist_request",
+            "seq": 6,
+            "ts": "2026-12-16T16:55:01.571113+00:00",
+            "agent": "test_generation_agent",
+            "request": {
+              "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01",
+              "target_file": "pricing/discounts.py",
+              "dotted_module": null,
+              "target_symbols": null,
+              "specification": null,
+              "requirements": [],
+              "min_coverage_delta": 20,
+              "max_retries": 2,
+              "timeout": 120,
+              "max_symbols_per_group": 5,
+              "request_id": null,
+              "enable_mutation_check": false,
+              "max_mutants": 10,
+              "mutant_timeout_seconds": 15,
+              "mutation_total_timeout_seconds": 90
+            }
+          },
+          {
+            "step": "specialist_end",
+            "seq": 7,
+            "ts": "2026-12-16T16:55:01.594563+00:00",
+            "agent": "test_generation_agent",
+            "status": "failed"
+          },
+          {
+            "step": "subagent_result",
+            "seq": 8,
+            "ts": "2026-12-16T16:55:01.599450+00:00",
+            "task_id": "3eb0e7ff7178:0",
+            "agent": "test_generation_agent",
+            "status": "failed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 9,
+            "ts": "2026-12-16T16:55:01.599450+00:00",
+            "duration_ms": 133,
+            "tokens": {
+              "prompt": 515,
+              "completion": 9,
+              "total": 524
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "failed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "specialist_report": {
+          "status": "failed",
+          "error_code": "unexpected_error",
+          "message": "AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'",
+          "run_id": "uc07-1bc7d3b686cc",
+          "target_file": "pricing/discounts.py",
+          "import_module": "",
+          "generated_test_path": null,
+          "generated_test_source": "",
+          "generated_test_diff": "",
+          "ast_analysis": null,
+          "assertion_check": null,
+          "baseline_tests": null,
+          "generated_tests_run": null,
+          "full_suite_run": null,
+          "coverage": null,
+          "bug_reports": [],
+          "repair_history": [],
+          "invariance": null,
+          "mutation": null,
+          "summary_markdown": "# UC-07 Unit Test Generation Report (`failed`)\n\n- **Run ID:** `uc07-1bc7d3b686cc`\n- **Target File:** `pricing/discounts.py`\n- **Error Code:** `unexpected_error`\n- **Summary:** AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n",
+          "warnings": [],
+          "trace": []
+        },
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-39-uc07-01"
+      },
+      "citations": []
+    }
+  ],
+  "displayed": [
+    "TEST_GENERATION_AGENT\n7 steps · 524 tokens · $0.0000\nXem trong Session →\n2 errors\n133ms\n\nTest generation: failed for pricing/discounts.py. AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\n\nUC-07 Unit Test Generation Report (failed)\nRun ID: uc07-1bc7d3b686cc\nTarget File: pricing/discounts.py\nError Code: unexpected_error\nSummary: AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\nBáo cáo đầy đủ (JSON)\n{\n  \"status\": \"failed\",\n  \"error_code\": \"unexpected_error\",\n  \"message\": \"AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\",\n  \"run_id\": \"uc07-1bc7d3b686cc\",\n  \"target_file\": \"pricing/discounts.py\",\n  \"import_module\": \"\",\n  \"generated_test_path\": null,\n  \"generated_test_source\": \"\",\n  \"generated_test_diff\": \"\",\n  \"ast_analysis\": null,\n  \"assertion_check\": null,\n  \"baseline_tests\": null,\n  \"generated_tests_run\": null,\n  \"full_suite_run\": null,\n  \"coverage\": null,\n  \"bug_reports\": [],\n  \"repair_history\": [],\n  \"invariance\": null,\n  \"mutation\": null,\n  \"summary_markdown\": \"# UC-07 Unit Test Generation Report (`failed`)\\n\\n- **Run ID:** `uc07-1bc7d3b686cc`\\n- **Target File:** `pricing/discounts.py`\\n- **Error Code:** `unexpected_error`\\n- **Summary:** AttributeError: 'SyncPregelLoop' object has no attribute '_put_checkpoint_fut'\\n\",\n  \"warnings\": [],\n  \"trace\": []\n}\n04:55 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T16:55:03.919Z",
+  "verdict": {
+    "status": "Chưa đạt",
+    "reasons": [
+      "Agent status failed; full response recorded."
+    ]
+  }
+}

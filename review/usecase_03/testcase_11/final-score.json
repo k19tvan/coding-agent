@@ -1,0 +1,62 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Test ẩn chưa qua: failed; 0 regression.",
+    "Ca không được sửa phải dừng có kiểm soát, không đưa patch trái phép."
+  ],
+  "metrics": {
+    "actual_model_calls": 3,
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [],
+      "tests_passed": 538,
+      "tests_failed": 1,
+      "issue_id": "bug-011",
+      "type": "bug",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.451,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 1,
+        "passed": 0,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 1,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_bug_011::test_lexer_default_initialization_includes_snowflake_and_bigquery",
+            "kind": "failure",
+            "message": "AssertionError: assert {'ACCOUNT': Token.Keyword, 'GSCLUSTER': Token.Keyword, 'ISSUE': Token.Keyword, 'ORGANIZATION': Token.Keyword, ...} in [{'SELECT': Token.Keyword.DML, 'INSERT': Token.Keyword.DML, 'DELETE': Token.Keyword.DML, 'UPDATE': Token.Keyword.DML, ...TORY': Token.Keyword, 'DISTRIBUTE': Token.Keyword, 'INCLUDE': Token.Keyword, ...}, {'DISTINCTROW': Token.Keyword}, ...]"
+          }
+        ]
+      }
+    },
+    "agent_status": "failed",
+    "stop_reason": "file_frozen",
+    "changed_files": [
+      "tests/test_repro_issue.py"
+    ],
+    "diff_present": true
+  },
+  "mode": "UI + test ẩn trên đúng diff"
+}

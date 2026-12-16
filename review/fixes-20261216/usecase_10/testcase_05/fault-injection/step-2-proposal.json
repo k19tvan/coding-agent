@@ -1,0 +1,18 @@
+{
+  "step_id": "step-2",
+  "operation_kind": "patch",
+  "target_files": [
+    "calc/step_two.py",
+    "calc/_broken_scratch.py"
+  ],
+  "unified_diff": "--- a/calc/step_two.py\n+++ b/calc/step_two.py\n@@ -7,5 +7,5 @@\n         raise ValueError(\"values must be non-empty\")\n     total = 0\n     for item in values:\n-        total += item + offset\n+        total += item + offset + 999\n     return total\n--- /dev/null\n+++ b/calc/_broken_scratch.py\n@@ -0,0 +1,2 @@\n+# fault-injected untracked artifact that rollback must remove\n+BROKEN_SCRATCH = True\n",
+  "diff_sha256": "c8295d8c6a82800e43ad8bbc13200249eae14b5f722a54cb66e3a54708962d47",
+  "rationale": "Fault-injected Step 2 breaking tests and adding scratch file for rollback verification.",
+  "rename_symbol": null,
+  "new_symbol_name": null,
+  "dynamic_warnings": [],
+  "unsupported_reasons": [],
+  "allow_rename_test_updates": false,
+  "analysis_truncated": false,
+  "truncation_notes": []
+}

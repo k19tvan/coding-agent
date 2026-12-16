@@ -1,0 +1,29 @@
+{
+  "case": "clean",
+  "run_id": "live-retry-clean",
+  "events": [
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T14:15:35.588445+00:00",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T14:15:36.448556+00:00",
+      "prompt_tokens": 1183,
+      "completion_tokens": 13,
+      "duration_ms": 266
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T14:15:36.448715+00:00",
+      "verdict": "approve",
+      "round": 1,
+      "skill": "code-review"
+    }
+  ]
+}

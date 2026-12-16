@@ -1,0 +1,168 @@
+{
+  "case_id": "bug-008",
+  "channel": "evals.uc03.run_case",
+  "provider": "openai_compatible",
+  "model": "gemma-4-26b",
+  "request": {
+    "title": "Multi-CTE queries return `'UNKNOWN'` in `Statement.get_type()` and `AS WITH` is misgrouped as an `Identifier`",
+    "description": "# Multi-CTE queries return `'UNKNOWN'` in `Statement.get_type()` and `AS WITH` is misgrouped as an `Identifier`\n\n## Description\n\nTwo related issues occur when handling Common Table Expressions (`WITH`):\n\n1. When a statement defines multiple CTEs separated by commas (e.g. `WITH a AS (SELECT 1), b AS (SELECT 2) SELECT * FROM a, b`), the CTE definitions are grouped into an `IdentifierList`. Calling `stmt.get_type()` on such a statement returns `'UNKNOWN'` instead of `'SELECT'` (or `'INSERT'` / `'UPDATE'` / `'DELETE'`).\n2. When `AS` is followed immediately by a `WITH` CTE keyword (e.g. `foo AS WITH apple AS 1, banana AS 2`), `group_as` mistakenly treats `WITH` as a valid alias target and groups `foo AS WITH` into a single `Identifier`.\n\n## Steps to Reproduce\n\n```python\nimport sqlparse\n\nstmt1 = sqlparse.parse(\"WITH cte1 AS (SELECT 1), cte2 AS (SELECT 2) SELECT * FROM cte1, cte2\")[0]\nprint(\"get_type:\", stmt1.get_type())\n\nstmt2 = sqlparse.parse(\"foo AS WITH apple AS 1, banana AS 2\")[0]\nprint(\"first token:\", stmt2.tokens[0], \"alias:\", stmt2.tokens[0].get_alias())\n```\n\n## Expected Behavior\n\n- `stmt1.get_type()` returns `\"SELECT\"`.\n- In `stmt2`, `foo` is not grouped with `AS WITH`, so `stmt2.tokens[0].get_alias()` is `None` and `WITH` remains a separate token.\n\n## Actual Behavior\n\n- `stmt1.get_type()` returns `\"UNKNOWN\"`.\n- In `stmt2`, `foo AS WITH` is grouped into an `Identifier` with alias `\"WITH\"`.\n\n## Acceptance Criteria\n\n1. `Statement.get_type()` returns the following DML keyword (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) for both single-CTE (`Identifier`) and multi-CTE (`IdentifierList`) statements.\n2. `group_as` does not group `AS` when the next token has type `T.CTE` (`WITH`).\n3. All existing grouping and regression tests pass.\n"
+  },
+  "agent": {
+    "status": "failed",
+    "stop_reason": "token_budget",
+    "run_id": "077295e48435",
+    "files_changed": [
+      "sqlparse/sql.py"
+    ],
+    "root_cause": "The `group_as` function in `sqlparse/engine/grouping.py` incorrectly groups `AS` with its following token even if that token is a `WITH` keyword (CTE), which leads to `foo AS WITH` being treated as a single `Identifier`. Additionally, `Statement.get_type()` in `sqlparse/sql.py` fails to correctly identify the DML type when the statement starts with a `WITH` clause followed by an `IdentifierList` of CTEs, because it only checks for `Identifier` or `DML` tokens within the `WITH` block, failing to traverse into `IdentifierList` to find the subsequent DML keyword.",
+    "next_steps": [
+      "Run token budget exhausted",
+      "Inspect the recorded attempts and test failures; review/discard workspace changes."
+    ],
+    "regressions": [
+      "tests.test_regressions::test_comment_between_cte_clauses_issue632"
+    ],
+    "lines_changed": 4,
+    "diff_available": true
+  },
+  "test_results": {
+    "reproduction": {
+      "status": "completed",
+      "failures": [
+        "tests.test_grouping::test_grouping_as_cte: AssertionError: assert 1 > 4\n +  where 1 = len([<IdentifierList 'foo AS...' at 0x705CAC554F50>]) at tests/test_grouping.py:L680",
+        "tests.test_regressions::test_issue227_gettype_cte: AssertionError: assert 'SELECT' == 'INSERT'\n  \n  - INSERT\n  + SELECT at tests/test_regressions.py:L298"
+      ],
+      "source_locations": [
+        "tests/test_grouping.py:L680",
+        "tests/test_regressions.py:L298"
+      ],
+      "duration": 1.51,
+      "error": "pytest exit code 1"
+    },
+    "target_test": {
+      "status": "completed",
+      "failures": [
+        "tests.test_grouping::test_grouping_as_cte: AssertionError: assert 1 > 4\n +  where 1 = len([<IdentifierList 'foo AS...' at 0x7A1D77A24F50>]) at tests/test_grouping.py:L680",
+        "tests.test_regressions::test_issue227_gettype_cte: AssertionError: assert 'WITH' == 'SELECT'\n  \n  - SELECT\n  + WITH at tests/test_regressions.py:L293",
+        "tests.test_regressions::test_comment_between_cte_clauses_issue632: AssertionError: assert 'WITH' == 'SELECT'\n  \n  - SELECT\n  + WITH at tests/test_regressions.py:L442"
+      ],
+      "source_locations": [
+        "tests/test_grouping.py:L680",
+        "tests/test_regressions.py:L293",
+        "tests/test_regressions.py:L442"
+      ],
+      "duration": 1.566,
+      "error": "pytest exit code 1"
+    },
+    "full_suite": {
+      "status": "completed",
+      "failures": [
+        "tests.test_grouping::test_grouping_as_cte: AssertionError: assert 1 > 4\n +  where 1 = len([<IdentifierList 'foo AS...' at 0x7DB8DA310F50>]) at tests/test_grouping.py:L680",
+        "tests.test_regressions::test_issue227_gettype_cte: AssertionError: assert 'WITH' == 'SELECT'\n  \n  - SELECT\n  + WITH at tests/test_regressions.py:L293",
+        "tests.test_regressions::test_comment_between_cte_clauses_issue632: AssertionError: assert 'WITH' == 'SELECT'\n  \n  - SELECT\n  + WITH at tests/test_regressions.py:L442"
+      ],
+      "source_locations": [
+        "tests/test_grouping.py:L680",
+        "tests/test_regressions.py:L293",
+        "tests/test_regressions.py:L442"
+      ],
+      "duration": 1.516,
+      "error": "pytest exit code 1"
+    }
+  },
+  "iterations": [
+    {
+      "number": 1,
+      "observation": "Reproduced failing tests: tests.test_grouping::test_grouping_as_cte, tests.test_regressions::test_issue227_gettype_cte",
+      "reasoning": "The `group_as` function in `sqlparse/engine/grouping.py` incorrectly groups `AS` with its following token even if that token is a `WITH` keyword (CTE), which leads to `foo AS WITH` being treated as a single `Identifier`. Additionally, `Statement.get_type()` in `sqlparse/sql.py` fails to correctly identify the DML type when the statement starts with a `WITH` clause followed by an `IdentifierList` of CTEs, because it only checks for `Identifier` or `DML` tokens within the `WITH` block, failing to traverse into `IdentifierList` to find the subsequent DML keyword.",
+      "action": "apply_patch: sqlparse/sql.py",
+      "hypothesis": {
+        "root_cause": "The `group_as` function in `sqlparse/engine/grouping.py` incorrectly groups `AS` with its following token even if that token is a `WITH` keyword (CTE), which leads to `foo AS WITH` being treated as a single `Identifier`. Additionally, `Statement.get_type()` in `sqlparse/sql.py` fails to correctly identify the DML type when the statement starts with a `WITH` clause followed by an `IdentifierList` of CTEs, because it only checks for `Identifier` or `DML` tokens within the `WITH` block, failing to traverse into `IdentifierList` to find the subsequent DML keyword.",
+        "files": [
+          "sqlparse/engine/grouping.py",
+          "sqlparse/sql.py"
+        ],
+        "evidence": [
+          "sqlparse/engine/grouping.py:L207",
+          "sqlparse/sql.py:L439"
+        ]
+      },
+      "target_test": {
+        "status": "completed",
+        "failures": [
+          "tests.test_grouping::test_grouping_as_cte: AssertionError: assert 1 > 4\n +  where 1 = len([<IdentifierList 'foo AS...' at 0x7A1D77A24F50>]) at tests/test_grouping.py:L680",
+          "tests.test_regressions::test_issue227_gettype_cte: AssertionError: assert 'WITH' == 'SELECT'\n  \n  - SELECT\n  + WITH at tests/test_regressions.py:L293",
+          "tests.test_regressions::test_comment_between_cte_clauses_issue632: AssertionError: assert 'WITH' == 'SELECT'\n  \n  - SELECT\n  + WITH at tests/test_regressions.py:L442"
+        ],
+        "source_locations": [
+          "tests/test_grouping.py:L680",
+          "tests/test_regressions.py:L293",
+          "tests/test_regressions.py:L442"
+        ],
+        "duration": 1.566,
+        "error": "pytest exit code 1"
+      },
+      "test_result": {
+        "status": "completed",
+        "failures": [
+          "tests.test_grouping::test_grouping_as_cte: AssertionError: assert 1 > 4\n +  where 1 = len([<IdentifierList 'foo AS...' at 0x7DB8DA310F50>]) at tests/test_grouping.py:L680",
+          "tests.test_regressions::test_issue227_gettype_cte: AssertionError: assert 'WITH' == 'SELECT'\n  \n  - SELECT\n  + WITH at tests/test_regressions.py:L293",
+          "tests.test_regressions::test_comment_between_cte_clauses_issue632: AssertionError: assert 'WITH' == 'SELECT'\n  \n  - SELECT\n  + WITH at tests/test_regressions.py:L442"
+        ],
+        "source_locations": [
+          "tests/test_grouping.py:L680",
+          "tests/test_regressions.py:L293",
+          "tests/test_regressions.py:L442"
+        ],
+        "duration": 1.516,
+        "error": "pytest exit code 1"
+      },
+      "regressions": [
+        "tests.test_regressions::test_comment_between_cte_clauses_issue632"
+      ],
+      "error": ""
+    },
+    {
+      "number": 2,
+      "observation": "Reproduced failing tests: tests.test_grouping::test_grouping_as_cte, tests.test_regressions::test_issue227_gettype_cte",
+      "reasoning": "The `group_as` function in `sqlparse/engine/grouping.py` incorrectly groups `AS` with its following token even if that token is a `WITH` keyword (CTE), which leads to `foo AS WITH` being treated as a single `Identifier`. Additionally, `Statement.get_type()` in `sqlparse/sql.py` fails to correctly identify the DML type when the statement starts with a `WITH` clause followed by an `IdentifierList` of CTEs, because it only checks for `Identifier` or `DML` tokens within the `WITH` block, failing to traverse into `IdentifierList` to find the subsequent DML keyword.",
+      "action": "",
+      "hypothesis": {
+        "root_cause": "The `group_as` function in `sqlparse/engine/grouping.py` incorrectly groups `AS` with its following token even if that token is a `WITH` keyword (CTE), which leads to `foo AS WITH` being treated as a single `Identifier`. Additionally, `Statement.get_type()` in `sqlparse/sql.py` fails to correctly identify the DML type when the statement starts with a `WITH` clause followed by an `IdentifierList` of CTEs, because it only checks for `Identifier` or `DML` tokens within the `WITH` block, failing to traverse into `IdentifierList` to find the subsequent DML keyword.",
+        "files": [
+          "sqlparse/engine/grouping.py",
+          "sqlparse/sql.py"
+        ],
+        "evidence": [
+          "sqlparse/engine/grouping.py:L207",
+          "sqlparse/sql.py:L439"
+        ]
+      },
+      "target_test": null,
+      "test_result": null,
+      "regressions": [],
+      "error": "The replacements do not change the source"
+    },
+    {
+      "number": 3,
+      "observation": "Reproduced failing tests: tests.test_grouping::test_grouping_as_cte, tests.test_regressions::test_issue227_gettype_cte",
+      "reasoning": "",
+      "action": "",
+      "hypothesis": null,
+      "target_test": null,
+      "test_result": null,
+      "regressions": [],
+      "error": ""
+    }
+  ],
+  "grade": {
+    "resolved": false,
+    "regressions": [
+      "tests.test_grouping::test_grouping_as_cte",
+      "tests.test_regressions::test_comment_between_cte_clauses_issue632",
+      "tests.test_regressions::test_issue227_gettype_cte"
+    ],
+    "integrity_violations": [],
+    "summary": null
+  }
+}

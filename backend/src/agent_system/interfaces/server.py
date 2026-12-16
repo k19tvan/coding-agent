@@ -1195,9 +1195,10 @@ def handle_run_fix(
             report = BugFixAgent(
                 coder,
                 backend,
-                config=BugFixConfig(max_iterations=3),
+                config=BugFixConfig(),
             ).run(req, trace)
-            report = review_repair(report, resolved_root, trace, coder)
+            report = review_repair(report, resolved_root, trace, coder,
+                                   task_context=title + "\n" + description)
     finally:
         with active_store._lock:
             session.busy = False
@@ -1504,6 +1505,12 @@ def handle_send_message(
         repo_path = requested_repo or session.repo_path
         history = session.orchestrator_history(repo_path)
         pending = session.pending if repo_path == session.repo_path else None
+        previous = next((m for m in reversed(session.messages) if m["role"] == "assistant"), None)
+        if (action is None and previous is not None and previous.get("route") == ISSUE
+                and previous.get("repo_path") == repo_path
+                and ((previous.get("result") or {}).get("ticket") or {}).get("route") in ("fix", "implement", "answer")
+                and (previous.get("issue_followup") or {}).get("decision", "pending") == "pending"):
+            triage_only = True
         if action is not None:
             source = next((m for m in reversed(session.messages) if m["role"] == "assistant"), None)
             if source is None or source.get("id") != action["message_id"]:
@@ -1775,12 +1782,29 @@ def handle_respond_approval(
     effective_resumer = resumer if resumer is not None else _TEST_RESUMER
     target_run_id = str(approval.get("run_id") or approval["approval_id"])
 
-    resumed_result, trace = call_resume_run(
-        target_run_id,
-        decision_input,
-        resumer=effective_resumer,
-        original_payload=approval.get("payload"),
-    )
+    if approval.get("tool_name") == "safe_refactor_agent":
+        from agent_system.core.trace import TraceRecorder
+        from agent_system.orchestrator.specialists import refactor_outcome
+        from agent_system.subagents.safe_refactor_agent import RefactorReport
+
+        binding = approval["payload"]["kwargs"]
+        report = RefactorReport.model_validate(handle_safe_refactor_resume({
+            **{key: binding[key] for key in ("thread_id", "run_id", "request_id", "payload_fingerprint")},
+            "decision": decision_str,
+            "approver": "web-user",
+            **({"edited_payload": decision_input.get("payload")} if decision_str == "edit" else {}),
+        }))
+        recorder = TraceRecorder(report.run_id)
+        recorder.steps.extend(report.trace)
+        resumed_result = refactor_outcome(report, binding["repo_path"], recorder).result.model_dump(mode="json")
+        trace = resumed_result["trace"]
+    else:
+        resumed_result, trace = call_resume_run(
+            target_run_id,
+            decision_input,
+            resumer=effective_resumer,
+            original_payload=approval.get("payload"),
+        )
 
     status_map = {
         "approve": "approved",
@@ -1836,7 +1860,7 @@ def handle_respond_approval(
             assistant_msg = _new_message(
                 "assistant",
                 msg_content,
-                route="issue_agent",
+                route="safe_refactor_agent" if approval.get("tool_name") == "safe_refactor_agent" else "issue_agent",
                 repo_path=session_obj.repo_path,
                 result=resumed_result,
                 trace=trace,

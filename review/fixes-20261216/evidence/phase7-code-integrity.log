@@ -1,0 +1,21 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collected 228 items
+
+tests/unit/test_redaction.py ....................                        [  8%]
+tests/unit/test_bugfix_agent.py ........................................ [ 26%]
+.......................................                                  [ 43%]
+tests/unit/test_feature_agent.py .....................                   [ 52%]
+tests/unit/test_feature_correction.py ...........................        [ 64%]
+tests/unit/test_feature_edits.py .....................                   [ 73%]
+tests/unit/test_feature_interfaces.py ........                           [ 77%]
+tests/unit/test_feature_plan.py .............                            [ 82%]
+tests/integration/test_bugfix_integration.py .................           [ 90%]
+tests/integration/test_bugfix_t03.py .................                   [ 97%]
+tests/integration/test_review_handoff.py .....                           [100%]
+
+- generated xml file: /workspace/uit/nhom-20/review/fixes-20261216/evidence/phase7-code-integrity.xml -
+============================= 228 passed in 17.55s =============================

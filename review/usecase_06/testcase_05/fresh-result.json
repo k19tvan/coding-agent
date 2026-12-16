@@ -1,0 +1,234 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "naming",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-naming",
+    "message": "/review\n--- /dev/null\n+++ b/labels.py\n@@ -0,0 +1,2 @@\n+def makeLabel(text):\n+    return text.strip()\n--- /dev/null\n+++ b/tests/test_labels.py\n@@ -0,0 +1,4 @@\n+from labels import makeLabel\n+\n+def test_trims_padding():\n+    assert makeLabel(' hi ') == 'hi'\n",
+    "case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_naming",
+    "expected": [
+      [
+        "labels.py",
+        1,
+        "function-naming"
+      ]
+    ],
+    "anchors": {
+      "labels.py": [
+        1,
+        2
+      ],
+      "tests/test_labels.py": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl"
+  },
+  "started_at": "2026-12-16T16:05:55.196Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-naming → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T16:05:55.919Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- /dev/null\n+++ b/labels.py\n@@ -0,0 +1,2 @@\n+def makeLabel(text):\n+    return text.strip()\n--- /dev/null\n+++ b/tests/test_labels.py\n@@ -0,0 +1,4 @@\n+from labels import makeLabel\n+\n+def test_trims_padding():\n+    assert makeLabel(' hi ') == 'hi'\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-naming"
+        },
+        "session_id": "6295deb085cd"
+      },
+      "response": {
+        "run_id": "4ceaf15c15e747bda967e3e9ab8a4b72",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- /dev/null\n+++ b/labels.py\n@@ -0,0 +1,2 @@\n+def makeLabel(text):\n+    return text.strip()\n--- /dev/null\n+++ b/tests/test_labels.py\n@@ -0,0 +1,4 @@\n+from labels import makeLabel\n+\n+def test_trims_padding():\n+    assert makeLabel(' hi ') == 'hi'\n"
+  ],
+  "job_ids": [
+    "4ceaf15c15e747bda967e3e9ab8a4b72"
+  ],
+  "jobs": [
+    {
+      "run_id": "4ceaf15c15e747bda967e3e9ab8a4b72",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "98e6da8fdf254bd7857ec0178a113789",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:05:55.906061+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:05:57.443589+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1238,
+            "completion_tokens": 83,
+            "cost_usd": 0,
+            "duration_ms": 891
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:05:57.444213+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "labels.py",
+                "line": 1,
+                "severity": "low",
+                "rule": "function-naming",
+                "message": "The function name conflicts with the repository's snake_case convention.",
+                "suggestion": "Rename the function and update its callers."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:05:57.444213+00:00",
+            "duration_ms": 1538,
+            "tokens": {
+              "prompt": 1238,
+              "completion": 83,
+              "total": 1321
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "labels.py",
+              "line": 1,
+              "severity": "low",
+              "rule": "function-naming",
+              "message": "The function name conflicts with the repository's snake_case convention.",
+              "suggestion": "Rename the function and update its callers."
+            }
+          ]
+        },
+        "review_diff": "--- /dev/null\n+++ b/labels.py\n@@ -0,0 +1,2 @@\n+def makeLabel(text):\n+    return text.strip()\n--- /dev/null\n+++ b/tests/test_labels.py\n@@ -0,0 +1,4 @@\n+from labels import makeLabel\n+\n+def test_trims_padding():\n+    assert makeLabel(' hi ') == 'hi'\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "37848eda318b",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T16:05:57.446382+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "98e6da8fdf254bd7857ec0178a113789",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:05:55.906061+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:05:57.443589+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1238,
+            "completion_tokens": 83,
+            "cost_usd": 0,
+            "duration_ms": 891
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:05:57.444213+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "labels.py",
+                "line": 1,
+                "severity": "low",
+                "rule": "function-naming",
+                "message": "The function name conflicts with the repository's snake_case convention.",
+                "suggestion": "Rename the function and update its callers."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:05:57.444213+00:00",
+            "duration_ms": 1538,
+            "tokens": {
+              "prompt": 1238,
+              "completion": 83,
+              "total": 1321
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "labels.py",
+              "line": 1,
+              "severity": "low",
+              "rule": "function-naming",
+              "message": "The function name conflicts with the repository's snake_case convention.",
+              "suggestion": "Rename the function and update its callers."
+            }
+          ]
+        },
+        "review_diff": "--- /dev/null\n+++ b/labels.py\n@@ -0,0 +1,2 @@\n+def makeLabel(text):\n+    return text.strip()\n--- /dev/null\n+++ b/tests/test_labels.py\n@@ -0,0 +1,4 @@\n+from labels import makeLabel\n+\n+def test_trims_padding():\n+    assert makeLabel(' hi ') == 'hi'\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n2 steps · 1,321 tokens · $0.0000\nXem trong Session →\n1.5s\nCode review\nChanges requested\nlabels.py:1low · function-naming\n\nThe function name conflicts with the repository's snake_case convention.\n\nRename the function and update its callers.\n\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\nlabels.py (tệp mới)\n@@ -0,0 +1,2 @@\n1\n+\ndef makeLabel(text):\nlow · The function name conflicts with the repository's snake_case convention.Open source\n2\n+\n    return text.strip()\ntests/test_labels.py (tệp mới)\n@@ -0,0 +1,4 @@\n1\n+\nfrom labels import makeLabel\n2\n+\n3\n+\ndef test_trims_padding():\n4\n+\n    assert makeLabel(' hi ') == 'hi'\n04:05 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T16:06:00.036Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

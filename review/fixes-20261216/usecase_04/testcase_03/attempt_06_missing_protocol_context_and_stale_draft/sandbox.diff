@@ -1,0 +1,147 @@
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -447,6 +447,73 @@
+         # Hmm, probably invalid syntax, so return unknown.
+         return 'UNKNOWN'
+ 
++    def get_tables(self):
++                tables = []
++                cte_aliases = set()
++                def add_table(name):
++                    name = name.replace('"', '').replace('`', '')
++                    if name and name not in tables and name not in cte_aliases:
++                        tables.append(name)
++                def walk(tokens):
++                    pending = False
++                    i = 0
++                    while i < len(tokens):
++                        t = tokens[i]
++                        if t.is_whitespace:
++                            i += 1
++                            continue
++                        if not pending:
++                            val = t.value.upper()
++                            if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):
++                                pending = True
++                            elif val == 'WITH':
++                                idx = i + 1
++                                while idx < len(tokens) and tokens[idx].is_whitespace:
++                                    idx += 1
++                                if idx < len(tokens):
++                                    cte_name = tokens[idx].value.upper()
++                                    cte_aliases.add(cte_name)
++                                    # Check for AS
++                                    next_idx = idx + 1
++                                    while next_idx < len(tokens) and tokens[next_idx].is_whitespace:
++                                        next_idx += 1
++                                    if next_idx < len(tokens) and tokens[next_idx].value.upper() == 'AS':
++                                        # The CTE body starts after the parenthesis
++                                        body_idx = next_idx + 1
++                                        while body_idx < len(tokens) and tokens[body_idx].is_whitespace:
++                                            body_idx += 1
++                                        if body_idx < len(tokens) and isinstance(tokens[body_idx], Parenthesis):
++                                            walk(tokens[body_idx].tokens)
++                            i += 1
++                            continue
++                        if pending:
++                            if isinstance(t, Parenthesis):
++                                walk(t.tokens)
++                                pending = False
++                            elif isinstance(t, IdentifierList):
++                                for ident in t.get_identifiers():
++                                    if isinstance(ident, Identifier):
++                                        parent = ident.get_parent_name()
++                                        name = ident.get_real_name()
++                                        add_table(f"{parent}.{name}" if parent else name)
++                                pending = False
++                            elif isinstance(t, Identifier):
++                                parent = t.get_parent_name()
++                                name = t.get_real_name()
++                                add_table(f"{parent}.{name}" if parent else name)
++                                pending = False
++                            elif t.ttype is not None and t.ttype.name != 'Keyword' and t.ttype.name != 'Whitespace':
++                                if t.ttype.name == 'Name':
++                                    add_table(t.value)
++                                pending = False
++                            elif t.value.upper() in ('SELECT', 'WHERE', 'GROUP', 'ORDER', 'LIMIT', 'ON'):
++                                pending = False
++                            i += 1
++                        else:
++                            i += 1
++                walk(self.tokens)
++                return tables
++
+ 
+ class Identifier(NameAliasMixin, TokenList):
+     """Represents an identifier.
+--- a/sqlparse/__init__.py
++++ b/sqlparse/__init__.py
+@@ -14,7 +14,7 @@
+ from sqlparse import cli, engine, filters, formatter, sql, tokens
+ 
+ __version__ = "0.6.1"
+-__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens"]
++__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens", 'extract_tables']
+ 
+ 
+ def parse(
+@@ -73,3 +73,19 @@
+     """
+     stack = engine.FilterStack(strip_semicolon=strip_semicolon)
+     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]
++
++
++def extract_tables(sql: str, encoding: str | None = None) -> list[str]:
++    """Extract table names from a SQL string.
++
++    :param sql: A string containing one or more SQL statements.
++    :param encoding: The encoding of the statement (optional).
++    :returns: A list of table names.
++    """
++    statements = parse(sql, encoding)
++    tables = []
++    for stmt in statements:
++        for table in stmt.get_tables():
++            if table not in tables:
++                tables.append(table)
++    return tables
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -54,6 +54,13 @@
+         action='store_true',
+         default=False,
+         help='format files in-place (overwrite existing files)')
++
++    parser.add_argument(
++        '--list-tables',
++        dest='list_tables',
++        action='store_true',
++        default=False,
++        help='list tables in the SQL')
+ 
+     parser.add_argument(
+         '--version',
+@@ -192,6 +199,23 @@
+         except OSError as e:
+             return _error(f'Failed to read {filename}: {e}')
+ 
++    if args.list_tables:
++        tables = sqlparse.extract_tables(data)
++        output = '\n'.join(tables)
++        if output:
++            output += '\n'
++
++        if args.outfile:
++            try:
++                with open(args.outfile, 'w', encoding=args.encoding) as stream:
++                    stream.write(output)
++            except OSError as e:
++                return _error(f'Failed to open {args.outfile}: {e}')
++        else:
++            sys.stdout.write(output)
++            sys.stdout.flush()
++        return 0
++
+     # Format the SQL before opening the destination. Opening it truncates
+     # the file, so a formatting error would otherwise leave it empty.
+     formatter_opts = vars(args)

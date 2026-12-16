@@ -1,0 +1,62 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 1,
+    "unexpected_source_changes": [],
+    "official_grade_of_saved_ui_report": {
+      "case_id": "UC09-02",
+      "scenario": "multi_commit_feature",
+      "description": "Three commits adding a streaming JSONL report exporter package and unit tests with linked issue #205.",
+      "passed": true,
+      "run_id": "uc09-c073b33233cd",
+      "pipeline_status": "completed",
+      "schema_valid": true,
+      "base_sha": "e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8",
+      "head_sha": "f510cfb2db5e7fcf6bebc345e7dbb23a206394fe",
+      "in_range_commit_shas": [
+        "a9d5cc58f5b2efb3febd77607e134735c78e854d",
+        "9df0b6d45a689fe5f9ab77b040088995123fe13d",
+        "f510cfb2db5e7fcf6bebc345e7dbb23a206394fe"
+      ],
+      "actual_changed_files": [
+        "src/exporter/__init__.py",
+        "src/exporter/jsonl_writer.py",
+        "tests/test_jsonl_writer.py"
+      ],
+      "expected_non_empty_categories": [
+        "added"
+      ],
+      "expected_empty_categories": [
+        "changed",
+        "fixed",
+        "removed",
+        "deprecated",
+        "security"
+      ],
+      "actual_non_empty_categories": [
+        "added"
+      ],
+      "category_matched": true,
+      "expected_testing_status": "tests_modified_not_executed",
+      "actual_testing_status": "tests_modified_not_executed",
+      "expected_motivation_status": "grounded",
+      "actual_motivation_status": "grounded",
+      "expect_breaking": false,
+      "actual_breaking": false,
+      "checked_claims_count": 8,
+      "valid_claim_refs_count": 8,
+      "valid_claim_refs_rate": 1.0,
+      "invalid_refs": [],
+      "out_of_diff_files": [],
+      "out_of_diff_files_count": 0,
+      "hallucinated_changes": [],
+      "hallucinated_changes_count": 0,
+      "failures": [],
+      "duration_ms": 0
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "844fa7fbab0cf3855841e0cb35ef30b40d7b79b660f6b53a1df3aa5f5799bed2"
+}

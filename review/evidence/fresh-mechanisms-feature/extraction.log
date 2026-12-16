@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/extract_evidence.py", line 48, in <module>
+    raise RuntimeError(f"No fixture found for {prefix}")
+RuntimeError: No fixture found for test_planner_and_step_prompts_c
+COMMAND: PYTHONDONTWRITEBYTECODE=1 backend/.venv/bin/python review/evidence/fresh-mechanisms-feature/extract_evidence.py
+{
+  "test_counts": {
+    "passed": 99
+  },
+  "artifacts": 28
+}
+EXTRACT_EXIT_CODE=0
+
+COMMAND: PYTHONDONTWRITEBYTECODE=1 backend/.venv/bin/python review/evidence/fresh-mechanisms-feature/extract_evidence.py (close SQLite handles before hashing)
+{
+  "test_counts": {
+    "passed": 99
+  },
+  "artifacts": 28
+}
+EXTRACT_EXIT_CODE=0

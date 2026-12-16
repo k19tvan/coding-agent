@@ -1,0 +1,22 @@
+--- a/sqlparse/filters/reindent.py
++++ b/sqlparse/filters/reindent.py
+@@ -250,7 +250,7 @@
+                 with offset(self, len("WHEN ")):
+                     self._process_default(tlist)
+             end_idx, end = tlist.token_next_by(m=sql.Case.M_CLOSE)
+-            if end_idx is not None:
++            if end_idx is not None and not self.compact:
+                 tlist.insert_before(end_idx, self.nl())
+ 
+     def _process_values(self, tlist):
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -177,7 +177,7 @@
+                 indent_columns=options['indent_columns'],
+                 wrap_after=options['wrap_after'],
+                 comma_first=options['comma_first'],
+-                compact=False,))
++                compact=options.get('compact', False),))
+ 
+     if options.get('reindent_aligned', False):
+         stack.enable_grouping()

@@ -69,6 +69,7 @@ def test_run_relative_diff_contains_new_reproduction_test(setup):
     assert backend.apply_patch(PatchCommand(diff=patch, timeout=5)).applied
     assert "+++ b/tests/test_repro.py" in backend.get_diff(timeout=2)
     targeted = backend.run_tests(TestCommand(selector=["tests/test_repro.py"], timeout=10))
+    assert "assert add(1, 2) == 3" in targeted.failure_details["tests.test_repro::test_repro"]
     suite = backend.run_tests(TestCommand(timeout=10))
     assert targeted.failed_ids <= suite.failed_ids
     assert backend.apply_patch(PatchCommand(diff=DIFF, timeout=5)).applied

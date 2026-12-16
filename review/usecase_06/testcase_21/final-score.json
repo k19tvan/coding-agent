@@ -1,0 +1,25 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Diff sạch không được approve."
+  ],
+  "metrics": {
+    "actual_model_calls": 1,
+    "expected_findings": 0,
+    "true_positives": 0,
+    "false_positives": [
+      [
+        "api.py",
+        3,
+        "missing-test"
+      ],
+      [
+        "client.ts",
+        4,
+        "missing-test"
+      ]
+    ],
+    "findings": 2
+  },
+  "mode": "UI"
+}

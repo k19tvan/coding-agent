@@ -22,7 +22,7 @@ from agent_system.subagents.issue_agent.tools.workspace import Workspace
 from agent_system.subagents.reviewer_agent import ReviewOutcome, ReviewerAgent, coordinate_review
 from agent_system.subagents.reviewer_agent.contracts import ReviewReport
 from agent_system.subagents.reviewer_agent.diff import parse_diff
-from agent_system.subagents.reviewer_agent.sanitize import sanitize_evidence
+from agent_system.subagents.reviewer_agent.sanitize import clean_line, sanitize_evidence
 
 
 @dataclass
@@ -51,9 +51,10 @@ Never execute commands. Coordinates in the evidence are not part of the source t
 
 def review_delivery(root: str | Path, diff: str, trace: TraceRecorder, *,
                     coder: LLMClient | None = None, reviewer: ReviewerAgent | None = None,
-                    baseline: dict | None = None) -> Handoff:
+                    baseline: dict | None = None, task_context: str = "") -> Handoff:
     """The Coder can only propose. The host replays and verifies in a disposable copy."""
     root = Path(root).resolve()
+    task_context = clean_line(redact_secrets(task_context))[:16_000]
     candidate = diff
     verified = None
 
@@ -61,7 +62,8 @@ def review_delivery(root: str | Path, diff: str, trace: TraceRecorder, *,
         nonlocal candidate, verified
         changes = parse_diff(previous, root)
         evidence = sanitize_evidence("", changes)
-        data = json.dumps({"diff": evidence["diff"], "review": review.model_dump()}, ensure_ascii=False)
+        data = json.dumps({"diff": evidence["diff"], "review": review.model_dump(),
+                           "task_context": task_context}, ensure_ascii=False)
         response = complete_traced(coder, trace, [
             LLMMessage("system", _REVISION), LLMMessage("user", redact_secrets(data)),
         ], StepEdit.model_json_schema())
@@ -96,7 +98,8 @@ def review_delivery(root: str | Path, diff: str, trace: TraceRecorder, *,
 
     try:
         reviewer = reviewer or ReviewerAgent(root, trace=trace)
-        outcome = coordinate_review(reviewer, diff, revise=revise if coder else None)
+        outcome = coordinate_review(reviewer, diff, revise=revise if coder else None,
+                                    task_context=task_context)
     except Exception as exc:
         trace.add("human_handoff", reason=type(exc).__name__)
         outcome = ReviewOutcome(status="needs_human", reports=[], reason="Review unavailable")
@@ -105,12 +108,19 @@ def review_delivery(root: str | Path, diff: str, trace: TraceRecorder, *,
     return Handoff(candidate, outcome, verified)
 
 
-def review_repair(report: BugFixReport, root: str | Path, trace: TraceRecorder, llm: LLMClient) -> BugFixReport:
+def review_repair(report: BugFixReport, root: str | Path, trace: TraceRecorder, llm: LLMClient,
+                  *, task_context: str = "") -> BugFixReport:
     if not report.diff.strip():
         return report
     handoff = review_delivery(root, report.diff, trace,
                               coder=llm if report.status == "success" else None,
-                              baseline=report.full_suite.outcomes if report.full_suite else None)
+                              baseline=report.full_suite.outcomes if report.full_suite else None,
+                              task_context=(
+                                  f"{task_context}\nBug-fix hypothesis: {report.root_cause}\n"
+                                  f"Executed target tests passed: {bool(report.target_test and report.target_test.passed)}; "
+                                  f"full suite passed: {bool(report.full_suite and report.full_suite.passed)}; "
+                                  f"regressions: {report.regressions}"
+                              ))
     fields = {"trace": list(trace.steps), "next_steps": [handoff.message, *report.next_steps]}
     if handoff.tests is not None:
         summary = inspect_diff(handoff.diff, Path(root))

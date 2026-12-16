@@ -1,0 +1,43 @@
+diff --git a/calc/step_one.py b/calc/step_one.py
+index 54b71c3..1f606f6 100644
+--- a/calc/step_one.py
++++ b/calc/step_one.py
+@@ -1,10 +1,15 @@
+ """Step one calculation module."""
+ 
+ 
+-def summarize_batch(values: list[int]) -> int:
+-    """Validate positive integers and return weighted sum."""
++def _validate_non_empty_list(values: list[int]) -> None:
++    """Internal helper to validate that values is a non-empty list."""
+     if not isinstance(values, list) or not values:
+         raise ValueError("values must be non-empty")
++
++
++def summarize_batch(values: list[int]) -> int:
++    """Validate positive integers and return weighted sum."""
++    _validate_non_empty_list(values)
+     total = 0
+     for item in values:
+         if item < 0:
+diff --git a/calc/step_two.py b/calc/step_two.py
+index 031a168..2060c37 100644
+--- a/calc/step_two.py
++++ b/calc/step_two.py
+@@ -1,10 +1,14 @@
+ """Step two calculation module."""
+ 
+ 
+-def apply_offset(values: list[int], offset: int = 1) -> int:
+-    """Sum values after adding offset to each entry."""
++def _validate_non_empty_list(values: list[int]) -> None:
+     if not isinstance(values, list) or not values:
+         raise ValueError("values must be non-empty")
++
++
++def apply_offset(values: list[int], offset: int = 1) -> int:
++    """Sum values after adding offset to each entry."""
++    _validate_non_empty_list(values)
+     total = 0
+     for item in values:
+         total += item + offset

@@ -1,0 +1,26 @@
+{
+  "dashboard_buttons": [],
+  "fresh_run_available": false,
+  "launch": {
+    "method": "POST",
+    "url": "http://localhost:8000/api/evals/run",
+    "request": {
+      "suite": "uc11",
+      "mode": "offline"
+    },
+    "status": 404,
+    "body": {
+      "error": "Endpoint not found: /api/evals/run"
+    }
+  },
+  "fresh_report": {
+    "url": "http://localhost:8000/api/evals/reports/report_20261216T153252_2909be.json",
+    "status": 404,
+    "rendered_text": "{\n  \"error\": \"Evaluation report not found.\",\n  \"code\": \"not_found\"\n}"
+  },
+  "inspector": {
+    "requested_url": "http://localhost:6274/",
+    "available": false,
+    "error": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:6274/\nCall log:\n\u001b[2m  - navigating to \"http://localhost:6274/\", waiting until \"load\"\u001b[22m\n"
+  }
+}

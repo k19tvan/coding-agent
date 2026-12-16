@@ -1,0 +1,44 @@
+--- a/sqlparse/engine/grouping.py
++++ b/sqlparse/engine/grouping.py
+@@ -203,7 +203,8 @@
+         return token.normalized == 'NULL' or not token.is_keyword
+ 
+     def valid_next(token):
+-        ttypes = T.DML, T.DDL
++        ttypes = (T.DML, T.DDL, T.CTE)
++        return token is not None and not imt(token, t=ttypes)
+         return not imt(token, t=ttypes) and token is not None
+ 
+     def post(tlist, pidx, tidx, nidx):
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -427,7 +427,7 @@
+             # or only whitespace tokens.
+             return 'UNKNOWN'
+ 
+-        elif token.ttype in (T.Keyword.DML, T.Keyword.DDL):
++        elif token.ttype in (T.Keyword.DML, T.Keyword.DDL, T.Keyword.CTE):
+             return token.normalized
+ 
+         elif token.ttype == T.Keyword.CTE:
+@@ -437,8 +437,19 @@
+             tidx = self.token_index(token)
+             while tidx is not None:
+                 tidx, token = self.token_next(tidx, skip_ws=True)
+-                if isinstance(token, Identifier):
++                if token is None:
++                    break
++                if isinstance(token, (Identifier, T.CTE, IdentifierList)):
+                     tidx, token = self.token_next(tidx, skip_ws=True)
++                elif token.ttype in (T.Keyword.DML, T.Keyword.DDL):
++                    return token.normalized
++                elif token is None:
++                    break
++                else:
++                    # If it's not a CTE-related token, it might be the DML keyword itself or something else
++                    if token.ttype in (T.Keyword.DML, T.Keyword.DDL):
++                        return token.normalized
++                    tidx = token.token_index(self) # This is not quite right, let's simplify the loop logic
+ 
+                     if token is not None \
+                             and token.ttype == T.Keyword.DML:

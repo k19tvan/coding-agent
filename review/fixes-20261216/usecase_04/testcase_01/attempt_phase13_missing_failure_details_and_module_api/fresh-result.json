@@ -1,0 +1,1313 @@
+{
+  "case": {
+    "uc": 4,
+    "id": "feature-001",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-15-feature-001",
+    "message": "# Add `strip_trailing_semicolon` option to `sqlparse.format()` and `--strip-semicolon` flag to CLI\n\n## Overview\n\n`sqlparse.split(..., strip_semicolon=True)` already supports removing trailing semicolons when splitting statements, but `sqlparse.format()` and the `sqlformat` CLI currently have no option to strip trailing semicolons during formatting. In addition, when a statement ends with a semicolon followed by a trailing comment (e.g. `SELECT id FROM users; -- active users`), `StripTrailingSemicolonFilter` fails to remove the semicolon before the trailing comment.\n\n## Requirements\n\n1. **Formatter Option Validation & Filter Stack (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`, validate `strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)`:\n     - Must be a boolean (`True` or `False`); otherwise raise `SQLParseError(f'Invalid value for strip_trailing_semicolon: {strip_trailing_semicolon!r}')`.\n     - Store `options['strip_trailing_semicolon'] = strip_trailing_semicolon`.\n   - In `build_filter_stack(stack, options)`, when `options.get('strip_trailing_semicolon')` is `True`, append `filters.StripTrailingSemicolonFilter()` to `stack.stmtprocess`.\n\n2. **Comment-Aware Semicolon Stripping (`sqlparse/filters/others.py`)**:\n   - Enhance `StripTrailingSemicolonFilter.process(self, stmt)` so that:\n     - When a statement ends with `;` (and any trailing whitespace), all trailing semicolons and trailing whitespace tokens are removed.\n     - When a statement ends with a trailing comment (e.g. `SELECT 1; -- note` or `SELECT 1 ; /* note */`), any semicolon token `;` (and whitespace immediately before `;`) preceding the trailing comment is removed while preserving a single space before the trailing comment (`SELECT 1 -- note`).\n\n3. **CLI Flag (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `--strip-semicolon` to the `Formatting Options` argument group with `dest='strip_trailing_semicolon'`, `action='store_true'`, `default=False`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.\n2. `sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)` returns `\"SELECT 1\\n\\nSELECT 2\"`.\n3. `sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.\n4. Passing a non-boolean `strip_trailing_semicolon=\"yes\"` raises `SQLParseError`.\n5. Running `sqlparse.cli.main([\"--strip-semicolon\", <file>])` outputs the formatted SQL without trailing semicolons.\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_04/testcase_01",
+    "full_issue": "# Add `strip_trailing_semicolon` option to `sqlparse.format()` and `--strip-semicolon` flag to CLI\n\n## Overview\n\n`sqlparse.split(..., strip_semicolon=True)` already supports removing trailing semicolons when splitting statements, but `sqlparse.format()` and the `sqlformat` CLI currently have no option to strip trailing semicolons during formatting. In addition, when a statement ends with a semicolon followed by a trailing comment (e.g. `SELECT id FROM users; -- active users`), `StripTrailingSemicolonFilter` fails to remove the semicolon before the trailing comment.\n\n## Requirements\n\n1. **Formatter Option Validation & Filter Stack (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`, validate `strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)`:\n     - Must be a boolean (`True` or `False`); otherwise raise `SQLParseError(f'Invalid value for strip_trailing_semicolon: {strip_trailing_semicolon!r}')`.\n     - Store `options['strip_trailing_semicolon'] = strip_trailing_semicolon`.\n   - In `build_filter_stack(stack, options)`, when `options.get('strip_trailing_semicolon')` is `True`, append `filters.StripTrailingSemicolonFilter()` to `stack.stmtprocess`.\n\n2. **Comment-Aware Semicolon Stripping (`sqlparse/filters/others.py`)**:\n   - Enhance `StripTrailingSemicolonFilter.process(self, stmt)` so that:\n     - When a statement ends with `;` (and any trailing whitespace), all trailing semicolons and trailing whitespace tokens are removed.\n     - When a statement ends with a trailing comment (e.g. `SELECT 1; -- note` or `SELECT 1 ; /* note */`), any semicolon token `;` (and whitespace immediately before `;`) preceding the trailing comment is removed while preserving a single space before the trailing comment (`SELECT 1 -- note`).\n\n3. **CLI Flag (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `--strip-semicolon` to the `Formatting Options` argument group with `dest='strip_trailing_semicolon'`, `action='store_true'`, `default=False`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.\n2. `sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)` returns `\"SELECT 1\\n\\nSELECT 2\"`.\n3. `sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.\n4. Passing a non-boolean `strip_trailing_semicolon=\"yes\"` raises `SQLParseError`.\n5. Running `sqlparse.cli.main([\"--strip-semicolon\", <file>])` outputs the formatted SQL without trailing semicolons.\n",
+    "kind": "task",
+    "expected": "Hidden acceptance tests pass with no baseline regressions.",
+    "source": "backend/evals/issues/feature-001/issue.md",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_04/testcase_feature-001",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_04/testcase_01",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/feature-001"
+  },
+  "started_at": "2026-12-16T20:04:53.244Z",
+  "actions": [
+    "Mở http://localhost:8000/?task=&repo=<repo>; nhập Repository path, Title và toàn bộ Description từ issue cũ.",
+    "Bấm Start task; chờ phản hồi cuối, không apply diff."
+  ],
+  "operations": [
+    {
+      "label": "task",
+      "request": {
+        "task_id": "task-b4cad6dca59f560010203b6d",
+        "title": "Add `strip_trailing_semicolon` option to `sqlparse.format()` and `--strip-semicolon` flag to CLI",
+        "description": "# Add `strip_trailing_semicolon` option to `sqlparse.format()` and `--strip-semicolon` flag to CLI\n\n## Overview\n\n`sqlparse.split(..., strip_semicolon=True)` already supports removing trailing semicolons when splitting statements, but `sqlparse.format()` and the `sqlformat` CLI currently have no option to strip trailing semicolons during formatting. In addition, when a statement ends with a semicolon followed by a trailing comment (e.g. `SELECT id FROM users; -- active users`), `StripTrailingSemicolonFilter` fails to remove the semicolon before the trailing comment.\n\n## Requirements\n\n1. **Formatter Option Validation & Filter Stack (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`, validate `strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)`:\n     - Must be a boolean (`True` or `False`); otherwise raise `SQLParseError(f'Invalid value for strip_trailing_semicolon: {strip_trailing_semicolon!r}')`.\n     - Store `options['strip_trailing_semicolon'] = strip_trailing_semicolon`.\n   - In `build_filter_stack(stack, options)`, when `options.get('strip_trailing_semicolon')` is `True`, append `filters.StripTrailingSemicolonFilter()` to `stack.stmtprocess`.\n\n2. **Comment-Aware Semicolon Stripping (`sqlparse/filters/others.py`)**:\n   - Enhance `StripTrailingSemicolonFilter.process(self, stmt)` so that:\n     - When a statement ends with `;` (and any trailing whitespace), all trailing semicolons and trailing whitespace tokens are removed.\n     - When a statement ends with a trailing comment (e.g. `SELECT 1; -- note` or `SELECT 1 ; /* note */`), any semicolon token `;` (and whitespace immediately before `;`) preceding the trailing comment is removed while preserving a single space before the trailing comment (`SELECT 1 -- note`).\n\n3. **CLI Flag (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `--strip-semicolon` to the `Formatting Options` argument group with `dest='strip_trailing_semicolon'`, `action='store_true'`, `default=False`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.\n2. `sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)` returns `\"SELECT 1\\n\\nSELECT 2\"`.\n3. `sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.\n4. Passing a non-boolean `strip_trailing_semicolon=\"yes\"` raises `SQLParseError`.\n5. Running `sqlparse.cli.main([\"--strip-semicolon\", <file>])` outputs the formatted SQL without trailing semicolons.",
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-15-feature-001"
+      },
+      "response": {
+        "task_id": "task-b4cad6dca59f560010203b6d",
+        "run_id": "task-b4cad6dca59f560010203b6d",
+        "status": "completed",
+        "stop_reason": "all_steps_done",
+        "detail": "",
+        "plan": {
+          "goal": "Add `strip_trailing_semicolon` option to `sqlparse.format()` and a corresponding `--strip-semicolon` flag to the CLI, with enhanced comment-aware semicolon removal.",
+          "constraints": [
+            "Raise `SQLParseError` if `strip_trailing_semicolon` is not a boolean.",
+            "Preserve a single space before trailing comments when stripping semicolons.",
+            "Ensure existing tests pass after each step."
+          ],
+          "acceptance_criteria": [
+            "`sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.",
+            "`sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.",
+            "Passing a non-boolean `strip_trailing_semicolon` raises `SQLParseError`.",
+            "CLI flag `--strip-semicolon` correctly triggers the stripping behavior."
+          ],
+          "steps": [
+            {
+              "id": "S1",
+              "title": "Enhance `StripTrailingSemicolonFilter.process` in `sqlparse/filters/others.py` to handle trailing comments and whitespace",
+              "files": [
+                "sqlparse/filters/others.py"
+              ],
+              "status": "done",
+              "result": "Enhance `StripTrailingSemicolonFilter.process` in `sqlparse/filters/others.py` to handle trailing comments and whitespace | tests: 538 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -164,8 +164,58 @@\n class StripTrailingSemicolonFilter:\n \n     def process(self, stmt):\n-        while stmt.tokens and (stmt.tokens[-1].is_whitespace\n-                               or stmt.tokens[-1].value == ';'):\n+        # Handle trailing comments\n+        last_comment_idx = None\n+        for i, token in enumerate(stmt.tokens):\n+            if isinstance(token, sql.Comment) or token.ttype in T.Comment:\n+                last_comment_idx = i\n+\n+        if last_comment_idx is not None:\n+            # Check if there is a semicolon before the comment\n+            # We look for a semicolon in the tokens preceding the comment\n+            # (ignoring whitespace)\n+            idx = last_comment_idx - 1\n+            found_semicolon = False\n+            semicolon_idx = -1\n+            while idx >= 0:\n+                if stmt.tokens[idx].value == ';':\n+                    found_semicolon = True\n+                    semicolon_idx = idx\n+                    break\n+                elif not stmt.tokens[idx].is_whitespace:\n+                    break\n+                idx -= 1\n+\n+            if found_semicolon:\n+                # Find the range of tokens to remove: from the last non-whitespace\n+                # token before the semicolon up to the token before the comment.\n+                # We want to replace this whole gap with a single space.\n+\n+                # 1. Find the last non-whitespace token before the semicolon\n+                prev_non_ws_idx = semicolon_idx - 1\n+                while prev_non_ws_idx >= 0 and stmt.tokens[prev_non_ws_idx].is_whitespace:\n+                    prev_non_ws_idx -= 1\n+\n+                # 2. Find the first non-whitespace token after the semicolon but before the comment\n+                next_non_ws_idx = semicolon_idx + 1\n+                while next_non_ws_idx < last_comment_idx and stmt.tokens[next_non_ws_idx].is_whitespace:\n+                    next_non_ws_idx += 1\n+\n+                # The gap to replace is from (prev_non_ws_idx + 1) to (last_comment_idx - 1)\n+                # This covers all whitespace and the semicolon itself.\n+                start_replace = prev_non_ws_idx + 1\n+                end_replace = last_comment_idx\n+\n+                # If there is content before the gap, insert a single space\n+                if start_replace < end_replace:\n+                    replacement = [sql.Token(T.Whitespace, ' ')]\n+                else:\n+                    replacement = []\n+\n+                stmt.tokens[start_replace:end_replace] = replacement\n+\n+        # Standard trailing semicolon/whitespace removal\n+        while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):\n             stmt.tokens.pop()\n         return stmt\n \n"
+            },
+            {
+              "id": "S2",
+              "title": "Update `sqlparse.formatter.validate_options` and `sqlparse.formatter.build_filter_stack` to support `strip_trailing_semicolon`",
+              "files": [
+                "sqlparse/formatter.py"
+              ],
+              "status": "done",
+              "result": "Update `sqlparse.formatter.validate_options` and `sqlparse.formatter.build_filter_stack` to support `strip_trailing_semicolon` | tests: 538 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -131,6 +131,12 @@\n             raise SQLParseError('right_margin requires an integer > 10')\n     options['right_margin'] = right_margin\n \n+    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)\n+    if strip_trailing_semicolon not in [True, False]:\n+        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '\n+                            f'{strip_trailing_semicolon!r}')\n+    options['strip_trailing_semicolon'] = strip_trailing_semicolon\n+\n     return options\n \n \n@@ -166,6 +172,9 @@\n     if options.get('strip_whitespace') or options.get('reindent'):\n         stack.enable_grouping()\n         stack.stmtprocess.append(filters.StripWhitespaceFilter())\n+\n+    if options.get('strip_trailing_semicolon'):\n+        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())\n \n     if options.get('reindent'):\n         stack.enable_grouping()\n"
+            },
+            {
+              "id": "S3",
+              "title": "Add `--strip-semicolon` flag to `sqlparse.cli.create_parser`",
+              "files": [
+                "sqlparse/cli.py"
+              ],
+              "status": "done",
+              "result": "Add `--strip-semicolon` flag to `sqlparse.cli.create_parser` | tests: 538 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,12 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '--strip-semicolon',\n+        dest='strip_trailing_semicolon',\n+        action='store_true',\n+        default=False,\n+        help='remove trailing semicolons')\n     return parser\n \n \n"
+            },
+            {
+              "id": "S4",
+              "title": "Add regression tests for `strip_trailing_semicolon` functionality",
+              "files": [
+                "tests/test_strip_semicolon_regression.py"
+              ],
+              "status": "done",
+              "result": "Add regression tests for `strip_trailing_semicolon` functionality | tests: 543 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- /dev/null\n+++ b/tests/test_strip_semicolon_regression.py\n@@ -0,0 +1,32 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import main\n+\n+def test_strip_trailing_semicolon_basic():\n+    assert sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True) == \"SELECT a, b FROM users\"\n+\n+def test_strip_trailing_semicolon_multiple():\n+    # Note: reindent=True adds newlines between statements\n+    result = sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)\n+    assert result == \"SELECT 1\\n\\nSELECT 2\"\n+\n+def test_strip_trailing_semicolon_with_comment():\n+    assert sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True) == \"SELECT 1 -- trailing comment\"\n+\n+def test_strip_trailing_semicolon_invalid_option():\n+    with pytest.raises(SQLParseError) as excinfo:\n+        sqlparse.format(\"SELECT 1;\", strip_trailing_semicolon=\"yes\")\n+    assert str(excinfo.value) == \"Invalid value for strip_trailing_semicolon: 'yes'\"\n+\n+def test_cli_strip_semicolon(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT 1; -- comment\")\n+\n+    main([\"--strip-semicolon\", str(sql_file)])\n+\n+    out, _ = capsys.readouterr()\n+    # sqlparse.cli.main prints to stdout. \n+    # The output depends on default formatting, but semicolon should be gone.\n+    assert \"SELECT 1 -- comment\" in out\n+    assert \";\" not in out.split(\"--\")[0]\n"
+            }
+          ],
+          "specification": "# Add `strip_trailing_semicolon` option to `sqlparse.format()` and `--strip-semicolon` flag to CLI\n\n## Overview\n\n`sqlparse.split(..., strip_semicolon=True)` already supports removing trailing semicolons when splitting statements, but `sqlparse.format()` and the `sqlformat` CLI currently have no option to strip trailing semicolons during formatting. In addition, when a statement ends with a semicolon followed by a trailing comment (e.g. `SELECT id FROM users; -- active users`), `StripTrailingSemicolonFilter` fails to remove the semicolon before the trailing comment.\n\n## Requirements\n\n1. **Formatter Option Validation & Filter Stack (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`, validate `strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)`:\n     - Must be a boolean (`True` or `False`); otherwise raise `SQLParseError(f'Invalid value for strip_trailing_semicolon: {strip_trailing_semicolon!r}')`.\n     - Store `options['strip_trailing_semicolon'] = strip_trailing_semicolon`.\n   - In `build_filter_stack(stack, options)`, when `options.get('strip_trailing_semicolon')` is `True`, append `filters.StripTrailingSemicolonFilter()` to `stack.stmtprocess`.\n\n2. **Comment-Aware Semicolon Stripping (`sqlparse/filters/others.py`)**:\n   - Enhance `StripTrailingSemicolonFilter.process(self, stmt)` so that:\n     - When a statement ends with `;` (and any trailing whitespace), all trailing semicolons and trailing whitespace tokens are removed.\n     - When a statement ends with a trailing comment (e.g. `SELECT 1; -- note` or `SELECT 1 ; /* note */`), any semicolon token `;` (and whitespace immediately before `;`) preceding the trailing comment is removed while preserving a single space before the trailing comment (`SELECT 1 -- note`).\n\n3. **CLI Flag (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `--strip-semicolon` to the `Formatting Options` argument group with `dest='strip_trailing_semicolon'`, `action='store_true'`, `default=False`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.\n2. `sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)` returns `\"SELECT 1\\n\\nSELECT 2\"`.\n3. `sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.\n4. Passing a non-boolean `strip_trailing_semicolon=\"yes\"` raises `SQLParseError`.\n5. Running `sqlparse.cli.main([\"--strip-semicolon\", <file>])` outputs the formatted SQL without trailing semicolons.",
+          "conventions": {
+            "lint_command": "ruff check .",
+            "naming": "snake_case for functions and methods; PascalCase for classes",
+            "test_command": "pytest -q"
+          }
+        },
+        "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-b4cad6dca59f560010203b6d/agent-ws-qrtdgmpc/repo-15-feature-001",
+        "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-b4cad6dca59f560010203b6d/agent-ws-qrtdgmpc/repo-15-feature-001/.agent_memory/tasks/task-b4cad6dca59f560010203b6d",
+        "diff": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -164,8 +164,58 @@\n class StripTrailingSemicolonFilter:\n \n     def process(self, stmt):\n-        while stmt.tokens and (stmt.tokens[-1].is_whitespace\n-                               or stmt.tokens[-1].value == ';'):\n+        # Handle trailing comments\n+        last_comment_idx = None\n+        for i, token in enumerate(stmt.tokens):\n+            if isinstance(token, sql.Comment) or token.ttype in T.Comment:\n+                last_comment_idx = i\n+\n+        if last_comment_idx is not None:\n+            # Check if there is a semicolon before the comment\n+            # We look for a semicolon in the tokens preceding the comment\n+            # (ignoring whitespace)\n+            idx = last_comment_idx - 1\n+            found_semicolon = False\n+            semicolon_idx = -1\n+            while idx >= 0:\n+                if stmt.tokens[idx].value == ';':\n+                    found_semicolon = True\n+                    semicolon_idx = idx\n+                    break\n+                elif not stmt.tokens[idx].is_whitespace:\n+                    break\n+                idx -= 1\n+\n+            if found_semicolon:\n+                # Find the range of tokens to remove: from the last non-whitespace\n+                # token before the semicolon up to the token before the comment.\n+                # We want to replace this whole gap with a single space.\n+\n+                # 1. Find the last non-whitespace token before the semicolon\n+                prev_non_ws_idx = semicolon_idx - 1\n+                while prev_non_ws_idx >= 0 and stmt.tokens[prev_non_ws_idx].is_whitespace:\n+                    prev_non_ws_idx -= 1\n+\n+                # 2. Find the first non-whitespace token after the semicolon but before the comment\n+                next_non_ws_idx = semicolon_idx + 1\n+                while next_non_ws_idx < last_comment_idx and stmt.tokens[next_non_ws_idx].is_whitespace:\n+                    next_non_ws_idx += 1\n+\n+                # The gap to replace is from (prev_non_ws_idx + 1) to (last_comment_idx - 1)\n+                # This covers all whitespace and the semicolon itself.\n+                start_replace = prev_non_ws_idx + 1\n+                end_replace = last_comment_idx\n+\n+                # If there is content before the gap, insert a single space\n+                if start_replace < end_replace:\n+                    replacement = [sql.Token(T.Whitespace, ' ')]\n+                else:\n+                    replacement = []\n+\n+                stmt.tokens[start_replace:end_replace] = replacement\n+\n+        # Standard trailing semicolon/whitespace removal\n+        while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):\n             stmt.tokens.pop()\n         return stmt\n \n--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -131,6 +131,12 @@\n             raise SQLParseError('right_margin requires an integer > 10')\n     options['right_margin'] = right_margin\n \n+    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)\n+    if strip_trailing_semicolon not in [True, False]:\n+        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '\n+                            f'{strip_trailing_semicolon!r}')\n+    options['strip_trailing_semicolon'] = strip_trailing_semicolon\n+\n     return options\n \n \n@@ -166,6 +172,9 @@\n     if options.get('strip_whitespace') or options.get('reindent'):\n         stack.enable_grouping()\n         stack.stmtprocess.append(filters.StripWhitespaceFilter())\n+\n+    if options.get('strip_trailing_semicolon'):\n+        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())\n \n     if options.get('reindent'):\n         stack.enable_grouping()\n--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,12 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '--strip-semicolon',\n+        dest='strip_trailing_semicolon',\n+        action='store_true',\n+        default=False,\n+        help='remove trailing semicolons')\n     return parser\n \n \n--- /dev/null\n+++ b/tests/test_strip_semicolon_regression.py\n@@ -0,0 +1,32 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import main\n+\n+def test_strip_trailing_semicolon_basic():\n+    assert sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True) == \"SELECT a, b FROM users\"\n+\n+def test_strip_trailing_semicolon_multiple():\n+    # Note: reindent=True adds newlines between statements\n+    result = sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)\n+    assert result == \"SELECT 1\\n\\nSELECT 2\"\n+\n+def test_strip_trailing_semicolon_with_comment():\n+    assert sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True) == \"SELECT 1 -- trailing comment\"\n+\n+def test_strip_trailing_semicolon_invalid_option():\n+    with pytest.raises(SQLParseError) as excinfo:\n+        sqlparse.format(\"SELECT 1;\", strip_trailing_semicolon=\"yes\")\n+    assert str(excinfo.value) == \"Invalid value for strip_trailing_semicolon: 'yes'\"\n+\n+def test_cli_strip_semicolon(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT 1; -- comment\")\n+\n+    main([\"--strip-semicolon\", str(sql_file)])\n+\n+    out, _ = capsys.readouterr()\n+    # sqlparse.cli.main prints to stdout. \n+    # The output depends on default formatting, but semicolon should be gone.\n+    assert \"SELECT 1 -- comment\" in out\n+    assert \";\" not in out.split(\"--\")[0]\n",
+        "files_changed": [
+          "sqlparse/cli.py",
+          "sqlparse/filters/others.py",
+          "sqlparse/formatter.py",
+          "tests/test_strip_semicolon_regression.py"
+        ],
+        "resumed": false,
+        "approval_requests": [],
+        "next_steps": [
+          "Reviewer đã duyệt sau 1 lượt. Chưa ghi vào kho mã gốc."
+        ],
+        "trace": [
+          {
+            "step": "feature_step",
+            "seq": 1,
+            "ts": "2026-12-16T20:04:53.698594+00:00",
+            "node": "plan_task",
+            "active": ""
+          },
+          {
+            "step": "repo_memory_loaded",
+            "seq": 2,
+            "ts": "2026-12-16T20:04:53.700401+00:00",
+            "entries": 3
+          },
+          {
+            "step": "llm_call",
+            "seq": 3,
+            "ts": "2026-12-16T20:04:57.853182+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1752,
+            "completion_tokens": 434,
+            "cost_usd": 0,
+            "duration_ms": 4148
+          },
+          {
+            "step": "plan_created",
+            "seq": 4,
+            "ts": "2026-12-16T20:05:01.323492+00:00",
+            "steps": 4
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 5,
+            "ts": "2026-12-16T20:05:01.324979+00:00",
+            "node": "plan_task",
+            "duration_ms": 7626
+          },
+          {
+            "step": "feature_step",
+            "seq": 6,
+            "ts": "2026-12-16T20:05:01.330658+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 7,
+            "ts": "2026-12-16T20:05:01.332244+00:00",
+            "step_id": "S1",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 8,
+            "ts": "2026-12-16T20:05:01.332359+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 9,
+            "ts": "2026-12-16T20:05:01.338366+00:00",
+            "node": "propose_step",
+            "active": "S1"
+          },
+          {
+            "step": "llm_call",
+            "seq": 10,
+            "ts": "2026-12-16T20:05:13.291170+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 6852,
+            "completion_tokens": 1189,
+            "cost_usd": 0,
+            "duration_ms": 11940
+          },
+          {
+            "step": "llm_call",
+            "seq": 11,
+            "ts": "2026-12-16T20:05:19.941960+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4328,
+            "completion_tokens": 671,
+            "cost_usd": 0,
+            "duration_ms": 6637
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 12,
+            "ts": "2026-12-16T20:05:19.953131+00:00",
+            "step_id": "S1",
+            "chars": 2800
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 13,
+            "ts": "2026-12-16T20:05:19.953328+00:00",
+            "node": "propose_step",
+            "duration_ms": 18614
+          },
+          {
+            "step": "feature_step",
+            "seq": 14,
+            "ts": "2026-12-16T20:05:19.963898+00:00",
+            "node": "apply_step",
+            "active": "S1"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 15,
+            "ts": "2026-12-16T20:05:22.243365+00:00",
+            "step_id": "S1",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 16,
+            "ts": "2026-12-16T20:05:22.245227+00:00",
+            "node": "apply_step",
+            "duration_ms": 2281
+          },
+          {
+            "step": "feature_step",
+            "seq": 17,
+            "ts": "2026-12-16T20:05:22.251054+00:00",
+            "node": "verify_step",
+            "active": "S1"
+          },
+          {
+            "step": "step_tested",
+            "seq": 18,
+            "ts": "2026-12-16T20:05:26.209627+00:00",
+            "step_id": "S1",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 19,
+            "ts": "2026-12-16T20:05:26.211309+00:00",
+            "step_id": "S1"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 20,
+            "ts": "2026-12-16T20:05:26.211596+00:00",
+            "node": "verify_step",
+            "duration_ms": 3960
+          },
+          {
+            "step": "feature_step",
+            "seq": 21,
+            "ts": "2026-12-16T20:05:26.217707+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 22,
+            "ts": "2026-12-16T20:05:26.219797+00:00",
+            "step_id": "S2",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 23,
+            "ts": "2026-12-16T20:05:26.220018+00:00",
+            "node": "select_step",
+            "duration_ms": 2
+          },
+          {
+            "step": "feature_step",
+            "seq": 24,
+            "ts": "2026-12-16T20:05:26.231502+00:00",
+            "node": "propose_step",
+            "active": "S2"
+          },
+          {
+            "step": "llm_call",
+            "seq": 25,
+            "ts": "2026-12-16T20:05:45.918053+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4762,
+            "completion_tokens": 2042,
+            "cost_usd": 0,
+            "duration_ms": 19678
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 26,
+            "ts": "2026-12-16T20:05:45.927165+00:00",
+            "step_id": "S2",
+            "chars": 945
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 27,
+            "ts": "2026-12-16T20:05:45.927292+00:00",
+            "node": "propose_step",
+            "duration_ms": 19695
+          },
+          {
+            "step": "feature_step",
+            "seq": 28,
+            "ts": "2026-12-16T20:05:45.935412+00:00",
+            "node": "apply_step",
+            "active": "S2"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 29,
+            "ts": "2026-12-16T20:05:47.100060+00:00",
+            "step_id": "S2",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 30,
+            "ts": "2026-12-16T20:05:47.101413+00:00",
+            "node": "apply_step",
+            "duration_ms": 1166
+          },
+          {
+            "step": "feature_step",
+            "seq": 31,
+            "ts": "2026-12-16T20:05:47.106895+00:00",
+            "node": "verify_step",
+            "active": "S2"
+          },
+          {
+            "step": "step_tested",
+            "seq": 32,
+            "ts": "2026-12-16T20:05:50.153607+00:00",
+            "step_id": "S2",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 33,
+            "ts": "2026-12-16T20:05:50.155229+00:00",
+            "step_id": "S2"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 34,
+            "ts": "2026-12-16T20:05:50.155372+00:00",
+            "node": "verify_step",
+            "duration_ms": 3048
+          },
+          {
+            "step": "feature_step",
+            "seq": 35,
+            "ts": "2026-12-16T20:05:50.162049+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 36,
+            "ts": "2026-12-16T20:05:50.163545+00:00",
+            "step_id": "S3",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 37,
+            "ts": "2026-12-16T20:05:50.163648+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 38,
+            "ts": "2026-12-16T20:05:50.167406+00:00",
+            "node": "propose_step",
+            "active": "S3"
+          },
+          {
+            "step": "llm_call",
+            "seq": 39,
+            "ts": "2026-12-16T20:05:51.132047+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4810,
+            "completion_tokens": 68,
+            "cost_usd": 0,
+            "duration_ms": 958
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 40,
+            "ts": "2026-12-16T20:05:51.135843+00:00",
+            "step_id": "S3",
+            "chars": 371
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 41,
+            "ts": "2026-12-16T20:05:51.135987+00:00",
+            "node": "propose_step",
+            "duration_ms": 968
+          },
+          {
+            "step": "feature_step",
+            "seq": 42,
+            "ts": "2026-12-16T20:05:51.148332+00:00",
+            "node": "apply_step",
+            "active": "S3"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 43,
+            "ts": "2026-12-16T20:05:52.230800+00:00",
+            "step_id": "S3",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 44,
+            "ts": "2026-12-16T20:05:52.232139+00:00",
+            "node": "apply_step",
+            "duration_ms": 1083
+          },
+          {
+            "step": "feature_step",
+            "seq": 45,
+            "ts": "2026-12-16T20:05:52.237954+00:00",
+            "node": "verify_step",
+            "active": "S3"
+          },
+          {
+            "step": "step_tested",
+            "seq": 46,
+            "ts": "2026-12-16T20:05:55.132929+00:00",
+            "step_id": "S3",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 47,
+            "ts": "2026-12-16T20:05:55.134252+00:00",
+            "step_id": "S3"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 48,
+            "ts": "2026-12-16T20:05:55.134368+00:00",
+            "node": "verify_step",
+            "duration_ms": 2896
+          },
+          {
+            "step": "feature_step",
+            "seq": 49,
+            "ts": "2026-12-16T20:05:55.139440+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 50,
+            "ts": "2026-12-16T20:05:55.140573+00:00",
+            "step_id": "S4",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 51,
+            "ts": "2026-12-16T20:05:55.140678+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 52,
+            "ts": "2026-12-16T20:05:55.145328+00:00",
+            "node": "propose_step",
+            "active": "S4"
+          },
+          {
+            "step": "llm_call",
+            "seq": 53,
+            "ts": "2026-12-16T20:05:59.417050+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4339,
+            "completion_tokens": 425,
+            "cost_usd": 0,
+            "duration_ms": 4263
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 54,
+            "ts": "2026-12-16T20:05:59.419363+00:00",
+            "step_id": "S4",
+            "chars": 1472
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 55,
+            "ts": "2026-12-16T20:05:59.419478+00:00",
+            "node": "propose_step",
+            "duration_ms": 4274
+          },
+          {
+            "step": "feature_step",
+            "seq": 56,
+            "ts": "2026-12-16T20:05:59.429064+00:00",
+            "node": "apply_step",
+            "active": "S4"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 57,
+            "ts": "2026-12-16T20:06:00.529593+00:00",
+            "step_id": "S4",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 58,
+            "ts": "2026-12-16T20:06:00.530873+00:00",
+            "node": "apply_step",
+            "duration_ms": 1101
+          },
+          {
+            "step": "feature_step",
+            "seq": 59,
+            "ts": "2026-12-16T20:06:00.535775+00:00",
+            "node": "verify_step",
+            "active": "S4"
+          },
+          {
+            "step": "step_tested",
+            "seq": 60,
+            "ts": "2026-12-16T20:06:03.590317+00:00",
+            "step_id": "S4",
+            "status": "completed",
+            "tests": 545
+          },
+          {
+            "step": "step_done",
+            "seq": 61,
+            "ts": "2026-12-16T20:06:03.591641+00:00",
+            "step_id": "S4"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 62,
+            "ts": "2026-12-16T20:06:03.591776+00:00",
+            "node": "verify_step",
+            "duration_ms": 3056
+          },
+          {
+            "step": "feature_step",
+            "seq": 63,
+            "ts": "2026-12-16T20:06:03.597348+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 64,
+            "ts": "2026-12-16T20:06:03.597612+00:00",
+            "node": "select_step",
+            "duration_ms": 0
+          },
+          {
+            "step": "feature_step",
+            "seq": 65,
+            "ts": "2026-12-16T20:06:03.603521+00:00",
+            "node": "finalize",
+            "active": ""
+          },
+          {
+            "step": "review_request",
+            "seq": 66,
+            "ts": "2026-12-16T20:06:03.609203+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 67,
+            "ts": "2026-12-16T20:06:10.782497+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 16220,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 1593
+          },
+          {
+            "step": "review_report",
+            "seq": 68,
+            "ts": "2026-12-16T20:06:10.782838+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "delivery_review",
+            "seq": 69,
+            "ts": "2026-12-16T20:06:10.783186+00:00",
+            "status": "approved",
+            "rounds": 1,
+            "diff_sha256": "a19593cd8360ac8cacfba3a70cec313beab08e5a11a1e4b387dafae0618db1e3"
+          },
+          {
+            "step": "task_completed",
+            "seq": 70,
+            "ts": "2026-12-16T20:06:10.864220+00:00"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 71,
+            "ts": "2026-12-16T20:06:10.864403+00:00",
+            "node": "finalize",
+            "duration_ms": 7260
+          },
+          {
+            "step": "run_summary",
+            "seq": 72,
+            "ts": "2026-12-16T20:06:10.864403+00:00",
+            "duration_ms": 77165,
+            "tokens": {
+              "prompt": 43063,
+              "completion": 4842,
+              "total": 47905
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 7,
+            "status": "completed"
+          }
+        ]
+      }
+    }
+  ],
+  "messages": [
+    "# Add `strip_trailing_semicolon` option to `sqlparse.format()` and `--strip-semicolon` flag to CLI\n\n## Overview\n\n`sqlparse.split(..., strip_semicolon=True)` already supports removing trailing semicolons when splitting statements, but `sqlparse.format()` and the `sqlformat` CLI currently have no option to strip trailing semicolons during formatting. In addition, when a statement ends with a semicolon followed by a trailing comment (e.g. `SELECT id FROM users; -- active users`), `StripTrailingSemicolonFilter` fails to remove the semicolon before the trailing comment.\n\n## Requirements\n\n1. **Formatter Option Validation & Filter Stack (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`, validate `strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)`:\n     - Must be a boolean (`True` or `False`); otherwise raise `SQLParseError(f'Invalid value for strip_trailing_semicolon: {strip_trailing_semicolon!r}')`.\n     - Store `options['strip_trailing_semicolon'] = strip_trailing_semicolon`.\n   - In `build_filter_stack(stack, options)`, when `options.get('strip_trailing_semicolon')` is `True`, append `filters.StripTrailingSemicolonFilter()` to `stack.stmtprocess`.\n\n2. **Comment-Aware Semicolon Stripping (`sqlparse/filters/others.py`)**:\n   - Enhance `StripTrailingSemicolonFilter.process(self, stmt)` so that:\n     - When a statement ends with `;` (and any trailing whitespace), all trailing semicolons and trailing whitespace tokens are removed.\n     - When a statement ends with a trailing comment (e.g. `SELECT 1; -- note` or `SELECT 1 ; /* note */`), any semicolon token `;` (and whitespace immediately before `;`) preceding the trailing comment is removed while preserving a single space before the trailing comment (`SELECT 1 -- note`).\n\n3. **CLI Flag (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `--strip-semicolon` to the `Formatting Options` argument group with `dest='strip_trailing_semicolon'`, `action='store_true'`, `default=False`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.\n2. `sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)` returns `\"SELECT 1\\n\\nSELECT 2\"`.\n3. `sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.\n4. Passing a non-boolean `strip_trailing_semicolon=\"yes\"` raises `SQLParseError`.\n5. Running `sqlparse.cli.main([\"--strip-semicolon\", <file>])` outputs the formatted SQL without trailing semicolons.\n"
+  ],
+  "job_ids": [
+    "task-b4cad6dca59f560010203b6d"
+  ],
+  "jobs": [],
+  "agent_responses": [],
+  "displayed": [
+    "Back to chat\nFeature tasks\n\ntask-b4cad6dca59f560010203b6d\nNew task\n\nAdd `strip_trailing_semicolon` option to `sqlparse.format()` and a corresponding `--strip-semicolon` flag to the CLI, with enhanced comment-aware semicolon removal.\nCompleted\nConstraints\nRaise `SQLParseError` if `strip_trailing_semicolon` is not a boolean.\nPreserve a single space before trailing comments when stripping semicolons.\nEnsure existing tests pass after each step.\nAcceptance criteria\n`sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.\n`sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.\nPassing a non-boolean `strip_trailing_semicolon` raises `SQLParseError`.\nCLI flag `--strip-semicolon` correctly triggers the stripping behavior.\nPlan steps\n4 of 4 done\nEnhance `StripTrailingSemicolonFilter.process` in `sqlparse/filters/others.py` to handle trailing comments and whitespace\nDone\n\nsqlparse/filters/others.py\n\nEnhance `StripTrailingSemicolonFilter.process` in `sqlparse/filters/others.py` to handle trailing comments and whitespace | tests: 538 passed\n\nUpdate `sqlparse.formatter.validate_options` and `sqlparse.formatter.build_filter_stack` to support `strip_trailing_semicolon`\nDone\n\nsqlparse/formatter.py\n\nUpdate `sqlparse.formatter.validate_options` and `sqlparse.formatter.build_filter_stack` to support `strip_trailing_semicolon` | tests: 538 passed\n\nAdd `--strip-semicolon` flag to `sqlparse.cli.create_parser`\nDone\n\nsqlparse/cli.py\n\nAdd `--strip-semicolon` flag to `sqlparse.cli.create_parser` | tests: 538 passed\n\nAdd regression tests for `strip_trailing_semicolon` functionality\nDone\n\ntests/test_strip_semicolon_regression.py\n\nAdd regression tests for `strip_trailing_semicolon` functionality | tests: 543 passed\n\nRepository conventions used\nReviewer đã duyệt sau 1 lượt. Chưa ghi vào kho mã gốc.\nTask changes\nTrước / Sau\nUnified Diff\nsqlparse/filters/others.py\n@@ -164,8 +164,58 @@\n164\n164\nclass StripTrailingSemicolonFilter:\n165\n165\n \n166\n166\n    def process(self, stmt):\n167\n-\n        while stmt.tokens and (stmt.tokens[-1].is_whitespace\n168\n-\n                               or stmt.tokens[-1].value == ';'):\n167\n+\n        # Handle trailing comments\n168\n+\n        last_comment_idx = None\n169\n+\n        for i, token in enumerate(stmt.tokens):\n170\n+\n            if isinstance(token, sql.Comment) or token.ttype in T.Comment:\n171\n+\n                last_comment_idx = i\n172\n+\n \n173\n+\n        if last_comment_idx is not None:\n174\n+\n            # Check if there is a semicolon before the comment\n175\n+\n            # We look for a semicolon in the tokens preceding the comment\n176\n+\n            # (ignoring whitespace)\n177\n+\n            idx = last_comment_idx - 1\n178\n+\n            found_semicolon = False\n179\n+\n            semicolon_idx = -1\n180\n+\n            while idx >= 0:\n181\n+\n                if stmt.tokens[idx].value == ';':\n182\n+\n                    found_semicolon = True\n183\n+\n                    semicolon_idx = idx\n184\n+\n                    break\n185\n+\n                elif not stmt.tokens[idx].is_whitespace:\n186\n+\n                    break\n187\n+\n                idx -= 1\n188\n+\n \n189\n+\n            if found_semicolon:\n190\n+\n                # Find the range of tokens to remove: from the last non-whitespace\n191\n+\n                # token before the semicolon up to the token before the comment.\n192\n+\n                # We want to replace this whole gap with a single space.\n193\n+\n \n194\n+\n                # 1. Find the last non-whitespace token before the semicolon\n195\n+\n                prev_non_ws_idx = semicolon_idx - 1\n196\n+\n                while prev_non_ws_idx >= 0 and stmt.tokens[prev_non_ws_idx].is_whitespace:\n197\n+\n                    prev_non_ws_idx -= 1\n198\n+\n \n199\n+\n                # 2. Find the first non-whitespace token after the semicolon but before the comment\n200\n+\n                next_non_ws_idx = semicolon_idx + 1\n201\n+\n                while next_non_ws_idx < last_comment_idx and stmt.tokens[next_non_ws_idx].is_whitespace:\n202\n+\n                    next_non_ws_idx += 1\n203\n+\n \n204\n+\n                # The gap to replace is from (prev_non_ws_idx + 1) to (last_comment_idx - 1)\n205\n+\n                # This covers all whitespace and the semicolon itself.\n206\n+\n                start_replace = prev_non_ws_idx + 1\n207\n+\n                end_replace = last_comment_idx\n208\n+\n \n209\n+\n                # If there is content before the gap, insert a single space\n210\n+\n                if start_replace < end_replace:\n211\n+\n                    replacement = [sql.Token(T.Whitespace, ' ')]\n212\n+\n                else:\n213\n+\n                    replacement = []\n214\n+\n \n215\n+\n                stmt.tokens[start_replace:end_replace] = replacement\n216\n+\n \n217\n+\n        # Standard trailing semicolon/whitespace removal\n218\n+\n        while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):\n169\n219\n            stmt.tokens.pop()\n170\n220\n        return stmt\n171\n221\n \nsqlparse/formatter.py\n@@ -131,6 +131,12 @@\n131\n131\n            raise SQLParseError('right_margin requires an integer > 10')\n132\n132\n    options['right_margin'] = right_margin\n133\n133\n \n134\n+\n    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)\n135\n+\n    if strip_trailing_semicolon not in [True, False]:\n136\n+\n        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '\n137\n+\n                            f'{strip_trailing_semicolon!r}')\n138\n+\n    options['strip_trailing_semicolon'] = strip_trailing_semicolon\n139\n+\n \n134\n140\n    return options\n135\n141\n \n136\n142\n \n@@ -166,6 +172,9 @@\n166\n172\n    if options.get('strip_whitespace') or options.get('reindent'):\n167\n173\n        stack.enable_grouping()\n168\n174\n        stack.stmtprocess.append(filters.StripWhitespaceFilter())\n175\n+\n \n176\n+\n    if options.get('strip_trailing_semicolon'):\n177\n+\n        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())\n169\n178\n \n170\n179\n    if options.get('reindent'):\n171\n180\n        stack.enable_grouping()\nsqlparse/cli.py\n@@ -160,6 +160,12 @@\n160\n160\n        default='utf-8',\n161\n161\n        help='Specify the input encoding (default utf-8)')\n162\n162\n \n163\n+\n    group.add_argument(\n164\n+\n        '--strip-semicolon',\n165\n+\n        dest='strip_trailing_semicolon',\n166\n+\n        action='store_true',\n167\n+\n        default=False,\n168\n+\n        help='remove trailing semicolons')\n163\n169\n    return parser\n164\n170\n \n165\n171\n \ntests/test_strip_semicolon_regression.py (tệp mới)\n@@ -0,0 +1,32 @@\n1\n+\nimport pytest\n2\n+\nimport sqlparse\n3\n+\nfrom sqlparse.exceptions import SQLParseError\n4\n+\nfrom sqlparse.cli import main\n5\n+\n \n6\n+\ndef test_strip_trailing_semicolon_basic():\n7\n+\n    assert sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True) == \"SELECT a, b FROM users\"\n8\n+\n \n9\n+\ndef test_strip_trailing_semicolon_multiple():\n10\n+\n    # Note: reindent=True adds newlines between statements\n11\n+\n    result = sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)\n12\n+\n    assert result == \"SELECT 1\\n\\nSELECT 2\"\n13\n+\n \n14\n+\ndef test_strip_trailing_semicolon_with_comment():\n15\n+\n    assert sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True) == \"SELECT 1 -- trailing comment\"\n16\n+\n \n17\n+\ndef test_strip_trailing_semicolon_invalid_option():\n18\n+\n    with pytest.raises(SQLParseError) as excinfo:\n19\n+\n        sqlparse.format(\"SELECT 1;\", strip_trailing_semicolon=\"yes\")\n20\n+\n    assert str(excinfo.value) == \"Invalid value for strip_trailing_semicolon: 'yes'\"\n21\n+\n \n22\n+\ndef test_cli_strip_semicolon(tmp_path, capsys):\n23\n+\n    sql_file = tmp_path / \"test.sql\"\n24\n+\n    sql_file.write_text(\"SELECT 1; -- comment\")\n25\n+\n \n26\n+\n    main([\"--strip-semicolon\", str(sql_file)])\n27\n+\n \n28\n+\n    out, _ = capsys.readouterr()\n29\n+\n    # sqlparse.cli.main prints to stdout. \n30\n+\n    # The output depends on default formatting, but semicolon should be gone.\n31\n+\n    assert \"SELECT 1 -- comment\" in out\n32\n+\n    assert \";\" not in out.split(\"--\")[0]"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "task_report": {
+    "task_id": "task-b4cad6dca59f560010203b6d",
+    "run_id": "task-b4cad6dca59f560010203b6d",
+    "status": "completed",
+    "stop_reason": "all_steps_done",
+    "detail": "",
+    "plan": {
+      "goal": "Add `strip_trailing_semicolon` option to `sqlparse.format()` and a corresponding `--strip-semicolon` flag to the CLI, with enhanced comment-aware semicolon removal.",
+      "constraints": [
+        "Raise `SQLParseError` if `strip_trailing_semicolon` is not a boolean.",
+        "Preserve a single space before trailing comments when stripping semicolons.",
+        "Ensure existing tests pass after each step."
+      ],
+      "acceptance_criteria": [
+        "`sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.",
+        "`sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.",
+        "Passing a non-boolean `strip_trailing_semicolon` raises `SQLParseError`.",
+        "CLI flag `--strip-semicolon` correctly triggers the stripping behavior."
+      ],
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Enhance `StripTrailingSemicolonFilter.process` in `sqlparse/filters/others.py` to handle trailing comments and whitespace",
+          "files": [
+            "sqlparse/filters/others.py"
+          ],
+          "status": "done",
+          "result": "Enhance `StripTrailingSemicolonFilter.process` in `sqlparse/filters/others.py` to handle trailing comments and whitespace | tests: 538 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -164,8 +164,58 @@\n class StripTrailingSemicolonFilter:\n \n     def process(self, stmt):\n-        while stmt.tokens and (stmt.tokens[-1].is_whitespace\n-                               or stmt.tokens[-1].value == ';'):\n+        # Handle trailing comments\n+        last_comment_idx = None\n+        for i, token in enumerate(stmt.tokens):\n+            if isinstance(token, sql.Comment) or token.ttype in T.Comment:\n+                last_comment_idx = i\n+\n+        if last_comment_idx is not None:\n+            # Check if there is a semicolon before the comment\n+            # We look for a semicolon in the tokens preceding the comment\n+            # (ignoring whitespace)\n+            idx = last_comment_idx - 1\n+            found_semicolon = False\n+            semicolon_idx = -1\n+            while idx >= 0:\n+                if stmt.tokens[idx].value == ';':\n+                    found_semicolon = True\n+                    semicolon_idx = idx\n+                    break\n+                elif not stmt.tokens[idx].is_whitespace:\n+                    break\n+                idx -= 1\n+\n+            if found_semicolon:\n+                # Find the range of tokens to remove: from the last non-whitespace\n+                # token before the semicolon up to the token before the comment.\n+                # We want to replace this whole gap with a single space.\n+\n+                # 1. Find the last non-whitespace token before the semicolon\n+                prev_non_ws_idx = semicolon_idx - 1\n+                while prev_non_ws_idx >= 0 and stmt.tokens[prev_non_ws_idx].is_whitespace:\n+                    prev_non_ws_idx -= 1\n+\n+                # 2. Find the first non-whitespace token after the semicolon but before the comment\n+                next_non_ws_idx = semicolon_idx + 1\n+                while next_non_ws_idx < last_comment_idx and stmt.tokens[next_non_ws_idx].is_whitespace:\n+                    next_non_ws_idx += 1\n+\n+                # The gap to replace is from (prev_non_ws_idx + 1) to (last_comment_idx - 1)\n+                # This covers all whitespace and the semicolon itself.\n+                start_replace = prev_non_ws_idx + 1\n+                end_replace = last_comment_idx\n+\n+                # If there is content before the gap, insert a single space\n+                if start_replace < end_replace:\n+                    replacement = [sql.Token(T.Whitespace, ' ')]\n+                else:\n+                    replacement = []\n+\n+                stmt.tokens[start_replace:end_replace] = replacement\n+\n+        # Standard trailing semicolon/whitespace removal\n+        while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):\n             stmt.tokens.pop()\n         return stmt\n \n"
+        },
+        {
+          "id": "S2",
+          "title": "Update `sqlparse.formatter.validate_options` and `sqlparse.formatter.build_filter_stack` to support `strip_trailing_semicolon`",
+          "files": [
+            "sqlparse/formatter.py"
+          ],
+          "status": "done",
+          "result": "Update `sqlparse.formatter.validate_options` and `sqlparse.formatter.build_filter_stack` to support `strip_trailing_semicolon` | tests: 538 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -131,6 +131,12 @@\n             raise SQLParseError('right_margin requires an integer > 10')\n     options['right_margin'] = right_margin\n \n+    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)\n+    if strip_trailing_semicolon not in [True, False]:\n+        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '\n+                            f'{strip_trailing_semicolon!r}')\n+    options['strip_trailing_semicolon'] = strip_trailing_semicolon\n+\n     return options\n \n \n@@ -166,6 +172,9 @@\n     if options.get('strip_whitespace') or options.get('reindent'):\n         stack.enable_grouping()\n         stack.stmtprocess.append(filters.StripWhitespaceFilter())\n+\n+    if options.get('strip_trailing_semicolon'):\n+        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())\n \n     if options.get('reindent'):\n         stack.enable_grouping()\n"
+        },
+        {
+          "id": "S3",
+          "title": "Add `--strip-semicolon` flag to `sqlparse.cli.create_parser`",
+          "files": [
+            "sqlparse/cli.py"
+          ],
+          "status": "done",
+          "result": "Add `--strip-semicolon` flag to `sqlparse.cli.create_parser` | tests: 538 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,12 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '--strip-semicolon',\n+        dest='strip_trailing_semicolon',\n+        action='store_true',\n+        default=False,\n+        help='remove trailing semicolons')\n     return parser\n \n \n"
+        },
+        {
+          "id": "S4",
+          "title": "Add regression tests for `strip_trailing_semicolon` functionality",
+          "files": [
+            "tests/test_strip_semicolon_regression.py"
+          ],
+          "status": "done",
+          "result": "Add regression tests for `strip_trailing_semicolon` functionality | tests: 543 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- /dev/null\n+++ b/tests/test_strip_semicolon_regression.py\n@@ -0,0 +1,32 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import main\n+\n+def test_strip_trailing_semicolon_basic():\n+    assert sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True) == \"SELECT a, b FROM users\"\n+\n+def test_strip_trailing_semicolon_multiple():\n+    # Note: reindent=True adds newlines between statements\n+    result = sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)\n+    assert result == \"SELECT 1\\n\\nSELECT 2\"\n+\n+def test_strip_trailing_semicolon_with_comment():\n+    assert sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True) == \"SELECT 1 -- trailing comment\"\n+\n+def test_strip_trailing_semicolon_invalid_option():\n+    with pytest.raises(SQLParseError) as excinfo:\n+        sqlparse.format(\"SELECT 1;\", strip_trailing_semicolon=\"yes\")\n+    assert str(excinfo.value) == \"Invalid value for strip_trailing_semicolon: 'yes'\"\n+\n+def test_cli_strip_semicolon(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT 1; -- comment\")\n+\n+    main([\"--strip-semicolon\", str(sql_file)])\n+\n+    out, _ = capsys.readouterr()\n+    # sqlparse.cli.main prints to stdout. \n+    # The output depends on default formatting, but semicolon should be gone.\n+    assert \"SELECT 1 -- comment\" in out\n+    assert \";\" not in out.split(\"--\")[0]\n"
+        }
+      ],
+      "specification": "# Add `strip_trailing_semicolon` option to `sqlparse.format()` and `--strip-semicolon` flag to CLI\n\n## Overview\n\n`sqlparse.split(..., strip_semicolon=True)` already supports removing trailing semicolons when splitting statements, but `sqlparse.format()` and the `sqlformat` CLI currently have no option to strip trailing semicolons during formatting. In addition, when a statement ends with a semicolon followed by a trailing comment (e.g. `SELECT id FROM users; -- active users`), `StripTrailingSemicolonFilter` fails to remove the semicolon before the trailing comment.\n\n## Requirements\n\n1. **Formatter Option Validation & Filter Stack (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`, validate `strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)`:\n     - Must be a boolean (`True` or `False`); otherwise raise `SQLParseError(f'Invalid value for strip_trailing_semicolon: {strip_trailing_semicolon!r}')`.\n     - Store `options['strip_trailing_semicolon'] = strip_trailing_semicolon`.\n   - In `build_filter_stack(stack, options)`, when `options.get('strip_trailing_semicolon')` is `True`, append `filters.StripTrailingSemicolonFilter()` to `stack.stmtprocess`.\n\n2. **Comment-Aware Semicolon Stripping (`sqlparse/filters/others.py`)**:\n   - Enhance `StripTrailingSemicolonFilter.process(self, stmt)` so that:\n     - When a statement ends with `;` (and any trailing whitespace), all trailing semicolons and trailing whitespace tokens are removed.\n     - When a statement ends with a trailing comment (e.g. `SELECT 1; -- note` or `SELECT 1 ; /* note */`), any semicolon token `;` (and whitespace immediately before `;`) preceding the trailing comment is removed while preserving a single space before the trailing comment (`SELECT 1 -- note`).\n\n3. **CLI Flag (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `--strip-semicolon` to the `Formatting Options` argument group with `dest='strip_trailing_semicolon'`, `action='store_true'`, `default=False`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.\n2. `sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)` returns `\"SELECT 1\\n\\nSELECT 2\"`.\n3. `sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.\n4. Passing a non-boolean `strip_trailing_semicolon=\"yes\"` raises `SQLParseError`.\n5. Running `sqlparse.cli.main([\"--strip-semicolon\", <file>])` outputs the formatted SQL without trailing semicolons.",
+      "conventions": {
+        "lint_command": "ruff check .",
+        "naming": "snake_case for functions and methods; PascalCase for classes",
+        "test_command": "pytest -q"
+      }
+    },
+    "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-b4cad6dca59f560010203b6d/agent-ws-qrtdgmpc/repo-15-feature-001",
+    "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-b4cad6dca59f560010203b6d/agent-ws-qrtdgmpc/repo-15-feature-001/.agent_memory/tasks/task-b4cad6dca59f560010203b6d",
+    "diff": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -164,8 +164,58 @@\n class StripTrailingSemicolonFilter:\n \n     def process(self, stmt):\n-        while stmt.tokens and (stmt.tokens[-1].is_whitespace\n-                               or stmt.tokens[-1].value == ';'):\n+        # Handle trailing comments\n+        last_comment_idx = None\n+        for i, token in enumerate(stmt.tokens):\n+            if isinstance(token, sql.Comment) or token.ttype in T.Comment:\n+                last_comment_idx = i\n+\n+        if last_comment_idx is not None:\n+            # Check if there is a semicolon before the comment\n+            # We look for a semicolon in the tokens preceding the comment\n+            # (ignoring whitespace)\n+            idx = last_comment_idx - 1\n+            found_semicolon = False\n+            semicolon_idx = -1\n+            while idx >= 0:\n+                if stmt.tokens[idx].value == ';':\n+                    found_semicolon = True\n+                    semicolon_idx = idx\n+                    break\n+                elif not stmt.tokens[idx].is_whitespace:\n+                    break\n+                idx -= 1\n+\n+            if found_semicolon:\n+                # Find the range of tokens to remove: from the last non-whitespace\n+                # token before the semicolon up to the token before the comment.\n+                # We want to replace this whole gap with a single space.\n+\n+                # 1. Find the last non-whitespace token before the semicolon\n+                prev_non_ws_idx = semicolon_idx - 1\n+                while prev_non_ws_idx >= 0 and stmt.tokens[prev_non_ws_idx].is_whitespace:\n+                    prev_non_ws_idx -= 1\n+\n+                # 2. Find the first non-whitespace token after the semicolon but before the comment\n+                next_non_ws_idx = semicolon_idx + 1\n+                while next_non_ws_idx < last_comment_idx and stmt.tokens[next_non_ws_idx].is_whitespace:\n+                    next_non_ws_idx += 1\n+\n+                # The gap to replace is from (prev_non_ws_idx + 1) to (last_comment_idx - 1)\n+                # This covers all whitespace and the semicolon itself.\n+                start_replace = prev_non_ws_idx + 1\n+                end_replace = last_comment_idx\n+\n+                # If there is content before the gap, insert a single space\n+                if start_replace < end_replace:\n+                    replacement = [sql.Token(T.Whitespace, ' ')]\n+                else:\n+                    replacement = []\n+\n+                stmt.tokens[start_replace:end_replace] = replacement\n+\n+        # Standard trailing semicolon/whitespace removal\n+        while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):\n             stmt.tokens.pop()\n         return stmt\n \n--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -131,6 +131,12 @@\n             raise SQLParseError('right_margin requires an integer > 10')\n     options['right_margin'] = right_margin\n \n+    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)\n+    if strip_trailing_semicolon not in [True, False]:\n+        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '\n+                            f'{strip_trailing_semicolon!r}')\n+    options['strip_trailing_semicolon'] = strip_trailing_semicolon\n+\n     return options\n \n \n@@ -166,6 +172,9 @@\n     if options.get('strip_whitespace') or options.get('reindent'):\n         stack.enable_grouping()\n         stack.stmtprocess.append(filters.StripWhitespaceFilter())\n+\n+    if options.get('strip_trailing_semicolon'):\n+        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())\n \n     if options.get('reindent'):\n         stack.enable_grouping()\n--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,12 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '--strip-semicolon',\n+        dest='strip_trailing_semicolon',\n+        action='store_true',\n+        default=False,\n+        help='remove trailing semicolons')\n     return parser\n \n \n--- /dev/null\n+++ b/tests/test_strip_semicolon_regression.py\n@@ -0,0 +1,32 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import main\n+\n+def test_strip_trailing_semicolon_basic():\n+    assert sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True) == \"SELECT a, b FROM users\"\n+\n+def test_strip_trailing_semicolon_multiple():\n+    # Note: reindent=True adds newlines between statements\n+    result = sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)\n+    assert result == \"SELECT 1\\n\\nSELECT 2\"\n+\n+def test_strip_trailing_semicolon_with_comment():\n+    assert sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True) == \"SELECT 1 -- trailing comment\"\n+\n+def test_strip_trailing_semicolon_invalid_option():\n+    with pytest.raises(SQLParseError) as excinfo:\n+        sqlparse.format(\"SELECT 1;\", strip_trailing_semicolon=\"yes\")\n+    assert str(excinfo.value) == \"Invalid value for strip_trailing_semicolon: 'yes'\"\n+\n+def test_cli_strip_semicolon(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT 1; -- comment\")\n+\n+    main([\"--strip-semicolon\", str(sql_file)])\n+\n+    out, _ = capsys.readouterr()\n+    # sqlparse.cli.main prints to stdout. \n+    # The output depends on default formatting, but semicolon should be gone.\n+    assert \"SELECT 1 -- comment\" in out\n+    assert \";\" not in out.split(\"--\")[0]\n",
+    "files_changed": [
+      "sqlparse/cli.py",
+      "sqlparse/filters/others.py",
+      "sqlparse/formatter.py",
+      "tests/test_strip_semicolon_regression.py"
+    ],
+    "resumed": false,
+    "approval_requests": [],
+    "next_steps": [
+      "Reviewer đã duyệt sau 1 lượt. Chưa ghi vào kho mã gốc."
+    ],
+    "trace": [
+      {
+        "step": "feature_step",
+        "seq": 1,
+        "ts": "2026-12-16T20:04:53.698594+00:00",
+        "node": "plan_task",
+        "active": ""
+      },
+      {
+        "step": "repo_memory_loaded",
+        "seq": 2,
+        "ts": "2026-12-16T20:04:53.700401+00:00",
+        "entries": 3
+      },
+      {
+        "step": "llm_call",
+        "seq": 3,
+        "ts": "2026-12-16T20:04:57.853182+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1752,
+        "completion_tokens": 434,
+        "cost_usd": 0,
+        "duration_ms": 4148
+      },
+      {
+        "step": "plan_created",
+        "seq": 4,
+        "ts": "2026-12-16T20:05:01.323492+00:00",
+        "steps": 4
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 5,
+        "ts": "2026-12-16T20:05:01.324979+00:00",
+        "node": "plan_task",
+        "duration_ms": 7626
+      },
+      {
+        "step": "feature_step",
+        "seq": 6,
+        "ts": "2026-12-16T20:05:01.330658+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 7,
+        "ts": "2026-12-16T20:05:01.332244+00:00",
+        "step_id": "S1",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 8,
+        "ts": "2026-12-16T20:05:01.332359+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 9,
+        "ts": "2026-12-16T20:05:01.338366+00:00",
+        "node": "propose_step",
+        "active": "S1"
+      },
+      {
+        "step": "llm_call",
+        "seq": 10,
+        "ts": "2026-12-16T20:05:13.291170+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 6852,
+        "completion_tokens": 1189,
+        "cost_usd": 0,
+        "duration_ms": 11940
+      },
+      {
+        "step": "llm_call",
+        "seq": 11,
+        "ts": "2026-12-16T20:05:19.941960+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4328,
+        "completion_tokens": 671,
+        "cost_usd": 0,
+        "duration_ms": 6637
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 12,
+        "ts": "2026-12-16T20:05:19.953131+00:00",
+        "step_id": "S1",
+        "chars": 2800
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 13,
+        "ts": "2026-12-16T20:05:19.953328+00:00",
+        "node": "propose_step",
+        "duration_ms": 18614
+      },
+      {
+        "step": "feature_step",
+        "seq": 14,
+        "ts": "2026-12-16T20:05:19.963898+00:00",
+        "node": "apply_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 15,
+        "ts": "2026-12-16T20:05:22.243365+00:00",
+        "step_id": "S1",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 16,
+        "ts": "2026-12-16T20:05:22.245227+00:00",
+        "node": "apply_step",
+        "duration_ms": 2281
+      },
+      {
+        "step": "feature_step",
+        "seq": 17,
+        "ts": "2026-12-16T20:05:22.251054+00:00",
+        "node": "verify_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_tested",
+        "seq": 18,
+        "ts": "2026-12-16T20:05:26.209627+00:00",
+        "step_id": "S1",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 19,
+        "ts": "2026-12-16T20:05:26.211309+00:00",
+        "step_id": "S1"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 20,
+        "ts": "2026-12-16T20:05:26.211596+00:00",
+        "node": "verify_step",
+        "duration_ms": 3960
+      },
+      {
+        "step": "feature_step",
+        "seq": 21,
+        "ts": "2026-12-16T20:05:26.217707+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 22,
+        "ts": "2026-12-16T20:05:26.219797+00:00",
+        "step_id": "S2",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 23,
+        "ts": "2026-12-16T20:05:26.220018+00:00",
+        "node": "select_step",
+        "duration_ms": 2
+      },
+      {
+        "step": "feature_step",
+        "seq": 24,
+        "ts": "2026-12-16T20:05:26.231502+00:00",
+        "node": "propose_step",
+        "active": "S2"
+      },
+      {
+        "step": "llm_call",
+        "seq": 25,
+        "ts": "2026-12-16T20:05:45.918053+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4762,
+        "completion_tokens": 2042,
+        "cost_usd": 0,
+        "duration_ms": 19678
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 26,
+        "ts": "2026-12-16T20:05:45.927165+00:00",
+        "step_id": "S2",
+        "chars": 945
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 27,
+        "ts": "2026-12-16T20:05:45.927292+00:00",
+        "node": "propose_step",
+        "duration_ms": 19695
+      },
+      {
+        "step": "feature_step",
+        "seq": 28,
+        "ts": "2026-12-16T20:05:45.935412+00:00",
+        "node": "apply_step",
+        "active": "S2"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 29,
+        "ts": "2026-12-16T20:05:47.100060+00:00",
+        "step_id": "S2",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 30,
+        "ts": "2026-12-16T20:05:47.101413+00:00",
+        "node": "apply_step",
+        "duration_ms": 1166
+      },
+      {
+        "step": "feature_step",
+        "seq": 31,
+        "ts": "2026-12-16T20:05:47.106895+00:00",
+        "node": "verify_step",
+        "active": "S2"
+      },
+      {
+        "step": "step_tested",
+        "seq": 32,
+        "ts": "2026-12-16T20:05:50.153607+00:00",
+        "step_id": "S2",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 33,
+        "ts": "2026-12-16T20:05:50.155229+00:00",
+        "step_id": "S2"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 34,
+        "ts": "2026-12-16T20:05:50.155372+00:00",
+        "node": "verify_step",
+        "duration_ms": 3048
+      },
+      {
+        "step": "feature_step",
+        "seq": 35,
+        "ts": "2026-12-16T20:05:50.162049+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 36,
+        "ts": "2026-12-16T20:05:50.163545+00:00",
+        "step_id": "S3",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 37,
+        "ts": "2026-12-16T20:05:50.163648+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 38,
+        "ts": "2026-12-16T20:05:50.167406+00:00",
+        "node": "propose_step",
+        "active": "S3"
+      },
+      {
+        "step": "llm_call",
+        "seq": 39,
+        "ts": "2026-12-16T20:05:51.132047+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4810,
+        "completion_tokens": 68,
+        "cost_usd": 0,
+        "duration_ms": 958
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 40,
+        "ts": "2026-12-16T20:05:51.135843+00:00",
+        "step_id": "S3",
+        "chars": 371
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 41,
+        "ts": "2026-12-16T20:05:51.135987+00:00",
+        "node": "propose_step",
+        "duration_ms": 968
+      },
+      {
+        "step": "feature_step",
+        "seq": 42,
+        "ts": "2026-12-16T20:05:51.148332+00:00",
+        "node": "apply_step",
+        "active": "S3"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 43,
+        "ts": "2026-12-16T20:05:52.230800+00:00",
+        "step_id": "S3",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 44,
+        "ts": "2026-12-16T20:05:52.232139+00:00",
+        "node": "apply_step",
+        "duration_ms": 1083
+      },
+      {
+        "step": "feature_step",
+        "seq": 45,
+        "ts": "2026-12-16T20:05:52.237954+00:00",
+        "node": "verify_step",
+        "active": "S3"
+      },
+      {
+        "step": "step_tested",
+        "seq": 46,
+        "ts": "2026-12-16T20:05:55.132929+00:00",
+        "step_id": "S3",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 47,
+        "ts": "2026-12-16T20:05:55.134252+00:00",
+        "step_id": "S3"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 48,
+        "ts": "2026-12-16T20:05:55.134368+00:00",
+        "node": "verify_step",
+        "duration_ms": 2896
+      },
+      {
+        "step": "feature_step",
+        "seq": 49,
+        "ts": "2026-12-16T20:05:55.139440+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 50,
+        "ts": "2026-12-16T20:05:55.140573+00:00",
+        "step_id": "S4",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 51,
+        "ts": "2026-12-16T20:05:55.140678+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 52,
+        "ts": "2026-12-16T20:05:55.145328+00:00",
+        "node": "propose_step",
+        "active": "S4"
+      },
+      {
+        "step": "llm_call",
+        "seq": 53,
+        "ts": "2026-12-16T20:05:59.417050+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4339,
+        "completion_tokens": 425,
+        "cost_usd": 0,
+        "duration_ms": 4263
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 54,
+        "ts": "2026-12-16T20:05:59.419363+00:00",
+        "step_id": "S4",
+        "chars": 1472
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 55,
+        "ts": "2026-12-16T20:05:59.419478+00:00",
+        "node": "propose_step",
+        "duration_ms": 4274
+      },
+      {
+        "step": "feature_step",
+        "seq": 56,
+        "ts": "2026-12-16T20:05:59.429064+00:00",
+        "node": "apply_step",
+        "active": "S4"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 57,
+        "ts": "2026-12-16T20:06:00.529593+00:00",
+        "step_id": "S4",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 58,
+        "ts": "2026-12-16T20:06:00.530873+00:00",
+        "node": "apply_step",
+        "duration_ms": 1101
+      },
+      {
+        "step": "feature_step",
+        "seq": 59,
+        "ts": "2026-12-16T20:06:00.535775+00:00",
+        "node": "verify_step",
+        "active": "S4"
+      },
+      {
+        "step": "step_tested",
+        "seq": 60,
+        "ts": "2026-12-16T20:06:03.590317+00:00",
+        "step_id": "S4",
+        "status": "completed",
+        "tests": 545
+      },
+      {
+        "step": "step_done",
+        "seq": 61,
+        "ts": "2026-12-16T20:06:03.591641+00:00",
+        "step_id": "S4"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 62,
+        "ts": "2026-12-16T20:06:03.591776+00:00",
+        "node": "verify_step",
+        "duration_ms": 3056
+      },
+      {
+        "step": "feature_step",
+        "seq": 63,
+        "ts": "2026-12-16T20:06:03.597348+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 64,
+        "ts": "2026-12-16T20:06:03.597612+00:00",
+        "node": "select_step",
+        "duration_ms": 0
+      },
+      {
+        "step": "feature_step",
+        "seq": 65,
+        "ts": "2026-12-16T20:06:03.603521+00:00",
+        "node": "finalize",
+        "active": ""
+      },
+      {
+        "step": "review_request",
+        "seq": 66,
+        "ts": "2026-12-16T20:06:03.609203+00:00",
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "llm_call",
+        "seq": 67,
+        "ts": "2026-12-16T20:06:10.782497+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 16220,
+        "completion_tokens": 13,
+        "cost_usd": 0,
+        "duration_ms": 1593
+      },
+      {
+        "step": "review_report",
+        "seq": 68,
+        "ts": "2026-12-16T20:06:10.782838+00:00",
+        "verdict": "approve",
+        "findings": [],
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "delivery_review",
+        "seq": 69,
+        "ts": "2026-12-16T20:06:10.783186+00:00",
+        "status": "approved",
+        "rounds": 1,
+        "diff_sha256": "a19593cd8360ac8cacfba3a70cec313beab08e5a11a1e4b387dafae0618db1e3"
+      },
+      {
+        "step": "task_completed",
+        "seq": 70,
+        "ts": "2026-12-16T20:06:10.864220+00:00"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 71,
+        "ts": "2026-12-16T20:06:10.864403+00:00",
+        "node": "finalize",
+        "duration_ms": 7260
+      },
+      {
+        "step": "run_summary",
+        "seq": 72,
+        "ts": "2026-12-16T20:06:10.864403+00:00",
+        "duration_ms": 77165,
+        "tokens": {
+          "prompt": 43063,
+          "completion": 4842,
+          "total": 47905
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 7,
+        "status": "completed"
+      }
+    ]
+  },
+  "finished_at": "2026-12-16T20:06:11.455Z",
+  "verdict": {
+    "status": "Chưa chấm test ẩn",
+    "reasons": [
+      "Feature UI report saved; hidden grading pending."
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -23,7 +23,7 @@
+         for idx, tok in enumerate(self.tokens):
+             if tok.match(T.Punctuation, '.'):
+                 dot_idx = idx
+-                break
++                pass
+         return self._get_first_name(dot_idx, real_name=True)
+ 
+     def get_alias(self):

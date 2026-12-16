@@ -1,0 +1,52 @@
+Crash while grouping SQL tokens
+Context
+Code Explorer
+Crash while grouping SQL tokens
+
+Parsing a nested SELECT crashes. Traceback (most recent call last): File sqlparse/engine/grouping.py, in group: IndexError: list index out of range. Reproduce with sqlparse.parse('SELECT (1)'). Investigate grouping.py and preserve existing behavior.
+10:22 PM
+ISSUE ANALYSIS
+Loại: bug
+Đề xuất: fix
+17 steps (9 tools) · 8,587 tokens · $0.0000
+skill:gather_context
+list_files
+search_code
+read_file
+Xem trong Session →
+6.6s
+
+Đã phân tích xong và phân loại issue là bug (P1), định tuyến sang nhánh fix (chế độ hiện tại chỉ phân tích, chưa tự động sửa mã nguồn). Chi tiết báo cáo bên dưới:
+
+PHIẾU ISSUE — UC-01
+Trạng thái	Loại (type)	Ưu tiên (priority)	Nhánh xử lý (route)
+Completed	bug	P1	fix
+1. Tóm tắt phân tích
+
+Parsing a nested SELECT statement like 'SELECT (1)' causes a crash in sqlparse/engine/grouping.py with an IndexError: list index out of range during the grouping phase.
+
+Lý do ưu tiên (priority_reason): The issue reports a crash (IndexError) when parsing specific SQL syntax, which is a core functionality of the library.
+
+2. Tệp ảnh hưởng (affected_files)
+sqlparse/engine/grouping.py
+3. Bước tái hiện (reproduction_steps)
+Import sqlparse
+Call sqlparse.parse('SELECT (1)')
+4. Tiêu chí chấp nhận (acceptance_criteria)
+The call to sqlparse.parse('SELECT (1)') completes without raising an IndexError.
+Existing grouping behavior for other SQL structures remains unchanged.
+5. Thông tin còn thiếu (missing_info)
+
+Không có thông tin cần bổ sung.
+
+SOURCES
+sqlparse/engine/grouping.py:L1
+10:22 PM
+?
+Đã tạo phiếu issue. Bạn có muốn gọi BugFixAgent để sửa lỗi trong sandbox không?
+1.
+Có, thực hiện
+2.
+Bỏ qua
+sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32
+×

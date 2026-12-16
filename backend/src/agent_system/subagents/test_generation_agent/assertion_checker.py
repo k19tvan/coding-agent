@@ -831,6 +831,27 @@ def _check_test_function(
             state.target_instances[param.arg] = cls_name
             state.target_derived.add(param.arg)
 
+    positional = [*fn_node.args.posonlyargs, *fn_node.args.args]
+    mock_index = int(bool(positional and positional[0].arg in {"self", "cls"}))
+    for decorator in reversed(fn_node.decorator_list):
+        if not isinstance(decorator, ast.Call) or not _is_patch_call(decorator, ctx):
+            continue
+        if finding := _check_patch_or_monkeypatch_call(decorator, ctx, state.target_instances):
+            finding.test_name = test_display_name
+            state.findings.append(finding)
+        name = _dotted_name(decorator.func) or ""
+        argument_count = 2 if name.endswith(".object") else 1
+        if len(decorator.args) > argument_count or any(kw.arg == "new" for kw in decorator.keywords):
+            continue
+        if mock_index < len(positional):
+            name = positional[mock_index].arg
+            mock_index += 1
+            state.target_instances.pop(name, None)
+            state.target_derived.discard(name)
+            state.mock_vars.add(name)
+            if _patch_targets_collaborator(decorator, ctx):
+                state.patched_or_passed_mocks.add(name)
+
     if _is_empty_test_body(fn_node.body):
         state.findings.append(
             AssertionFinding(
@@ -969,43 +990,17 @@ def _check_test_function(
             inspect_expr_calls(stmt.msg)
 
         test_expr = stmt.test
-        # 1. Constant-only assertion: assert True, assert 1 == 1, assert "ok"
-        if _is_constant_only_expr(test_expr):
+        if error := constant_assertion_error(test_expr):
             state.findings.append(
                 AssertionFinding(
                     code="constant_assertion",
                     severity="error",
                     test_name=test_display_name,
                     lineno=stmt.lineno,
-                    message=f"Constant assertion '{ast.unparse(test_expr)}' does not verify target behavior.",
+                    message=error,
                 )
             )
             return
-
-        # 1b. Disjunctive/conjunctive constant tautology (`assert res == 999 or True`, `assert res == 1 and False`)
-        if isinstance(test_expr, ast.BoolOp):
-            if isinstance(test_expr.op, ast.Or) and any(_static_const_truthiness(v) is True for v in test_expr.values):
-                state.findings.append(
-                    AssertionFinding(
-                        code="constant_assertion",
-                        severity="error",
-                        test_name=test_display_name,
-                        lineno=stmt.lineno,
-                        message=f"Disjunctive tautology '{ast.unparse(test_expr)}' short-circuits to True.",
-                    )
-                )
-                return
-            if isinstance(test_expr.op, ast.And) and any(_static_const_truthiness(v) is False for v in test_expr.values):
-                state.findings.append(
-                    AssertionFinding(
-                        code="constant_assertion",
-                        severity="error",
-                        test_name=test_display_name,
-                        lineno=stmt.lineno,
-                        message=f"Conjunctive falsy constant '{ast.unparse(test_expr)}' always evaluates to False.",
-                    )
-                )
-                return
 
         # 2. Comparisons: reflexive / identical call tautology / self-assigned expected
         if isinstance(test_expr, ast.Compare) and len(test_expr.comparators) >= 1:
@@ -1431,6 +1426,21 @@ def _var_referenced_in_following_asserts(
             if isinstance(node, ast.Assert) and node.lineno > cutoff_line and var_name in _expr_names(node.test):
                 return True
     return False
+
+
+def constant_assertion_error(expression: ast.AST) -> str | None:
+    """Share the constant-assertion guard across generated-test entry points."""
+    rendered = ast.unparse(expression)
+    if _is_constant_only_expr(expression):
+        return f"Constant assertion '{rendered}' does not verify target behavior."
+    if isinstance(expression, ast.BoolOp):
+        if isinstance(expression.op, ast.Or) and any(
+                _static_const_truthiness(value) is True for value in expression.values):
+            return f"Disjunctive tautology '{rendered}' short-circuits to True."
+        if isinstance(expression.op, ast.And) and any(
+                _static_const_truthiness(value) is False for value in expression.values):
+            return f"Conjunctive falsy constant '{rendered}' always evaluates to False."
+    return None
 
 
 def check_generated_test_source(

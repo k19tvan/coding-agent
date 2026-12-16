@@ -1,0 +1,138 @@
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -164,8 +164,58 @@
+ class StripTrailingSemicolonFilter:
+ 
+     def process(self, stmt):
+-        while stmt.tokens and (stmt.tokens[-1].is_whitespace
+-                               or stmt.tokens[-1].value == ';'):
++        # Handle trailing comments
++        last_comment_idx = None
++        for i, token in enumerate(stmt.tokens):
++            if isinstance(token, sql.Comment) or token.ttype in T.Comment:
++                last_comment_idx = i
++
++        if last_comment_idx is not None:
++            # Check if there is a semicolon before the comment
++            # We look for a semicolon in the tokens preceding the comment
++            # (ignoring whitespace)
++            idx = last_comment_idx - 1
++            found_semicolon = False
++            semicolon_idx = -1
++            while idx >= 0:
++                if stmt.tokens[idx].value == ';':
++                    found_semicolon = True
++                    semicolon_idx = idx
++                    break
++                elif not stmt.tokens[idx].is_whitespace:
++                    break
++                idx -= 1
++
++            if found_semicolon:
++                # Find the range of tokens to remove: from the last non-whitespace
++                # token before the semicolon up to the token before the comment.
++                # We want to replace this whole gap with a single space.
++
++                # 1. Find the last non-whitespace token before the semicolon
++                prev_non_ws_idx = semicolon_idx - 1
++                while prev_non_ws_idx >= 0 and stmt.tokens[prev_non_ws_idx].is_whitespace:
++                    prev_non_ws_idx -= 1
++
++                # 2. Find the first non-whitespace token after the semicolon but before the comment
++                next_non_ws_idx = semicolon_idx + 1
++                while next_non_ws_idx < last_comment_idx and stmt.tokens[next_non_ws_idx].is_whitespace:
++                    next_non_ws_idx += 1
++
++                # The gap to replace is from (prev_non_ws_idx + 1) to (last_comment_idx - 1)
++                # This covers all whitespace and the semicolon itself.
++                start_replace = prev_non_ws_idx + 1
++                end_replace = last_comment_idx
++
++                # If there is content before the gap, insert a single space
++                if start_replace < end_replace:
++                    replacement = [sql.Token(T.Whitespace, ' ')]
++                else:
++                    replacement = []
++
++                stmt.tokens[start_replace:end_replace] = replacement
++
++        # Standard trailing semicolon/whitespace removal
++        while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):
+             stmt.tokens.pop()
+         return stmt
+ 
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -131,6 +131,12 @@
+             raise SQLParseError('right_margin requires an integer > 10')
+     options['right_margin'] = right_margin
+ 
++    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)
++    if strip_trailing_semicolon not in [True, False]:
++        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '
++                            f'{strip_trailing_semicolon!r}')
++    options['strip_trailing_semicolon'] = strip_trailing_semicolon
++
+     return options
+ 
+ 
+@@ -166,6 +172,9 @@
+     if options.get('strip_whitespace') or options.get('reindent'):
+         stack.enable_grouping()
+         stack.stmtprocess.append(filters.StripWhitespaceFilter())
++
++    if options.get('strip_trailing_semicolon'):
++        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())
+ 
+     if options.get('reindent'):
+         stack.enable_grouping()
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -160,6 +160,12 @@
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
+ 
++    group.add_argument(
++        '--strip-semicolon',
++        dest='strip_trailing_semicolon',
++        action='store_true',
++        default=False,
++        help='remove trailing semicolons')
+     return parser
+ 
+ 
+--- /dev/null
++++ b/tests/test_strip_semicolon_regression.py
+@@ -0,0 +1,32 @@
++import pytest
++import sqlparse
++from sqlparse.exceptions import SQLParseError
++from sqlparse.cli import main
++
++def test_strip_trailing_semicolon_basic():
++    assert sqlparse.format("SELECT a, b FROM users;", strip_trailing_semicolon=True) == "SELECT a, b FROM users"
++
++def test_strip_trailing_semicolon_multiple():
++    # Note: reindent=True adds newlines between statements
++    result = sqlparse.format("SELECT 1; SELECT 2;", reindent=True, strip_trailing_semicolon=True)
++    assert result == "SELECT 1\n\nSELECT 2"
++
++def test_strip_trailing_semicolon_with_comment():
++    assert sqlparse.format("SELECT 1; -- trailing comment", strip_trailing_semicolon=True) == "SELECT 1 -- trailing comment"
++
++def test_strip_trailing_semicolon_invalid_option():
++    with pytest.raises(SQLParseError) as excinfo:
++        sqlparse.format("SELECT 1;", strip_trailing_semicolon="yes")
++    assert str(excinfo.value) == "Invalid value for strip_trailing_semicolon: 'yes'"
++
++def test_cli_strip_semicolon(tmp_path, capsys):
++    sql_file = tmp_path / "test.sql"
++    sql_file.write_text("SELECT 1; -- comment")
++
++    main(["--strip-semicolon", str(sql_file)])
++
++    out, _ = capsys.readouterr()
++    # sqlparse.cli.main prints to stdout. 
++    # The output depends on default formatting, but semicolon should be gone.
++    assert "SELECT 1 -- comment" in out
++    assert ";" not in out.split("--")[0]

@@ -1,0 +1,24 @@
+{
+  "provider": "openai_compatible",
+  "model": "gemma-4-26b",
+  "cases": [
+    {
+      "id": "symbol-parse",
+      "run_id": "a9f3b343-f54e-4962-ba9a-c99ea43e3e1b",
+      "status": "blocked",
+      "errors": [
+        "ValueError"
+      ]
+    },
+    {
+      "id": "flow-format",
+      "run_id": "ff61a869-638a-4c62-aa4e-4cc12bcf9174",
+      "status": "failed",
+      "recall_at_5": 0.5,
+      "retrieved": [
+        "sqlparse/__init__.py:L46-L69"
+      ],
+      "valid_citations": 1
+    }
+  ]
+}

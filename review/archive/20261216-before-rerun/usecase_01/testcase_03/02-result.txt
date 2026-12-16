@@ -1,0 +1,55 @@
+Intermittent crash
+Context
+Code Explorer
+Intermittent crash
+
+It sometimes fails in production. I do not know the input, location or message yet.
+10:23 PM
+ISSUE ANALYSIS
+Loại: bug
+Đề xuất: ask_user
+17 steps (9 tools) · 8,160 tokens · $0.0000
+skill:gather_context
+list_files
+search_code
+read_file
+Xem trong Session →
+7.4s
+
+Cần thêm thông tin để tiếp tục xử lý. Vui lòng làm rõ các ý sau:
+
+Could you provide the specific input (e.g., the SQL string) that was being processed when the crash occurred?
+Do you have the error message or a traceback from the crash?
+Do you know which file or part of the code was being executed when the crash happened?
+PHIẾU ISSUE — UC-01
+Trạng thái	Loại (type)	Ưu tiên (priority)	Nhánh xử lý (route)
+Needs info	bug	P1	ask_user
+1. Tóm tắt phân tích
+
+The user reports an intermittent crash occurring in production, but has not yet provided the input, the error message, or the location of the failure.
+
+Lý do ưu tiên (priority_reason): The user reports an intermittent crash in production. While the exact cause is unknown, a crash is a high-severity issue that affects system stability.
+
+2. Tệp ảnh hưởng (affected_files)
+
+Chưa xác định được tệp ảnh hưởng.
+
+3. Bước tái hiện (reproduction_steps)
+
+Chưa suy ra được bước tái hiện.
+
+4. Tiêu chí chấp nhận (acceptance_criteria)
+The user provides the specific input that triggers the crash.
+The user provides the error message or traceback received during the crash.
+The user provides the location (file and line number) where the crash occurs, if known.
+5. Thông tin còn thiếu (missing_info)
+reproduction input
+error message/traceback
+location of the crash (file and line number)
+6. Câu hỏi làm rõ
+Could you provide the specific input (e.g., the SQL string) that was being processed when the crash occurred?
+Do you have the error message or a traceback from the crash?
+Do you know which file or part of the code was being executed when the crash happened?
+10:23 PM
+sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32
+×

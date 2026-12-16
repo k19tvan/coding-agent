@@ -1,0 +1,18 @@
+{
+  "checked_at": "2026-12-16T20:29:36.684786+00:00",
+  "application_url": "http://localhost:8000",
+  "source": "Direct application-client probe, separate from UI execution",
+  "request": "Reply with exactly: OK",
+  "actual_model": "gemma-4-26b",
+  "response": "OK",
+  "usage": {
+    "prompt_tokens": 18,
+    "total_tokens": 20,
+    "completion_tokens": 2
+  },
+  "llm": {
+    "provider": "openai_compatible",
+    "model": "gemma-4-26b",
+    "is_offline": false
+  }
+}

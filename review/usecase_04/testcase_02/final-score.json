@@ -1,0 +1,59 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Luồng UI chưa kết thúc thành công: agent status=needs_user, stop=review_required. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+  ],
+  "metrics": {
+    "actual_model_calls": 8,
+    "hidden_grading": {
+      "resolved": true,
+      "regressions": [],
+      "tests_passed": 542,
+      "tests_failed": 0,
+      "issue_id": "feature-002",
+      "type": "feature",
+      "status": "resolved",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.679,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 0,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 4,
+        "passed": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 4,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": []
+      }
+    },
+    "agent_status": "needs_user",
+    "stop_reason": "review_required",
+    "changed_files": [
+      "sqlparse/cli.py",
+      "sqlparse/filters/__init__.py",
+      "sqlparse/filters/others.py",
+      "sqlparse/formatter.py",
+      "tests/test_function_case_regression.py"
+    ],
+    "diff_present": true
+  },
+  "mode": "UI + test ẩn trên đúng diff"
+}

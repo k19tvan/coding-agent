@@ -1,0 +1,29 @@
+{
+  "case": "http-fallback",
+  "run_id": "live-retry-http-fallback",
+  "events": [
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T14:16:35.451941+00:00",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T14:16:37.459988+00:00",
+      "prompt_tokens": 1200,
+      "completion_tokens": 13,
+      "duration_ms": 200
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T14:16:37.460048+00:00",
+      "verdict": "approve",
+      "round": 1,
+      "skill": "code-review"
+    }
+  ]
+}

@@ -423,6 +423,44 @@ def test_hitl_api_change_reject_blocks_bypass_and_never_mutates(tmp_path: Path) 
     assert bypass_res["result"]["success"] is False
 
 
+@pytest.mark.parametrize("decision", ["approve", "reject", "edit"])
+def test_chat_refactor_approval_resumes_bound_thread_and_persists(tmp_path: Path, decision: str) -> None:
+    from agent_system.interfaces import server
+    from agent_system.orchestrator.specialists import refactor_outcome
+
+    repo = _make_long_function_repo(tmp_path)
+    original = (repo / "billing.py").read_text()
+    agent = SafeRefactorAgent()
+    paused = agent.run(RefactorRequest(
+        repo_path=str(repo), goal="Add optional parameter currency to public API process_order",
+        scope_paths=["billing.py"], allow_api_change=True,
+        audit_log_path=str(tmp_path / "audit.jsonl"),
+    ))
+    assert paused.status == "awaiting_approval"
+    outcome = refactor_outcome(paused, str(repo), TraceRecorder(paused.run_id))
+    store = server.SessionStore(db_path=str(tmp_path / "chat.db"))
+    session = store.create(str(repo))
+    approval = store.register_approval(
+        outcome.result.approval_requests[0], session_id=session.id, run_id=paused.run_id,
+    )
+    assert approval["editable_input"] == {"unified_diff": paused.pending_approval.unified_diff}
+    body = {"decision": decision, "session_id": session.id, "run_id": paused.run_id}
+    if decision == "edit":
+        body["payload"] = approval["editable_input"]
+    response = server.handle_respond_approval(approval["approval_id"], body, store)
+    expected_status = "rejected" if decision == "reject" else "completed"
+    assert response["result"]["specialist_report"]["status"] == expected_status
+    assert response["assistant_message"]["route"] == "safe_refactor_agent"
+    assert response["session"]["has_pending"] is False
+    assert agent.node_call_counts["init_and_baseline"] == 1
+    assert agent.node_call_counts["plan_steps"] == 1
+    assert (repo / "billing.py").read_text() == original
+    restored = server.SessionStore(db_path=str(tmp_path / "chat.db")).get(session.id)
+    assert restored.messages[-1]["result"]["specialist_report"]["status"] == expected_status
+    with pytest.raises(server.ConflictError):
+        server.handle_respond_approval(approval["approval_id"], body, store)
+
+
 def test_hitl_api_change_approve_resume_no_reexecution_and_audit_fields(tmp_path: Path) -> None:
     repo = _make_long_function_repo(tmp_path)
     audit_path = tmp_path / "audit_approve.jsonl"

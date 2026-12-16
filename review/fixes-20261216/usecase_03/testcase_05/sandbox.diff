@@ -1,0 +1,37 @@
+--- a/sqlparse/engine/statement_splitter.py
++++ b/sqlparse/engine/statement_splitter.py
+@@ -130,7 +130,7 @@
+         # it's a transaction statement, not a block.
+         if self._seen_begin and \
+                 (ttype is T.Keyword or ttype is T.Name) and \
+-                unified in ('TRANSACTION',):
++                unified in ('TRANSACTION', 'WORK', 'DEFERRED', 'IMMEDIATE', 'EXCLUSIVE'):
+             self._seen_begin = False
+             if self._block_stack and self._block_stack[-1] == 'BEGIN':
+                 self._block_stack.pop()
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,23 @@
++import sqlparse
++
++def test_split_transaction_begin_deferred():
++    """
++    Reproduces the issue where sqlparse.split() incorrectly treats transaction-starting
++    BEGIN statements (like BEGIN DEFERRED;) as procedural BEGIN ... END blocks.
++    """
++    sql = "BEGIN DEFERRED; INSERT INTO users VALUES (1); COMMIT;"
++    expected = ['BEGIN DEFERRED;', 'INSERT INTO users VALUES (1);', 'COMMIT;']
++    stmts = sqlparse.split(sql)
++    
++    # We normalize whitespace for comparison if necessary, but split() usually preserves it.
++    # The issue report shows exact strings.
++    assert stmts == expected
++
++def test_split_transaction_begin_work():
++    """
++    Additional check for BEGIN WORK;
++    """
++    sql = "BEGIN WORK; SELECT 1;"
++    expected = ['BEGIN WORK;', 'SELECT 1;']
++    stmts = sqlparse.split(sql)
++    assert stmts == expected

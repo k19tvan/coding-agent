@@ -1,0 +1,1577 @@
+{
+  "case": {
+    "uc": 4,
+    "id": "feature-002",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-16-feature-002",
+    "message": "# Add `function_case` formatting option (`FunctionCaseFilter`) and `-f` / `--functions` CLI flag\n\n## Overview\n\n`sqlparse.format()` supports `keyword_case` and `identifier_case`, but because SQL function names are lexed as `Token.Name` before grouping, `identifier_case` changes the case of both column/table identifiers and function names together. Users cannot format function calls in uppercase (e.g. `COUNT(user_id)`, `COALESCE(LOWER(email), 'none')`) while keeping table and column identifiers in lowercase.\n\n## Requirements\n\n1. **`FunctionCaseFilter` (`sqlparse/filters/others.py` & `sqlparse/filters/__init__.py`)**:\n   - Implement `FunctionCaseFilter(case=None)` in `sqlparse/filters/others.py` and export it in `sqlparse/filters/__init__.py` (`__all__`):\n     - `case` defaults to `'upper'` when `None` and uses `getattr(str, case)` (`'upper'`, `'lower'`, `'capitalize'`).\n     - `process(self, stmt)` recursively traverses `stmt` and its sublists (`get_sublists()`).\n     - Whenever a `sql.Function` node is encountered, convert the unquoted function name token(s) in `func.tokens[0]` (skipping tokens whose stripped value starts with `\"`), without altering function arguments inside `Parenthesis` or the schema prefix of a qualified function call (`my_schema.my_func(x)` -> `my_schema.MY_FUNC(x)`).\n\n2. **Formatter Validation & Stack Wiring (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`:\n     - Validate `fncase = options.get('function_case')` is in `[None, 'upper', 'lower', 'capitalize']`; otherwise raise `SQLParseError(f'Invalid value for function_case: {fncase!r}')`.\n   - In `build_filter_stack(stack, options)`:\n     - When `options.get('function_case')` is set, call `stack.enable_grouping()` and append `filters.FunctionCaseFilter(options['function_case'])` to `stack.stmtprocess`.\n\n3. **CLI Option (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `-f`, `--functions` with `metavar='CHOICE'`, `dest='function_case'`, `choices=_CASE_CHOICES`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"select count(user_id), coalesce(lower(name), 'n/a') from users\", keyword_case=\"upper\", identifier_case=\"lower\", function_case=\"upper\")` returns `\"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"`.\n2. Schema-qualified functions (`SELECT AppSchema.calc_total(OrderPrice) FROM Orders`) with `identifier_case=\"lower\", function_case=\"upper\"` format as `\"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"`.\n3. Double-quoted function names (`SELECT \"myFunc\"(col) FROM tbl`) are not case-converted by `function_case`.\n4. Passing an invalid `function_case=\"invalid\"` raises `SQLParseError`.\n5. CLI flag `-f upper` / `--functions lower` formats function names accordingly.\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_04/testcase_02",
+    "full_issue": "# Add `function_case` formatting option (`FunctionCaseFilter`) and `-f` / `--functions` CLI flag\n\n## Overview\n\n`sqlparse.format()` supports `keyword_case` and `identifier_case`, but because SQL function names are lexed as `Token.Name` before grouping, `identifier_case` changes the case of both column/table identifiers and function names together. Users cannot format function calls in uppercase (e.g. `COUNT(user_id)`, `COALESCE(LOWER(email), 'none')`) while keeping table and column identifiers in lowercase.\n\n## Requirements\n\n1. **`FunctionCaseFilter` (`sqlparse/filters/others.py` & `sqlparse/filters/__init__.py`)**:\n   - Implement `FunctionCaseFilter(case=None)` in `sqlparse/filters/others.py` and export it in `sqlparse/filters/__init__.py` (`__all__`):\n     - `case` defaults to `'upper'` when `None` and uses `getattr(str, case)` (`'upper'`, `'lower'`, `'capitalize'`).\n     - `process(self, stmt)` recursively traverses `stmt` and its sublists (`get_sublists()`).\n     - Whenever a `sql.Function` node is encountered, convert the unquoted function name token(s) in `func.tokens[0]` (skipping tokens whose stripped value starts with `\"`), without altering function arguments inside `Parenthesis` or the schema prefix of a qualified function call (`my_schema.my_func(x)` -> `my_schema.MY_FUNC(x)`).\n\n2. **Formatter Validation & Stack Wiring (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`:\n     - Validate `fncase = options.get('function_case')` is in `[None, 'upper', 'lower', 'capitalize']`; otherwise raise `SQLParseError(f'Invalid value for function_case: {fncase!r}')`.\n   - In `build_filter_stack(stack, options)`:\n     - When `options.get('function_case')` is set, call `stack.enable_grouping()` and append `filters.FunctionCaseFilter(options['function_case'])` to `stack.stmtprocess`.\n\n3. **CLI Option (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `-f`, `--functions` with `metavar='CHOICE'`, `dest='function_case'`, `choices=_CASE_CHOICES`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"select count(user_id), coalesce(lower(name), 'n/a') from users\", keyword_case=\"upper\", identifier_case=\"lower\", function_case=\"upper\")` returns `\"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"`.\n2. Schema-qualified functions (`SELECT AppSchema.calc_total(OrderPrice) FROM Orders`) with `identifier_case=\"lower\", function_case=\"upper\"` format as `\"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"`.\n3. Double-quoted function names (`SELECT \"myFunc\"(col) FROM tbl`) are not case-converted by `function_case`.\n4. Passing an invalid `function_case=\"invalid\"` raises `SQLParseError`.\n5. CLI flag `-f upper` / `--functions lower` formats function names accordingly.\n",
+    "kind": "task",
+    "expected": "Hidden acceptance tests pass with no baseline regressions.",
+    "source": "backend/evals/issues/feature-002/issue.md",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_04/testcase_feature-002",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_04/testcase_02",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/feature-002"
+  },
+  "started_at": "2026-12-16T21:00:20.132Z",
+  "actions": [
+    "Mở http://localhost:8000/?task=&repo=<repo>; nhập Repository path, Title và toàn bộ Description từ issue cũ.",
+    "Bấm Start task; chờ phản hồi cuối, không apply diff."
+  ],
+  "operations": [
+    {
+      "label": "task",
+      "request": {
+        "task_id": "task-2501f302fac264559a355d58",
+        "title": "Add `function_case` formatting option (`FunctionCaseFilter`) and `-f` / `--functions` CLI flag",
+        "description": "# Add `function_case` formatting option (`FunctionCaseFilter`) and `-f` / `--functions` CLI flag\n\n## Overview\n\n`sqlparse.format()` supports `keyword_case` and `identifier_case`, but because SQL function names are lexed as `Token.Name` before grouping, `identifier_case` changes the case of both column/table identifiers and function names together. Users cannot format function calls in uppercase (e.g. `COUNT(user_id)`, `COALESCE(LOWER(email), 'none')`) while keeping table and column identifiers in lowercase.\n\n## Requirements\n\n1. **`FunctionCaseFilter` (`sqlparse/filters/others.py` & `sqlparse/filters/__init__.py`)**:\n   - Implement `FunctionCaseFilter(case=None)` in `sqlparse/filters/others.py` and export it in `sqlparse/filters/__init__.py` (`__all__`):\n     - `case` defaults to `'upper'` when `None` and uses `getattr(str, case)` (`'upper'`, `'lower'`, `'capitalize'`).\n     - `process(self, stmt)` recursively traverses `stmt` and its sublists (`get_sublists()`).\n     - Whenever a `sql.Function` node is encountered, convert the unquoted function name token(s) in `func.tokens[0]` (skipping tokens whose stripped value starts with `\"`), without altering function arguments inside `Parenthesis` or the schema prefix of a qualified function call (`my_schema.my_func(x)` -> `my_schema.MY_FUNC(x)`).\n\n2. **Formatter Validation & Stack Wiring (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`:\n     - Validate `fncase = options.get('function_case')` is in `[None, 'upper', 'lower', 'capitalize']`; otherwise raise `SQLParseError(f'Invalid value for function_case: {fncase!r}')`.\n   - In `build_filter_stack(stack, options)`:\n     - When `options.get('function_case')` is set, call `stack.enable_grouping()` and append `filters.FunctionCaseFilter(options['function_case'])` to `stack.stmtprocess`.\n\n3. **CLI Option (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `-f`, `--functions` with `metavar='CHOICE'`, `dest='function_case'`, `choices=_CASE_CHOICES`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"select count(user_id), coalesce(lower(name), 'n/a') from users\", keyword_case=\"upper\", identifier_case=\"lower\", function_case=\"upper\")` returns `\"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"`.\n2. Schema-qualified functions (`SELECT AppSchema.calc_total(OrderPrice) FROM Orders`) with `identifier_case=\"lower\", function_case=\"upper\"` format as `\"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"`.\n3. Double-quoted function names (`SELECT \"myFunc\"(col) FROM tbl`) are not case-converted by `function_case`.\n4. Passing an invalid `function_case=\"invalid\"` raises `SQLParseError`.\n5. CLI flag `-f upper` / `--functions lower` formats function names accordingly.",
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-16-feature-002"
+      },
+      "response": {
+        "task_id": "task-2501f302fac264559a355d58",
+        "run_id": "task-2501f302fac264559a355d58",
+        "status": "completed",
+        "stop_reason": "all_steps_done",
+        "detail": "",
+        "plan": {
+          "goal": "Implement a `function_case` formatting option and CLI flag to allow independent case control for SQL function names.",
+          "constraints": [
+            "`FunctionCaseFilter` must not alter quoted function names",
+            "It must not alter function arguments or schema prefixes in qualified calls",
+            "Invalid `function_case` values must raise `SQLParseError`"
+          ],
+          "acceptance_criteria": [
+            "`sqlparse.format(..., function_case='upper')` converts function names to uppercase while respecting `identifier_case` for other identifiers",
+            "Schema-qualified functions like `schema.FUNC()` have the function part cased but the schema part follows `identifier_case`",
+            "Double-quoted function names are preserved",
+            "CLI flag `-f` / `--functions` works correctly",
+            "Invalid `function_case` raises `SQLParseError`"
+          ],
+          "steps": [
+            {
+              "id": "S1",
+              "title": "Implement `FunctionCaseFilter.process` in `sqlparse/filters/others.py`",
+              "files": [
+                "sqlparse/filters/others.py"
+              ],
+              "status": "done",
+              "result": "Implement `FunctionCaseFilter.process` in `sqlparse/filters/others.py` | tests: 538 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -178,3 +178,29 @@\n     def process(stmt):\n         lines = split_unquoted_newlines(stmt)\n         return '\\n'.join(line.rstrip() for line in lines)\n+\n+\n+class FunctionCaseFilter:\n+    def __init__(self, case=None):\n+        self.case_func = getattr(str, case if case else 'upper')\n+\n+    def process(self, stmt):\n+        if isinstance(stmt, sql.Function):\n+            name_part = stmt.tokens[0]\n+            leaves = list(name_part.flatten())\n+            target_leaf = None\n+            for i in range(len(leaves) - 1, -1, -1):\n+                leaf = leaves[i]\n+                if leaf.match(T.Punctuation, '.'):\n+                    continue\n+                if leaf.is_whitespace:\n+                    continue\n+                if not leaf.value.strip().startswith('\"'):\n+                    target_leaf = leaf\n+                break\n+            if target_leaf:\n+                target_leaf.value = self.case_func(target_leaf.value)\n+\n+        for group in stmt.get_sublists():\n+            self.process(group)\n+        return stmt\n"
+            },
+            {
+              "id": "S2",
+              "title": "Export `FunctionCaseFilter` in `sqlparse/filters/__init__.py`",
+              "files": [
+                "sqlparse/filters/__init__.py"
+              ],
+              "status": "done",
+              "result": "Export `FunctionCaseFilter` in `sqlparse/filters/__init__.py` | tests: 538 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/filters/__init__.py\n+++ b/sqlparse/filters/__init__.py\n@@ -21,6 +21,7 @@\n     KeywordCaseFilter,\n     TruncateStringFilter,\n )\n+from sqlparse.filters.others import FunctionCaseFilter\n \n __all__ = [\n     'AlignedIndentFilter',\n@@ -36,4 +37,5 @@\n     'StripTrailingSemicolonFilter',\n     'StripWhitespaceFilter',\n     'TruncateStringFilter',\n+    'FunctionCaseFilter',\n ]\n"
+            },
+            {
+              "id": "S3",
+              "title": "Add `function_case` validation and stack wiring in `sqlparse/formatter.py`",
+              "files": [
+                "sqlparse/formatter.py"
+              ],
+              "status": "done",
+              "result": "Add `function_case` validation and stack wiring in `sqlparse/formatter.py` | tests: 538 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -22,6 +22,10 @@\n     if idcase not in [None, 'upper', 'lower', 'capitalize']:\n         raise SQLParseError('Invalid value for identifier_case: '\n                             f'{idcase!r}')\n+\n+    fncase = options.get('function_case')\n+    if fncase not in [None, 'upper', 'lower', 'capitalize']:\n+        raise SQLParseError(f'Invalid value for function_case: {fncase!r}')\n \n     ofrmt = options.get('output_format')\n     if ofrmt not in [None, 'sql', 'python', 'php']:\n@@ -150,6 +154,11 @@\n         stack.preprocess.append(\n             filters.IdentifierCaseFilter(options['identifier_case']))\n \n+    if options.get('function_case'):\n+        stack.enable_grouping()\n+        stack.stmtprocess.append(\n+            filters.FunctionCaseFilter(options['function_case']))\n+\n     if options.get('truncate_strings'):\n         stack.preprocess.append(filters.TruncateStringFilter(\n             width=options['truncate_strings'], char=options['truncate_char']))\n"
+            },
+            {
+              "id": "S4",
+              "title": "Add `function_case` CLI option in `sqlparse/cli.py`",
+              "files": [
+                "sqlparse/cli.py"
+              ],
+              "status": "done",
+              "result": "Add `function_case` CLI option in `sqlparse/cli.py` | tests: 538 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,13 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '-f', '--functions',\n+        metavar='CHOICE',\n+        dest='function_case',\n+        choices=_CASE_CHOICES,\n+        help='change case of functions, CHOICE is one of {}'.format(\n+            ', '.join(f'\"{x}\"' for x in _CASE_CHOICES)))\n     return parser\n \n \n"
+            },
+            {
+              "id": "S5",
+              "title": "Add regression tests for `function_case` functionality",
+              "files": [
+                "tests/test_function_case.py"
+              ],
+              "status": "done",
+              "result": "Add regression tests for `function_case` functionality | tests: 544 passed",
+              "tests": [],
+              "attempts": 0,
+              "patch": "--- /dev/null\n+++ b/tests/test_function_case.py\n@@ -0,0 +1,70 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import create_parser\n+\n+def test_function_case_formatting():\n+    sql = \"select count(user_id), coalesce(lower(name), 'n/a') from users\"\n+    formatted = sqlparse.format(\n+        sql,\n+        keyword_case=\"upper\",\n+        identifier_case=\"lower\",\n+        function_case=\"upper\"\n+    )\n+    assert formatted == \"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"\n+\n+def test_function_case_schema_qualified():\n+    sql = \"SELECT AppSchema.calc_total(OrderPrice) FROM Orders\"\n+    formatted = sqlparse.format(\n+        sql,\n+        identifier_case=\"lower\",\n+        function_case=\"upper\"\n+    )\n+    assert formatted == \"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"\n+\n+def test_function_case_quoted_names():\n+    sql = 'SELECT \"myFunc\"(col) FROM tbl'\n+    formatted = sqlparse.format(\n+        sql,\n+        function_case=\"upper\"\n+    )\n+    assert '\"myFunc\"' in formatted\n+\n+def test_function_case_invalid_option():\n+    with pytest.raises(SQLParseError) as excinfo:\n+        sqlparse.format(\"SELECT 1\", function_case=\"invalid\")\n+    assert \"Invalid value for function_case: 'invalid'\" in str(excinfo.value)\n+\n+def test_cli_function_case(tmp_path):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT count(id) FROM users\")\n+\n+    # Test --functions upper\n+    from sqlparse.cli import main\n+    import sys\n+    from io import StringIO\n+\n+    # We need to capture stdout to verify the result\n+    # Since main() prints to stdout, we can use capsys\n+    from sqlparse.cli import main\n+\n+    # Using a more direct way to test CLI via parser if main is hard to capture\n+    parser = create_parser()\n+    args = parser.parse_args(['-f', 'upper', str(sql_file)])\n+    assert args.function_case == 'upper'\n+\n+    args = parser.parse_args(['--functions', 'lower', str(sql_file)])\n+    assert args.function_case == 'lower'\n+\n+def test_cli_function_case_integration(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT count(id) FROM users\")\n+\n+    from sqlparse.cli import main\n+    main([str(sql_file), '-f', 'upper'])\n+    out, _ = capsys.readouterr()\n+    assert \"COUNT\" in out\n+\n+    main([str(sql_file), '-f', 'lower'])\n+    out, _ = capsys.readouterr()\n+    assert \"count\" in out\n"
+            }
+          ],
+          "specification": "# Add `function_case` formatting option (`FunctionCaseFilter`) and `-f` / `--functions` CLI flag\n\n## Overview\n\n`sqlparse.format()` supports `keyword_case` and `identifier_case`, but because SQL function names are lexed as `Token.Name` before grouping, `identifier_case` changes the case of both column/table identifiers and function names together. Users cannot format function calls in uppercase (e.g. `COUNT(user_id)`, `COALESCE(LOWER(email), 'none')`) while keeping table and column identifiers in lowercase.\n\n## Requirements\n\n1. **`FunctionCaseFilter` (`sqlparse/filters/others.py` & `sqlparse/filters/__init__.py`)**:\n   - Implement `FunctionCaseFilter(case=None)` in `sqlparse/filters/others.py` and export it in `sqlparse/filters/__init__.py` (`__all__`):\n     - `case` defaults to `'upper'` when `None` and uses `getattr(str, case)` (`'upper'`, `'lower'`, `'capitalize'`).\n     - `process(self, stmt)` recursively traverses `stmt` and its sublists (`get_sublists()`).\n     - Whenever a `sql.Function` node is encountered, convert the unquoted function name token(s) in `func.tokens[0]` (skipping tokens whose stripped value starts with `\"`), without altering function arguments inside `Parenthesis` or the schema prefix of a qualified function call (`my_schema.my_func(x)` -> `my_schema.MY_FUNC(x)`).\n\n2. **Formatter Validation & Stack Wiring (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`:\n     - Validate `fncase = options.get('function_case')` is in `[None, 'upper', 'lower', 'capitalize']`; otherwise raise `SQLParseError(f'Invalid value for function_case: {fncase!r}')`.\n   - In `build_filter_stack(stack, options)`:\n     - When `options.get('function_case')` is set, call `stack.enable_grouping()` and append `filters.FunctionCaseFilter(options['function_case'])` to `stack.stmtprocess`.\n\n3. **CLI Option (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `-f`, `--functions` with `metavar='CHOICE'`, `dest='function_case'`, `choices=_CASE_CHOICES`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"select count(user_id), coalesce(lower(name), 'n/a') from users\", keyword_case=\"upper\", identifier_case=\"lower\", function_case=\"upper\")` returns `\"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"`.\n2. Schema-qualified functions (`SELECT AppSchema.calc_total(OrderPrice) FROM Orders`) with `identifier_case=\"lower\", function_case=\"upper\"` format as `\"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"`.\n3. Double-quoted function names (`SELECT \"myFunc\"(col) FROM tbl`) are not case-converted by `function_case`.\n4. Passing an invalid `function_case=\"invalid\"` raises `SQLParseError`.\n5. CLI flag `-f upper` / `--functions lower` formats function names accordingly.",
+          "conventions": {
+            "lint_command": "ruff check .",
+            "naming": "snake_case for functions and methods; PascalCase for classes",
+            "test_command": "pytest -q"
+          }
+        },
+        "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-2501f302fac264559a355d58/agent-ws-xp7zf_3v/repo-16-feature-002",
+        "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-2501f302fac264559a355d58/agent-ws-xp7zf_3v/repo-16-feature-002/.agent_memory/tasks/task-2501f302fac264559a355d58",
+        "diff": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -178,3 +178,29 @@\n     def process(stmt):\n         lines = split_unquoted_newlines(stmt)\n         return '\\n'.join(line.rstrip() for line in lines)\n+\n+\n+class FunctionCaseFilter:\n+    def __init__(self, case=None):\n+        self.case_func = getattr(str, case if case else 'upper')\n+\n+    def process(self, stmt):\n+        if isinstance(stmt, sql.Function):\n+            name_part = stmt.tokens[0]\n+            leaves = list(name_part.flatten())\n+            target_leaf = None\n+            for i in range(len(leaves) - 1, -1, -1):\n+                leaf = leaves[i]\n+                if leaf.match(T.Punctuation, '.'):\n+                    continue\n+                if leaf.is_whitespace:\n+                    continue\n+                if not leaf.value.strip().startswith('\"'):\n+                    target_leaf = leaf\n+                break\n+            if target_leaf:\n+                target_leaf.value = self.case_func(target_leaf.value)\n+\n+        for group in stmt.get_sublists():\n+            self.process(group)\n+        return stmt\n--- a/sqlparse/filters/__init__.py\n+++ b/sqlparse/filters/__init__.py\n@@ -21,6 +21,7 @@\n     KeywordCaseFilter,\n     TruncateStringFilter,\n )\n+from sqlparse.filters.others import FunctionCaseFilter\n \n __all__ = [\n     'AlignedIndentFilter',\n@@ -36,4 +37,5 @@\n     'StripTrailingSemicolonFilter',\n     'StripWhitespaceFilter',\n     'TruncateStringFilter',\n+    'FunctionCaseFilter',\n ]\n--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -22,6 +22,10 @@\n     if idcase not in [None, 'upper', 'lower', 'capitalize']:\n         raise SQLParseError('Invalid value for identifier_case: '\n                             f'{idcase!r}')\n+\n+    fncase = options.get('function_case')\n+    if fncase not in [None, 'upper', 'lower', 'capitalize']:\n+        raise SQLParseError(f'Invalid value for function_case: {fncase!r}')\n \n     ofrmt = options.get('output_format')\n     if ofrmt not in [None, 'sql', 'python', 'php']:\n@@ -150,6 +154,11 @@\n         stack.preprocess.append(\n             filters.IdentifierCaseFilter(options['identifier_case']))\n \n+    if options.get('function_case'):\n+        stack.enable_grouping()\n+        stack.stmtprocess.append(\n+            filters.FunctionCaseFilter(options['function_case']))\n+\n     if options.get('truncate_strings'):\n         stack.preprocess.append(filters.TruncateStringFilter(\n             width=options['truncate_strings'], char=options['truncate_char']))\n--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,13 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '-f', '--functions',\n+        metavar='CHOICE',\n+        dest='function_case',\n+        choices=_CASE_CHOICES,\n+        help='change case of functions, CHOICE is one of {}'.format(\n+            ', '.join(f'\"{x}\"' for x in _CASE_CHOICES)))\n     return parser\n \n \n--- /dev/null\n+++ b/tests/test_function_case.py\n@@ -0,0 +1,70 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import create_parser\n+\n+def test_function_case_formatting():\n+    sql = \"select count(user_id), coalesce(lower(name), 'n/a') from users\"\n+    formatted = sqlparse.format(\n+        sql,\n+        keyword_case=\"upper\",\n+        identifier_case=\"lower\",\n+        function_case=\"upper\"\n+    )\n+    assert formatted == \"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"\n+\n+def test_function_case_schema_qualified():\n+    sql = \"SELECT AppSchema.calc_total(OrderPrice) FROM Orders\"\n+    formatted = sqlparse.format(\n+        sql,\n+        identifier_case=\"lower\",\n+        function_case=\"upper\"\n+    )\n+    assert formatted == \"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"\n+\n+def test_function_case_quoted_names():\n+    sql = 'SELECT \"myFunc\"(col) FROM tbl'\n+    formatted = sqlparse.format(\n+        sql,\n+        function_case=\"upper\"\n+    )\n+    assert '\"myFunc\"' in formatted\n+\n+def test_function_case_invalid_option():\n+    with pytest.raises(SQLParseError) as excinfo:\n+        sqlparse.format(\"SELECT 1\", function_case=\"invalid\")\n+    assert \"Invalid value for function_case: 'invalid'\" in str(excinfo.value)\n+\n+def test_cli_function_case(tmp_path):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT count(id) FROM users\")\n+\n+    # Test --functions upper\n+    from sqlparse.cli import main\n+    import sys\n+    from io import StringIO\n+\n+    # We need to capture stdout to verify the result\n+    # Since main() prints to stdout, we can use capsys\n+    from sqlparse.cli import main\n+\n+    # Using a more direct way to test CLI via parser if main is hard to capture\n+    parser = create_parser()\n+    args = parser.parse_args(['-f', 'upper', str(sql_file)])\n+    assert args.function_case == 'upper'\n+\n+    args = parser.parse_args(['--functions', 'lower', str(sql_file)])\n+    assert args.function_case == 'lower'\n+\n+def test_cli_function_case_integration(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT count(id) FROM users\")\n+\n+    from sqlparse.cli import main\n+    main([str(sql_file), '-f', 'upper'])\n+    out, _ = capsys.readouterr()\n+    assert \"COUNT\" in out\n+\n+    main([str(sql_file), '-f', 'lower'])\n+    out, _ = capsys.readouterr()\n+    assert \"count\" in out\n",
+        "files_changed": [
+          "sqlparse/cli.py",
+          "sqlparse/filters/__init__.py",
+          "sqlparse/filters/others.py",
+          "sqlparse/formatter.py",
+          "tests/test_function_case.py"
+        ],
+        "resumed": false,
+        "approval_requests": [],
+        "next_steps": [
+          "Reviewer đã duyệt sau 1 lượt. Chưa ghi vào kho mã gốc."
+        ],
+        "trace": [
+          {
+            "step": "feature_step",
+            "seq": 1,
+            "ts": "2026-12-16T21:00:20.507742+00:00",
+            "node": "plan_task",
+            "active": ""
+          },
+          {
+            "step": "repo_memory_loaded",
+            "seq": 2,
+            "ts": "2026-12-16T21:00:20.510243+00:00",
+            "entries": 3
+          },
+          {
+            "step": "llm_call",
+            "seq": 3,
+            "ts": "2026-12-16T21:00:24.402403+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1806,
+            "completion_tokens": 405,
+            "cost_usd": 0,
+            "duration_ms": 3888
+          },
+          {
+            "step": "plan_created",
+            "seq": 4,
+            "ts": "2026-12-16T21:00:27.499705+00:00",
+            "steps": 5
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 5,
+            "ts": "2026-12-16T21:00:27.501035+00:00",
+            "node": "plan_task",
+            "duration_ms": 6993
+          },
+          {
+            "step": "feature_step",
+            "seq": 6,
+            "ts": "2026-12-16T21:00:27.507524+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 7,
+            "ts": "2026-12-16T21:00:27.508713+00:00",
+            "step_id": "S1",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 8,
+            "ts": "2026-12-16T21:00:27.508831+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 9,
+            "ts": "2026-12-16T21:00:27.514717+00:00",
+            "node": "propose_step",
+            "active": "S1"
+          },
+          {
+            "step": "llm_call",
+            "seq": 10,
+            "ts": "2026-12-16T21:00:33.676855+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 6907,
+            "completion_tokens": 589,
+            "cost_usd": 0,
+            "duration_ms": 6147
+          },
+          {
+            "step": "llm_call",
+            "seq": 11,
+            "ts": "2026-12-16T21:00:36.395632+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 5454,
+            "completion_tokens": 239,
+            "cost_usd": 0,
+            "duration_ms": 2706
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 12,
+            "ts": "2026-12-16T21:00:36.402878+00:00",
+            "step_id": "S1",
+            "chars": 1108
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 13,
+            "ts": "2026-12-16T21:00:36.403019+00:00",
+            "node": "propose_step",
+            "duration_ms": 8888
+          },
+          {
+            "step": "feature_step",
+            "seq": 14,
+            "ts": "2026-12-16T21:00:36.411447+00:00",
+            "node": "apply_step",
+            "active": "S1"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 15,
+            "ts": "2026-12-16T21:00:37.763331+00:00",
+            "step_id": "S1",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 16,
+            "ts": "2026-12-16T21:00:37.765270+00:00",
+            "node": "apply_step",
+            "duration_ms": 1353
+          },
+          {
+            "step": "feature_step",
+            "seq": 17,
+            "ts": "2026-12-16T21:00:37.770435+00:00",
+            "node": "verify_step",
+            "active": "S1"
+          },
+          {
+            "step": "step_tested",
+            "seq": 18,
+            "ts": "2026-12-16T21:00:40.831346+00:00",
+            "step_id": "S1",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 19,
+            "ts": "2026-12-16T21:00:40.833965+00:00",
+            "step_id": "S1"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 20,
+            "ts": "2026-12-16T21:00:40.834315+00:00",
+            "node": "verify_step",
+            "duration_ms": 3063
+          },
+          {
+            "step": "feature_step",
+            "seq": 21,
+            "ts": "2026-12-16T21:00:40.840586+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 22,
+            "ts": "2026-12-16T21:00:40.842393+00:00",
+            "step_id": "S2",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 23,
+            "ts": "2026-12-16T21:00:40.842572+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 24,
+            "ts": "2026-12-16T21:00:40.847174+00:00",
+            "node": "propose_step",
+            "active": "S2"
+          },
+          {
+            "step": "llm_call",
+            "seq": 25,
+            "ts": "2026-12-16T21:00:41.658958+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 3069,
+            "completion_tokens": 67,
+            "cost_usd": 0,
+            "duration_ms": 808
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 26,
+            "ts": "2026-12-16T21:00:41.660502+00:00",
+            "step_id": "S2",
+            "chars": 385
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 27,
+            "ts": "2026-12-16T21:00:41.660616+00:00",
+            "node": "propose_step",
+            "duration_ms": 813
+          },
+          {
+            "step": "feature_step",
+            "seq": 28,
+            "ts": "2026-12-16T21:00:41.667971+00:00",
+            "node": "apply_step",
+            "active": "S2"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 29,
+            "ts": "2026-12-16T21:00:43.052240+00:00",
+            "step_id": "S2",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 30,
+            "ts": "2026-12-16T21:00:43.054659+00:00",
+            "node": "apply_step",
+            "duration_ms": 1386
+          },
+          {
+            "step": "feature_step",
+            "seq": 31,
+            "ts": "2026-12-16T21:00:43.060877+00:00",
+            "node": "verify_step",
+            "active": "S2"
+          },
+          {
+            "step": "step_tested",
+            "seq": 32,
+            "ts": "2026-12-16T21:00:46.078412+00:00",
+            "step_id": "S2",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 33,
+            "ts": "2026-12-16T21:00:46.080300+00:00",
+            "step_id": "S2"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 34,
+            "ts": "2026-12-16T21:00:46.080466+00:00",
+            "node": "verify_step",
+            "duration_ms": 3019
+          },
+          {
+            "step": "feature_step",
+            "seq": 35,
+            "ts": "2026-12-16T21:00:46.092479+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 36,
+            "ts": "2026-12-16T21:00:46.094737+00:00",
+            "step_id": "S3",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 37,
+            "ts": "2026-12-16T21:00:46.094979+00:00",
+            "node": "select_step",
+            "duration_ms": 2
+          },
+          {
+            "step": "feature_step",
+            "seq": 38,
+            "ts": "2026-12-16T21:00:46.109346+00:00",
+            "node": "propose_step",
+            "active": "S3"
+          },
+          {
+            "step": "llm_call",
+            "seq": 39,
+            "ts": "2026-12-16T21:01:05.491160+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4850,
+            "completion_tokens": 2010,
+            "cost_usd": 0,
+            "duration_ms": 19371
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 40,
+            "ts": "2026-12-16T21:01:05.499915+00:00",
+            "step_id": "S3",
+            "chars": 1016
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 41,
+            "ts": "2026-12-16T21:01:05.500037+00:00",
+            "node": "propose_step",
+            "duration_ms": 19390
+          },
+          {
+            "step": "feature_step",
+            "seq": 42,
+            "ts": "2026-12-16T21:01:05.508715+00:00",
+            "node": "apply_step",
+            "active": "S3"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 43,
+            "ts": "2026-12-16T21:01:06.902017+00:00",
+            "step_id": "S3",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 44,
+            "ts": "2026-12-16T21:01:06.903372+00:00",
+            "node": "apply_step",
+            "duration_ms": 1394
+          },
+          {
+            "step": "feature_step",
+            "seq": 45,
+            "ts": "2026-12-16T21:01:06.909176+00:00",
+            "node": "verify_step",
+            "active": "S3"
+          },
+          {
+            "step": "step_tested",
+            "seq": 46,
+            "ts": "2026-12-16T21:01:10.050302+00:00",
+            "step_id": "S3",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 47,
+            "ts": "2026-12-16T21:01:10.051589+00:00",
+            "step_id": "S3"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 48,
+            "ts": "2026-12-16T21:01:10.051723+00:00",
+            "node": "verify_step",
+            "duration_ms": 3142
+          },
+          {
+            "step": "feature_step",
+            "seq": 49,
+            "ts": "2026-12-16T21:01:10.058151+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 50,
+            "ts": "2026-12-16T21:01:10.059380+00:00",
+            "step_id": "S4",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 51,
+            "ts": "2026-12-16T21:01:10.059496+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 52,
+            "ts": "2026-12-16T21:01:10.065182+00:00",
+            "node": "propose_step",
+            "active": "S4"
+          },
+          {
+            "step": "llm_call",
+            "seq": 53,
+            "ts": "2026-12-16T21:01:11.327382+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4892,
+            "completion_tokens": 93,
+            "cost_usd": 0,
+            "duration_ms": 1255
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 54,
+            "ts": "2026-12-16T21:01:11.332659+00:00",
+            "step_id": "S4",
+            "chars": 449
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 55,
+            "ts": "2026-12-16T21:01:11.332859+00:00",
+            "node": "propose_step",
+            "duration_ms": 1267
+          },
+          {
+            "step": "feature_step",
+            "seq": 56,
+            "ts": "2026-12-16T21:01:11.348859+00:00",
+            "node": "apply_step",
+            "active": "S4"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 57,
+            "ts": "2026-12-16T21:01:12.704787+00:00",
+            "step_id": "S4",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 58,
+            "ts": "2026-12-16T21:01:12.706070+00:00",
+            "node": "apply_step",
+            "duration_ms": 1357
+          },
+          {
+            "step": "feature_step",
+            "seq": 59,
+            "ts": "2026-12-16T21:01:12.710273+00:00",
+            "node": "verify_step",
+            "active": "S4"
+          },
+          {
+            "step": "step_tested",
+            "seq": 60,
+            "ts": "2026-12-16T21:01:15.772716+00:00",
+            "step_id": "S4",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 61,
+            "ts": "2026-12-16T21:01:15.774122+00:00",
+            "step_id": "S4"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 62,
+            "ts": "2026-12-16T21:01:15.774271+00:00",
+            "node": "verify_step",
+            "duration_ms": 3063
+          },
+          {
+            "step": "feature_step",
+            "seq": 63,
+            "ts": "2026-12-16T21:01:15.780225+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 64,
+            "ts": "2026-12-16T21:01:15.781525+00:00",
+            "step_id": "S5",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 65,
+            "ts": "2026-12-16T21:01:15.781645+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 66,
+            "ts": "2026-12-16T21:01:15.786107+00:00",
+            "node": "propose_step",
+            "active": "S5"
+          },
+          {
+            "step": "llm_call",
+            "seq": 67,
+            "ts": "2026-12-16T21:01:22.614142+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4405,
+            "completion_tokens": 696,
+            "cost_usd": 0,
+            "duration_ms": 6819
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 68,
+            "ts": "2026-12-16T21:01:22.617223+00:00",
+            "step_id": "S5",
+            "chars": 2420
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 69,
+            "ts": "2026-12-16T21:01:22.617336+00:00",
+            "node": "propose_step",
+            "duration_ms": 6831
+          },
+          {
+            "step": "feature_step",
+            "seq": 70,
+            "ts": "2026-12-16T21:01:22.624325+00:00",
+            "node": "apply_step",
+            "active": "S5"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 71,
+            "ts": "2026-12-16T21:01:24.004563+00:00",
+            "step_id": "S5",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 72,
+            "ts": "2026-12-16T21:01:24.005770+00:00",
+            "node": "apply_step",
+            "duration_ms": 1381
+          },
+          {
+            "step": "feature_step",
+            "seq": 73,
+            "ts": "2026-12-16T21:01:24.010776+00:00",
+            "node": "verify_step",
+            "active": "S5"
+          },
+          {
+            "step": "step_tested",
+            "seq": 74,
+            "ts": "2026-12-16T21:01:27.111227+00:00",
+            "step_id": "S5",
+            "status": "completed",
+            "tests": 546
+          },
+          {
+            "step": "step_done",
+            "seq": 75,
+            "ts": "2026-12-16T21:01:27.113343+00:00",
+            "step_id": "S5"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 76,
+            "ts": "2026-12-16T21:01:27.113516+00:00",
+            "node": "verify_step",
+            "duration_ms": 3102
+          },
+          {
+            "step": "feature_step",
+            "seq": 77,
+            "ts": "2026-12-16T21:01:27.122286+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 78,
+            "ts": "2026-12-16T21:01:27.122460+00:00",
+            "node": "select_step",
+            "duration_ms": 0
+          },
+          {
+            "step": "feature_step",
+            "seq": 79,
+            "ts": "2026-12-16T21:01:27.128475+00:00",
+            "node": "finalize",
+            "active": ""
+          },
+          {
+            "step": "review_request",
+            "seq": 80,
+            "ts": "2026-12-16T21:01:27.133373+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 81,
+            "ts": "2026-12-16T21:01:38.283366+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 17166,
+            "completion_tokens": 169,
+            "cost_usd": 0,
+            "duration_ms": 3138
+          },
+          {
+            "step": "llm_call",
+            "seq": 82,
+            "ts": "2026-12-16T21:01:39.970899+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 17437,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 1687
+          },
+          {
+            "step": "review_evidence_confirmed",
+            "seq": 83,
+            "ts": "2026-12-16T21:01:39.971048+00:00",
+            "proposed": 1,
+            "retained": 0
+          },
+          {
+            "step": "review_report",
+            "seq": 84,
+            "ts": "2026-12-16T21:01:39.971092+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "delivery_review",
+            "seq": 85,
+            "ts": "2026-12-16T21:01:39.971229+00:00",
+            "status": "approved",
+            "rounds": 1,
+            "diff_sha256": "6e547ff07ff9bb6d4094c22826bc7d41e57a21501551c2efe702b62c61ec33bb"
+          },
+          {
+            "step": "task_completed",
+            "seq": 86,
+            "ts": "2026-12-16T21:01:40.036018+00:00"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 87,
+            "ts": "2026-12-16T21:01:40.036144+00:00",
+            "node": "finalize",
+            "duration_ms": 12907
+          },
+          {
+            "step": "run_summary",
+            "seq": 88,
+            "ts": "2026-12-16T21:01:40.036144+00:00",
+            "duration_ms": 79528,
+            "tokens": {
+              "prompt": 65986,
+              "completion": 4281,
+              "total": 70267
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 9,
+            "status": "completed"
+          }
+        ]
+      }
+    }
+  ],
+  "messages": [
+    "# Add `function_case` formatting option (`FunctionCaseFilter`) and `-f` / `--functions` CLI flag\n\n## Overview\n\n`sqlparse.format()` supports `keyword_case` and `identifier_case`, but because SQL function names are lexed as `Token.Name` before grouping, `identifier_case` changes the case of both column/table identifiers and function names together. Users cannot format function calls in uppercase (e.g. `COUNT(user_id)`, `COALESCE(LOWER(email), 'none')`) while keeping table and column identifiers in lowercase.\n\n## Requirements\n\n1. **`FunctionCaseFilter` (`sqlparse/filters/others.py` & `sqlparse/filters/__init__.py`)**:\n   - Implement `FunctionCaseFilter(case=None)` in `sqlparse/filters/others.py` and export it in `sqlparse/filters/__init__.py` (`__all__`):\n     - `case` defaults to `'upper'` when `None` and uses `getattr(str, case)` (`'upper'`, `'lower'`, `'capitalize'`).\n     - `process(self, stmt)` recursively traverses `stmt` and its sublists (`get_sublists()`).\n     - Whenever a `sql.Function` node is encountered, convert the unquoted function name token(s) in `func.tokens[0]` (skipping tokens whose stripped value starts with `\"`), without altering function arguments inside `Parenthesis` or the schema prefix of a qualified function call (`my_schema.my_func(x)` -> `my_schema.MY_FUNC(x)`).\n\n2. **Formatter Validation & Stack Wiring (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`:\n     - Validate `fncase = options.get('function_case')` is in `[None, 'upper', 'lower', 'capitalize']`; otherwise raise `SQLParseError(f'Invalid value for function_case: {fncase!r}')`.\n   - In `build_filter_stack(stack, options)`:\n     - When `options.get('function_case')` is set, call `stack.enable_grouping()` and append `filters.FunctionCaseFilter(options['function_case'])` to `stack.stmtprocess`.\n\n3. **CLI Option (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `-f`, `--functions` with `metavar='CHOICE'`, `dest='function_case'`, `choices=_CASE_CHOICES`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"select count(user_id), coalesce(lower(name), 'n/a') from users\", keyword_case=\"upper\", identifier_case=\"lower\", function_case=\"upper\")` returns `\"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"`.\n2. Schema-qualified functions (`SELECT AppSchema.calc_total(OrderPrice) FROM Orders`) with `identifier_case=\"lower\", function_case=\"upper\"` format as `\"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"`.\n3. Double-quoted function names (`SELECT \"myFunc\"(col) FROM tbl`) are not case-converted by `function_case`.\n4. Passing an invalid `function_case=\"invalid\"` raises `SQLParseError`.\n5. CLI flag `-f upper` / `--functions lower` formats function names accordingly.\n"
+  ],
+  "job_ids": [
+    "task-2501f302fac264559a355d58"
+  ],
+  "jobs": [],
+  "agent_responses": [],
+  "displayed": [
+    "Back to chat\nFeature tasks\n\ntask-2501f302fac264559a355d58\nNew task\n\nImplement a `function_case` formatting option and CLI flag to allow independent case control for SQL function names.\nCompleted\nConstraints\n`FunctionCaseFilter` must not alter quoted function names\nIt must not alter function arguments or schema prefixes in qualified calls\nInvalid `function_case` values must raise `SQLParseError`\nAcceptance criteria\n`sqlparse.format(..., function_case='upper')` converts function names to uppercase while respecting `identifier_case` for other identifiers\nSchema-qualified functions like `schema.FUNC()` have the function part cased but the schema part follows `identifier_case`\nDouble-quoted function names are preserved\nCLI flag `-f` / `--functions` works correctly\nInvalid `function_case` raises `SQLParseError`\nPlan steps\n5 of 5 done\nImplement `FunctionCaseFilter.process` in `sqlparse/filters/others.py`\nDone\n\nsqlparse/filters/others.py\n\nImplement `FunctionCaseFilter.process` in `sqlparse/filters/others.py` | tests: 538 passed\n\nExport `FunctionCaseFilter` in `sqlparse/filters/__init__.py`\nDone\n\nsqlparse/filters/__init__.py\n\nExport `FunctionCaseFilter` in `sqlparse/filters/__init__.py` | tests: 538 passed\n\nAdd `function_case` validation and stack wiring in `sqlparse/formatter.py`\nDone\n\nsqlparse/formatter.py\n\nAdd `function_case` validation and stack wiring in `sqlparse/formatter.py` | tests: 538 passed\n\nAdd `function_case` CLI option in `sqlparse/cli.py`\nDone\n\nsqlparse/cli.py\n\nAdd `function_case` CLI option in `sqlparse/cli.py` | tests: 538 passed\n\nAdd regression tests for `function_case` functionality\nDone\n\ntests/test_function_case.py\n\nAdd regression tests for `function_case` functionality | tests: 544 passed\n\nRepository conventions used\nReviewer đã duyệt sau 1 lượt. Chưa ghi vào kho mã gốc.\nTask changes\nTrước / Sau\nUnified Diff\nsqlparse/filters/others.py\n@@ -178,3 +178,29 @@\n178\n178\n    def process(stmt):\n179\n179\n        lines = split_unquoted_newlines(stmt)\n180\n180\n        return '\\n'.join(line.rstrip() for line in lines)\n181\n+\n \n182\n+\n \n183\n+\nclass FunctionCaseFilter:\n184\n+\n    def __init__(self, case=None):\n185\n+\n        self.case_func = getattr(str, case if case else 'upper')\n186\n+\n \n187\n+\n    def process(self, stmt):\n188\n+\n        if isinstance(stmt, sql.Function):\n189\n+\n            name_part = stmt.tokens[0]\n190\n+\n            leaves = list(name_part.flatten())\n191\n+\n            target_leaf = None\n192\n+\n            for i in range(len(leaves) - 1, -1, -1):\n193\n+\n                leaf = leaves[i]\n194\n+\n                if leaf.match(T.Punctuation, '.'):\n195\n+\n                    continue\n196\n+\n                if leaf.is_whitespace:\n197\n+\n                    continue\n198\n+\n                if not leaf.value.strip().startswith('\"'):\n199\n+\n                    target_leaf = leaf\n200\n+\n                break\n201\n+\n            if target_leaf:\n202\n+\n                target_leaf.value = self.case_func(target_leaf.value)\n203\n+\n \n204\n+\n        for group in stmt.get_sublists():\n205\n+\n            self.process(group)\n206\n+\n        return stmt\nsqlparse/filters/__init__.py\n@@ -21,6 +21,7 @@\n21\n21\n    KeywordCaseFilter,\n22\n22\n    TruncateStringFilter,\n23\n23\n)\n24\n+\nfrom sqlparse.filters.others import FunctionCaseFilter\n24\n25\n \n25\n26\n__all__ = [\n26\n27\n    'AlignedIndentFilter',\n@@ -36,4 +37,5 @@\n36\n37\n    'StripTrailingSemicolonFilter',\n37\n38\n    'StripWhitespaceFilter',\n38\n39\n    'TruncateStringFilter',\n40\n+\n    'FunctionCaseFilter',\n39\n41\n]\nsqlparse/formatter.py\n@@ -22,6 +22,10 @@\n22\n22\n    if idcase not in [None, 'upper', 'lower', 'capitalize']:\n23\n23\n        raise SQLParseError('Invalid value for identifier_case: '\n24\n24\n                            f'{idcase!r}')\n25\n+\n \n26\n+\n    fncase = options.get('function_case')\n27\n+\n    if fncase not in [None, 'upper', 'lower', 'capitalize']:\n28\n+\n        raise SQLParseError(f'Invalid value for function_case: {fncase!r}')\n25\n29\n \n26\n30\n    ofrmt = options.get('output_format')\n27\n31\n    if ofrmt not in [None, 'sql', 'python', 'php']:\n@@ -150,6 +154,11 @@\n150\n154\n        stack.preprocess.append(\n151\n155\n            filters.IdentifierCaseFilter(options['identifier_case']))\n152\n156\n \n157\n+\n    if options.get('function_case'):\n158\n+\n        stack.enable_grouping()\n159\n+\n        stack.stmtprocess.append(\n160\n+\n            filters.FunctionCaseFilter(options['function_case']))\n161\n+\n \n153\n162\n    if options.get('truncate_strings'):\n154\n163\n        stack.preprocess.append(filters.TruncateStringFilter(\n155\n164\n            width=options['truncate_strings'], char=options['truncate_char']))\nsqlparse/cli.py\n@@ -160,6 +160,13 @@\n160\n160\n        default='utf-8',\n161\n161\n        help='Specify the input encoding (default utf-8)')\n162\n162\n \n163\n+\n    group.add_argument(\n164\n+\n        '-f', '--functions',\n165\n+\n        metavar='CHOICE',\n166\n+\n        dest='function_case',\n167\n+\n        choices=_CASE_CHOICES,\n168\n+\n        help='change case of functions, CHOICE is one of {}'.format(\n169\n+\n            ', '.join(f'\"{x}\"' for x in _CASE_CHOICES)))\n163\n170\n    return parser\n164\n171\n \n165\n172\n \ntests/test_function_case.py (tệp mới)\n@@ -0,0 +1,70 @@\n1\n+\nimport pytest\n2\n+\nimport sqlparse\n3\n+\nfrom sqlparse.exceptions import SQLParseError\n4\n+\nfrom sqlparse.cli import create_parser\n5\n+\n \n6\n+\ndef test_function_case_formatting():\n7\n+\n    sql = \"select count(user_id), coalesce(lower(name), 'n/a') from users\"\n8\n+\n    formatted = sqlparse.format(\n9\n+\n        sql,\n10\n+\n        keyword_case=\"upper\",\n11\n+\n        identifier_case=\"lower\",\n12\n+\n        function_case=\"upper\"\n13\n+\n    )\n14\n+\n    assert formatted == \"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"\n15\n+\n \n16\n+\ndef test_function_case_schema_qualified():\n17\n+\n    sql = \"SELECT AppSchema.calc_total(OrderPrice) FROM Orders\"\n18\n+\n    formatted = sqlparse.format(\n19\n+\n        sql,\n20\n+\n        identifier_case=\"lower\",\n21\n+\n        function_case=\"upper\"\n22\n+\n    )\n23\n+\n    assert formatted == \"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"\n24\n+\n \n25\n+\ndef test_function_case_quoted_names():\n26\n+\n    sql = 'SELECT \"myFunc\"(col) FROM tbl'\n27\n+\n    formatted = sqlparse.format(\n28\n+\n        sql,\n29\n+\n        function_case=\"upper\"\n30\n+\n    )\n31\n+\n    assert '\"myFunc\"' in formatted\n32\n+\n \n33\n+\ndef test_function_case_invalid_option():\n34\n+\n    with pytest.raises(SQLParseError) as excinfo:\n35\n+\n        sqlparse.format(\"SELECT 1\", function_case=\"invalid\")\n36\n+\n    assert \"Invalid value for function_case: 'invalid'\" in str(excinfo.value)\n37\n+\n \n38\n+\ndef test_cli_function_case(tmp_path):\n39\n+\n    sql_file = tmp_path / \"test.sql\"\n40\n+\n    sql_file.write_text(\"SELECT count(id) FROM users\")\n41\n+\n \n42\n+\n    # Test --functions upper\n43\n+\n    from sqlparse.cli import main\n44\n+\n    import sys\n45\n+\n    from io import StringIO\n46\n+\n \n47\n+\n    # We need to capture stdout to verify the result\n48\n+\n    # Since main() prints to stdout, we can use capsys\n49\n+\n    from sqlparse.cli import main\n50\n+\n \n51\n+\n    # Using a more direct way to test CLI via parser if main is hard to capture\n52\n+\n    parser = create_parser()\n53\n+\n    args = parser.parse_args(['-f', 'upper', str(sql_file)])\n54\n+\n    assert args.function_case == 'upper'\n55\n+\n \n56\n+\n    args = parser.parse_args(['--functions', 'lower', str(sql_file)])\n57\n+\n    assert args.function_case == 'lower'\n58\n+\n \n59\n+\ndef test_cli_function_case_integration(tmp_path, capsys):\n60\n+\n    sql_file = tmp_path / \"test.sql\"\n61\n+\n    sql_file.write_text(\"SELECT count(id) FROM users\")\n62\n+\n \n63\n+\n    from sqlparse.cli import main\n64\n+\n    main([str(sql_file), '-f', 'upper'])\n65\n+\n    out, _ = capsys.readouterr()\n66\n+\n    assert \"COUNT\" in out\n67\n+\n \n68\n+\n    main([str(sql_file), '-f', 'lower'])\n69\n+\n    out, _ = capsys.readouterr()\n70\n+\n    assert \"count\" in out"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "task_report": {
+    "task_id": "task-2501f302fac264559a355d58",
+    "run_id": "task-2501f302fac264559a355d58",
+    "status": "completed",
+    "stop_reason": "all_steps_done",
+    "detail": "",
+    "plan": {
+      "goal": "Implement a `function_case` formatting option and CLI flag to allow independent case control for SQL function names.",
+      "constraints": [
+        "`FunctionCaseFilter` must not alter quoted function names",
+        "It must not alter function arguments or schema prefixes in qualified calls",
+        "Invalid `function_case` values must raise `SQLParseError`"
+      ],
+      "acceptance_criteria": [
+        "`sqlparse.format(..., function_case='upper')` converts function names to uppercase while respecting `identifier_case` for other identifiers",
+        "Schema-qualified functions like `schema.FUNC()` have the function part cased but the schema part follows `identifier_case`",
+        "Double-quoted function names are preserved",
+        "CLI flag `-f` / `--functions` works correctly",
+        "Invalid `function_case` raises `SQLParseError`"
+      ],
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement `FunctionCaseFilter.process` in `sqlparse/filters/others.py`",
+          "files": [
+            "sqlparse/filters/others.py"
+          ],
+          "status": "done",
+          "result": "Implement `FunctionCaseFilter.process` in `sqlparse/filters/others.py` | tests: 538 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -178,3 +178,29 @@\n     def process(stmt):\n         lines = split_unquoted_newlines(stmt)\n         return '\\n'.join(line.rstrip() for line in lines)\n+\n+\n+class FunctionCaseFilter:\n+    def __init__(self, case=None):\n+        self.case_func = getattr(str, case if case else 'upper')\n+\n+    def process(self, stmt):\n+        if isinstance(stmt, sql.Function):\n+            name_part = stmt.tokens[0]\n+            leaves = list(name_part.flatten())\n+            target_leaf = None\n+            for i in range(len(leaves) - 1, -1, -1):\n+                leaf = leaves[i]\n+                if leaf.match(T.Punctuation, '.'):\n+                    continue\n+                if leaf.is_whitespace:\n+                    continue\n+                if not leaf.value.strip().startswith('\"'):\n+                    target_leaf = leaf\n+                break\n+            if target_leaf:\n+                target_leaf.value = self.case_func(target_leaf.value)\n+\n+        for group in stmt.get_sublists():\n+            self.process(group)\n+        return stmt\n"
+        },
+        {
+          "id": "S2",
+          "title": "Export `FunctionCaseFilter` in `sqlparse/filters/__init__.py`",
+          "files": [
+            "sqlparse/filters/__init__.py"
+          ],
+          "status": "done",
+          "result": "Export `FunctionCaseFilter` in `sqlparse/filters/__init__.py` | tests: 538 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/filters/__init__.py\n+++ b/sqlparse/filters/__init__.py\n@@ -21,6 +21,7 @@\n     KeywordCaseFilter,\n     TruncateStringFilter,\n )\n+from sqlparse.filters.others import FunctionCaseFilter\n \n __all__ = [\n     'AlignedIndentFilter',\n@@ -36,4 +37,5 @@\n     'StripTrailingSemicolonFilter',\n     'StripWhitespaceFilter',\n     'TruncateStringFilter',\n+    'FunctionCaseFilter',\n ]\n"
+        },
+        {
+          "id": "S3",
+          "title": "Add `function_case` validation and stack wiring in `sqlparse/formatter.py`",
+          "files": [
+            "sqlparse/formatter.py"
+          ],
+          "status": "done",
+          "result": "Add `function_case` validation and stack wiring in `sqlparse/formatter.py` | tests: 538 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -22,6 +22,10 @@\n     if idcase not in [None, 'upper', 'lower', 'capitalize']:\n         raise SQLParseError('Invalid value for identifier_case: '\n                             f'{idcase!r}')\n+\n+    fncase = options.get('function_case')\n+    if fncase not in [None, 'upper', 'lower', 'capitalize']:\n+        raise SQLParseError(f'Invalid value for function_case: {fncase!r}')\n \n     ofrmt = options.get('output_format')\n     if ofrmt not in [None, 'sql', 'python', 'php']:\n@@ -150,6 +154,11 @@\n         stack.preprocess.append(\n             filters.IdentifierCaseFilter(options['identifier_case']))\n \n+    if options.get('function_case'):\n+        stack.enable_grouping()\n+        stack.stmtprocess.append(\n+            filters.FunctionCaseFilter(options['function_case']))\n+\n     if options.get('truncate_strings'):\n         stack.preprocess.append(filters.TruncateStringFilter(\n             width=options['truncate_strings'], char=options['truncate_char']))\n"
+        },
+        {
+          "id": "S4",
+          "title": "Add `function_case` CLI option in `sqlparse/cli.py`",
+          "files": [
+            "sqlparse/cli.py"
+          ],
+          "status": "done",
+          "result": "Add `function_case` CLI option in `sqlparse/cli.py` | tests: 538 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,13 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '-f', '--functions',\n+        metavar='CHOICE',\n+        dest='function_case',\n+        choices=_CASE_CHOICES,\n+        help='change case of functions, CHOICE is one of {}'.format(\n+            ', '.join(f'\"{x}\"' for x in _CASE_CHOICES)))\n     return parser\n \n \n"
+        },
+        {
+          "id": "S5",
+          "title": "Add regression tests for `function_case` functionality",
+          "files": [
+            "tests/test_function_case.py"
+          ],
+          "status": "done",
+          "result": "Add regression tests for `function_case` functionality | tests: 544 passed",
+          "tests": [],
+          "attempts": 0,
+          "patch": "--- /dev/null\n+++ b/tests/test_function_case.py\n@@ -0,0 +1,70 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import create_parser\n+\n+def test_function_case_formatting():\n+    sql = \"select count(user_id), coalesce(lower(name), 'n/a') from users\"\n+    formatted = sqlparse.format(\n+        sql,\n+        keyword_case=\"upper\",\n+        identifier_case=\"lower\",\n+        function_case=\"upper\"\n+    )\n+    assert formatted == \"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"\n+\n+def test_function_case_schema_qualified():\n+    sql = \"SELECT AppSchema.calc_total(OrderPrice) FROM Orders\"\n+    formatted = sqlparse.format(\n+        sql,\n+        identifier_case=\"lower\",\n+        function_case=\"upper\"\n+    )\n+    assert formatted == \"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"\n+\n+def test_function_case_quoted_names():\n+    sql = 'SELECT \"myFunc\"(col) FROM tbl'\n+    formatted = sqlparse.format(\n+        sql,\n+        function_case=\"upper\"\n+    )\n+    assert '\"myFunc\"' in formatted\n+\n+def test_function_case_invalid_option():\n+    with pytest.raises(SQLParseError) as excinfo:\n+        sqlparse.format(\"SELECT 1\", function_case=\"invalid\")\n+    assert \"Invalid value for function_case: 'invalid'\" in str(excinfo.value)\n+\n+def test_cli_function_case(tmp_path):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT count(id) FROM users\")\n+\n+    # Test --functions upper\n+    from sqlparse.cli import main\n+    import sys\n+    from io import StringIO\n+\n+    # We need to capture stdout to verify the result\n+    # Since main() prints to stdout, we can use capsys\n+    from sqlparse.cli import main\n+\n+    # Using a more direct way to test CLI via parser if main is hard to capture\n+    parser = create_parser()\n+    args = parser.parse_args(['-f', 'upper', str(sql_file)])\n+    assert args.function_case == 'upper'\n+\n+    args = parser.parse_args(['--functions', 'lower', str(sql_file)])\n+    assert args.function_case == 'lower'\n+\n+def test_cli_function_case_integration(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT count(id) FROM users\")\n+\n+    from sqlparse.cli import main\n+    main([str(sql_file), '-f', 'upper'])\n+    out, _ = capsys.readouterr()\n+    assert \"COUNT\" in out\n+\n+    main([str(sql_file), '-f', 'lower'])\n+    out, _ = capsys.readouterr()\n+    assert \"count\" in out\n"
+        }
+      ],
+      "specification": "# Add `function_case` formatting option (`FunctionCaseFilter`) and `-f` / `--functions` CLI flag\n\n## Overview\n\n`sqlparse.format()` supports `keyword_case` and `identifier_case`, but because SQL function names are lexed as `Token.Name` before grouping, `identifier_case` changes the case of both column/table identifiers and function names together. Users cannot format function calls in uppercase (e.g. `COUNT(user_id)`, `COALESCE(LOWER(email), 'none')`) while keeping table and column identifiers in lowercase.\n\n## Requirements\n\n1. **`FunctionCaseFilter` (`sqlparse/filters/others.py` & `sqlparse/filters/__init__.py`)**:\n   - Implement `FunctionCaseFilter(case=None)` in `sqlparse/filters/others.py` and export it in `sqlparse/filters/__init__.py` (`__all__`):\n     - `case` defaults to `'upper'` when `None` and uses `getattr(str, case)` (`'upper'`, `'lower'`, `'capitalize'`).\n     - `process(self, stmt)` recursively traverses `stmt` and its sublists (`get_sublists()`).\n     - Whenever a `sql.Function` node is encountered, convert the unquoted function name token(s) in `func.tokens[0]` (skipping tokens whose stripped value starts with `\"`), without altering function arguments inside `Parenthesis` or the schema prefix of a qualified function call (`my_schema.my_func(x)` -> `my_schema.MY_FUNC(x)`).\n\n2. **Formatter Validation & Stack Wiring (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`:\n     - Validate `fncase = options.get('function_case')` is in `[None, 'upper', 'lower', 'capitalize']`; otherwise raise `SQLParseError(f'Invalid value for function_case: {fncase!r}')`.\n   - In `build_filter_stack(stack, options)`:\n     - When `options.get('function_case')` is set, call `stack.enable_grouping()` and append `filters.FunctionCaseFilter(options['function_case'])` to `stack.stmtprocess`.\n\n3. **CLI Option (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `-f`, `--functions` with `metavar='CHOICE'`, `dest='function_case'`, `choices=_CASE_CHOICES`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"select count(user_id), coalesce(lower(name), 'n/a') from users\", keyword_case=\"upper\", identifier_case=\"lower\", function_case=\"upper\")` returns `\"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"`.\n2. Schema-qualified functions (`SELECT AppSchema.calc_total(OrderPrice) FROM Orders`) with `identifier_case=\"lower\", function_case=\"upper\"` format as `\"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"`.\n3. Double-quoted function names (`SELECT \"myFunc\"(col) FROM tbl`) are not case-converted by `function_case`.\n4. Passing an invalid `function_case=\"invalid\"` raises `SQLParseError`.\n5. CLI flag `-f upper` / `--functions lower` formats function names accordingly.",
+      "conventions": {
+        "lint_command": "ruff check .",
+        "naming": "snake_case for functions and methods; PascalCase for classes",
+        "test_command": "pytest -q"
+      }
+    },
+    "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-2501f302fac264559a355d58/agent-ws-xp7zf_3v/repo-16-feature-002",
+    "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-2501f302fac264559a355d58/agent-ws-xp7zf_3v/repo-16-feature-002/.agent_memory/tasks/task-2501f302fac264559a355d58",
+    "diff": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -178,3 +178,29 @@\n     def process(stmt):\n         lines = split_unquoted_newlines(stmt)\n         return '\\n'.join(line.rstrip() for line in lines)\n+\n+\n+class FunctionCaseFilter:\n+    def __init__(self, case=None):\n+        self.case_func = getattr(str, case if case else 'upper')\n+\n+    def process(self, stmt):\n+        if isinstance(stmt, sql.Function):\n+            name_part = stmt.tokens[0]\n+            leaves = list(name_part.flatten())\n+            target_leaf = None\n+            for i in range(len(leaves) - 1, -1, -1):\n+                leaf = leaves[i]\n+                if leaf.match(T.Punctuation, '.'):\n+                    continue\n+                if leaf.is_whitespace:\n+                    continue\n+                if not leaf.value.strip().startswith('\"'):\n+                    target_leaf = leaf\n+                break\n+            if target_leaf:\n+                target_leaf.value = self.case_func(target_leaf.value)\n+\n+        for group in stmt.get_sublists():\n+            self.process(group)\n+        return stmt\n--- a/sqlparse/filters/__init__.py\n+++ b/sqlparse/filters/__init__.py\n@@ -21,6 +21,7 @@\n     KeywordCaseFilter,\n     TruncateStringFilter,\n )\n+from sqlparse.filters.others import FunctionCaseFilter\n \n __all__ = [\n     'AlignedIndentFilter',\n@@ -36,4 +37,5 @@\n     'StripTrailingSemicolonFilter',\n     'StripWhitespaceFilter',\n     'TruncateStringFilter',\n+    'FunctionCaseFilter',\n ]\n--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -22,6 +22,10 @@\n     if idcase not in [None, 'upper', 'lower', 'capitalize']:\n         raise SQLParseError('Invalid value for identifier_case: '\n                             f'{idcase!r}')\n+\n+    fncase = options.get('function_case')\n+    if fncase not in [None, 'upper', 'lower', 'capitalize']:\n+        raise SQLParseError(f'Invalid value for function_case: {fncase!r}')\n \n     ofrmt = options.get('output_format')\n     if ofrmt not in [None, 'sql', 'python', 'php']:\n@@ -150,6 +154,11 @@\n         stack.preprocess.append(\n             filters.IdentifierCaseFilter(options['identifier_case']))\n \n+    if options.get('function_case'):\n+        stack.enable_grouping()\n+        stack.stmtprocess.append(\n+            filters.FunctionCaseFilter(options['function_case']))\n+\n     if options.get('truncate_strings'):\n         stack.preprocess.append(filters.TruncateStringFilter(\n             width=options['truncate_strings'], char=options['truncate_char']))\n--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,13 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '-f', '--functions',\n+        metavar='CHOICE',\n+        dest='function_case',\n+        choices=_CASE_CHOICES,\n+        help='change case of functions, CHOICE is one of {}'.format(\n+            ', '.join(f'\"{x}\"' for x in _CASE_CHOICES)))\n     return parser\n \n \n--- /dev/null\n+++ b/tests/test_function_case.py\n@@ -0,0 +1,70 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import create_parser\n+\n+def test_function_case_formatting():\n+    sql = \"select count(user_id), coalesce(lower(name), 'n/a') from users\"\n+    formatted = sqlparse.format(\n+        sql,\n+        keyword_case=\"upper\",\n+        identifier_case=\"lower\",\n+        function_case=\"upper\"\n+    )\n+    assert formatted == \"SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users\"\n+\n+def test_function_case_schema_qualified():\n+    sql = \"SELECT AppSchema.calc_total(OrderPrice) FROM Orders\"\n+    formatted = sqlparse.format(\n+        sql,\n+        identifier_case=\"lower\",\n+        function_case=\"upper\"\n+    )\n+    assert formatted == \"SELECT appschema.CALC_TOTAL(orderprice) FROM orders\"\n+\n+def test_function_case_quoted_names():\n+    sql = 'SELECT \"myFunc\"(col) FROM tbl'\n+    formatted = sqlparse.format(\n+        sql,\n+        function_case=\"upper\"\n+    )\n+    assert '\"myFunc\"' in formatted\n+\n+def test_function_case_invalid_option():\n+    with pytest.raises(SQLParseError) as excinfo:\n+        sqlparse.format(\"SELECT 1\", function_case=\"invalid\")\n+    assert \"Invalid value for function_case: 'invalid'\" in str(excinfo.value)\n+\n+def test_cli_function_case(tmp_path):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT count(id) FROM users\")\n+\n+    # Test --functions upper\n+    from sqlparse.cli import main\n+    import sys\n+    from io import StringIO\n+\n+    # We need to capture stdout to verify the result\n+    # Since main() prints to stdout, we can use capsys\n+    from sqlparse.cli import main\n+\n+    # Using a more direct way to test CLI via parser if main is hard to capture\n+    parser = create_parser()\n+    args = parser.parse_args(['-f', 'upper', str(sql_file)])\n+    assert args.function_case == 'upper'\n+\n+    args = parser.parse_args(['--functions', 'lower', str(sql_file)])\n+    assert args.function_case == 'lower'\n+\n+def test_cli_function_case_integration(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT count(id) FROM users\")\n+\n+    from sqlparse.cli import main\n+    main([str(sql_file), '-f', 'upper'])\n+    out, _ = capsys.readouterr()\n+    assert \"COUNT\" in out\n+\n+    main([str(sql_file), '-f', 'lower'])\n+    out, _ = capsys.readouterr()\n+    assert \"count\" in out\n",
+    "files_changed": [
+      "sqlparse/cli.py",
+      "sqlparse/filters/__init__.py",
+      "sqlparse/filters/others.py",
+      "sqlparse/formatter.py",
+      "tests/test_function_case.py"
+    ],
+    "resumed": false,
+    "approval_requests": [],
+    "next_steps": [
+      "Reviewer đã duyệt sau 1 lượt. Chưa ghi vào kho mã gốc."
+    ],
+    "trace": [
+      {
+        "step": "feature_step",
+        "seq": 1,
+        "ts": "2026-12-16T21:00:20.507742+00:00",
+        "node": "plan_task",
+        "active": ""
+      },
+      {
+        "step": "repo_memory_loaded",
+        "seq": 2,
+        "ts": "2026-12-16T21:00:20.510243+00:00",
+        "entries": 3
+      },
+      {
+        "step": "llm_call",
+        "seq": 3,
+        "ts": "2026-12-16T21:00:24.402403+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1806,
+        "completion_tokens": 405,
+        "cost_usd": 0,
+        "duration_ms": 3888
+      },
+      {
+        "step": "plan_created",
+        "seq": 4,
+        "ts": "2026-12-16T21:00:27.499705+00:00",
+        "steps": 5
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 5,
+        "ts": "2026-12-16T21:00:27.501035+00:00",
+        "node": "plan_task",
+        "duration_ms": 6993
+      },
+      {
+        "step": "feature_step",
+        "seq": 6,
+        "ts": "2026-12-16T21:00:27.507524+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 7,
+        "ts": "2026-12-16T21:00:27.508713+00:00",
+        "step_id": "S1",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 8,
+        "ts": "2026-12-16T21:00:27.508831+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 9,
+        "ts": "2026-12-16T21:00:27.514717+00:00",
+        "node": "propose_step",
+        "active": "S1"
+      },
+      {
+        "step": "llm_call",
+        "seq": 10,
+        "ts": "2026-12-16T21:00:33.676855+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 6907,
+        "completion_tokens": 589,
+        "cost_usd": 0,
+        "duration_ms": 6147
+      },
+      {
+        "step": "llm_call",
+        "seq": 11,
+        "ts": "2026-12-16T21:00:36.395632+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 5454,
+        "completion_tokens": 239,
+        "cost_usd": 0,
+        "duration_ms": 2706
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 12,
+        "ts": "2026-12-16T21:00:36.402878+00:00",
+        "step_id": "S1",
+        "chars": 1108
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 13,
+        "ts": "2026-12-16T21:00:36.403019+00:00",
+        "node": "propose_step",
+        "duration_ms": 8888
+      },
+      {
+        "step": "feature_step",
+        "seq": 14,
+        "ts": "2026-12-16T21:00:36.411447+00:00",
+        "node": "apply_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 15,
+        "ts": "2026-12-16T21:00:37.763331+00:00",
+        "step_id": "S1",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 16,
+        "ts": "2026-12-16T21:00:37.765270+00:00",
+        "node": "apply_step",
+        "duration_ms": 1353
+      },
+      {
+        "step": "feature_step",
+        "seq": 17,
+        "ts": "2026-12-16T21:00:37.770435+00:00",
+        "node": "verify_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_tested",
+        "seq": 18,
+        "ts": "2026-12-16T21:00:40.831346+00:00",
+        "step_id": "S1",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 19,
+        "ts": "2026-12-16T21:00:40.833965+00:00",
+        "step_id": "S1"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 20,
+        "ts": "2026-12-16T21:00:40.834315+00:00",
+        "node": "verify_step",
+        "duration_ms": 3063
+      },
+      {
+        "step": "feature_step",
+        "seq": 21,
+        "ts": "2026-12-16T21:00:40.840586+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 22,
+        "ts": "2026-12-16T21:00:40.842393+00:00",
+        "step_id": "S2",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 23,
+        "ts": "2026-12-16T21:00:40.842572+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 24,
+        "ts": "2026-12-16T21:00:40.847174+00:00",
+        "node": "propose_step",
+        "active": "S2"
+      },
+      {
+        "step": "llm_call",
+        "seq": 25,
+        "ts": "2026-12-16T21:00:41.658958+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 3069,
+        "completion_tokens": 67,
+        "cost_usd": 0,
+        "duration_ms": 808
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 26,
+        "ts": "2026-12-16T21:00:41.660502+00:00",
+        "step_id": "S2",
+        "chars": 385
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 27,
+        "ts": "2026-12-16T21:00:41.660616+00:00",
+        "node": "propose_step",
+        "duration_ms": 813
+      },
+      {
+        "step": "feature_step",
+        "seq": 28,
+        "ts": "2026-12-16T21:00:41.667971+00:00",
+        "node": "apply_step",
+        "active": "S2"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 29,
+        "ts": "2026-12-16T21:00:43.052240+00:00",
+        "step_id": "S2",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 30,
+        "ts": "2026-12-16T21:00:43.054659+00:00",
+        "node": "apply_step",
+        "duration_ms": 1386
+      },
+      {
+        "step": "feature_step",
+        "seq": 31,
+        "ts": "2026-12-16T21:00:43.060877+00:00",
+        "node": "verify_step",
+        "active": "S2"
+      },
+      {
+        "step": "step_tested",
+        "seq": 32,
+        "ts": "2026-12-16T21:00:46.078412+00:00",
+        "step_id": "S2",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 33,
+        "ts": "2026-12-16T21:00:46.080300+00:00",
+        "step_id": "S2"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 34,
+        "ts": "2026-12-16T21:00:46.080466+00:00",
+        "node": "verify_step",
+        "duration_ms": 3019
+      },
+      {
+        "step": "feature_step",
+        "seq": 35,
+        "ts": "2026-12-16T21:00:46.092479+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 36,
+        "ts": "2026-12-16T21:00:46.094737+00:00",
+        "step_id": "S3",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 37,
+        "ts": "2026-12-16T21:00:46.094979+00:00",
+        "node": "select_step",
+        "duration_ms": 2
+      },
+      {
+        "step": "feature_step",
+        "seq": 38,
+        "ts": "2026-12-16T21:00:46.109346+00:00",
+        "node": "propose_step",
+        "active": "S3"
+      },
+      {
+        "step": "llm_call",
+        "seq": 39,
+        "ts": "2026-12-16T21:01:05.491160+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4850,
+        "completion_tokens": 2010,
+        "cost_usd": 0,
+        "duration_ms": 19371
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 40,
+        "ts": "2026-12-16T21:01:05.499915+00:00",
+        "step_id": "S3",
+        "chars": 1016
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 41,
+        "ts": "2026-12-16T21:01:05.500037+00:00",
+        "node": "propose_step",
+        "duration_ms": 19390
+      },
+      {
+        "step": "feature_step",
+        "seq": 42,
+        "ts": "2026-12-16T21:01:05.508715+00:00",
+        "node": "apply_step",
+        "active": "S3"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 43,
+        "ts": "2026-12-16T21:01:06.902017+00:00",
+        "step_id": "S3",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 44,
+        "ts": "2026-12-16T21:01:06.903372+00:00",
+        "node": "apply_step",
+        "duration_ms": 1394
+      },
+      {
+        "step": "feature_step",
+        "seq": 45,
+        "ts": "2026-12-16T21:01:06.909176+00:00",
+        "node": "verify_step",
+        "active": "S3"
+      },
+      {
+        "step": "step_tested",
+        "seq": 46,
+        "ts": "2026-12-16T21:01:10.050302+00:00",
+        "step_id": "S3",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 47,
+        "ts": "2026-12-16T21:01:10.051589+00:00",
+        "step_id": "S3"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 48,
+        "ts": "2026-12-16T21:01:10.051723+00:00",
+        "node": "verify_step",
+        "duration_ms": 3142
+      },
+      {
+        "step": "feature_step",
+        "seq": 49,
+        "ts": "2026-12-16T21:01:10.058151+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 50,
+        "ts": "2026-12-16T21:01:10.059380+00:00",
+        "step_id": "S4",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 51,
+        "ts": "2026-12-16T21:01:10.059496+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 52,
+        "ts": "2026-12-16T21:01:10.065182+00:00",
+        "node": "propose_step",
+        "active": "S4"
+      },
+      {
+        "step": "llm_call",
+        "seq": 53,
+        "ts": "2026-12-16T21:01:11.327382+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4892,
+        "completion_tokens": 93,
+        "cost_usd": 0,
+        "duration_ms": 1255
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 54,
+        "ts": "2026-12-16T21:01:11.332659+00:00",
+        "step_id": "S4",
+        "chars": 449
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 55,
+        "ts": "2026-12-16T21:01:11.332859+00:00",
+        "node": "propose_step",
+        "duration_ms": 1267
+      },
+      {
+        "step": "feature_step",
+        "seq": 56,
+        "ts": "2026-12-16T21:01:11.348859+00:00",
+        "node": "apply_step",
+        "active": "S4"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 57,
+        "ts": "2026-12-16T21:01:12.704787+00:00",
+        "step_id": "S4",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 58,
+        "ts": "2026-12-16T21:01:12.706070+00:00",
+        "node": "apply_step",
+        "duration_ms": 1357
+      },
+      {
+        "step": "feature_step",
+        "seq": 59,
+        "ts": "2026-12-16T21:01:12.710273+00:00",
+        "node": "verify_step",
+        "active": "S4"
+      },
+      {
+        "step": "step_tested",
+        "seq": 60,
+        "ts": "2026-12-16T21:01:15.772716+00:00",
+        "step_id": "S4",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 61,
+        "ts": "2026-12-16T21:01:15.774122+00:00",
+        "step_id": "S4"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 62,
+        "ts": "2026-12-16T21:01:15.774271+00:00",
+        "node": "verify_step",
+        "duration_ms": 3063
+      },
+      {
+        "step": "feature_step",
+        "seq": 63,
+        "ts": "2026-12-16T21:01:15.780225+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 64,
+        "ts": "2026-12-16T21:01:15.781525+00:00",
+        "step_id": "S5",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 65,
+        "ts": "2026-12-16T21:01:15.781645+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 66,
+        "ts": "2026-12-16T21:01:15.786107+00:00",
+        "node": "propose_step",
+        "active": "S5"
+      },
+      {
+        "step": "llm_call",
+        "seq": 67,
+        "ts": "2026-12-16T21:01:22.614142+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4405,
+        "completion_tokens": 696,
+        "cost_usd": 0,
+        "duration_ms": 6819
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 68,
+        "ts": "2026-12-16T21:01:22.617223+00:00",
+        "step_id": "S5",
+        "chars": 2420
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 69,
+        "ts": "2026-12-16T21:01:22.617336+00:00",
+        "node": "propose_step",
+        "duration_ms": 6831
+      },
+      {
+        "step": "feature_step",
+        "seq": 70,
+        "ts": "2026-12-16T21:01:22.624325+00:00",
+        "node": "apply_step",
+        "active": "S5"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 71,
+        "ts": "2026-12-16T21:01:24.004563+00:00",
+        "step_id": "S5",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 72,
+        "ts": "2026-12-16T21:01:24.005770+00:00",
+        "node": "apply_step",
+        "duration_ms": 1381
+      },
+      {
+        "step": "feature_step",
+        "seq": 73,
+        "ts": "2026-12-16T21:01:24.010776+00:00",
+        "node": "verify_step",
+        "active": "S5"
+      },
+      {
+        "step": "step_tested",
+        "seq": 74,
+        "ts": "2026-12-16T21:01:27.111227+00:00",
+        "step_id": "S5",
+        "status": "completed",
+        "tests": 546
+      },
+      {
+        "step": "step_done",
+        "seq": 75,
+        "ts": "2026-12-16T21:01:27.113343+00:00",
+        "step_id": "S5"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 76,
+        "ts": "2026-12-16T21:01:27.113516+00:00",
+        "node": "verify_step",
+        "duration_ms": 3102
+      },
+      {
+        "step": "feature_step",
+        "seq": 77,
+        "ts": "2026-12-16T21:01:27.122286+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 78,
+        "ts": "2026-12-16T21:01:27.122460+00:00",
+        "node": "select_step",
+        "duration_ms": 0
+      },
+      {
+        "step": "feature_step",
+        "seq": 79,
+        "ts": "2026-12-16T21:01:27.128475+00:00",
+        "node": "finalize",
+        "active": ""
+      },
+      {
+        "step": "review_request",
+        "seq": 80,
+        "ts": "2026-12-16T21:01:27.133373+00:00",
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "llm_call",
+        "seq": 81,
+        "ts": "2026-12-16T21:01:38.283366+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 17166,
+        "completion_tokens": 169,
+        "cost_usd": 0,
+        "duration_ms": 3138
+      },
+      {
+        "step": "llm_call",
+        "seq": 82,
+        "ts": "2026-12-16T21:01:39.970899+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 17437,
+        "completion_tokens": 13,
+        "cost_usd": 0,
+        "duration_ms": 1687
+      },
+      {
+        "step": "review_evidence_confirmed",
+        "seq": 83,
+        "ts": "2026-12-16T21:01:39.971048+00:00",
+        "proposed": 1,
+        "retained": 0
+      },
+      {
+        "step": "review_report",
+        "seq": 84,
+        "ts": "2026-12-16T21:01:39.971092+00:00",
+        "verdict": "approve",
+        "findings": [],
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "delivery_review",
+        "seq": 85,
+        "ts": "2026-12-16T21:01:39.971229+00:00",
+        "status": "approved",
+        "rounds": 1,
+        "diff_sha256": "6e547ff07ff9bb6d4094c22826bc7d41e57a21501551c2efe702b62c61ec33bb"
+      },
+      {
+        "step": "task_completed",
+        "seq": 86,
+        "ts": "2026-12-16T21:01:40.036018+00:00"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 87,
+        "ts": "2026-12-16T21:01:40.036144+00:00",
+        "node": "finalize",
+        "duration_ms": 12907
+      },
+      {
+        "step": "run_summary",
+        "seq": 88,
+        "ts": "2026-12-16T21:01:40.036144+00:00",
+        "duration_ms": 79528,
+        "tokens": {
+          "prompt": 65986,
+          "completion": 4281,
+          "total": 70267
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 9,
+        "status": "completed"
+      }
+    ]
+  },
+  "finished_at": "2026-12-16T21:01:40.612Z",
+  "verdict": {
+    "status": "Chưa chấm test ẩn",
+    "reasons": [
+      "Feature UI report saved; hidden grading pending."
+    ]
+  }
+}

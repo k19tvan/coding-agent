@@ -1,0 +1,261 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "http-post-alias",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-post-alias",
+    "message": "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.post('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+    "case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_http-post-alias",
+    "expected": [
+      [
+        "api.py",
+        3,
+        "response-field-rename"
+      ]
+    ],
+    "anchors": {
+      "api.py": [
+        1,
+        2,
+        3
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl"
+  },
+  "started_at": "2026-12-16T16:06:54.832Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-post-alias → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T16:06:55.526Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.post('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-post-alias"
+        },
+        "session_id": "9a117be685e0"
+      },
+      "response": {
+        "run_id": "fd58857f3370416dbedf085ff4648602",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.post('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+  ],
+  "job_ids": [
+    "fd58857f3370416dbedf085ff4648602"
+  ],
+  "jobs": [
+    {
+      "run_id": "fd58857f3370416dbedf085ff4648602",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "c303ac554c334d2fae15d9c93f4d3a37",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:06:55.511078+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:06:59.260277+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1206,
+            "completion_tokens": 104,
+            "cost_usd": 0,
+            "duration_ms": 1044
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:06:59.261061+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "api.py",
+                "line": 3,
+                "severity": "high",
+                "rule": "response-field-rename",
+                "message": "POST /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L5 vẫn đọc 'total' nên nhận giá trị undefined.",
+                "suggestion": "Cập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'."
+              },
+              {
+                "file": "api.py",
+                "line": 3,
+                "severity": "low",
+                "rule": "missing-test",
+                "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+                "suggestion": "Ensure that all client-side code or integration tests are updated to reflect the new key name 'subtotal' to prevent breaking changes."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:06:59.261061+00:00",
+            "duration_ms": 3749,
+            "tokens": {
+              "prompt": 1206,
+              "completion": 104,
+              "total": 1310
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "api.py",
+              "line": 3,
+              "severity": "high",
+              "rule": "response-field-rename",
+              "message": "POST /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L5 vẫn đọc 'total' nên nhận giá trị undefined.",
+              "suggestion": "Cập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'."
+            },
+            {
+              "file": "api.py",
+              "line": 3,
+              "severity": "low",
+              "rule": "missing-test",
+              "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+              "suggestion": "Ensure that all client-side code or integration tests are updated to reflect the new key name 'subtotal' to prevent breaking changes."
+            }
+          ]
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.post('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "0436673e46d7",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T16:06:59.264558+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "c303ac554c334d2fae15d9c93f4d3a37",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:06:55.511078+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:06:59.260277+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1206,
+            "completion_tokens": 104,
+            "cost_usd": 0,
+            "duration_ms": 1044
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:06:59.261061+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "api.py",
+                "line": 3,
+                "severity": "high",
+                "rule": "response-field-rename",
+                "message": "POST /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L5 vẫn đọc 'total' nên nhận giá trị undefined.",
+                "suggestion": "Cập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'."
+              },
+              {
+                "file": "api.py",
+                "line": 3,
+                "severity": "low",
+                "rule": "missing-test",
+                "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+                "suggestion": "Ensure that all client-side code or integration tests are updated to reflect the new key name 'subtotal' to prevent breaking changes."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:06:59.261061+00:00",
+            "duration_ms": 3749,
+            "tokens": {
+              "prompt": 1206,
+              "completion": 104,
+              "total": 1310
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "api.py",
+              "line": 3,
+              "severity": "high",
+              "rule": "response-field-rename",
+              "message": "POST /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L5 vẫn đọc 'total' nên nhận giá trị undefined.",
+              "suggestion": "Cập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'."
+            },
+            {
+              "file": "api.py",
+              "line": 3,
+              "severity": "low",
+              "rule": "missing-test",
+              "message": "The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.",
+              "suggestion": "Ensure that all client-side code or integration tests are updated to reflect the new key name 'subtotal' to prevent breaking changes."
+            }
+          ]
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.post('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n2 steps · 1,310 tokens · $0.0000\nXem trong Session →\n3.8s\nCode review\nChanges requested\napi.py:3high · response-field-rename\n\nPOST /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L5 vẫn đọc 'total' nên nhận giá trị undefined.\n\nCập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'.\n\napi.py:3low · missing-test\n\nThe API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.\n\nEnsure that all client-side code or integration tests are updated to reflect the new key name 'subtotal' to prevent breaking changes.\n\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\napi.py\n@@ -1,3 +1,3 @@\n1\n@app.post('/api/cart')\n1\n@app.post('/api/cart')\n2\ndef cart():\n2\ndef cart():\n3\n-\n    return {'total': 0}\n3\n+\n    return {'subtotal': 0}\nhigh · POST /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L5 vẫn đọc 'total' nên nhận giá trị undefined.Open source\nlow · The API response key was changed from 'total' to 'subtotal'. This is a breaking change for any client consuming this endpoint.Open source\n04:06 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T16:07:02.179Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

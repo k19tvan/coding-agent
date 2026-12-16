@@ -1,0 +1,49 @@
+--- a/sqlparse/filters/tokens.py
++++ b/sqlparse/filters/tokens.py
+@@ -54,6 +54,6 @@
+                 inner = value[1:-1]
+                 quote = "'"
+ 
+-            if len(inner) >= self.width:
++            if len(inner) > self.width:
+                 value = ''.join((quote, inner[:self.width], self.char, quote))
+             yield ttype, value
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,36 @@
++import sqlparse
++
++def test_truncate_strings_exact_length():
++    """
++    Reproduce the issue where string literals of exact length N 
++    have the truncate_char appended when truncate_strings=N.
++    """
++    sql = "SELECT 'abcdef', 'abcdefghij' FROM users;"
++    # Expected: 'abcdef' (length 6) remains untouched, 'abcdefghij' (length 10) is truncated.
++    # Actual (bug): 'abcdef' becomes 'abcdef[...]'
++    formatted = sqlparse.format(sql, truncate_strings=6)
++    
++    expected = "SELECT 'abcdef', 'abcdef[...]' FROM users;"
++    assert formatted == expected
++
++def test_truncate_strings_custom_char():
++    """
++    Verify custom truncate_char with exact length string.
++    """
++    sql = "SELECT 'abcdefg'"
++    # 'abcdefg' is length 7. truncate_strings=6 should truncate it.
++    formatted = sqlparse.format(sql, truncate_strings=6, truncate_char="...")
++    
++    expected = "SELECT 'abcdef...'"
++    assert formatted == expected
++
++def test_truncate_strings_exact_length_custom_char():
++    """
++    Verify custom truncate_char with exact length string.
++    """
++    sql = "SELECT 'abcdef'"
++    # 'abcdef' is length 6. truncate_strings=6 should NOT truncate it.
++    formatted = sqlparse.format(sql, truncate_strings=6, truncate_char="...")
++    
++    expected = "SELECT 'abcdef'"
++    assert formatted == expected

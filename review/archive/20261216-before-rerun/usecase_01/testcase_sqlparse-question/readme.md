@@ -1,0 +1,37 @@
+# UC-01 · sqlparse-question
+
+## Repo và trạng thái ban đầu
+
+Repo `sqlparse @ 09dbe1eec31ed1b3cd05366748865f11ba427d32`. Model thật `gemma-4-26b`.
+
+Nguồn đầu vào [uc01_sqlparse.jsonl](../../../backend/evals/datasets/uc01_sqlparse.jsonl#L6).
+
+## Đầu vào thực tế
+
+Tham số `IssueRequest`.
+
+```json
+{
+  "title": "How does sqlparse.split separate SQL statements?",
+  "description": "Explain the implementation of split in sqlparse/__init__.py and cite the source."
+}
+```
+
+## Cách chạy
+
+```bash
+RAG_EMBEDDER=hash uv run --frozen --env-file .env python -m evals.run --suite uc01,uc07,uc09,uc10 --live --out ../review/evidence --note sequential-live-retry-after-rate-limit
+```
+
+Lượt chạy qua `IssueRequest` và dispatch trực tiếp.
+
+Không ghi nhận thao tác trên web trong lượt này.
+
+## Kỳ vọng
+
+```json
+{
+  "type": "question",
+  "route": "answer"
+}
+```

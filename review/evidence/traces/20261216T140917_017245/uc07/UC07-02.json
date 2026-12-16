@@ -1,0 +1,303 @@
+{
+  "case": "UC07-02",
+  "run_id": "uc07-case-UC07-02-79298aac",
+  "events": [
+    {
+      "step": "request_validated",
+      "seq": 1,
+      "ts": "2026-12-16T14:09:21.386571+00:00"
+    },
+    {
+      "step": "workspace_created",
+      "seq": 2,
+      "ts": "2026-12-16T14:09:21.387805+00:00"
+    },
+    {
+      "step": "ast_analyzed",
+      "seq": 3,
+      "ts": "2026-12-16T14:09:21.392528+00:00"
+    },
+    {
+      "step": "baseline_coverage",
+      "seq": 4,
+      "ts": "2026-12-16T14:09:21.729807+00:00"
+    },
+    {
+      "step": "skill_start",
+      "seq": 5,
+      "ts": "2026-12-16T14:09:21.745966+00:00",
+      "skill": "unit-test-generation"
+    },
+    {
+      "step": "tool_call",
+      "seq": 6,
+      "ts": "2026-12-16T14:09:21.746049+00:00",
+      "tool": "list_files"
+    },
+    {
+      "step": "tool_result",
+      "seq": 7,
+      "ts": "2026-12-16T14:09:21.756245+00:00",
+      "tool": "list_files",
+      "success": true,
+      "duration_ms": 10
+    },
+    {
+      "step": "tool_call",
+      "seq": 8,
+      "ts": "2026-12-16T14:09:21.756296+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 9,
+      "ts": "2026-12-16T14:09:21.764393+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 8
+    },
+    {
+      "step": "tool_call",
+      "seq": 10,
+      "ts": "2026-12-16T14:09:21.764492+00:00",
+      "tool": "search_code"
+    },
+    {
+      "step": "tool_result",
+      "seq": 11,
+      "ts": "2026-12-16T14:09:21.773086+00:00",
+      "tool": "search_code",
+      "success": true,
+      "duration_ms": 8
+    },
+    {
+      "step": "tool_call",
+      "seq": 12,
+      "ts": "2026-12-16T14:09:21.773151+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 13,
+      "ts": "2026-12-16T14:09:21.780561+00:00",
+      "tool": "read_file",
+      "success": false,
+      "duration_ms": 7
+    },
+    {
+      "step": "tool_call",
+      "seq": 14,
+      "ts": "2026-12-16T14:09:21.780605+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 15,
+      "ts": "2026-12-16T14:09:21.788382+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 7
+    },
+    {
+      "step": "skill_end",
+      "seq": 16,
+      "ts": "2026-12-16T14:09:21.788409+00:00",
+      "skill": "unit-test-generation",
+      "status": "completed",
+      "success": true,
+      "duration_ms": 58
+    },
+    {
+      "step": "tests_generated",
+      "seq": 17,
+      "ts": "2026-12-16T14:09:48.391433+00:00"
+    },
+    {
+      "step": "assertion_checked",
+      "seq": 18,
+      "ts": "2026-12-16T14:09:48.399903+00:00",
+      "passed": true
+    },
+    {
+      "step": "tool_call",
+      "seq": 19,
+      "ts": "2026-12-16T14:09:48.402861+00:00",
+      "tool": "apply_patch"
+    },
+    {
+      "step": "tool_result",
+      "seq": 20,
+      "ts": "2026-12-16T14:09:48.421839+00:00",
+      "tool": "apply_patch",
+      "success": true,
+      "duration_ms": 18
+    },
+    {
+      "step": "tests_written_scoped",
+      "seq": 21,
+      "ts": "2026-12-16T14:09:48.421851+00:00"
+    },
+    {
+      "step": "tool_call",
+      "seq": 22,
+      "ts": "2026-12-16T14:09:48.422541+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 23,
+      "ts": "2026-12-16T14:09:48.868542+00:00",
+      "tool": "run_tests",
+      "success": false,
+      "duration_ms": 445
+    },
+    {
+      "step": "generated_tests_ran",
+      "seq": 24,
+      "ts": "2026-12-16T14:09:48.868731+00:00",
+      "status": "failed",
+      "passed": 30
+    },
+    {
+      "step": "failure_classified",
+      "seq": 25,
+      "ts": "2026-12-16T14:09:52.062736+00:00"
+    },
+    {
+      "step": "repair_scheduled",
+      "seq": 26,
+      "ts": "2026-12-16T14:09:52.062783+00:00"
+    },
+    {
+      "step": "tests_generated",
+      "seq": 27,
+      "ts": "2026-12-16T14:10:17.796490+00:00"
+    },
+    {
+      "step": "assertion_checked",
+      "seq": 28,
+      "ts": "2026-12-16T14:10:17.805302+00:00",
+      "passed": true
+    },
+    {
+      "step": "tool_call",
+      "seq": 29,
+      "ts": "2026-12-16T14:10:17.807047+00:00",
+      "tool": "apply_patch"
+    },
+    {
+      "step": "tool_result",
+      "seq": 30,
+      "ts": "2026-12-16T14:10:17.826189+00:00",
+      "tool": "apply_patch",
+      "success": true,
+      "duration_ms": 19
+    },
+    {
+      "step": "tests_written_scoped",
+      "seq": 31,
+      "ts": "2026-12-16T14:10:17.826201+00:00"
+    },
+    {
+      "step": "tool_call",
+      "seq": 32,
+      "ts": "2026-12-16T14:10:17.826920+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 33,
+      "ts": "2026-12-16T14:10:18.270496+00:00",
+      "tool": "run_tests",
+      "success": false,
+      "duration_ms": 443
+    },
+    {
+      "step": "generated_tests_ran",
+      "seq": 34,
+      "ts": "2026-12-16T14:10:18.270862+00:00",
+      "status": "failed",
+      "passed": 30
+    },
+    {
+      "step": "failure_classified",
+      "seq": 35,
+      "ts": "2026-12-16T14:10:21.583759+00:00"
+    },
+    {
+      "step": "repair_scheduled",
+      "seq": 36,
+      "ts": "2026-12-16T14:10:21.583796+00:00"
+    },
+    {
+      "step": "tests_generated",
+      "seq": 37,
+      "ts": "2026-12-16T14:10:47.423568+00:00"
+    },
+    {
+      "step": "assertion_checked",
+      "seq": 38,
+      "ts": "2026-12-16T14:10:47.429759+00:00",
+      "passed": true
+    },
+    {
+      "step": "tool_call",
+      "seq": 39,
+      "ts": "2026-12-16T14:10:47.431223+00:00",
+      "tool": "apply_patch"
+    },
+    {
+      "step": "tool_result",
+      "seq": 40,
+      "ts": "2026-12-16T14:10:47.452986+00:00",
+      "tool": "apply_patch",
+      "success": true,
+      "duration_ms": 21
+    },
+    {
+      "step": "tests_written_scoped",
+      "seq": 41,
+      "ts": "2026-12-16T14:10:47.452995+00:00"
+    },
+    {
+      "step": "tool_call",
+      "seq": 42,
+      "ts": "2026-12-16T14:10:47.453570+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 43,
+      "ts": "2026-12-16T14:10:47.833844+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 380
+    },
+    {
+      "step": "tool_call",
+      "seq": 44,
+      "ts": "2026-12-16T14:10:47.834250+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 45,
+      "ts": "2026-12-16T14:10:48.350253+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 515
+    },
+    {
+      "step": "generated_tests_ran",
+      "seq": 46,
+      "ts": "2026-12-16T14:10:48.350414+00:00",
+      "status": "passed",
+      "passed": 31
+    },
+    {
+      "step": "invariance_verified",
+      "seq": 47,
+      "ts": "2026-12-16T14:10:48.352193+00:00"
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -447,6 +447,60 @@
+         # Hmm, probably invalid syntax, so return unknown.
+         return 'UNKNOWN'
+ 
++    def get_tables(self):
++            tables = []
++            cte_aliases = set()
++            def add_table(name):
++                if name and name not in tables and name not in cte_aliases:
++                    tables.append(name)
++            def walk(tokens):
++                pending = False
++                i = 0
++                while i < len(tokens):
++                    t = tokens[i]
++                    if t.is_whitespace:
++                        i += 1
++                        continue
++                    if not t.is_keyword and not t.ttype and not t.is_group:
++                        i += 1
++                        continue
++                    val = t.value.upper()
++                    if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):
++                        pending = True
++                    elif pending:
++                        pending = False
++                        if isinstance(t, IdentifierList):
++                            for ident in t.get_identifiers():
++                                if isinstance(ident, Parenthesis):
++                                    walk(ident.tokens)
++                                else:
++                                    name = f"{ident.get_parent_name()}.{ident.get_real_name()}" if ident.get_parent_name() else ident.get_real_name()
++                                    add_table(name.replace('"', '').replace("'", ""))
++                        elif isinstance(t, Identifier):
++                            if isinstance(t.token_first(), Parenthesis):
++                                walk(t.token_first().tokens)
++                            else:
++                                name = f"{t.get_parent_name()}.{t.get_real_name()}" if t.get_parent_name() else t.get_real_name()
++                                add_table(name.replace('"', '').replace("'", ""))
++                        elif isinstance(t, Parenthesis):
++                            walk(t.tokens)
++                        elif t.ttype and t.ttype.name == 'Keyword' and t.value.upper() == 'SELECT':
++                            walk(t.tokens)
++                        else:
++                            add_table(t.value.replace('"', '').replace("'", ""))
++                    elif t.is_group and t.ttype and t.ttype.name == 'Keyword' and t.value.upper() == 'WITH':
++                        idx = 0
++                        while idx < len(t.tokens):
++                            sub = t.tokens[idx]
++                            if isinstance(sub, Identifier):
++                                name = sub.get_real_name()
++                                if name:
++                                    cte_aliases.add(name.upper())
++                            idx += 1
++                    i += 1
++            walk(self.tokens)
++            return tables
++
+ 
+ class Identifier(NameAliasMixin, TokenList):
+     """Represents an identifier.
+--- a/sqlparse/__init__.py
++++ b/sqlparse/__init__.py
+@@ -14,7 +14,7 @@
+ from sqlparse import cli, engine, filters, formatter, sql, tokens
+ 
+ __version__ = "0.6.1"
+-__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens"]
++__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens", 'extract_tables']
+ 
+ 
+ def parse(
+@@ -73,3 +73,20 @@
+     """
+     stack = engine.FilterStack(strip_semicolon=strip_semicolon)
+     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]
++
++
++def extract_tables(
++    sql: str, encoding: str | None = None
++) -> list[str]:
++    """Extract table names from SQL.
++
++    :param sql: A string containing one or more SQL statements.
++    :param encoding: The encoding of the statement (optional).
++    :returns: A list of table names.
++    """
++    tables = []
++    for statement in parse(sql, encoding):
++        for table in statement.get_tables():
++            if table not in tables:
++                tables.append(table)
++    return tables
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -159,6 +159,13 @@
+         dest='encoding',
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
++
++    group.add_argument(
++        '--list-tables',
++        dest='list_tables',
++        action='store_true',
++        default=False,
++        help='list tables in the SQL')
+ 
+     return parser
+ 
+@@ -192,6 +199,20 @@
+         except OSError as e:
+             return _error(f'Failed to read {filename}: {e}')
+ 
++    if args.list_tables:
++        tables = sqlparse.extract_tables(data)
++        output = '\n'.join(tables) + ('\n' if tables else '')
++        if args.inplace:
++            with open(filename, 'w', encoding=args.encoding) as f:
++                f.write(output)
++        elif args.outfile:
++            with open(args.outfile, 'w', encoding=args.encoding) as f:
++                f.write(output)
++        else:
++            sys.stdout.write(output)
++            sys.stdout.flush()
++        return 0
++
+     # Format the SQL before opening the destination. Opening it truncates
+     # the file, so a formatting error would otherwise leave it empty.
+     formatter_opts = vars(args)

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "symbol-parse",
+    "query": "Where is parse defined and what does it return?",
+    "top_k": 5,
+    "run_id": "44b73fa6-b287-40f8-ae12-6668ebb1eebb",
+    "status": "failed",
+    "answer": "Chưa hoàn tất phân tích mã nguồn. Hãy thử lại sau.\n\nSource excerpt — `sqlparse/__init__.py:L20-L29`:\n```python\ndef parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))\n```\n\nReferences:\n- `parse`: `sqlparse/__init__.py:L20-L29`\n- `test_parse_newlines`: `tests/test_parse.py:L31-L33`\n- `test_parse_float`: `tests/test_parse.py:L63-L66`\n- `test_parse_group_by`: `tests/test_tokenize.py:L198-L201`\n- `test_parse_keyword_like_identifier`: `tests/test_parse.py:L110-L114`",
+    "citations": [
+      {
+        "file_path": "sqlparse/__init__.py",
+        "start_line": 20,
+        "end_line": 29,
+        "snippet": "def parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))"
+      },
+      {
+        "file_path": "tests/test_parse.py",
+        "start_line": 31,
+        "end_line": 33,
+        "snippet": "def test_parse_newlines(s):\n    p = sqlparse.parse(s)[0]\n    assert str(p) == s"
+      },
+      {
+        "file_path": "tests/test_parse.py",
+        "start_line": 63,
+        "end_line": 66,
+        "snippet": "def test_parse_float(s):\n    t = sqlparse.parse(s)[0].tokens\n    assert len(t) == 1\n    assert t[0].ttype is sqlparse.tokens.Number.Float"
+      },
+      {
+        "file_path": "tests/test_tokenize.py",
+        "start_line": 198,
+        "end_line": 201,
+        "snippet": "def test_parse_group_by():\n    p = sqlparse.parse('GROUP BY')[0]\n    assert len(p.tokens) == 1\n    assert p.tokens[0].ttype is T.Keyword"
+      },
+      {
+        "file_path": "tests/test_parse.py",
+        "start_line": 110,
+        "end_line": 114,
+        "snippet": "def test_parse_keyword_like_identifier():\n    # see issue47\n    t = sqlparse.parse('foo.key')[0].tokens\n    assert len(t) == 1\n    assert isinstance(t[0], sql.Identifier)"
+      }
+    ],
+    "top_citations": null,
+    "provider": "openai_compatible",
+    "model": "gemma-4-26b"
+  },
+  {
+    "id": "flow-format",
+    "query": "How does sqlparse.format call formatter.build_filter_stack?",
+    "top_k": 5,
+    "run_id": "df405041-fb0d-4af4-9b6c-70e3a26663ca",
+    "status": "completed",
+    "answer": "In `sqlparse.format`, the function calls `formatter.build_filter_stack` by passing two arguments:\n1. A `FilterStack` instance, which is created using `engine.FilterStack()` `sqlparse/__init__.py:L46-L69`.\n2. A dictionary of `options` that have been processed by `formatter.validate_options(options)` `sqlparse/__init__.py:L46-L69`.",
+    "citations": [
+      {
+        "file_path": "sqlparse/__init__.py",
+        "start_line": 46,
+        "end_line": 69,
+        "snippet": "def format(sql: str, encoding: str | None = None, **options: Any) -> str:\n    \"\"\"Format *sql* according to *options*.\n\n    Available options are documented in :ref:`formatting`.\n\n    In addition to the formatting options this function accepts the\n    keyword \"encoding\" which determines the encoding of the statement.\n\n    :returns: The formatted SQL statement as string.\n    \"\"\"\n    stack = engine.FilterStack()\n    options = formatter.validate_options(options)\n    stack = formatter.build_filter_stack(stack, options)\n    stack.postprocess.append(filters.SerializerUnicode())\n    return \"\".join(stack.run(sql, encoding))\n\n\ndef split(\n    sql: str, encoding: str | None = None, strip_semicolon: bool = False\n) -> list[str]:\n    \"\"\"Split *sql* into single statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional)."
+      }
+    ],
+    "top_citations": [
+      "sqlparse/__init__.py:L46-L69"
+    ],
+    "provider": "openai_compatible",
+    "model": "gemma-4-26b"
+  }
+]

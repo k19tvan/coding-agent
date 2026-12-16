@@ -1,0 +1,149 @@
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -447,6 +447,73 @@
+         # Hmm, probably invalid syntax, so return unknown.
+         return 'UNKNOWN'
+ 
++    def get_tables(self):
++            tables = []
++            cte_aliases = set()
++            def _get_name(token):
++                if isinstance(token, IdentifierList):
++                    return [token.get_name() for token in token.get_identifiers()]
++                if isinstance(token, Identifier):
++                    name = token.get_real_name()
++                    parent = token.get_parent_name()
++                    return [f"{parent}.{name}" if parent else name]
++                return [token.value]
++            def _walk(token_list):
++                pending = False
++                i = 0
++                while i < len(token_list):
++                    t = token_list[i]
++                    if t.is_whitespace or t.is_newline:
++                        i += 1
++                        continue
++                    if t.ttype is None:
++                        i += 1
++                        continue
++                    val = t.value.upper()
++                    if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):
++                        pending = True
++                    elif pending:
++                        if t.is_group:
++                            if isinstance(t, Parenthesis):
++                                _walk(t.tokens)
++                            elif t.get_type() and t.get_type().startswith('WITH'):
++                                pass
++                            else:
++                                for name in _get_name(t):
++                                    if name not in cte_aliases and name not in tables:
++                                        tables.append(name)
++                        elif isinstance(t, IdentifierList):
++                            for name in t.get_identifiers():
++                                name_str = name.get_real_name()
++                                if name_str and name_str not in cte_aliases and name_str not in tables:
++                                    p = name.get_parent_name()
++                                    tables.append(f"{p}.{name_str}" if p else name_str)
++                        elif isinstance(t, Identifier):
++                            name_str = t.get_real_name()
++                            if name_str and name_str not in cte_aliases and name_str not in tables:
++                                p = t.get_parent_name()
++                                tables.append(f"{p}.{name_str}" if p else name_str)
++                        elif t.ttype is not None:
++                            name_str = t.value
++                            if name_str not in cte_aliases and name_str not in tables:
++                                tables.append(name_str)
++                        pending = False
++                    elif t.is_group and t.get_type() and t.get_type().startswith('WITH'):
++                        for sub in t.tokens:
++                            if sub.ttype is not None and sub.value.upper() == 'AS':
++                                next_t = sub.token_next()
++                                while next_t and next_t.is_whitespace: next_t = next_t.token_next()
++                                if next_t and isinstance(next_t, Identifier):
++                                    cte_aliases.add(next_t.get_real_name())
++                                if next_t and isinstance(next_t, Parenthesis):
++                                    _walk(next_t.tokens)
++                                break
++                    elif t.is_group:
++                        _walk(t.tokens)
++                    i += 1
++            _walk(self.tokens)
++            return tables
++
+ 
+ class Identifier(NameAliasMixin, TokenList):
+     """Represents an identifier.
+--- a/sqlparse/__init__.py
++++ b/sqlparse/__init__.py
+@@ -14,7 +14,7 @@
+ from sqlparse import cli, engine, filters, formatter, sql, tokens
+ 
+ __version__ = "0.6.1"
+-__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens"]
++__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens", 'extract_tables']
+ 
+ 
+ def parse(
+@@ -73,3 +73,21 @@
+     """
+     stack = engine.FilterStack(strip_semicolon=strip_semicolon)
+     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]
++
++
++def extract_tables(sql: str, encoding: str | None = None) -> list[str]:
++    """Extract table names from SQL.
++
++    :param sql: A string containing one or more SQL statements.
++    :param encoding: The encoding of the statement (optional).
++    :returns: A deduplicated list of table names.
++    """
++    statements = parse(sql, encoding)
++    tables = []
++    seen = set()
++    for stmt in statements:
++        for table in stmt.get_tables():
++            if table not in seen:
++                tables.append(table)
++                seen.add(table)
++    return tables
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -159,6 +159,13 @@
+         dest='encoding',
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
++
++    group.add_argument(
++        '--list-tables',
++        dest='list_tables',
++        action='store_true',
++        default=False,
++        help='list tables in the SQL')
+ 
+     return parser
+ 
+@@ -192,6 +199,23 @@
+         except OSError as e:
+             return _error(f'Failed to read {filename}: {e}')
+ 
++    if args.list_tables:
++        tables = sqlparse.extract_tables(data)
++        output = '\n'.join(tables)
++        if output:
++            output += '\n'
++
++        if args.outfile:
++            try:
++                with open(args.outfile, 'w', encoding=args.encoding) as stream:
++                    stream.write(output)
++            except OSError as e:
++                return _error(f'Failed to open {args.outfile}: {e}')
++        else:
++            sys.stdout.write(output)
++            sys.stdout.flush()
++        return 0
++
+     # Format the SQL before opening the destination. Opening it truncates
+     # the file, so a formatting error would otherwise leave it empty.
+     formatter_opts = vars(args)

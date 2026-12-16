@@ -1,0 +1,6 @@
+START 2026-12-16T15:34:16Z
++ env LLM_PROVIDER=fake RAG_EMBEDDER=hash PYTHONDONTWRITEBYTECODE=1 UV_OFFLINE=1 UV_NO_SYNC=1 UV_CACHE_DIR=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/cache TMPDIR=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/tmp TMP=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/tmp TEMP=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/tmp AGENT_AUDIT_LOG=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/memory-audit.jsonl TRACE_DIR=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/memory-traces uv run --offline --no-sync --frozen python -m evals.uc04_memory
++ status=0
++ set +x
+MEMORY_EVAL_EXIT_CODE=0
+END 2026-12-16T15:34:24Z

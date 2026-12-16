@@ -2,8 +2,58 @@
 
 import ast
 import re
+from textwrap import dedent, indent
 
-from .contracts import CollectionEdits, LocatedContext, RangeEditSet, RangeReplacement, TestRun
+from .contracts import CollectionEdits, FunctionEdit, LocatedContext, RangeEditSet, RangeReplacement, TestRun
+
+
+def function_site(context: LocatedContext, suspects: list[str], evidence):
+    """Resolve a single bounded function from observed diagnosis anchors."""
+    found = {}
+    for reference in evidence:
+        match = re.fullmatch(r"(.+?):L?(\d+)", reference.strip("` "))
+        if not match or match[1] not in suspects or match[1] in context.truncated_files:
+            continue
+        path, line = match[1], int(match[2])
+        text = context.indexed_files.get(path, "")
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            continue
+        functions = [node for node in ast.walk(tree)
+                     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                     and node.lineno <= line <= node.end_lineno]
+        if not functions:
+            continue
+        node = min(functions, key=lambda item: item.end_lineno - item.lineno)
+        lines = text.splitlines()
+        original = "\n".join(lines[node.lineno - 1:node.end_lineno])
+        if node.end_lineno - node.lineno >= 100 or len(original) > 6000 or "[REDACTED]" in original:
+            continue
+        found[path, node.lineno, node.end_lineno] = original
+    if len(found) != 1:
+        return None
+    (path, start, end), original = next(iter(found.items()))
+    return path, start, end, original
+
+
+def materialize_function(edit: FunctionEdit, site) -> RangeReplacement:
+    path, start, end, original = site
+    before, after = ast.parse(dedent(original)), ast.parse(dedent(edit.code))
+    for module in (before, after):
+        if len(module.body) != 1 or not isinstance(module.body[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
+            raise ValueError("Return exactly one complete Python function")
+        if module.body[0].decorator_list:
+            raise ValueError("Keep decorators outside the function replacement")
+        module.body[0].body = []
+    if ast.dump(before) != ast.dump(after):
+        raise ValueError("Function repair must preserve its original name and signature")
+    padding = original[:len(original) - len(original.lstrip())]
+    return RangeReplacement(
+        path=path, start_line=start, end_line=end,
+        after=indent(dedent(edit.code).strip("\n"), padding).splitlines(),
+        size_justification=edit.size_justification,
+    )
 
 
 def _receiver(node: ast.Call) -> tuple[str, list[int]] | None:

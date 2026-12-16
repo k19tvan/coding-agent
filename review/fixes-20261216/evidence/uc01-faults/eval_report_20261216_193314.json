@@ -1,0 +1,1464 @@
+{
+  "timestamp": "2026-12-16T19:33:14.671972",
+  "mode": "backend_live",
+  "classification_mode": "offline_rules",
+  "notes": "Offline test (LLM_PROVIDER=fake): does not prove real model quality",
+  "subset": false,
+  "subset_info": null,
+  "llm": {
+    "provider": "fake",
+    "model": "offline-rules (no network calls)",
+    "is_offline": true
+  },
+  "metrics": {
+    "total_cases": 3,
+    "passed": 3,
+    "failed": 0,
+    "blocked": 0,
+    "benchmark_total": 0,
+    "benchmark_ran": 0,
+    "benchmark_blocked": 0,
+    "type_correct": 0,
+    "type_accuracy": null,
+    "target_type_accuracy": 0.8,
+    "accuracy_met": false,
+    "all_passed": true
+  },
+  "cases": [
+    {
+      "case_id": "UC01-CASE-09",
+      "category": "schema_error_retry",
+      "is_benchmark": false,
+      "path": "mechanism",
+      "status": "passed",
+      "passed": true,
+      "type_correct": true,
+      "expected_type": "bug",
+      "actual_type": "bug",
+      "expected_route": "fix",
+      "actual_route": "fix",
+      "run_id": "75fea578164c",
+      "failures": [],
+      "warnings": [],
+      "actual": {
+        "status": "completed",
+        "ticket": {
+          "type": "bug",
+          "priority": "P1",
+          "priority_reason": "Exception or wrong behavior in the reported feature",
+          "affected_files": [
+            "calculator.py"
+          ],
+          "reproduction_steps": [
+            "Perform the action described in the issue: TypeError in calculate_total with invalid item types",
+            "Observe the reported error or wrong behavior"
+          ],
+          "acceptance_criteria": [
+            "The action in the issue no longer causes an error and returns the correct result",
+            "A regression test covers the reported case"
+          ],
+          "missing_info": [],
+          "route": "fix",
+          "clarification_questions": [],
+          "summary": "Bug: TypeError in calculate_total with invalid item types"
+        },
+        "message": "Classified the issue as 'bug' (priority P1) and routed it to the 'fix' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+        "warnings": [],
+        "run_id": "75fea578164c",
+        "trace": [
+          {
+            "step": "subagent_request",
+            "seq": 1,
+            "ts": "2026-12-16T19:32:50.599682+00:00",
+            "task": {
+              "task_id": "75fea578164c:0",
+              "agent": "issue_agent",
+              "user_message": "In calculator.py, calculate_total crashes with TypeError if items list contains non-numeric objects. Please add type validation.",
+              "repo_path": "/workspace/uit/nhom-20/backend/tests/fixtures/sample_repo",
+              "action": "Classify the issue using verified repository evidence; ask for missing details.",
+              "expected_outcome": "IssueTicket with a validated route, affected files and clarification questions.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "request_received",
+            "seq": 2,
+            "ts": "2026-12-16T19:32:50.615782+00:00",
+            "request_id": "req-6d885f4f8aa4",
+            "title": "TypeError in calculate_total with invalid item types",
+            "has_clarified_text": false,
+            "repo_path": "/workspace/uit/nhom-20/backend/tests/fixtures/sample_repo"
+          },
+          {
+            "step": "skill_start",
+            "seq": 3,
+            "ts": "2026-12-16T19:32:50.627617+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "75fea578164c"
+          },
+          {
+            "step": "tool_call",
+            "seq": 4,
+            "ts": "2026-12-16T19:32:50.628084+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "input": {
+              "subdirectory": "",
+              "extensions": [
+                ".py",
+                ".md",
+                ".yaml",
+                ".yml",
+                ".toml"
+              ],
+              "max_results": 50
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 5,
+            "ts": "2026-12-16T19:32:51.923600+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_count": 7,
+              "files": [
+                "README.md",
+                "__init__.py",
+                "calculator.py",
+                "user_service.py",
+                "utils/__init__.py",
+                "utils/helpers.py",
+                "subdir/deep_module.py"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 1295
+          },
+          {
+            "step": "tool_call",
+            "seq": 6,
+            "ts": "2026-12-16T19:32:51.923901+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "TypeError",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 7,
+            "ts": "2026-12-16T19:32:53.043356+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 0,
+              "matches": [],
+              "truncated": false
+            },
+            "duration_ms": 1119
+          },
+          {
+            "step": "tool_call",
+            "seq": 8,
+            "ts": "2026-12-16T19:32:53.043420+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "calculate_total",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 9,
+            "ts": "2026-12-16T19:32:54.126774+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 1,
+              "matches": [
+                "calculator.py:L29"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 1083
+          },
+          {
+            "step": "tool_call",
+            "seq": 10,
+            "ts": "2026-12-16T19:32:54.126924+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Please",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 11,
+            "ts": "2026-12-16T19:32:55.235733+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 0,
+              "matches": [],
+              "truncated": false
+            },
+            "duration_ms": 1108
+          },
+          {
+            "step": "tool_call",
+            "seq": 12,
+            "ts": "2026-12-16T19:32:55.235977+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "calculator.py",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 13,
+            "ts": "2026-12-16T19:32:56.488786+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 1,
+              "matches": [
+                "calculator.py:L2"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 1252
+          },
+          {
+            "step": "tool_call",
+            "seq": 14,
+            "ts": "2026-12-16T19:32:56.488952+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "invalid",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 15,
+            "ts": "2026-12-16T19:32:58.603624+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 1,
+              "matches": [
+                "user_service.py:L32"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 2114
+          },
+          {
+            "step": "tool_call",
+            "seq": 16,
+            "ts": "2026-12-16T19:32:58.604032+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "calculator.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 17,
+            "ts": "2026-12-16T19:33:00.385816+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "calculator.py",
+              "total_lines": 50,
+              "truncated": false
+            },
+            "duration_ms": 1781
+          },
+          {
+            "step": "tool_call",
+            "seq": 18,
+            "ts": "2026-12-16T19:33:00.385958+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "user_service.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 19,
+            "ts": "2026-12-16T19:33:01.443860+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "user_service.py",
+              "total_lines": 62,
+              "truncated": false
+            },
+            "duration_ms": 1057
+          },
+          {
+            "step": "skill_end",
+            "seq": 20,
+            "ts": "2026-12-16T19:33:01.443974+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "75fea578164c",
+            "status": "completed",
+            "success": true,
+            "tools": [
+              "list_files",
+              "search_code",
+              "read_file"
+            ],
+            "source_count": 7,
+            "files_found": 7,
+            "keywords": [
+              "TypeError",
+              "calculate_total",
+              "Please",
+              "calculator.py",
+              "invalid",
+              "item",
+              "types",
+              "calculator",
+              "crashes",
+              "items"
+            ],
+            "duration_ms": 10824
+          },
+          {
+            "step": "llm_request",
+            "seq": 21,
+            "ts": "2026-12-16T19:33:01.451392+00:00",
+            "attempt": 1,
+            "max_attempts": 3,
+            "provider": "fake",
+            "model": "fake-scripted",
+            "message_count": 2
+          },
+          {
+            "step": "llm_call",
+            "seq": 22,
+            "ts": "2026-12-16T19:33:01.452395+00:00",
+            "model": "fake-scripted",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cost_usd": 0.0,
+            "duration_ms": 0
+          },
+          {
+            "step": "llm_response",
+            "seq": 23,
+            "ts": "2026-12-16T19:33:01.452412+00:00",
+            "attempt": 1,
+            "chars": 609,
+            "usage": {},
+            "duration_ms": 0
+          },
+          {
+            "step": "validation",
+            "seq": 24,
+            "ts": "2026-12-16T19:33:01.457262+00:00",
+            "attempt": 1,
+            "valid": false,
+            "errors": [
+              "priority: Input should be 'P0', 'P1', 'P2' or 'P3' (got 'P9')",
+              "field 'priority': Input should be 'P0', 'P1', 'P2' or 'P3'"
+            ],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "retry",
+            "seq": 25,
+            "ts": "2026-12-16T19:33:01.462100+00:00",
+            "attempt": 1,
+            "next_attempt": 2,
+            "reason": "invalid_schema",
+            "error_count": 2
+          },
+          {
+            "step": "llm_request",
+            "seq": 26,
+            "ts": "2026-12-16T19:33:01.468054+00:00",
+            "attempt": 2,
+            "max_attempts": 3,
+            "provider": "fake",
+            "model": "fake-scripted",
+            "message_count": 4
+          },
+          {
+            "step": "llm_call",
+            "seq": 27,
+            "ts": "2026-12-16T19:33:01.469036+00:00",
+            "model": "fake-scripted",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cost_usd": 0.0,
+            "duration_ms": 0
+          },
+          {
+            "step": "llm_response",
+            "seq": 28,
+            "ts": "2026-12-16T19:33:01.469048+00:00",
+            "attempt": 2,
+            "chars": 609,
+            "usage": {},
+            "duration_ms": 0
+          },
+          {
+            "step": "validation",
+            "seq": 29,
+            "ts": "2026-12-16T19:33:01.474563+00:00",
+            "attempt": 2,
+            "valid": true,
+            "errors": [],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "route",
+            "seq": 30,
+            "ts": "2026-12-16T19:33:01.483151+00:00",
+            "selected": "fix",
+            "proposed": "fix",
+            "reason": "Issue of type 'bug', priority P1, enough information (1 affected file(s)): routed to the fix branch."
+          },
+          {
+            "step": "finish",
+            "seq": 31,
+            "ts": "2026-12-16T19:33:01.483170+00:00",
+            "status": "completed",
+            "warning_count": 0
+          },
+          {
+            "step": "subagent_result",
+            "seq": 32,
+            "ts": "2026-12-16T19:33:01.491309+00:00",
+            "task_id": "75fea578164c:0",
+            "agent": "issue_agent",
+            "status": "completed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 33,
+            "ts": "2026-12-16T19:33:01.491309+00:00",
+            "duration_ms": 10891,
+            "tokens": {
+              "prompt": 0,
+              "completion": 0,
+              "total": 0
+            },
+            "cost_usd": 0.0,
+            "tool_calls": 8,
+            "llm_calls": 2,
+            "status": "completed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "specialist_report": null
+      },
+      "expected": {
+        "status": "completed",
+        "schema_recovery": true,
+        "max_retries": 2,
+        "type": "bug",
+        "route": "fix"
+      },
+      "error": null
+    },
+    {
+      "case_id": "UC01-CASE-10",
+      "category": "schema_error_exhausted",
+      "is_benchmark": false,
+      "path": "mechanism",
+      "status": "passed",
+      "passed": true,
+      "type_correct": null,
+      "expected_type": null,
+      "actual_type": null,
+      "expected_route": null,
+      "actual_route": null,
+      "run_id": "9a715aa3ff83",
+      "failures": [],
+      "warnings": [],
+      "actual": {
+        "status": "failed",
+        "ticket": null,
+        "message": "Could not produce a valid ticket after 3 generations (1 initial + 2 retries). Last errors: priority: Input should be 'P0', 'P1', 'P2' or 'P3' (got 'P9'); field 'priority': Input should be 'P0', 'P1', 'P2' or 'P3'",
+        "warnings": [],
+        "run_id": "9a715aa3ff83",
+        "trace": [
+          {
+            "step": "subagent_request",
+            "seq": 1,
+            "ts": "2026-12-16T19:33:01.586743+00:00",
+            "task": {
+              "task_id": "9a715aa3ff83:0",
+              "agent": "issue_agent",
+              "user_message": "Implement batch matrix multiplication function in calculator.py for 2D lists of floats.",
+              "repo_path": "/workspace/uit/nhom-20/backend/tests/fixtures/sample_repo",
+              "action": "Classify the issue using verified repository evidence; ask for missing details.",
+              "expected_outcome": "IssueTicket with a validated route, affected files and clarification questions.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "request_received",
+            "seq": 2,
+            "ts": "2026-12-16T19:33:01.621959+00:00",
+            "request_id": "req-a972fb8fb131",
+            "title": "Add batch matrix multiplication support to calculator",
+            "has_clarified_text": false,
+            "repo_path": "/workspace/uit/nhom-20/backend/tests/fixtures/sample_repo"
+          },
+          {
+            "step": "skill_start",
+            "seq": 3,
+            "ts": "2026-12-16T19:33:01.637940+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "9a715aa3ff83"
+          },
+          {
+            "step": "tool_call",
+            "seq": 4,
+            "ts": "2026-12-16T19:33:01.638054+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "input": {
+              "subdirectory": "",
+              "extensions": [
+                ".py",
+                ".md",
+                ".yaml",
+                ".yml",
+                ".toml"
+              ],
+              "max_results": 50
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 5,
+            "ts": "2026-12-16T19:33:02.862801+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_count": 7,
+              "files": [
+                "README.md",
+                "__init__.py",
+                "calculator.py",
+                "user_service.py",
+                "utils/__init__.py",
+                "utils/helpers.py",
+                "subdir/deep_module.py"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 1224
+          },
+          {
+            "step": "tool_call",
+            "seq": 6,
+            "ts": "2026-12-16T19:33:02.862973+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Add",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 7,
+            "ts": "2026-12-16T19:33:03.945922+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 2,
+              "matches": [
+                "calculator.py:L7",
+                "calculator.py:L8"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 1082
+          },
+          {
+            "step": "tool_call",
+            "seq": 8,
+            "ts": "2026-12-16T19:33:03.946027+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Implement",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 9,
+            "ts": "2026-12-16T19:33:05.041808+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 0,
+              "matches": [],
+              "truncated": false
+            },
+            "duration_ms": 1095
+          },
+          {
+            "step": "tool_call",
+            "seq": 10,
+            "ts": "2026-12-16T19:33:05.041870+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "calculator.py",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 11,
+            "ts": "2026-12-16T19:33:06.128683+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 1,
+              "matches": [
+                "calculator.py:L2"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 1086
+          },
+          {
+            "step": "tool_call",
+            "seq": 12,
+            "ts": "2026-12-16T19:33:06.128748+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "batch",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 13,
+            "ts": "2026-12-16T19:33:07.472502+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 0,
+              "matches": [],
+              "truncated": false
+            },
+            "duration_ms": 1343
+          },
+          {
+            "step": "tool_call",
+            "seq": 14,
+            "ts": "2026-12-16T19:33:07.472574+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "matrix",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 15,
+            "ts": "2026-12-16T19:33:09.437980+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 0,
+              "matches": [],
+              "truncated": false
+            },
+            "duration_ms": 1965
+          },
+          {
+            "step": "tool_call",
+            "seq": 16,
+            "ts": "2026-12-16T19:33:09.438148+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "calculator.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 17,
+            "ts": "2026-12-16T19:33:11.227692+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "calculator.py",
+              "total_lines": 50,
+              "truncated": false
+            },
+            "duration_ms": 1789
+          },
+          {
+            "step": "skill_end",
+            "seq": 18,
+            "ts": "2026-12-16T19:33:11.227760+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "9a715aa3ff83",
+            "status": "completed",
+            "success": true,
+            "tools": [
+              "list_files",
+              "search_code",
+              "read_file"
+            ],
+            "source_count": 6,
+            "files_found": 7,
+            "keywords": [
+              "Add",
+              "Implement",
+              "calculator.py",
+              "batch",
+              "matrix",
+              "multiplication",
+              "support",
+              "calculator",
+              "lists",
+              "floats"
+            ],
+            "duration_ms": 9598
+          },
+          {
+            "step": "llm_request",
+            "seq": 19,
+            "ts": "2026-12-16T19:33:11.230595+00:00",
+            "attempt": 1,
+            "max_attempts": 3,
+            "provider": "fake",
+            "model": "fake-scripted",
+            "message_count": 2
+          },
+          {
+            "step": "llm_call",
+            "seq": 20,
+            "ts": "2026-12-16T19:33:11.231328+00:00",
+            "model": "fake-scripted",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cost_usd": 0.0,
+            "duration_ms": 0
+          },
+          {
+            "step": "llm_response",
+            "seq": 21,
+            "ts": "2026-12-16T19:33:11.231339+00:00",
+            "attempt": 1,
+            "chars": 469,
+            "usage": {},
+            "duration_ms": 0
+          },
+          {
+            "step": "validation",
+            "seq": 22,
+            "ts": "2026-12-16T19:33:11.235806+00:00",
+            "attempt": 1,
+            "valid": false,
+            "errors": [
+              "priority: Input should be 'P0', 'P1', 'P2' or 'P3' (got 'P9')",
+              "field 'priority': Input should be 'P0', 'P1', 'P2' or 'P3'"
+            ],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "retry",
+            "seq": 23,
+            "ts": "2026-12-16T19:33:11.239815+00:00",
+            "attempt": 1,
+            "next_attempt": 2,
+            "reason": "invalid_schema",
+            "error_count": 2
+          },
+          {
+            "step": "llm_request",
+            "seq": 24,
+            "ts": "2026-12-16T19:33:11.243908+00:00",
+            "attempt": 2,
+            "max_attempts": 3,
+            "provider": "fake",
+            "model": "fake-scripted",
+            "message_count": 4
+          },
+          {
+            "step": "llm_call",
+            "seq": 25,
+            "ts": "2026-12-16T19:33:11.244552+00:00",
+            "model": "fake-scripted",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cost_usd": 0.0,
+            "duration_ms": 0
+          },
+          {
+            "step": "llm_response",
+            "seq": 26,
+            "ts": "2026-12-16T19:33:11.244563+00:00",
+            "attempt": 2,
+            "chars": 469,
+            "usage": {},
+            "duration_ms": 0
+          },
+          {
+            "step": "validation",
+            "seq": 27,
+            "ts": "2026-12-16T19:33:11.248455+00:00",
+            "attempt": 2,
+            "valid": false,
+            "errors": [
+              "priority: Input should be 'P0', 'P1', 'P2' or 'P3' (got 'P9')",
+              "field 'priority': Input should be 'P0', 'P1', 'P2' or 'P3'"
+            ],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "retry",
+            "seq": 28,
+            "ts": "2026-12-16T19:33:11.252369+00:00",
+            "attempt": 2,
+            "next_attempt": 3,
+            "reason": "invalid_schema",
+            "error_count": 2
+          },
+          {
+            "step": "llm_request",
+            "seq": 29,
+            "ts": "2026-12-16T19:33:11.256655+00:00",
+            "attempt": 3,
+            "max_attempts": 3,
+            "provider": "fake",
+            "model": "fake-scripted",
+            "message_count": 6
+          },
+          {
+            "step": "llm_call",
+            "seq": 30,
+            "ts": "2026-12-16T19:33:11.257271+00:00",
+            "model": "fake-scripted",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cost_usd": 0.0,
+            "duration_ms": 0
+          },
+          {
+            "step": "llm_response",
+            "seq": 31,
+            "ts": "2026-12-16T19:33:11.257280+00:00",
+            "attempt": 3,
+            "chars": 469,
+            "usage": {},
+            "duration_ms": 0
+          },
+          {
+            "step": "validation",
+            "seq": 32,
+            "ts": "2026-12-16T19:33:11.260842+00:00",
+            "attempt": 3,
+            "valid": false,
+            "errors": [
+              "priority: Input should be 'P0', 'P1', 'P2' or 'P3' (got 'P9')",
+              "field 'priority': Input should be 'P0', 'P1', 'P2' or 'P3'"
+            ],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "retry_exhausted",
+            "seq": 33,
+            "ts": "2026-12-16T19:33:11.264544+00:00",
+            "attempts": 3,
+            "errors": [
+              "priority: Input should be 'P0', 'P1', 'P2' or 'P3' (got 'P9')",
+              "field 'priority': Input should be 'P0', 'P1', 'P2' or 'P3'"
+            ]
+          },
+          {
+            "step": "finish",
+            "seq": 34,
+            "ts": "2026-12-16T19:33:11.264565+00:00",
+            "status": "failed",
+            "warning_count": 0,
+            "error_type": "invalid_schema"
+          },
+          {
+            "step": "subagent_result",
+            "seq": 35,
+            "ts": "2026-12-16T19:33:11.270837+00:00",
+            "task_id": "9a715aa3ff83:0",
+            "agent": "issue_agent",
+            "status": "failed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 36,
+            "ts": "2026-12-16T19:33:11.270837+00:00",
+            "duration_ms": 9684,
+            "tokens": {
+              "prompt": 0,
+              "completion": 0,
+              "total": 0
+            },
+            "cost_usd": 0.0,
+            "tool_calls": 7,
+            "llm_calls": 3,
+            "status": "failed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "specialist_report": null
+      },
+      "expected": {
+        "status": "failed",
+        "max_attempts": 3
+      },
+      "error": "Could not produce a valid ticket after 3 generations (1 initial + 2 retries). Last errors: priority: Input should be 'P0', 'P1', 'P2' or 'P3' (got 'P9'); field 'priority': Input should be 'P0', 'P1', 'P2' or 'P3'"
+    },
+    {
+      "case_id": "UC01-CASE-11",
+      "category": "tool_error",
+      "is_benchmark": false,
+      "path": "mechanism",
+      "status": "passed",
+      "passed": true,
+      "type_correct": null,
+      "expected_type": null,
+      "actual_type": "question",
+      "expected_route": null,
+      "actual_route": "answer",
+      "run_id": "ae797c8c0642",
+      "failures": [],
+      "warnings": [
+        "Tool error while gathering context: search_code: OSError: IOError: Simulating permission denied"
+      ],
+      "actual": {
+        "status": "completed",
+        "ticket": {
+          "type": "question",
+          "priority": "P3",
+          "priority_reason": "Question about the codebase, no impact on operation",
+          "affected_files": [
+            "calculator.py",
+            "user_service.py"
+          ],
+          "reproduction_steps": [],
+          "acceptance_criteria": [
+            "The answer cites files/lines that exist in the repository"
+          ],
+          "missing_info": [],
+          "route": "answer",
+          "clarification_questions": [],
+          "summary": "Related locations in the repository: calculator.py, user_service.py."
+        },
+        "message": "Answer based on evidence gathered from the repository: Related locations in the repository: calculator.py, user_service.py. Sources: calculator.py, user_service.py.",
+        "warnings": [
+          "Tool error while gathering context: search_code: OSError: IOError: Simulating permission denied"
+        ],
+        "run_id": "ae797c8c0642",
+        "trace": [
+          {
+            "step": "subagent_request",
+            "seq": 1,
+            "ts": "2026-12-16T19:33:11.311682+00:00",
+            "task": {
+              "task_id": "ae797c8c0642:0",
+              "agent": "issue_agent",
+              "user_message": "Find references to get_discount_rate across calculator.py and user_service.py to document discount calculation rules.",
+              "repo_path": "/workspace/uit/nhom-20/backend/tests/fixtures/sample_repo",
+              "action": "Classify the issue using verified repository evidence; ask for missing details.",
+              "expected_outcome": "IssueTicket with a validated route, affected files and clarification questions.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "request_received",
+            "seq": 2,
+            "ts": "2026-12-16T19:33:11.328259+00:00",
+            "request_id": "req-e443b6a56e39",
+            "title": "Query discount calculation rules in user_service and calculator",
+            "has_clarified_text": false,
+            "repo_path": "/workspace/uit/nhom-20/backend/tests/fixtures/sample_repo"
+          },
+          {
+            "step": "skill_start",
+            "seq": 3,
+            "ts": "2026-12-16T19:33:11.340212+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "ae797c8c0642"
+          },
+          {
+            "step": "tool_call",
+            "seq": 4,
+            "ts": "2026-12-16T19:33:11.340357+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "input": {
+              "subdirectory": "",
+              "extensions": [
+                ".py",
+                ".md",
+                ".yaml",
+                ".yml",
+                ".toml"
+              ],
+              "max_results": 50
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 5,
+            "ts": "2026-12-16T19:33:12.367136+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_count": 7,
+              "files": [
+                "README.md",
+                "__init__.py",
+                "calculator.py",
+                "user_service.py",
+                "utils/__init__.py",
+                "utils/helpers.py",
+                "subdir/deep_module.py"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 1026
+          },
+          {
+            "step": "tool_call",
+            "seq": 6,
+            "ts": "2026-12-16T19:33:12.367320+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Query",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_error",
+            "seq": 7,
+            "ts": "2026-12-16T19:33:12.367334+00:00",
+            "tool": "search_code",
+            "error": "OSError: IOError: Simulating permission denied",
+            "duration_ms": 0
+          },
+          {
+            "step": "tool_call",
+            "seq": 8,
+            "ts": "2026-12-16T19:33:12.368421+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "user_service",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_error",
+            "seq": 9,
+            "ts": "2026-12-16T19:33:12.368442+00:00",
+            "tool": "search_code",
+            "error": "OSError: IOError: Simulating permission denied",
+            "duration_ms": 0
+          },
+          {
+            "step": "tool_call",
+            "seq": 10,
+            "ts": "2026-12-16T19:33:12.368991+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Find",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_error",
+            "seq": 11,
+            "ts": "2026-12-16T19:33:12.369001+00:00",
+            "tool": "search_code",
+            "error": "OSError: IOError: Simulating permission denied",
+            "duration_ms": 0
+          },
+          {
+            "step": "tool_call",
+            "seq": 12,
+            "ts": "2026-12-16T19:33:12.369423+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "get_discount_rate",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_error",
+            "seq": 13,
+            "ts": "2026-12-16T19:33:12.369433+00:00",
+            "tool": "search_code",
+            "error": "OSError: IOError: Simulating permission denied",
+            "duration_ms": 0
+          },
+          {
+            "step": "tool_call",
+            "seq": 14,
+            "ts": "2026-12-16T19:33:12.369897+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "calculator.py",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_error",
+            "seq": 15,
+            "ts": "2026-12-16T19:33:12.369909+00:00",
+            "tool": "search_code",
+            "error": "OSError: IOError: Simulating permission denied",
+            "duration_ms": 0
+          },
+          {
+            "step": "tool_call",
+            "seq": 16,
+            "ts": "2026-12-16T19:33:12.370420+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "calculator.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 17,
+            "ts": "2026-12-16T19:33:13.542607+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "calculator.py",
+              "total_lines": 50,
+              "truncated": false
+            },
+            "duration_ms": 1172
+          },
+          {
+            "step": "tool_call",
+            "seq": 18,
+            "ts": "2026-12-16T19:33:13.542800+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "user_service.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 19,
+            "ts": "2026-12-16T19:33:14.636768+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "user_service.py",
+              "total_lines": 62,
+              "truncated": false
+            },
+            "duration_ms": 1093
+          },
+          {
+            "step": "skill_end",
+            "seq": 20,
+            "ts": "2026-12-16T19:33:14.636855+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "ae797c8c0642",
+            "status": "completed",
+            "success": true,
+            "tools": [
+              "list_files",
+              "search_code",
+              "read_file"
+            ],
+            "source_count": 4,
+            "files_found": 7,
+            "keywords": [
+              "Query",
+              "user_service",
+              "Find",
+              "get_discount_rate",
+              "calculator.py",
+              "user_service.py",
+              "discount",
+              "calculation",
+              "rules",
+              "calculator"
+            ],
+            "duration_ms": 3305
+          },
+          {
+            "step": "llm_request",
+            "seq": 21,
+            "ts": "2026-12-16T19:33:14.641957+00:00",
+            "attempt": 1,
+            "max_attempts": 3,
+            "provider": "offline",
+            "model": "offline-rules",
+            "message_count": 2
+          },
+          {
+            "step": "llm_call",
+            "seq": 22,
+            "ts": "2026-12-16T19:33:14.642655+00:00",
+            "model": "offline-rules-v1",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cost_usd": 0.0,
+            "duration_ms": 0
+          },
+          {
+            "step": "llm_response",
+            "seq": 23,
+            "ts": "2026-12-16T19:33:14.642679+00:00",
+            "attempt": 1,
+            "chars": 433,
+            "usage": {},
+            "duration_ms": 0
+          },
+          {
+            "step": "validation",
+            "seq": 24,
+            "ts": "2026-12-16T19:33:14.647202+00:00",
+            "attempt": 1,
+            "valid": true,
+            "errors": [],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "route",
+            "seq": 25,
+            "ts": "2026-12-16T19:33:14.654380+00:00",
+            "selected": "answer",
+            "proposed": "answer",
+            "reason": "Issue of type 'question' is a question about the repo (2 affected file(s)): answering from tool evidence."
+          },
+          {
+            "step": "finish",
+            "seq": 26,
+            "ts": "2026-12-16T19:33:14.654397+00:00",
+            "status": "completed",
+            "warning_count": 1
+          },
+          {
+            "step": "subagent_result",
+            "seq": 27,
+            "ts": "2026-12-16T19:33:14.665120+00:00",
+            "task_id": "ae797c8c0642:0",
+            "agent": "issue_agent",
+            "status": "completed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 28,
+            "ts": "2026-12-16T19:33:14.665120+00:00",
+            "duration_ms": 3353,
+            "tokens": {
+              "prompt": 0,
+              "completion": 0,
+              "total": 0
+            },
+            "cost_usd": 0.0,
+            "tool_calls": 8,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "specialist_report": null
+      },
+      "expected": {
+        "handled_gracefully": true
+      },
+      "error": null
+    }
+  ]
+}

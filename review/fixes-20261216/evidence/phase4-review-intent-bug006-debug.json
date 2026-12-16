@@ -1,0 +1,56 @@
+{
+  "source": "DEBUG ONLY: real Gemma review of the saved UI patch with task intent; not a new UI acceptance execution",
+  "request": {
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-09-bug-006",
+    "diff": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -140,7 +140,7 @@\n     @staticmethod\n     def _process(tlist):\n \n-        ttypes = (T.Operator,)\n+        ttypes = (T.Operator, T.Comparison)\n         tidx, token = tlist.token_next_by(t=ttypes)\n         while token:\n             nidx, next_ = tlist.token_next(tidx, skip_ws=False)\n--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -154,7 +154,7 @@\n         stack.preprocess.append(filters.TruncateStringFilter(\n             width=options['truncate_strings'], char=options['truncate_char']))\n \n-    if options.get('space_around_operators', False):\n+    if options.get('use_space_around_operators', False):\n         stack.enable_grouping()\n         stack.stmtprocess.append(filters.SpacesAroundOperatorsFilter())\n \n",
+    "task_context": "/issue # `sqlparse.format(..., use_space_around_operators=True)` does not insert spaces around arithmetic or comparison operators\n\n## Description\n\nCalling `sqlparse.format(sql, use_space_around_operators=True)` leaves arithmetic operators (`+`, `-`, `/`) and comparison operators (`=`, `!=`, `<`, `>`, `<=`, `>=`) unspaced. Moreover, invoking `SpacesAroundOperatorsFilter` directly only spaces arithmetic operators while ignoring comparison operators.\n\n## Steps to Reproduce\n\n```python\nimport sqlparse\n\nsql = \"SELECT a+b FROM items WHERE price>=10 AND status='active'\"\nformatted = sqlparse.format(sql, use_space_around_operators=True)\nprint(formatted)\n```\n\n## Expected Behavior\n\nBoth arithmetic and comparison operators should have single spaces inserted around them:\n```sql\nSELECT a + b FROM items WHERE price >= 10 AND status = 'active'\n```\n\n## Actual Behavior\n\nNo spaces are added when calling `sqlparse.format(..., use_space_around_operators=True)`, and comparison operators remain unspaced even when `SpacesAroundOperatorsFilter` is enabled.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT a+b FROM t WHERE c=1 AND d>=2\", use_space_around_operators=True)` returns `\"SELECT a + b FROM t WHERE c = 1 AND d >= 2\"`.\n2. `SpacesAroundOperatorsFilter` inserts spaces around both `T.Operator` and `T.Comparison` tokens.\n3. Wildcard tokens (`SELECT * FROM t` or `SELECT t.* FROM t`) are not treated as multiplication operators.\n\nBug-fix hypothesis: The `use_space_around_operators` option is incorrectly mapped to `space_around_operators` in `sqlparse/formatter.py` (L157) and `sqlparse/formatter.py` (L137) during filter stack construction, causing the feature to be ignored. Additionally, `SpacesAroundOperatorsFilter` in `sqlparse/filters/others.py` (L143) only targets `T.Operator` tokens, failing to include `T.Comparison` tokens as required by the acceptance criteria.\nExecuted target tests passed: True; full suite passed: True; regressions: []"
+  },
+  "outcome": {
+    "status": "approved",
+    "reports": [
+      {
+        "verdict": "approve",
+        "findings": []
+      }
+    ],
+    "reason": null
+  },
+  "trace": [
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T17:40:21.161318+00:00",
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T17:40:25.946690+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 9781,
+      "completion_tokens": 13,
+      "cost_usd": 0.0,
+      "duration_ms": 974
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T17:40:25.946777+00:00",
+      "verdict": "approve",
+      "findings": [],
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "delivery_review",
+      "seq": 4,
+      "ts": "2026-12-16T17:40:25.946837+00:00",
+      "status": "approved",
+      "rounds": 1,
+      "diff_sha256": "c0d591f70fc9d97562cf064c534fe175886db70da0255937c322d069be9c617a"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collected 58 items
+
+tests/unit/test_uc07_assertion_checker.py .............................. [ 51%]
+..................                                                       [ 82%]
+tests/integration/test_uc07_test_generation_e2e.py ..........            [100%]
+
+=============================== warnings summary ===============================
+tests/integration/test_uc07_test_generation_e2e.py: 13 warnings
+  /workspace/uit/nhom-20/backend/.venv/lib/python3.13/site-packages/langgraph/pregel/main.py:2896: UserWarning: `durability` has no effect when no checkpointer is present.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: /workspace/uit/nhom-20/review/fixes-20261216/evidence/phase3-targeted.xml -
+======================= 58 passed, 13 warnings in 16.97s =======================

@@ -1,0 +1,66 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Oracle chưa qua; regression=0.",
+    "Agent failed, stop=verification_failed."
+  ],
+  "metrics": {
+    "ui_result_status": null,
+    "actual_model_calls_in_parent_trace": 0,
+    "unexpected_source_changes": [],
+    "agent_status": "failed",
+    "stop_reason": "verification_failed",
+    "changed_files": [
+      "sqlparse/cli.py",
+      "sqlparse/filters/others.py",
+      "sqlparse/formatter.py"
+    ],
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [],
+      "tests_passed": 541,
+      "tests_failed": 1,
+      "issue_id": "feature-001",
+      "type": "feature",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.484,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 4,
+        "passed": 3,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 4,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_feature_001::test_format_strip_trailing_semicolon_before_trailing_comment",
+            "kind": "failure",
+            "message": "AssertionError: assert 'SELECT id FROM users' == 'SELECT id FR... -- fetch ids'"
+          }
+        ]
+      }
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "4349c6dd4bf206948ce9f9638d0aed29d9eb5dc4e461c2d629c2f73ed8eb9869"
+}

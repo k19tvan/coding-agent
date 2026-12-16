@@ -1,0 +1,98 @@
+{
+  "case": "mcp-contracts",
+  "run_id": "20261216T140823_164a86",
+  "events": [
+    {
+      "step": "test_mcp_server_lists_four_tools_and_two_resources",
+      "status": "passed",
+      "duration_ms": 13.0
+    },
+    {
+      "step": "test_client_scope_read_calling_run_tests_is_rejected",
+      "status": "passed",
+      "duration_ms": 14.0
+    },
+    {
+      "step": "test_read_file_path_traversal_and_denylist_are_blocked",
+      "status": "passed",
+      "duration_ms": 13.0
+    },
+    {
+      "step": "test_invalid_parameters_fail_with_mcp_error_without_crashing",
+      "status": "passed",
+      "duration_ms": 11.0
+    },
+    {
+      "step": "test_mcp_resources_reading",
+      "status": "passed",
+      "duration_ms": 14.0
+    },
+    {
+      "step": "test_executor_client_can_run_tests_and_logs_audit",
+      "status": "passed",
+      "duration_ms": 230.0
+    },
+    {
+      "step": "test_tool_registry_routes_through_mcp_when_enabled",
+      "status": "passed",
+      "duration_ms": 67.0
+    },
+    {
+      "step": "test_inspector_default_listing_and_hidden_paths",
+      "status": "passed",
+      "duration_ms": 20.0
+    },
+    {
+      "status": "passed",
+      "duration_ms": 13.0
+    },
+    {
+      "status": "passed",
+      "duration_ms": 17.0
+    },
+    {
+      "status": "passed",
+      "duration_ms": 14.0
+    },
+    {
+      "status": "passed",
+      "duration_ms": 15.0
+    },
+    {
+      "step": "test_invalid_token_is_not_echoed",
+      "status": "passed",
+      "duration_ms": 1.0
+    },
+    {
+      "status": "passed",
+      "duration_ms": 12.0
+    },
+    {
+      "status": "passed",
+      "duration_ms": 12.0
+    },
+    {
+      "status": "passed",
+      "duration_ms": 23.0
+    },
+    {
+      "status": "passed",
+      "duration_ms": 29.0
+    },
+    {
+      "step": "test_audit_outage_prevents_call",
+      "status": "passed",
+      "duration_ms": 12.0
+    },
+    {
+      "step": "test_mcp_trace_links_denials_and_schema_failures_without_arguments",
+      "status": "passed",
+      "duration_ms": 21.0
+    },
+    {
+      "step": "test_adapter_cannot_override_read_scope",
+      "status": "passed",
+      "duration_ms": 15.0
+    }
+  ]
+}

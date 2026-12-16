@@ -116,15 +116,12 @@ def _responses(source):
     return routes
 
 
-def consumer_findings(registry, root, diff, changes):
-    producers = [path for path, change in changes.items() if path.endswith(".py") and change.added
-                 and any(kind == "-" for kind, _, _ in change.evidence)]
-    if not producers:
-        return []
+def repository_images(registry, root, diff):
+    """Share verified before/after source between review and consumer analysis."""
     try:
         patches = {f.path: f for f in PatchSet(diff)}
     except (ValueError, UnidiffParseError):
-        return []
+        return None
     repo = str(root)
 
     @lru_cache(maxsize=None)
@@ -138,6 +135,19 @@ def consumer_findings(registry, root, diff, changes):
         if not read.success or read.truncated:
             return None
         return _images(read.content, patch) if patch is not None else (read.content, read.content)
+
+    return images
+
+
+def consumer_findings(registry, root, diff, changes, *, images=None):
+    producers = [path for path, change in changes.items() if path.endswith(".py") and change.added
+                 and any(kind == "-" for kind, _, _ in change.evidence)]
+    if not producers:
+        return []
+    images = images or repository_images(registry, root, diff)
+    if images is None:
+        return []
+    repo = str(root)
 
     @lru_cache(maxsize=None)
     def client_tree(path):

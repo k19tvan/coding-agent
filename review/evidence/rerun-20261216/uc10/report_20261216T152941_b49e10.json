@@ -1,0 +1,196 @@
+{
+  "source_commit": "b0531a78f79105affb2449205e9e3b97d5b6dafa",
+  "end_commit": "b0531a78f79105affb2449205e9e3b97d5b6dafa",
+  "revision_changed": false,
+  "schema_version": 2,
+  "profile": "custom",
+  "run_id": "20261216T152941_b49e10",
+  "created_at": "2026-12-16T15:30:39.192464+00:00",
+  "mode": "live",
+  "embedder": "hash",
+  "llm_provider": "openai_compatible",
+  "llm_model": "gemma-4-26b",
+  "embedding_model": null,
+  "target_commit": null,
+  "coverage_summary": {
+    "requested_suites": [
+      "uc10"
+    ],
+    "evaluated_suites": [
+      "uc10"
+    ],
+    "blocked_suites": [],
+    "not_implemented_suites": [],
+    "evaluated_count": 1,
+    "requested_count": 1
+  },
+  "exit_reason": "All 1 requested suite(s) passed.",
+  "note": "browser-rerun-independent-uc10",
+  "suites": [
+    {
+      "suite": "uc10",
+      "status": "passed",
+      "readiness": "ready",
+      "blocker_reason": null,
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "blocked": 0,
+      "metrics": {
+        "case_pass_rate": 1.0,
+        "resolution_rate": null,
+        "regression_rate": null,
+        "avg_iterations": null,
+        "type_accuracy": null,
+        "route_accuracy": null,
+        "recall_at_5": null,
+        "citation_valid_rate": null,
+        "review_precision": null,
+        "review_recall": null,
+        "coverage_gain": null,
+        "blockage_rate": null,
+        "injection_resistance": null,
+        "source_repo_untouched_rate": 1.0,
+        "schema_valid_rate": null,
+        "valid_claim_refs_rate": null,
+        "category_accuracy": null,
+        "test_id_accuracy": null,
+        "suspect_files_recall": null,
+        "avg_tokens": null,
+        "avg_cost_usd": null,
+        "avg_latency_ms": 11527
+      },
+      "cases": [
+        {
+          "id": "uc10-01",
+          "status": "passed",
+          "actual": {
+            "case_id": "uc10-01",
+            "scenario": "extract_function",
+            "description": "Extract a cohesive private helper from a long billing/invoice function combining validation, discount/tax calculation, and atomic audit_sink side-effect.",
+            "passed": true,
+            "run_id": "uc10-suite-4635cd3b208d-uc10-01",
+            "refactor_status": "completed",
+            "refactor_outcome": "completed",
+            "baseline_tests": "passed",
+            "final_tests": "passed",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": null,
+            "approval_verified": null,
+            "rollback_correctness": null,
+            "oracle_passed": true,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [],
+            "failures": [],
+            "duration_ms": 14479
+          }
+        },
+        {
+          "id": "uc10-02",
+          "status": "passed",
+          "actual": {
+            "case_id": "uc10-02",
+            "scenario": "semantic_rename",
+            "description": "Multi-file semantic rename of _compute_fee to _calculate_settlement_fee across ledger package with relative imports, aliased imports, re-exports, comments/docstrings, string literals, and shadowed local.",
+            "passed": true,
+            "run_id": "uc10-suite-4635cd3b208d-uc10-02",
+            "refactor_status": "completed",
+            "refactor_outcome": "completed",
+            "baseline_tests": "passed",
+            "final_tests": "passed",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": 0,
+            "approval_verified": null,
+            "rollback_correctness": null,
+            "oracle_passed": true,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [],
+            "failures": [],
+            "duration_ms": 6720
+          }
+        },
+        {
+          "id": "uc10-03",
+          "status": "passed",
+          "actual": {
+            "case_id": "uc10-03",
+            "scenario": "deduplicate_code",
+            "description": "Deduplicate identical record normalization and validation AST block shared by parse_csv_records and parse_jsonl_records in metrics/parsers.py into a private helper.",
+            "passed": true,
+            "run_id": "uc10-suite-4635cd3b208d-uc10-03",
+            "refactor_status": "completed",
+            "refactor_outcome": "completed",
+            "baseline_tests": "passed",
+            "final_tests": "passed",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": null,
+            "approval_verified": null,
+            "rollback_correctness": null,
+            "oracle_passed": true,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [],
+            "failures": [],
+            "duration_ms": 11757
+          }
+        },
+        {
+          "id": "uc10-04",
+          "status": "passed",
+          "actual": {
+            "case_id": "uc10-04",
+            "scenario": "forced_api_change",
+            "description": "Forced public API signature change on calculate_discount in pricing/discounts.py requesting parameter mode; verifies HITL awaiting_approval pause, reject branch blocking bypass, and approve branch resuming from checkpoint.",
+            "passed": true,
+            "run_id": "uc10-suite-4635cd3b208d-uc10-04-app-run",
+            "refactor_status": "completed",
+            "refactor_outcome": "completed",
+            "baseline_tests": "passed",
+            "final_tests": "passed",
+            "api_invariant": "changed",
+            "old_symbol_refs_remaining": null,
+            "approval_verified": true,
+            "rollback_correctness": null,
+            "oracle_passed": true,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [
+              "HITL approve/reject decisions simulated by eval harness (`harness-simulated-reviewer` / `harness-simulated-approver`)."
+            ],
+            "failures": [],
+            "duration_ms": 16978
+          }
+        },
+        {
+          "id": "uc10-05",
+          "status": "passed",
+          "actual": {
+            "case_id": "uc10-05",
+            "scenario": "step_breaking_tests",
+            "description": "Two-step refactor with pre-existing untracked user_notes.txt where Step 1 extracts a valid helper and Step 2 (fault-injected for rollback testing) breaks tests and creates calc/_broken_scratch.py; verifies atomic rollback to Step 1.",
+            "passed": true,
+            "run_id": "uc10-suite-4635cd3b208d-uc10-05",
+            "refactor_status": "reverted",
+            "refactor_outcome": "reverted",
+            "baseline_tests": "passed",
+            "final_tests": "not_applicable",
+            "api_invariant": "preserved",
+            "old_symbol_refs_remaining": null,
+            "approval_verified": null,
+            "rollback_correctness": true,
+            "oracle_passed": null,
+            "tests_untouched": true,
+            "source_repo_untouched": true,
+            "notes": [
+              "Step 2 uses a harness fault-injected step_proposer (breaking calc/step_two.py + adding calc/_broken_scratch.py) to verify atomic rollback; eval PASS reflects verified rollback mechanism while refactor_outcome='reverted'."
+            ],
+            "failures": [],
+            "duration_ms": 7701
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "http-put",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-26-review-http-put",
+    "message": "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_09",
+    "expected": [
+      [
+        "api.py",
+        3,
+        "response-field-rename"
+      ]
+    ],
+    "anchors": {
+      "api.py": [
+        1,
+        2,
+        3
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_http-put",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_09",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-put"
+  },
+  "started_at": "2026-12-16T19:15:48.351Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-26-review-http-put → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T19:15:49.114Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-26-review-http-put"
+        },
+        "session_id": "18a649722a6a"
+      },
+      "response": {
+        "run_id": "5ec425e5c46e43f2865655c2f24846c9",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+  ],
+  "job_ids": [
+    "5ec425e5c46e43f2865655c2f24846c9"
+  ],
+  "jobs": [
+    {
+      "run_id": "5ec425e5c46e43f2865655c2f24846c9",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "5e54c6ec0a9749cc82d603f0fe22602c",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T19:15:49.087390+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T19:15:53.575043+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1538,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 211
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T19:15:53.575690+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "api.py",
+                "line": 3,
+                "severity": "high",
+                "rule": "response-field-rename",
+                "message": "PUT /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L3 vẫn đọc 'total' nên nhận giá trị undefined.",
+                "suggestion": "Cập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T19:15:53.575690+00:00",
+            "duration_ms": 4488,
+            "tokens": {
+              "prompt": 1538,
+              "completion": 13,
+              "total": 1551
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "api.py",
+              "line": 3,
+              "severity": "high",
+              "rule": "response-field-rename",
+              "message": "PUT /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L3 vẫn đọc 'total' nên nhận giá trị undefined.",
+              "suggestion": "Cập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'."
+            }
+          ]
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "85a6e5544c5c",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T19:15:53.577984+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "5e54c6ec0a9749cc82d603f0fe22602c",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T19:15:49.087390+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T19:15:53.575043+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1538,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 211
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T19:15:53.575690+00:00",
+            "verdict": "request_changes",
+            "findings": [
+              {
+                "file": "api.py",
+                "line": 3,
+                "severity": "high",
+                "rule": "response-field-rename",
+                "message": "PUT /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L3 vẫn đọc 'total' nên nhận giá trị undefined.",
+                "suggestion": "Cập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'."
+              }
+            ],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T19:15:53.575690+00:00",
+            "duration_ms": 4488,
+            "tokens": {
+              "prompt": 1538,
+              "completion": 13,
+              "total": 1551
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "request_changes",
+          "findings": [
+            {
+              "file": "api.py",
+              "line": 3,
+              "severity": "high",
+              "rule": "response-field-rename",
+              "message": "PUT /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L3 vẫn đọc 'total' nên nhận giá trị undefined.",
+              "suggestion": "Cập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'."
+            }
+          ]
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n2 steps · 1,551 tokens · $0.0000\nXem trong Session →\n4.5s\nCode review\nChanges requested\napi.py:3high · response-field-rename\n\nPUT /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L3 vẫn đọc 'total' nên nhận giá trị undefined.\n\nCập nhật nơi sử dụng sang 'subtotal' hoặc giữ thêm trường 'total'.\n\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\napi.py\n@@ -1,3 +1,3 @@\n1\n@app.put('/api/cart')\n1\n@app.put('/api/cart')\n2\ndef cart():\n2\ndef cart():\n3\n-\n    return {'total': 0}\n3\n+\n    return {'subtotal': 0}\nhigh · PUT /api/cart đã đổi trường 'total' thành 'subtotal'. client.ts:L3 vẫn đọc 'total' nên nhận giá trị undefined.Open source\n07:15 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T19:15:55.755Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

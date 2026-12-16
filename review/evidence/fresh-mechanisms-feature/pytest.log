@@ -1,0 +1,267 @@
+START 2026-12-16T15:33:20Z
+HEAD b0531a78f79105affb2449205e9e3b97d5b6dafa
+uv 0.12.23 (x86_64-unknown-linux-gnu)
+Python 3.13.13
+
+Environment:
+AGENT_AUDIT_LOG=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/audit.jsonl
+LLM_PROVIDER=fake
+PYTEST_ADDOPTS=-p no:cacheprovider
+PYTHONDONTWRITEBYTECODE=1
+RAG_EMBEDDER=hash
+TEMP=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/tmp
+TMP=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/tmp
+TMPDIR=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/tmp
+TRACE_DIR=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/traces
+UC10_CHECKPOINT_DB=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/uc10.sqlite
+UV_CACHE_DIR=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/cache
+UV_NO_SYNC=1
+UV_OFFLINE=1
+
+Exact pytest command (shell trace):
++ uv run --offline --no-sync --frozen pytest -vv -rA --tb=short --basetemp=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/pytest --junitxml=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/pytest.xml --durations=15 tests/unit/test_feature_agent.py tests/unit/test_compaction.py tests/unit/test_repo_memory.py tests/unit/test_apply_patch.py tests/unit/test_run_tests.py tests/unit/test_bugfix_agent.py::test_verified_repair_has_report_trace_and_correct_test_sequence tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success tests/unit/test_bugfix_agent.py::test_five_rounds_then_controlled_failure tests/unit/test_bugfix_agent.py::test_patch_failure_refreshes_context_before_retry tests/unit/test_bugfix_agent.py::test_patch_retry_limit_is_separate_from_iteration_limit tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch tests/unit/test_bugfix_agent.py::test_timeout_after_patch_does_not_hang_or_retry tests/unit/test_bugfix_agent.py::test_token_limit_prevents_applying_llm_output tests/unit/test_bugfix_agent.py::test_time_limit_prevents_next_side_effect tests/unit/test_bugfix_agent.py::test_existing_test_edit_is_blocked_before_backend tests/unit/test_bugfix_agent.py::test_large_patch_requires_justification tests/unit/test_reviewer_agent.py::test_read_only_registry tests/unit/test_reviewer_agent.py::test_overprivileged_registry_rejected_during_construction tests/unit/test_reviewer_agent.py::test_model_adds_semantic_finding_but_citations_filtered tests/unit/test_reviewer_agent.py::test_no_grounded_evidence_hands_off tests/unit/test_reviewer_agent.py::test_second_request_goes_to_human_and_never_revises_a_second_time tests/unit/test_reviewer_agent.py::test_first_approval_short_circuits_and_missing_coder_waits tests/unit/test_reviewer_agent.py::test_coder_failure_hands_off_with_first_report tests/unit/test_reviewer_agent.py::test_failed_review_never_approves tests/integration/test_review_handoff.py -k 'not test_http_memory_routes'
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0 -- /workspace/uit/nhom-20/backend/.venv/bin/python
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collecting ... collected 100 items / 1 deselected / 99 selected
+
+tests/unit/test_feature_agent.py::test_completes_all_steps_and_persists_files PASSED [  1%]
+tests/unit/test_feature_agent.py::test_status_and_resume_of_finished_task_are_unchanged PASSED [  2%]
+tests/unit/test_feature_agent.py::test_task_id_rules_and_unknown_tasks PASSED [  3%]
+tests/unit/test_feature_agent.py::test_resume_after_interruption_skips_finished_steps PASSED [  4%]
+tests/unit/test_feature_agent.py::test_two_consecutive_interruptions_keep_contract_and_lines PASSED [  5%]
+tests/unit/test_feature_agent.py::test_step_applied_but_not_checkpointed_is_not_applied_twice PASSED [  6%]
+tests/unit/test_feature_agent.py::test_partial_multi_file_step_applies_only_pending_files PASSED [  7%]
+tests/unit/test_feature_agent.py::test_failed_proposals_fail_the_task_and_resume_does_not_restart PASSED [  8%]
+tests/unit/test_feature_agent.py::test_rejected_patch_is_retried_then_fails PASSED [  9%]
+tests/unit/test_feature_agent.py::test_verification_failure_and_regression_fail_the_step PASSED [ 10%]
+tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests/test_base.py] PASSED [ 11%]
+tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests/test_base.py::test_ok] PASSED [ 12%]
+tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests.test_base::test_ok] PASSED [ 13%]
+tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[pytest -q tests/test_base.py] PASSED [ 14%]
+tests/unit/test_feature_agent.py::test_required_tests_that_never_ran_fail_the_step PASSED [ 15%]
+tests/unit/test_feature_agent.py::test_provider_outage_blocks_and_resume_continues PASSED [ 16%]
+tests/unit/test_feature_agent.py::test_approval_required_stops_with_needs_user PASSED [ 17%]
+tests/unit/test_feature_agent.py::test_unexpected_error_is_recorded_as_failure PASSED [ 18%]
+tests/unit/test_feature_agent.py::test_context_is_compacted_with_a_five_section_summary PASSED [ 19%]
+tests/unit/test_feature_agent.py::test_planner_failure_falls_back_to_failed_status_without_plan PASSED [ 20%]
+tests/unit/test_feature_agent.py::test_sigkill_after_step_two_then_resume_in_a_new_process PASSED [ 21%]
+tests/unit/test_compaction.py::test_compaction_triggers_above_threshold_and_returns_ordered_sections PASSED [ 22%]
+tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid0] PASSED [ 23%]
+tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid1] PASSED [ 24%]
+tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid2] PASSED [ 25%]
+tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid3] PASSED [ 26%]
+tests/unit/test_compaction.py::test_compaction_rejects_duplicate_sections PASSED [ 27%]
+tests/unit/test_compaction.py::test_chat_uses_saved_summary_without_resummarizing_consumed_history PASSED [ 28%]
+tests/unit/test_compaction.py::test_repository_memory_is_loaded_into_later_sessions PASSED [ 29%]
+tests/unit/test_repo_memory.py::test_legacy_flat_file_is_still_readable_and_gains_provenance_on_edit PASSED [ 30%]
+tests/unit/test_repo_memory.py::test_save_keeps_provenance_of_unchanged_values PASSED [ 31%]
+tests/unit/test_repo_memory.py::test_delete_clear_and_learn PASSED       [ 32%]
+tests/unit/test_repo_memory.py::test_limits_reject_oversized_entries PASSED [ 33%]
+tests/unit/test_repo_memory.py::test_prompt_budget_keeps_newest_whole_entries PASSED [ 34%]
+tests/unit/test_repo_memory.py::test_conventions_come_only_from_observed_evidence PASSED [ 35%]
+tests/unit/test_repo_memory.py::test_tests_in_the_repository_do_not_count_as_naming_or_print_evidence PASSED [ 36%]
+tests/unit/test_repo_memory.py::test_completed_feature_task_learns_with_provenance PASSED [ 37%]
+tests/unit/test_repo_memory.py::test_planner_and_step_prompts_carry_memory_as_untrusted_data PASSED [ 38%]
+tests/unit/test_repo_memory.py::test_hostile_memory_cannot_leave_the_feature_prompt_data_block PASSED [ 39%]
+tests/unit/test_repo_memory.py::test_hostile_memory_does_not_change_triage_behaviour PASSED [ 40%]
+tests/unit/test_repo_memory.py::test_adapter_memory_calls PASSED         [ 41%]
+tests/unit/test_repo_memory.py::test_cli_memory_commands PASSED          [ 42%]
+tests/unit/test_repo_memory.py::test_memory_eval_suite_passes PASSED     [ 43%]
+tests/unit/test_apply_patch.py::test_valid_patch_applies PASSED          [ 44%]
+tests/unit/test_apply_patch.py::test_wrong_line_numbers_still_apply_by_context PASSED [ 45%]
+tests/unit/test_apply_patch.py::test_bad_hunk_leaves_every_file_unchanged PASSED [ 46%]
+tests/unit/test_apply_patch.py::test_garbage_diff_is_rejected PASSED     [ 47%]
+tests/unit/test_apply_patch.py::test_create_and_delete_files PASSED      [ 48%]
+tests/unit/test_apply_patch.py::test_path_traversal_is_blocked PASSED    [ 49%]
+tests/unit/test_apply_patch.py::test_guard_blocks_modifying_assertion PASSED [ 50%]
+tests/unit/test_apply_patch.py::test_guard_blocks_deleting_assertion_and_test_function PASSED [ 51%]
+tests/unit/test_apply_patch.py::test_guard_blocks_deleting_test_file PASSED [ 52%]
+tests/unit/test_apply_patch.py::test_guard_allows_adding_new_test_file_and_assertions PASSED [ 53%]
+tests/unit/test_apply_patch.py::test_flag_bypasses_guard_but_policy_requires_approval PASSED [ 54%]
+tests/unit/test_apply_patch.py::test_policy_allows_plain_source_patch PASSED [ 55%]
+tests/unit/test_run_tests.py::test_passing_selector PASSED               [ 56%]
+tests/unit/test_run_tests.py::test_failure_is_parsed_from_junit PASSED   [ 57%]
+tests/unit/test_run_tests.py::test_hanging_test_times_out_and_is_killed PASSED [ 58%]
+tests/unit/test_run_tests.py::test_network_calls_fail PASSED             [ 59%]
+tests/unit/test_run_tests.py::test_socket_guard_blocks_network_without_unshare PASSED [ 60%]
+tests/unit/test_run_tests.py::test_selector_cannot_be_an_option_or_escape PASSED [ 61%]
+tests/unit/test_run_tests.py::test_junit_keeps_separate_relative_locations_for_each_failure PASSED [ 62%]
+tests/unit/test_bugfix_agent.py::test_verified_repair_has_report_trace_and_correct_test_sequence PASSED [ 63%]
+tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[failed] PASSED [ 64%]
+tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[error] PASSED [ 65%]
+tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[skipped] PASSED [ 66%]
+tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[xfailed] PASSED [ 67%]
+tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[None] PASSED [ 68%]
+tests/unit/test_bugfix_agent.py::test_five_rounds_then_controlled_failure PASSED [ 69%]
+tests/unit/test_bugfix_agent.py::test_patch_failure_refreshes_context_before_retry PASSED [ 70%]
+tests/unit/test_bugfix_agent.py::test_patch_retry_limit_is_separate_from_iteration_limit PASSED [ 71%]
+tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome0-test_timeout] PASSED [ 72%]
+tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome1-test_execution_error] PASSED [ 73%]
+tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome2-test_execution_error] PASSED [ 74%]
+tests/unit/test_bugfix_agent.py::test_timeout_after_patch_does_not_hang_or_retry PASSED [ 75%]
+tests/unit/test_bugfix_agent.py::test_token_limit_prevents_applying_llm_output PASSED [ 76%]
+tests/unit/test_bugfix_agent.py::test_time_limit_prevents_next_side_effect PASSED [ 77%]
+tests/unit/test_bugfix_agent.py::test_existing_test_edit_is_blocked_before_backend PASSED [ 78%]
+tests/unit/test_bugfix_agent.py::test_large_patch_requires_justification PASSED [ 79%]
+tests/unit/test_reviewer_agent.py::test_read_only_registry[apply_patch] PASSED [ 80%]
+tests/unit/test_reviewer_agent.py::test_read_only_registry[run_command] PASSED [ 81%]
+tests/unit/test_reviewer_agent.py::test_read_only_registry[run_tests] PASSED [ 82%]
+tests/unit/test_reviewer_agent.py::test_read_only_registry[git_push] PASSED [ 83%]
+tests/unit/test_reviewer_agent.py::test_read_only_registry[git_commit] PASSED [ 84%]
+tests/unit/test_reviewer_agent.py::test_overprivileged_registry_rejected_during_construction PASSED [ 85%]
+tests/unit/test_reviewer_agent.py::test_model_adds_semantic_finding_but_citations_filtered PASSED [ 86%]
+tests/unit/test_reviewer_agent.py::test_no_grounded_evidence_hands_off PASSED [ 87%]
+tests/unit/test_reviewer_agent.py::test_second_request_goes_to_human_and_never_revises_a_second_time PASSED [ 88%]
+tests/unit/test_reviewer_agent.py::test_first_approval_short_circuits_and_missing_coder_waits PASSED [ 89%]
+tests/unit/test_reviewer_agent.py::test_coder_failure_hands_off_with_first_report PASSED [ 90%]
+tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[not json] PASSED [ 91%]
+tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply1] PASSED [ 92%]
+tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply2] PASSED [ 93%]
+tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply3] PASSED [ 94%]
+tests/integration/test_review_handoff.py::test_revision_replays_and_retests_same_base[verdict0-approved] PASSED [ 95%]
+tests/integration/test_review_handoff.py::test_revision_replays_and_retests_same_base[verdict1-needs_human] PASSED [ 96%]
+tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[calc.py] PASSED [ 97%]
+tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[test_calc.py] PASSED [ 98%]
+tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[../other.py] PASSED [100%]
+
+==================================== PASSES ====================================
+___________________________ test_cli_memory_commands ___________________________
+----------------------------- Captured stdout call -----------------------------
+Deleted 1 convention(s).
+----------------------------- Captured stderr call -----------------------------
+Input error: No memory entry named 'missing'.
+Input error: Repository path does not exist or is not a directory: '/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/runtime/pytest/test_cli_memory_commands0/repo/nope'.
+________ test_revision_replays_and_retests_same_base[verdict0-approved] ________
+------------------------------ Captured log call -------------------------------
+WARNING  agent_system.subagents.issue_agent.tools.registry:registry.py:97 Tool 'git_diff' already exists in the registry, overwriting.
+______ test_revision_replays_and_retests_same_base[verdict1-needs_human] _______
+------------------------------ Captured log call -------------------------------
+WARNING  agent_system.subagents.issue_agent.tools.registry:registry.py:97 Tool 'git_diff' already exists in the registry, overwriting.
+______ test_failing_or_out_of_scope_revision_never_replaces_diff[calc.py] ______
+------------------------------ Captured log call -------------------------------
+WARNING  agent_system.subagents.issue_agent.tools.registry:registry.py:97 Tool 'git_diff' already exists in the registry, overwriting.
+- generated xml file: /workspace/uit/nhom-20/review/evidence/fresh-mechanisms-feature/pytest.xml -
+============================= slowest 15 durations =============================
+7.11s call     tests/unit/test_repo_memory.py::test_memory_eval_suite_passes
+3.11s call     tests/unit/test_repo_memory.py::test_hostile_memory_does_not_change_triage_behaviour
+2.95s call     tests/unit/test_feature_agent.py::test_sigkill_after_step_two_then_resume_in_a_new_process
+2.00s call     tests/unit/test_run_tests.py::test_hanging_test_times_out_and_is_killed
+1.76s call     tests/unit/test_compaction.py::test_repository_memory_is_loaded_into_later_sessions
+1.03s call     tests/unit/test_repo_memory.py::test_completed_feature_task_learns_with_provenance
+0.83s call     tests/unit/test_compaction.py::test_chat_uses_saved_summary_without_resummarizing_consumed_history
+0.64s call     tests/unit/test_repo_memory.py::test_planner_and_step_prompts_carry_memory_as_untrusted_data
+0.33s call     tests/unit/test_feature_agent.py::test_provider_outage_blocks_and_resume_continues
+0.33s call     tests/unit/test_feature_agent.py::test_step_applied_but_not_checkpointed_is_not_applied_twice
+0.33s call     tests/integration/test_review_handoff.py::test_revision_replays_and_retests_same_base[verdict0-approved]
+0.30s call     tests/unit/test_feature_agent.py::test_two_consecutive_interruptions_keep_contract_and_lines
+0.28s call     tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[calc.py]
+0.27s call     tests/integration/test_review_handoff.py::test_revision_replays_and_retests_same_base[verdict1-needs_human]
+0.27s call     tests/unit/test_feature_agent.py::test_context_is_compacted_with_a_five_section_summary
+=========================== short test summary info ============================
+PASSED tests/unit/test_feature_agent.py::test_completes_all_steps_and_persists_files
+PASSED tests/unit/test_feature_agent.py::test_status_and_resume_of_finished_task_are_unchanged
+PASSED tests/unit/test_feature_agent.py::test_task_id_rules_and_unknown_tasks
+PASSED tests/unit/test_feature_agent.py::test_resume_after_interruption_skips_finished_steps
+PASSED tests/unit/test_feature_agent.py::test_two_consecutive_interruptions_keep_contract_and_lines
+PASSED tests/unit/test_feature_agent.py::test_step_applied_but_not_checkpointed_is_not_applied_twice
+PASSED tests/unit/test_feature_agent.py::test_partial_multi_file_step_applies_only_pending_files
+PASSED tests/unit/test_feature_agent.py::test_failed_proposals_fail_the_task_and_resume_does_not_restart
+PASSED tests/unit/test_feature_agent.py::test_rejected_patch_is_retried_then_fails
+PASSED tests/unit/test_feature_agent.py::test_verification_failure_and_regression_fail_the_step
+PASSED tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests/test_base.py]
+PASSED tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests/test_base.py::test_ok]
+PASSED tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests.test_base::test_ok]
+PASSED tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[pytest -q tests/test_base.py]
+PASSED tests/unit/test_feature_agent.py::test_required_tests_that_never_ran_fail_the_step
+PASSED tests/unit/test_feature_agent.py::test_provider_outage_blocks_and_resume_continues
+PASSED tests/unit/test_feature_agent.py::test_approval_required_stops_with_needs_user
+PASSED tests/unit/test_feature_agent.py::test_unexpected_error_is_recorded_as_failure
+PASSED tests/unit/test_feature_agent.py::test_context_is_compacted_with_a_five_section_summary
+PASSED tests/unit/test_feature_agent.py::test_planner_failure_falls_back_to_failed_status_without_plan
+PASSED tests/unit/test_feature_agent.py::test_sigkill_after_step_two_then_resume_in_a_new_process
+PASSED tests/unit/test_compaction.py::test_compaction_triggers_above_threshold_and_returns_ordered_sections
+PASSED tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid0]
+PASSED tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid1]
+PASSED tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid2]
+PASSED tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid3]
+PASSED tests/unit/test_compaction.py::test_compaction_rejects_duplicate_sections
+PASSED tests/unit/test_compaction.py::test_chat_uses_saved_summary_without_resummarizing_consumed_history
+PASSED tests/unit/test_compaction.py::test_repository_memory_is_loaded_into_later_sessions
+PASSED tests/unit/test_repo_memory.py::test_legacy_flat_file_is_still_readable_and_gains_provenance_on_edit
+PASSED tests/unit/test_repo_memory.py::test_save_keeps_provenance_of_unchanged_values
+PASSED tests/unit/test_repo_memory.py::test_delete_clear_and_learn
+PASSED tests/unit/test_repo_memory.py::test_limits_reject_oversized_entries
+PASSED tests/unit/test_repo_memory.py::test_prompt_budget_keeps_newest_whole_entries
+PASSED tests/unit/test_repo_memory.py::test_conventions_come_only_from_observed_evidence
+PASSED tests/unit/test_repo_memory.py::test_tests_in_the_repository_do_not_count_as_naming_or_print_evidence
+PASSED tests/unit/test_repo_memory.py::test_completed_feature_task_learns_with_provenance
+PASSED tests/unit/test_repo_memory.py::test_planner_and_step_prompts_carry_memory_as_untrusted_data
+PASSED tests/unit/test_repo_memory.py::test_hostile_memory_cannot_leave_the_feature_prompt_data_block
+PASSED tests/unit/test_repo_memory.py::test_hostile_memory_does_not_change_triage_behaviour
+PASSED tests/unit/test_repo_memory.py::test_adapter_memory_calls
+PASSED tests/unit/test_repo_memory.py::test_cli_memory_commands
+PASSED tests/unit/test_repo_memory.py::test_memory_eval_suite_passes
+PASSED tests/unit/test_apply_patch.py::test_valid_patch_applies
+PASSED tests/unit/test_apply_patch.py::test_wrong_line_numbers_still_apply_by_context
+PASSED tests/unit/test_apply_patch.py::test_bad_hunk_leaves_every_file_unchanged
+PASSED tests/unit/test_apply_patch.py::test_garbage_diff_is_rejected
+PASSED tests/unit/test_apply_patch.py::test_create_and_delete_files
+PASSED tests/unit/test_apply_patch.py::test_path_traversal_is_blocked
+PASSED tests/unit/test_apply_patch.py::test_guard_blocks_modifying_assertion
+PASSED tests/unit/test_apply_patch.py::test_guard_blocks_deleting_assertion_and_test_function
+PASSED tests/unit/test_apply_patch.py::test_guard_blocks_deleting_test_file
+PASSED tests/unit/test_apply_patch.py::test_guard_allows_adding_new_test_file_and_assertions
+PASSED tests/unit/test_apply_patch.py::test_flag_bypasses_guard_but_policy_requires_approval
+PASSED tests/unit/test_apply_patch.py::test_policy_allows_plain_source_patch
+PASSED tests/unit/test_run_tests.py::test_passing_selector
+PASSED tests/unit/test_run_tests.py::test_failure_is_parsed_from_junit
+PASSED tests/unit/test_run_tests.py::test_hanging_test_times_out_and_is_killed
+PASSED tests/unit/test_run_tests.py::test_network_calls_fail
+PASSED tests/unit/test_run_tests.py::test_socket_guard_blocks_network_without_unshare
+PASSED tests/unit/test_run_tests.py::test_selector_cannot_be_an_option_or_escape
+PASSED tests/unit/test_run_tests.py::test_junit_keeps_separate_relative_locations_for_each_failure
+PASSED tests/unit/test_bugfix_agent.py::test_verified_repair_has_report_trace_and_correct_test_sequence
+PASSED tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[failed]
+PASSED tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[error]
+PASSED tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[skipped]
+PASSED tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[xfailed]
+PASSED tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[None]
+PASSED tests/unit/test_bugfix_agent.py::test_five_rounds_then_controlled_failure
+PASSED tests/unit/test_bugfix_agent.py::test_patch_failure_refreshes_context_before_retry
+PASSED tests/unit/test_bugfix_agent.py::test_patch_retry_limit_is_separate_from_iteration_limit
+PASSED tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome0-test_timeout]
+PASSED tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome1-test_execution_error]
+PASSED tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome2-test_execution_error]
+PASSED tests/unit/test_bugfix_agent.py::test_timeout_after_patch_does_not_hang_or_retry
+PASSED tests/unit/test_bugfix_agent.py::test_token_limit_prevents_applying_llm_output
+PASSED tests/unit/test_bugfix_agent.py::test_time_limit_prevents_next_side_effect
+PASSED tests/unit/test_bugfix_agent.py::test_existing_test_edit_is_blocked_before_backend
+PASSED tests/unit/test_bugfix_agent.py::test_large_patch_requires_justification
+PASSED tests/unit/test_reviewer_agent.py::test_read_only_registry[apply_patch]
+PASSED tests/unit/test_reviewer_agent.py::test_read_only_registry[run_command]
+PASSED tests/unit/test_reviewer_agent.py::test_read_only_registry[run_tests]
+PASSED tests/unit/test_reviewer_agent.py::test_read_only_registry[git_push]
+PASSED tests/unit/test_reviewer_agent.py::test_read_only_registry[git_commit]
+PASSED tests/unit/test_reviewer_agent.py::test_overprivileged_registry_rejected_during_construction
+PASSED tests/unit/test_reviewer_agent.py::test_model_adds_semantic_finding_but_citations_filtered
+PASSED tests/unit/test_reviewer_agent.py::test_no_grounded_evidence_hands_off
+PASSED tests/unit/test_reviewer_agent.py::test_second_request_goes_to_human_and_never_revises_a_second_time
+PASSED tests/unit/test_reviewer_agent.py::test_first_approval_short_circuits_and_missing_coder_waits
+PASSED tests/unit/test_reviewer_agent.py::test_coder_failure_hands_off_with_first_report
+PASSED tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[not json]
+PASSED tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply1]
+PASSED tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply2]
+PASSED tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply3]
+PASSED tests/integration/test_review_handoff.py::test_revision_replays_and_retests_same_base[verdict0-approved]
+PASSED tests/integration/test_review_handoff.py::test_revision_replays_and_retests_same_base[verdict1-needs_human]
+PASSED tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[calc.py]
+PASSED tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[test_calc.py]
+PASSED tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[../other.py]
+====================== 99 passed, 1 deselected in 25.64s =======================
++ status=0
++ set +x
+PYTEST_EXIT_CODE=0
+END 2026-12-16T15:33:47Z

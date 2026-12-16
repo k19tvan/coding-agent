@@ -1,0 +1,128 @@
+{
+  "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-01-sqlparse-qa": {
+    "path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-01-sqlparse-qa/.agent_memory/ci_error_memory.json",
+    "before_sha256": "01e9c7bda6810c4b98d9d1f70596fee6c92d4b06ca575d904c4755185c492367",
+    "after_sha256": "a684a885c26a0af6e94f5cc4eef20b31ef5ad87ecc34ac7f6515450027694ea7",
+    "verified": true,
+    "events": [
+      {
+        "case": "ci-01",
+        "ts": "2026-12-16T17:54:16.370536+00:00",
+        "signature": "35c9be02333a8e6c",
+        "past_hits": 2,
+        "appended_entry": {
+          "signature": "35c9be02333a8e6c",
+          "category": "code_bug",
+          "fix_suggestion": "Address ZeroDivisionError exception in calculator.py:26.",
+          "evidence_summary": "E       ZeroDivisionError: division by zero",
+          "test_id": "tests/test_calculator.py::test_divide_by_zero"
+        }
+      },
+      {
+        "case": "ci-02",
+        "ts": "2026-12-16T17:54:21.406797+00:00",
+        "signature": "89460b86c1f914e2",
+        "past_hits": 1,
+        "appended_entry": {
+          "signature": "89460b86c1f914e2",
+          "category": "wrong_test",
+          "fix_suggestion": "Assertion mismatch due to outdated or invalid test specification. Update test assertions to reflect current contract.",
+          "evidence_summary": "E       AssertionError: assert {'users': ['user1', 'user2']} == ['user1', 'user2']",
+          "test_id": "tests/test_api_v2.py::test_get_user_status_v2"
+        }
+      },
+      {
+        "case": "ci-03",
+        "ts": "2026-12-16T17:54:26.338936+00:00",
+        "signature": "eff4ea44cca0d0fd",
+        "past_hits": 1,
+        "appended_entry": {
+          "signature": "eff4ea44cca0d0fd",
+          "category": "flaky",
+          "fix_suggestion": "Intermittent failure or timeout detected. Recommend executing a controlled rerun via `pytest --count=5` or `pytest -p rerunfailures --reruns 3` instead of altering business code.",
+          "evidence_summary": "E       TimeoutError: Intermittent race condition: timed out waiting for worker pool after 2.0s",
+          "test_id": "tests/test_async_worker.py::test_worker_channel_drain"
+        }
+      },
+      {
+        "case": "ci-04",
+        "ts": "2026-12-16T17:54:31.260418+00:00",
+        "signature": "c22e7ade28b5aac7",
+        "past_hits": 1,
+        "appended_entry": {
+          "signature": "c22e7ade28b5aac7",
+          "category": "env_dependency",
+          "fix_suggestion": "Missing required package or environment configuration. Run `uv add <dependency>` or update pyproject.toml.",
+          "evidence_summary": "ImportError while importing test module '/workspace/sample_repo/tests/test_exporter.py'.",
+          "test_id": null
+        }
+      },
+      {
+        "case": "ci-05",
+        "ts": "2026-12-16T17:54:33.811152+00:00",
+        "signature": "e120c780fa6fb644",
+        "past_hits": 1,
+        "appended_entry": {
+          "signature": "e120c780fa6fb644",
+          "category": "code_bug",
+          "fix_suggestion": "Address AttributeError exception in payment/gateway.py:49.",
+          "evidence_summary": "E       AttributeError: 'NoneType' object has no attribute 'charge'",
+          "test_id": "tests/unit/test_payment.py::test_payment_gateway_503"
+        }
+      },
+      {
+        "case": "ci-06",
+        "ts": "2026-12-16T17:54:38.774303+00:00",
+        "signature": "1d6c8f1a07c9c5d4",
+        "past_hits": 1,
+        "appended_entry": {
+          "signature": "1d6c8f1a07c9c5d4",
+          "category": "code_bug",
+          "fix_suggestion": "Address TypeError exception in services/user_service.py:75.",
+          "evidence_summary": "E       TypeError: unhashable type: 'NoneType'",
+          "test_id": "tests/test_service.py::test_user_profile_lookup"
+        }
+      },
+      {
+        "case": "ci-07",
+        "ts": "2026-12-16T17:54:43.767286+00:00",
+        "signature": "2270dfd000d7df5a",
+        "past_hits": 1,
+        "appended_entry": {
+          "signature": "2270dfd000d7df5a",
+          "category": "env_dependency",
+          "fix_suggestion": "Missing required package or environment configuration. Run `uv add <dependency>` or update pyproject.toml.",
+          "evidence_summary": "E       FileNotFoundError: [Errno 2] No such file or directory: 'ffmpeg'",
+          "test_id": "tests/test_media_processor.py::test_transcode_video_clip"
+        }
+      },
+      {
+        "case": "ci-08",
+        "ts": "2026-12-16T17:54:48.702992+00:00",
+        "signature": "dc2b3742bfe941bd",
+        "past_hits": 1,
+        "appended_entry": {
+          "signature": "dc2b3742bfe941bd",
+          "category": "flaky",
+          "fix_suggestion": "Intermittent failure or timeout detected. Recommend executing a controlled rerun via `pytest --count=5` or `pytest -p rerunfailures --reruns 3` instead of altering business code.",
+          "evidence_summary": "E       ConnectionResetError: Connection reset by peer: intermittent network blip on port 6379, retry recommended",
+          "test_id": "tests/test_pubsub.py::test_redis_stream_ack"
+        }
+      },
+      {
+        "case": "repeat-memory",
+        "ts": "2026-12-16T17:54:53.638561+00:00",
+        "signature": "35c9be02333a8e6c",
+        "past_hits": 3,
+        "appended_entry": {
+          "signature": "35c9be02333a8e6c",
+          "category": "code_bug",
+          "fix_suggestion": "Address ZeroDivisionError exception in calculator.py:26.",
+          "evidence_summary": "E       ZeroDivisionError: division by zero",
+          "test_id": "tests/test_calculator.py::test_divide_by_zero"
+        }
+      }
+    ],
+    "note": "Only recorded append-only CI memory writes are permitted; source/tests remain immutable."
+  }
+}

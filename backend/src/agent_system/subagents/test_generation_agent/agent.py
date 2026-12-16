@@ -344,7 +344,8 @@ class TestGenerationAgent:
         )
         builder.add_edge("verify_coverage_and_invariance", "finalize")
         builder.add_edge("finalize", END)
-        return builder.compile()
+        # Runtime owns live handles and a disposable workspace, never checkpoint state.
+        return builder.compile(checkpointer=False)
 
     def _node_validate_request(self, state: _GraphState) -> dict[str, Any]:
         rt = state["runtime"]
@@ -1216,6 +1217,7 @@ class TestGenerationAgent:
             final_state = self._graph.invoke(
                 initial_state,
                 config={"recursion_limit": recursion_limit},
+                durability="async",
             )
             report = final_state["report"]
             return report

@@ -1,0 +1,174 @@
+# Multi-CTE queries return `'UNKNOWN'` i
+Context
+Code Explorer
+# Multi-CTE queries return `'UNKNOWN'` in `Statement.get_type()` and `AS WITH` is misgrouped as an `Identifier`
+
+## Description
+
+Two related issues occur when handling Common Table Expressions (`WITH`):
+
+1. When a statement defines multiple CTEs separated by commas (e.g. `WITH a AS (SELECT 1), b AS (SELECT 2) SELECT * FROM a, b`), the CTE definitions are grouped into an `IdentifierList`. Calling `stmt.get_type()` on such a statement returns `'UNKNOWN'` instead of `'SELECT'` (or `'INSERT'` / `'UPDATE'` / `'DELETE'`).
+2. When `AS` is followed immediately by a `WITH` CTE keyword (e.g. `foo AS WITH apple AS 1, banana AS 2`), `group_as` mistakenly treats `WITH` as a valid alias target and groups `foo AS WITH` into a single `Identifier`.
+
+## Steps to Reproduce
+
+```python
+import sqlparse
+
+stmt1 = sqlparse.parse("WITH cte1 AS (SELECT 1), cte2 AS (SELECT 2) SELECT * FROM cte1, cte2")[0]
+print("get_type:", stmt1.get_type())
+
+stmt2 = sqlparse.parse("foo AS WITH apple AS 1, banana AS 2")[0]
+print("first token:", stmt2.tokens[0], "alias:", stmt2.tokens[0].get_alias())
+```
+
+## Expected Behavior
+
+- `stmt1.get_type()` returns `"SELECT"`.
+- In `stmt2`, `foo` is not grouped with `AS WITH`, so `stmt2.tokens[0].get_alias()` is `None` and `WITH` remains a separate token.
+
+## Actual Behavior
+
+- `stmt1.get_type()` returns `"UNKNOWN"`.
+- In `stmt2`, `foo AS WITH` is grouped into an `Identifier` with alias `"WITH"`.
+
+## Acceptance Criteria
+
+1. `Statement.get_type()` returns the following DML keyword (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) for both single-CTE (`Identifier`) and multi-CTE (`IdentifierList`) statements.
+2. `group_as` does not group `AS` when the next token has type `T.CTE` (`WITH`).
+3. All existing grouping and regression tests pass.
+10:21 PM
+BUGFIX_AGENT
+Kết quả: not_reproduced
+Sửa 1 file
+56 steps (42 tools) · 4,342 tokens · $0.0000
+git_diff
+run_tests
+skill:bug-fix
+list_files
+Xem trong Session →
+3 errors
+25s
+
+Could not produce a verified fix (failed).
+
+Stopped because: not_reproduced
+
+Files changed: tests/test_repro.py
+
+diff
+Copy
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,21 @@
++import sqlparse
++import pytest
++
++def test_multi_cte_get_type():
++    """Tests that multi-CTE statements return the correct DML type instead of 'UNKNOWN'."""
++    sql = "WITH cte1 AS (SELECT 1), cte2 AS (SELECT 2) SELECT * FROM cte1, cte2"
++    stmt = sqlparse.parse(sql)[0]
++    assert stmt.get_type() == "SELECT"
++
++def test_as_with_misgrouping():
++    """Tests that 'AS WITH' is not misgrouped as an identifier alias."""
++    sql = "foo AS WITH apple AS 1, banana AS 2"
++    stmt = sqlparse.parse(sql)[0]
++    # The first token should be 'foo', and it should not have 'WITH' as an alias.
++    # In the buggy version, 'foo AS WITH' is grouped into an Identifier with alias 'WITH'.
++    [REDACTED]
++    assert first_token.get_alias() is None
++    # Ensure 'WITH' is a separate token and not part of the first identifier
++    # We check if any token in the first identifier is 'WITH'
++    for token in first_token.tokens:
++        assert token.value.upper() != 'WITH'
+Cần người duyệt kiểm tra bản vá trước khi áp dụng.
+tests/test_repro.py:16 [missing-test] The test case test_as_with_misgrouping contains [REDACTED] placeholders, making it an incomplete and non-functional test.
+New reproduction tests did not expose the reported failure
+Inspect the recorded attempts and test failures; review/discard workspace changes.
+BÁO CÁO PHÂN TÍCH CHI TIẾT
+Trạng thái
+Failed
+Bản vá đề xuất (Sandbox)
+
+Cần người duyệt kiểm tra bản vá trước khi áp dụng.
+- tests/test_repro.py:16 [missing-test] The test case `test_as_with_misgrouping` contains `[REDACTED]` placeholders, making it an incomplete and non-functional test.
+
+New reproduction tests did not expose the reported failure
+
+Inspect the recorded attempts and test failures; review/discard workspace changes.
+
+Trước / Sau
+Unified Diff
+tests/test_repro.py (tệp mới)
+@@ -0,0 +1,21 @@
+1
++
+import sqlparse
+2
++
+import pytest
+3
++
+ 
+4
++
+def test_multi_cte_get_type():
+5
++
+    """Tests that multi-CTE statements return the correct DML type instead of 'UNKNOWN'."""
+6
++
+    sql = "WITH cte1 AS (SELECT 1), cte2 AS (SELECT 2) SELECT * FROM cte1, cte2"
+7
++
+    stmt = sqlparse.parse(sql)[0]
+8
++
+    assert stmt.get_type() == "SELECT"
+9
++
+ 
+10
++
+def test_as_with_misgrouping():
+11
++
+    """Tests that 'AS WITH' is not misgrouped as an identifier alias."""
+12
++
+    sql = "foo AS WITH apple AS 1, banana AS 2"
+13
++
+    stmt = sqlparse.parse(sql)[0]
+14
++
+    # The first token should be 'foo', and it should not have 'WITH' as an alias.
+15
++
+    # In the buggy version, 'foo AS WITH' is grouped into an Identifier with alias 'WITH'.
+16
++
+    [REDACTED]
+17
++
+    assert first_token.get_alias() is None
+18
++
+    # Ensure 'WITH' is a separate token and not part of the first identifier
+19
++
+    # We check if any token in the first identifier is 'WITH'
+20
++
+    for token in first_token.tokens:
+21
++
+        assert token.value.upper() != 'WITH'
+Review patch
+Xem Trước / Sau trong Code Workspace →
+SOURCES
+tests/test_repro.py:L1
+10:21 PM
+bug-008
+×

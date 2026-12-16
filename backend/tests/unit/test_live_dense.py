@@ -72,6 +72,7 @@ def test_chat_and_query_api_share_ranking_without_filtering_other_sources(config
     result = _ask(root, llm)
     dense = _step(result.trace)
     assert dense["top_files"] == ["z.py"] and dense["count"] == 1
+    assert dense["top_citations"] == ["z.py:L1-L1"]
     assert dense["embedded_chunks"] == dense["dimensions"] == 2
     assert dense["model"] == "Qwen/Qwen3-Embedding-0.6B"
     assert "internal.invalid" not in repr(dense) and "receivable" not in repr(dense)

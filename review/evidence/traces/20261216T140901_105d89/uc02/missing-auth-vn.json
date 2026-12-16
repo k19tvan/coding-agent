@@ -1,0 +1,44 @@
+{
+  "case": "missing-auth-vn",
+  "run_id": "aedc221c-153a-4fa7-bd4f-fe7c95b6f380",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T14:09:42.485587+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T14:09:42.485609+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T14:09:42.557257+00:00"
+    },
+    {
+      "step": "rag_missing_identifiers",
+      "seq": 4,
+      "ts": "2026-12-16T14:09:42.560172+00:00",
+      "count": 2
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 5,
+      "ts": "2026-12-16T14:09:42.560192+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 6,
+      "ts": "2026-12-16T14:09:42.560316+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 7,
+      "ts": "2026-12-16T14:09:42.560316+00:00",
+      "duration_ms": 74,
+      "status": "completed"
+    }
+  ]
+}

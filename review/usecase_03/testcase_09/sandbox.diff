@@ -1,0 +1,35 @@
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,32 @@
++import sqlparse
++import pytest
++
++def test_reindent_aligned_union_except_hang():
++    """
++    Reproduces the infinite loop in sqlparse.format when reindent_aligned=True
++    is used with UNION or EXCEPT operators.
++    """
++    # Test case 1: UNION
++    sql_union = "SELECT id, name FROM users UNION SELECT id, name FROM archived_users"
++    # We expect this to complete quickly. If it hangs, the test will time out.
++    formatted_union = sqlparse.format(sql_union, reindent_aligned=True)
++    
++    # Expected output based on issue description (verifying it doesn't hang and produces content)
++    assert "UNION" in formatted_union
++    assert "SELECT id," in formatted_union
++
++    # Test case 2: EXCEPT
++    sql_except = "SELECT id, name FROM users EXCEPT SELECT id, name FROM archived_users"
++    formatted_except = sqlparse.format(sql_except, reindent_aligned=True)
++    
++    assert "EXCEPT" in formatted_except
++    assert "SELECT id," in formatted_except
++
++    # Test case 3: Acceptance criteria 1 & 2 specific inputs
++    sql_a = "SELECT a FROM t1 UNION SELECT a FROM t2"
++    formatted_a = sqlparse.format(sql_a, reindent_aligned=True)
++    assert "UNION" in formatted_a
++
++    sql_b = "SELECT a FROM t1 EXCEPT SELECT a FROM t2"
++    formatted_b = sqlparse.format(sql_b, reindent_aligned=True)
++    assert "EXCEPT" in formatted_b

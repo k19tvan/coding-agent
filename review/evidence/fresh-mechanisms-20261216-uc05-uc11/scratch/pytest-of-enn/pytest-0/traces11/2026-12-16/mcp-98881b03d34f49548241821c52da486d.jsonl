@@ -1,0 +1,4 @@
+{"run_id": "mcp-98881b03d34f49548241821c52da486d", "step": "mcp_start", "seq": 1, "ts": "2026-12-16T15:32:55.098861+00:00", "operation": "tools/call", "tool": "run_tests"}
+{"run_id": "mcp-98881b03d34f49548241821c52da486d", "step": "mcp_decision", "seq": 2, "ts": "2026-12-16T15:32:55.102358+00:00", "tool": "run_tests", "status": "denied", "decision": "prohibited", "scopes": ["execute", "read"], "argument_names": []}
+{"run_id": "mcp-98881b03d34f49548241821c52da486d", "step": "mcp_end", "seq": 3, "ts": "2026-12-16T15:32:55.102570+00:00", "tool": "run_tests", "status": "denied", "duration_ms": 3}
+{"run_id": "mcp-98881b03d34f49548241821c52da486d", "step": "run_summary", "seq": 4, "ts": "2026-12-16T15:32:55.102570+00:00", "duration_ms": 3, "tokens": "[REDACTED]", "cost_usd": 0, "tool_calls": 0, "llm_calls": 0, "status": "denied"}

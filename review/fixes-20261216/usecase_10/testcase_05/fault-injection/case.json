@@ -1,0 +1,34 @@
+{
+  "id": "uc10-05",
+  "scenario": "step_breaking_tests",
+  "description": "Two-step refactor with pre-existing untracked user_notes.txt where Step 1 extracts a valid helper and Step 2 (fault-injected for rollback testing) breaks tests and creates calc/_broken_scratch.py; verifies atomic rollback to Step 1.",
+  "base_files": {
+    "calc/__init__.py": "from .step_one import summarize_batch\nfrom .step_two import apply_offset\n\n__all__ = [\"summarize_batch\", \"apply_offset\"]\n",
+    "calc/step_one.py": "\"\"\"Step one calculation module.\"\"\"\n\n\ndef summarize_batch(values: list[int]) -> int:\n    \"\"\"Validate positive integers and return weighted sum.\"\"\"\n    if not isinstance(values, list) or not values:\n        raise ValueError(\"values must be non-empty\")\n    total = 0\n    for item in values:\n        if item < 0:\n            raise ValueError(\"negative item\")\n        total += item * 2\n    return total\n",
+    "calc/step_two.py": "\"\"\"Step two calculation module.\"\"\"\n\n\ndef apply_offset(values: list[int], offset: int = 1) -> int:\n    \"\"\"Sum values after adding offset to each entry.\"\"\"\n    if not isinstance(values, list) or not values:\n        raise ValueError(\"values must be non-empty\")\n    total = 0\n    for item in values:\n        total += item + offset\n    return total\n",
+    "tests/test_calc.py": "import pytest\nfrom calc import apply_offset, summarize_batch\n\n\ndef test_summarize_batch():\n    assert summarize_batch([1, 2, 3]) == 12\n    with pytest.raises(ValueError):\n        summarize_batch([-1])\n\n\ndef test_apply_offset():\n    assert apply_offset([1, 2, 3], offset=1) == 9\n"
+  },
+  "untracked_files": {
+    "user_notes.txt": "User scratchpad notes: must survive rollback byte-for-byte.\n"
+  },
+  "request_inputs": {
+    "goal": "Multi-step refactor of calc/step_one.py and calc/step_two.py to extract private helpers.",
+    "scope_paths": [
+      "calc"
+    ],
+    "target_symbol": null,
+    "new_symbol_name": null,
+    "allow_api_change": false,
+    "strict_api_invariance": true,
+    "max_steps": 4
+  },
+  "expected": {
+    "expected_refactor_status": "reverted",
+    "refactor_outcome": "reverted",
+    "expected_api_invariant": "preserved",
+    "expect_approval_gate": false,
+    "expect_rollback": true,
+    "expect_tests_untouched": true,
+    "expected_old_symbol_refs_remaining": null
+  }
+}

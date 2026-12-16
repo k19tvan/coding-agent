@@ -1,0 +1,22 @@
+--- a/sqlparse/engine/grouping.py
++++ b/sqlparse/engine/grouping.py
+@@ -203,7 +203,7 @@
+         return token.normalized == 'NULL' or not token.is_keyword
+ 
+     def valid_next(token):
+-        ttypes = T.DML, T.DDL
++        ttypes = (T.DML, T.DDL, T.Keyword.CTE)
+         return not imt(token, t=ttypes) and token is not None
+ 
+     def post(tlist, pidx, tidx, nidx):
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -437,7 +437,7 @@
+             tidx = self.token_index(token)
+             while tidx is not None:
+                 tidx, token = self.token_next(tidx, skip_ws=True)
+-                if isinstance(token, Identifier):
++                if isinstance(token, (Identifier, IdentifierList)):
+                     tidx, token = self.token_next(tidx, skip_ws=True)
+ 
+                     if token is not None \

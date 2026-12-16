@@ -1,0 +1,38 @@
+{
+  "case": "setup-cli",
+  "run_id": "c8a8c86e-9f44-4154-8b5e-9fc331d9dea9",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T14:09:41.006658+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T14:09:41.006682+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T14:09:41.075603+00:00"
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 4,
+      "ts": "2026-12-16T14:09:41.110812+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 5,
+      "ts": "2026-12-16T14:09:41.120191+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 6,
+      "ts": "2026-12-16T14:09:41.120191+00:00",
+      "duration_ms": 113,
+      "status": "completed"
+    }
+  ]
+}

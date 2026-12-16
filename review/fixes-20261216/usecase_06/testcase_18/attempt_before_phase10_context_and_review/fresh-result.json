@@ -1,0 +1,208 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "http-dynamic-method",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-35-review-http-dynamic-method",
+    "message": "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.get('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_18",
+    "expected": [],
+    "anchors": {
+      "api.py": [
+        1,
+        2,
+        3
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_http-dynamic-method",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_18",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-dynamic-method"
+  },
+  "started_at": "2026-12-16T16:54:27.617Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-35-review-http-dynamic-method → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T16:54:28.347Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.get('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-35-review-http-dynamic-method"
+        },
+        "session_id": "0c4170f7cad9"
+      },
+      "response": {
+        "run_id": "e607c2d2fc374f8185347493b5e6f8eb",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.get('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+  ],
+  "job_ids": [
+    "e607c2d2fc374f8185347493b5e6f8eb"
+  ],
+  "jobs": [
+    {
+      "run_id": "e607c2d2fc374f8185347493b5e6f8eb",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "d5135166d46243119640892e913ae389",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:54:28.313042+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:54:32.128011+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1360,
+            "completion_tokens": 99,
+            "cost_usd": 0,
+            "duration_ms": 974
+          },
+          {
+            "step": "review_finding_unverified",
+            "seq": 3,
+            "ts": "2026-12-16T16:54:32.128607+00:00",
+            "file": "api.py",
+            "line": 3,
+            "rule": "missing-test",
+            "reason": "No corresponding structural evidence"
+          },
+          {
+            "step": "review_report",
+            "seq": 4,
+            "ts": "2026-12-16T16:54:32.129155+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 5,
+            "ts": "2026-12-16T16:54:32.129155+00:00",
+            "duration_ms": 3816,
+            "tokens": {
+              "prompt": 1360,
+              "completion": 99,
+              "total": 1459
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "approve",
+          "findings": []
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.get('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "4f339ec36bfc",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T16:54:32.131390+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "d5135166d46243119640892e913ae389",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:54:28.313042+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:54:32.128011+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1360,
+            "completion_tokens": 99,
+            "cost_usd": 0,
+            "duration_ms": 974
+          },
+          {
+            "step": "review_finding_unverified",
+            "seq": 3,
+            "ts": "2026-12-16T16:54:32.128607+00:00",
+            "file": "api.py",
+            "line": 3,
+            "rule": "missing-test",
+            "reason": "No corresponding structural evidence"
+          },
+          {
+            "step": "review_report",
+            "seq": 4,
+            "ts": "2026-12-16T16:54:32.129155+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 5,
+            "ts": "2026-12-16T16:54:32.129155+00:00",
+            "duration_ms": 3816,
+            "tokens": {
+              "prompt": 1360,
+              "completion": 99,
+              "total": 1459
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "approve",
+          "findings": []
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.get('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n3 steps · 1,459 tokens · $0.0000\nXem trong Session →\n3.8s\nCode review\nApproved\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\napi.py\n@@ -1,3 +1,3 @@\n1\n@app.get('/api/cart')\n1\n@app.get('/api/cart')\n2\ndef cart():\n2\ndef cart():\n3\n-\n    return {'total': 0}\n3\n+\n    return {'subtotal': 0}\n04:54 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T16:54:35.012Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

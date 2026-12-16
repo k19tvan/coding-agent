@@ -1,0 +1,61 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Chưa đạt mức xác minh đầy đủ từ chính execution UI: adapter chỉ trả prose/Markdown, không lưu full structured report để kiểm chứng schema, oracle và các trường yêu cầu. Không dùng kết quả harness riêng để suy ra execution này đạt hoặc lỗi ngữ nghĩa."
+  ],
+  "metrics": {
+    "actual_model_calls": 2,
+    "ui_route": "release_notes_agent",
+    "ui_status": "completed",
+    "separate_live_harness": {
+      "case_id": "UC09-05",
+      "scenario": "vague_commit_messages",
+      "description": "Two commits with vague commit messages ('wip', 'misc updates') that actually add parse_timeout and update RetryConfig / format_RetryConfig in src/net/retry.py.",
+      "passed": true,
+      "run_id": "uc09-suite-5be4858e21e8-uc09-05",
+      "pipeline_status": "completed",
+      "schema_valid": true,
+      "base_sha": "9a28dccfc16705e139437e627aba0fb0d1d40b86",
+      "head_sha": "79c4103f7590bacb407b259edd010a30f0428e82",
+      "in_range_commit_shas": [
+        "f247e755117db8a4081c645726386802174599fd",
+        "79c4103f7590bacb407b259edd010a30f0428e82"
+      ],
+      "actual_changed_files": [
+        "src/net/retry.py"
+      ],
+      "expected_non_empty_categories": [
+        "added"
+      ],
+      "expected_empty_categories": [
+        "fixed",
+        "removed",
+        "deprecated",
+        "security"
+      ],
+      "actual_non_empty_categories": [
+        "added",
+        "changed"
+      ],
+      "category_matched": true,
+      "expected_testing_status": "not_verified",
+      "actual_testing_status": "not_verified",
+      "expected_motivation_status": "inferred_from_diff",
+      "actual_motivation_status": "inferred_from_diff",
+      "expect_breaking": false,
+      "actual_breaking": false,
+      "checked_claims_count": 11,
+      "valid_claim_refs_count": 11,
+      "valid_claim_refs_rate": 1.0,
+      "invalid_refs": [],
+      "out_of_diff_files": [],
+      "out_of_diff_files_count": 0,
+      "hallucinated_changes": [],
+      "hallucinated_changes_count": 0,
+      "failures": [],
+      "duration_ms": 14634
+    },
+    "ui_full_report_available": false
+  },
+  "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+}

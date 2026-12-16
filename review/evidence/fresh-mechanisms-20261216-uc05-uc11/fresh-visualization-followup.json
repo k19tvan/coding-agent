@@ -1,0 +1,73 @@
+{
+  "timestamp": "2026-12-16T15:42:44.832Z",
+  "origin": "http://localhost:8000",
+  "requested_fresh_report": "report_20261216T153252_2909be.json",
+  "no_model_calls": true,
+  "no_installation_or_restart": true,
+  "dashboard": {
+    "url": "http://localhost:8000/?workspace=evaluations",
+    "buttons": [],
+    "links": [
+      "Back to chat",
+      "Approval queue",
+      "Open report JSON"
+    ],
+    "reports": [
+      {
+        "id": "report_20261216T153744_35b9f3.json",
+        "text": "Dec 16, 2026, 3:38 PM · hash · gemma-4-26b · live · 20261216T153744_35b9f3"
+      },
+      {
+        "id": "report_20261216T153359_8f5ef9.json",
+        "text": "Dec 16, 2026, 3:37 PM · hash · gemma-4-26b · live · 20261216T153359_8f5ef9"
+      },
+      {
+        "id": "report_20261216T153039_d076ec.json",
+        "text": "Dec 16, 2026, 3:33 PM · hash · gemma-4-26b · live · 20261216T153039_d076ec"
+      },
+      {
+        "id": "report_20261216T152941_b49e10.json",
+        "text": "Dec 16, 2026, 3:30 PM · hash · gemma-4-26b · live · 20261216T152941_b49e10"
+      },
+      {
+        "id": "report_20261216T152838_fdf6c6.json",
+        "text": "Dec 16, 2026, 3:29 PM · hash · gemma-4-26b · live · 20261216T152838_fdf6c6"
+      },
+      {
+        "id": "report_20261216T152432_7c0ab1.json",
+        "text": "Dec 16, 2026, 3:28 PM · hash · gemma-4-26b · live · 20261216T152432_7c0ab1"
+      },
+      {
+        "id": "report_20261216T152101_f354b7.json",
+        "text": "Dec 16, 2026, 3:24 PM · hash · gemma-4-26b · live · 20261216T152101_f354b7"
+      },
+      {
+        "id": "report_20261216T151947_43085a.json",
+        "text": "Dec 16, 2026, 3:19 PM · hash · gemma-4-26b · live · 20261216T151947_43085a"
+      }
+    ],
+    "rendered_text": "Back to chat\nEvaluation reports\nApproval queue\nCurrent run\nDec 16, 2026, 3:38 PM · hash · gemma-4-26b · live · 20261216T153744_35b9f3\nDec 16, 2026, 3:37 PM · hash · gemma-4-26b · live · 20261216T153359_8f5ef9\nDec 16, 2026, 3:33 PM · hash · gemma-4-26b · live · 20261216T153039_d076ec\nDec 16, 2026, 3:30 PM · hash · gemma-4-26b · live · 20261216T152941_b49e10\nDec 16, 2026, 3:29 PM · hash · gemma-4-26b · live · 20261216T152838_fdf6c6\nDec 16, 2026, 3:28 PM · hash · gemma-4-26b · live · 20261216T152432_7c0ab1\nDec 16, 2026, 3:24 PM · hash · gemma-4-26b · live · 20261216T152101_f354b7\nDec 16, 2026, 3:19 PM · hash · gemma-4-26b · live · 20261216T151947_43085a\nBaseline\nCompare with a run\nDec 16, 2026, 3:37 PM · hash · gemma-4-26b · live · 20261216T153359_8f5ef9\nDec 16, 2026, 3:33 PM · hash · gemma-4-26b · live · 20261216T153039_d076ec\nDec 16, 2026, 3:30 PM · hash · gemma-4-26b · live · 20261216T152941_b49e10\nDec 16, 2026, 3:29 PM · hash · gemma-4-26b · live · 20261216T152838_fdf6c6\nDec 16, 2026, 3:28 PM · hash · gemma-4-26b · live · 20261216T152432_7c0ab1\nDec 16, 2026, 3:24 PM · hash · gemma-4-26b · live · 20261216T152101_f354b7\nDec 16, 2026, 3:19 PM · hash · gemma-4-26b · live · 20261216T151947_43085a\n\nbrowser-rerun-independent-uc06\n\nBaseline · browser-rerun-independent-uc02\n\nOpen report JSON\n\nA dash marks an unavailable metric.\n\nUC-06\nPassed\n\n21/21 passed\n\nMetric\tCurrent\nResolution rate\t—\nMean cost\t—\nMean latency\t1912 ms\nCase pass rate\t100.0%\nValid citations\t100.0%\nReview precision\t100.0%\nReview recall\t100.0%\nMean tokens\t1,223.86"
+  },
+  "launch_probe": {
+    "method": "POST",
+    "url": "http://localhost:8000/api/evals/run",
+    "request": {
+      "suite": "uc11",
+      "mode": "offline"
+    },
+    "status": 404,
+    "body": {
+      "error": "Endpoint not found: /api/evals/run"
+    }
+  },
+  "fresh_report": {
+    "url": "http://localhost:8000/api/evals/reports/report_20261216T153252_2909be.json",
+    "status": 404,
+    "rendered_text": "{\n  \"error\": \"Evaluation report not found.\",\n  \"code\": \"not_found\"\n}"
+  },
+  "inspector": {
+    "requested_url": "http://localhost:6274/",
+    "available": false,
+    "error": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:6274/\nCall log:\n\u001b[2m  - navigating to \"http://localhost:6274/\", waiting until \"load\"\u001b[22m\n"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "source": "Actual UI-produced sandbox diff only; no new model call.",
+  "case_id": "bug-009",
+  "ui_job_ids": [
+    "44c518a0c6ca4b3faf62065b982079cd",
+    "c4434f8e1a9d4e0b9b89636768b01b78"
+  ],
+  "candidate": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase6-repair-grading/bug-009",
+  "diff_present": true,
+  "command": [
+    "grade_workspace",
+    "bug-009",
+    "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase6-repair-grading/bug-009",
+    "target_dir=/workspace/uit/nhom-20/backend/.target_cache/sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32",
+    "allow_network=False",
+    "timeout_override=180"
+  ],
+  "error": "RuntimeError: Patch check failed (forward): error: patch failed: sqlparse/filters/aligned_indent.py:109\nerror: sqlparse/filters/aligned_indent.py: patch does not apply",
+  "processes": []
+}

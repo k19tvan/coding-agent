@@ -1,0 +1,18 @@
+{
+  "repo_path": "/tmp/uc09-uc09-01-ux8swlqd/repo",
+  "base_ref": "b2fedc8f9aeba4c665a5e365058e5ffa5486b8fd",
+  "head_ref": "HEAD",
+  "comparison_mode": "merge_base",
+  "include_uncommitted": "none",
+  "issues": [
+    {
+      "issue_id": "#101",
+      "title": "Fix ZeroDivisionError in compute_mean on empty sequence",
+      "body": "Calling compute_mean([]) raises ZeroDivisionError instead of returning 0.0."
+    }
+  ],
+  "version_tag": "v0.1.1",
+  "release_date": "2026-11-27",
+  "test_evidence": null,
+  "request_id": "uc09-suite-5be4858e21e8-uc09-01"
+}

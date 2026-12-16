@@ -1,0 +1,61 @@
+{
+  "run_id": "1d3e1b3772b54bcfaeee74c4c5d9ba4c",
+  "trace": [
+    {
+      "step": "run_start",
+      "status": "running"
+    },
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T16:52:37.762181+00:00",
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T16:52:39.479219+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 1499,
+      "completion_tokens": 84,
+      "cost_usd": 0,
+      "duration_ms": 917
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T16:52:39.479889+00:00",
+      "verdict": "request_changes",
+      "findings": [
+        {
+          "file": "labels.py",
+          "line": 1,
+          "severity": "low",
+          "rule": "function-naming",
+          "message": "The function name conflicts with the repository's snake_case convention.",
+          "suggestion": "Rename the function and update its callers."
+        }
+      ],
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "run_summary",
+      "seq": 4,
+      "ts": "2026-12-16T16:52:39.480248+00:00",
+      "duration_ms": 1717,
+      "tokens": {
+        "prompt": 1499,
+        "completion": 84,
+        "total": 1583
+      },
+      "cost_usd": 0,
+      "tool_calls": 0,
+      "llm_calls": 1,
+      "status": "completed"
+    }
+  ]
+}

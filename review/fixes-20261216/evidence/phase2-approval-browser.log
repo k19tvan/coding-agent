@@ -1,0 +1,16 @@
+2026-12-16T17:02:50.120Z START UC5 uc05-ui-approve
+2026-12-16T17:03:32.550Z END UC5 uc05-ui-approve: Bị chặn locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('dialog.approval-dialog').getByRole('button', { name: 'Approve', exact: true })[22m
+
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForResponse: Target page, context or browser has been closed
+    at decide_approvals (/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs:95:34)
+    at async /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs:310:20 {
+  log: []
+}
+
+Node.js v24.18.0

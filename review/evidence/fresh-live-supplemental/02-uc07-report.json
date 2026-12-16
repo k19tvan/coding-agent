@@ -1,0 +1,1719 @@
+{
+  "status": "completed",
+  "error_code": null,
+  "message": "Generated 31 passing test(s) in 'tests/test_account_rules_generated.py' (coverage 13.04% -> 98.55%, delta +85.51 pp).",
+  "run_id": "uc07-case-UC07-02-49ecb92e",
+  "target_file": "validators/account_rules.py",
+  "import_module": "validators.account_rules",
+  "generated_test_path": "tests/test_account_rules_generated.py",
+  "generated_test_source": "import pytest\nfrom validators.account_rules import (\n    normalize_tag,\n    validate_username,\n    validate_age,\n    validate_transfer_limit,\n    validate_role,\n    validate_pin,\n    AccountValidationError\n)\n\n\ndef test_normalize_tag_valid():\n    assert normalize_tag('  Alpha  ') == 'alpha'\n    assert normalize_tag('BETA') == 'beta'\n\n\ndef test_validate_username_success():\n    assert validate_username('ValidUser') == 'validuser'\n    assert validate_username('User123') == 'user123'\n\n\ndef test_validate_username_type_error():\n    with pytest.raises(TypeError) as exc_info:\n        validate_username(123)\n    assert exc_info.type is TypeError\n    assert str(exc_info.value) == 'username must be a string'\n\n\ndef test_validate_username_empty():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_username('   ')\n    assert exc_info.type is AccountValidationError\n    assert 'must not be empty' in str(exc_info.value)\n\n\ndef test_validate_username_too_short():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_username('ab')\n    assert exc_info.type is AccountValidationError\n    assert 'at least 3 characters' in str(exc_info.value)\n\n\ndef test_validate_username_too_long():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_username('a' * 21)\n    assert exc_info.type is AccountValidationError\n    assert 'not exceed 20 characters' in str(exc_info.value)\n\n\ndef test_validate_username_starts_with_digit():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_username('1user')\n    assert exc_info.type is AccountValidationError\n    assert 'must not start with a digit' in str(exc_info.value)\n\n\ndef test_validate_username_contains_space():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_username('user name')\n    assert exc_info.type is AccountValidationError\n    assert 'must not contain spaces' in str(exc_info.value)\n\n\ndef test_validate_username_hyphen_boundary():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_username('-user')\n    assert exc_info.type is AccountValidationError\n    assert 'must not start or end with a hyphen' in str(exc_info.value)\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_username('user-')\n    assert exc_info.type is AccountValidationError\n    assert 'must not start or end with a hyphen' in str(exc_info.value)\n\n\ndef test_validate_pin_success():\n    assert validate_pin('1234') == '1234'\n    assert validate_pin('123456') == '123456'\n\n\ndef test_validate_pin_type_error():\n    with pytest.raises(TypeError) as exc_info:\n        validate_pin(1234)\n    assert exc_info.type is TypeError\n    assert 'pin must be a string' in str(exc_info.value)\n\n\ndef test_validate_pin_not_digits():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_pin('12a4')\n    assert exc_info.type is AccountValidationError\n    assert 'must contain digits only' in str(exc_info.value)\n\n\ndef test_validate_pin_length_error():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_pin('123')\n    assert exc_info.type is AccountValidationError\n    assert 'between 4 and 6 digits' in str(exc_info.value)\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_pin('1234567')\n    assert exc_info.type is AccountValidationError\n    assert 'between 4 and 6 digits' in str(exc_info.value)\n\n\ndef test_validate_pin_repeating_digits():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_pin('1111')\n    assert exc_info.type is AccountValidationError\n    assert 'must not repeat a single digit' in str(exc_info.value)\n\n\ndef test_validate_age_success():\n    assert validate_age(25) == 25\n    assert validate_age(13) == 13\n    assert validate_age(120) == 120\n\n\ndef test_validate_age_type_error():\n    with pytest.raises(TypeError) as exc_info:\n        validate_age('25')\n    assert exc_info.type is TypeError\n    with pytest.raises(TypeError) as exc_info:\n        validate_age(True)\n    assert exc_info.type is TypeError\n\n\ndef test_validate_age_value_error_negative():\n    with pytest.raises(ValueError) as exc_info:\n        validate_age(-1)\n    assert exc_info.type is ValueError\n\n\ndef test_validate_age_value_error_too_young():\n    with pytest.raises(ValueError) as exc_info:\n        validate_age(12)\n    assert exc_info.type is ValueError\n\n\ndef test_validate_age_value_error_too_old():\n    with pytest.raises(ValueError) as exc_info:\n        validate_age(121)\n    assert exc_info.type is ValueError\n\n\ndef test_validate_transfer_limit_success():\n    # Test standard valid amount\n    assert validate_transfer_limit(100.0, 500.0) == 100.0\n    # Test boundary amount (equal to limit)\n    assert validate_transfer_limit(1000000.0, 1000000.0) == 1000000.0\n    # Test rounding behavior based on implementation (round to nearest even for .5 cases)\n    # Python's round(10.555, 2) -> 10.55\n    assert validate_transfer_limit(10.555, 100.0) == 10.55\n\n\ndef test_validate_transfer_limit_type_error_amount():\n    with pytest.raises(TypeError) as exc_info:\n        validate_transfer_limit(100, 500.0)\n    assert exc_info.type is TypeError\n\n\ndef test_validate_transfer_limit_type_error_limit():\n    with pytest.raises(TypeError) as exc_info:\n        validate_transfer_limit(100.0, True)\n    assert exc_info.type is TypeError\n\n\ndef test_validate_transfer_limit_value_error_non_positive_amount():\n    with pytest.raises(ValueError) as exc_info:\n        validate_transfer_limit(0.0, 500.0)\n    assert exc_info.type is ValueError\n\n\ndef test_validate_transfer_limit_value_error_non_positive_limit():\n    with pytest.raises(ValueError) as exc_info:\n        validate_transfer_limit(100.0, -1.0)\n    assert exc_info.type is ValueError\n\n\ndef test_validate_transfer_limit_exceeds_cap():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_transfer_limit(1000000.01, 2000000.0)\n    assert exc_info.type is AccountValidationError\n\n\ndef test_validate_transfer_limit_exceeds_daily():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_transfer_limit(500.0, 400.0)\n    assert exc_info.type is AccountValidationError\n\n\ndef test_validate_role_success():\n    assert validate_role('admin') == 'admin'\n    assert validate_role('  editor  ') == 'editor'\n    assert validate_role('VIEWER') == 'viewer'\n\n\ndef test_validate_role_type_error():\n    with pytest.raises(TypeError) as exc_info:\n        validate_role(123)\n    assert exc_info.type is TypeError\n\n\ndef test_validate_role_empty_error():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_role('   ')\n    assert exc_info.type is AccountValidationError\n\n\ndef test_validate_role_guest_error():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_role('guest')\n    assert exc_info.type is AccountValidationError\n\n\ndef test_validate_role_unsupported_error():\n    with pytest.raises(AccountValidationError) as exc_info:\n        validate_role('super_user')\n    assert exc_info.type is AccountValidationError\n",
+  "generated_test_diff": "--- /dev/null\n+++ b/tests/test_account_rules_generated.py\n@@ -0,0 +1,219 @@\n+import pytest\n+from validators.account_rules import (\n+    normalize_tag,\n+    validate_username,\n+    validate_age,\n+    validate_transfer_limit,\n+    validate_role,\n+    validate_pin,\n+    AccountValidationError\n+)\n+\n+\n+def test_normalize_tag_valid():\n+    assert normalize_tag('  Alpha  ') == 'alpha'\n+    assert normalize_tag('BETA') == 'beta'\n+\n+\n+def test_validate_username_success():\n+    assert validate_username('ValidUser') == 'validuser'\n+    assert validate_username('User123') == 'user123'\n+\n+\n+def test_validate_username_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_username(123)\n+    assert exc_info.type is TypeError\n+    assert str(exc_info.value) == 'username must be a string'\n+\n+\n+def test_validate_username_empty():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('   ')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not be empty' in str(exc_info.value)\n+\n+\n+def test_validate_username_too_short():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('ab')\n+    assert exc_info.type is AccountValidationError\n+    assert 'at least 3 characters' in str(exc_info.value)\n+\n+\n+def test_validate_username_too_long():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('a' * 21)\n+    assert exc_info.type is AccountValidationError\n+    assert 'not exceed 20 characters' in str(exc_info.value)\n+\n+\n+def test_validate_username_starts_with_digit():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('1user')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start with a digit' in str(exc_info.value)\n+\n+\n+def test_validate_username_contains_space():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('user name')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not contain spaces' in str(exc_info.value)\n+\n+\n+def test_validate_username_hyphen_boundary():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('-user')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start or end with a hyphen' in str(exc_info.value)\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('user-')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start or end with a hyphen' in str(exc_info.value)\n+\n+\n+def test_validate_pin_success():\n+    assert validate_pin('1234') == '1234'\n+    assert validate_pin('123456') == '123456'\n+\n+\n+def test_validate_pin_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_pin(1234)\n+    assert exc_info.type is TypeError\n+    assert 'pin must be a string' in str(exc_info.value)\n+\n+\n+def test_validate_pin_not_digits():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('12a4')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must contain digits only' in str(exc_info.value)\n+\n+\n+def test_validate_pin_length_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('123')\n+    assert exc_info.type is AccountValidationError\n+    assert 'between 4 and 6 digits' in str(exc_info.value)\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('1234567')\n+    assert exc_info.type is AccountValidationError\n+    assert 'between 4 and 6 digits' in str(exc_info.value)\n+\n+\n+def test_validate_pin_repeating_digits():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('1111')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not repeat a single digit' in str(exc_info.value)\n+\n+\n+def test_validate_age_success():\n+    assert validate_age(25) == 25\n+    assert validate_age(13) == 13\n+    assert validate_age(120) == 120\n+\n+\n+def test_validate_age_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_age('25')\n+    assert exc_info.type is TypeError\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_age(True)\n+    assert exc_info.type is TypeError\n+\n+\n+def test_validate_age_value_error_negative():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(-1)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_age_value_error_too_young():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(12)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_age_value_error_too_old():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(121)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_transfer_limit_success():\n+    # Test standard valid amount\n+    assert validate_transfer_limit(100.0, 500.0) == 100.0\n+    # Test boundary amount (equal to limit)\n+    assert validate_transfer_limit(1000000.0, 1000000.0) == 1000000.0\n+    # Test rounding behavior based on implementation (round to nearest even for .5 cases)\n+    # Python's round(10.555, 2) -> 10.55\n+    assert validate_transfer_limit(10.555, 100.0) == 10.55\n+\n+\n+def test_validate_transfer_limit_type_error_amount():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_transfer_limit(100, 500.0)\n+    assert exc_info.type is TypeError\n+\n+\n+def test_validate_transfer_limit_type_error_limit():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_transfer_limit(100.0, True)\n+    assert exc_info.type is TypeError\n+\n+\n+def test_validate_transfer_limit_value_error_non_positive_amount():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_transfer_limit(0.0, 500.0)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_transfer_limit_value_error_non_positive_limit():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_transfer_limit(100.0, -1.0)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_transfer_limit_exceeds_cap():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_transfer_limit(1000000.01, 2000000.0)\n+    assert exc_info.type is AccountValidationError\n+\n+\n+def test_validate_transfer_limit_exceeds_daily():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_transfer_limit(500.0, 400.0)\n+    assert exc_info.type is AccountValidationError\n+\n+\n+def test_validate_role_success():\n+    assert validate_role('admin') == 'admin'\n+    assert validate_role('  editor  ') == 'editor'\n+    assert validate_role('VIEWER') == 'viewer'\n+\n+\n+def test_validate_role_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_role(123)\n+    assert exc_info.type is TypeError\n+\n+\n+def test_validate_role_empty_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('   ')\n+    assert exc_info.type is AccountValidationError\n+\n+\n+def test_validate_role_guest_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('guest')\n+    assert exc_info.type is AccountValidationError\n+\n+\n+def test_validate_role_unsupported_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('super_user')\n+    assert exc_info.type is AccountValidationError\n",
+  "ast_analysis": {
+    "target_file": "validators/account_rules.py",
+    "import_module": "validators.account_rules",
+    "cov_target": "validators.account_rules",
+    "pythonpath_entries": [
+      "."
+    ],
+    "generated_test_path": "tests/test_account_rules_generated.py",
+    "source_sha256": "9cc500057f020a92de794ba9246e0543e42ecda82858f95dbdb66333b6da0dfc",
+    "total_lines": 113,
+    "statement_lines": 69,
+    "exports": [],
+    "public_functions": [
+      {
+        "name": "normalize_tag",
+        "qualname": "normalize_tag",
+        "lineno": 10,
+        "end_lineno": 12,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "tag",
+            "kind": "positional_or_keyword",
+            "annotation": "str",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "str",
+        "docstring": "Trim and lowercase a short tag.",
+        "branches_count": 0,
+        "raised_exceptions": [],
+        "io_dependencies": [],
+        "complexity_score": 1
+      },
+      {
+        "name": "validate_username",
+        "qualname": "validate_username",
+        "lineno": 15,
+        "end_lineno": 36,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "username",
+            "kind": "positional_or_keyword",
+            "annotation": "str",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "str",
+        "docstring": "Validate an account username.\n\nRaises TypeError if username is not str.\nRaises AccountValidationError if username is empty or outside 3..20 chars.",
+        "branches_count": 8,
+        "raised_exceptions": [
+          "TypeError",
+          "AccountValidationError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 9
+      },
+      {
+        "name": "validate_age",
+        "qualname": "validate_age",
+        "lineno": 39,
+        "end_lineno": 53,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "age",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "int",
+        "docstring": "Validate minimum and maximum account holder age.\n\nRaises TypeError if age is not int.\nRaises ValueError if age < 13 or age > 120.",
+        "branches_count": 5,
+        "raised_exceptions": [
+          "TypeError",
+          "ValueError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 6
+      },
+      {
+        "name": "validate_transfer_limit",
+        "qualname": "validate_transfer_limit",
+        "lineno": 56,
+        "end_lineno": 75,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "amount",
+            "kind": "positional_or_keyword",
+            "annotation": "float",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "daily_limit",
+            "kind": "positional_or_keyword",
+            "annotation": "float",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "float",
+        "docstring": "Validate a monetary transfer amount against the account daily limit.\n\nRaises TypeError if amount is not float.\nRaises ValueError if amount <= 0.0.\nRaises AccountValidationError if amount > daily_limit.",
+        "branches_count": 8,
+        "raised_exceptions": [
+          "TypeError",
+          "ValueError",
+          "AccountValidationError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 9
+      },
+      {
+        "name": "validate_role",
+        "qualname": "validate_role",
+        "lineno": 78,
+        "end_lineno": 93,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "role",
+            "kind": "positional_or_keyword",
+            "annotation": "str",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "str",
+        "docstring": "Validate account authorization role.\n\nRaises TypeError if role is not str.\nRaises AccountValidationError if role is not viewer, editor, or admin.",
+        "branches_count": 4,
+        "raised_exceptions": [
+          "TypeError",
+          "AccountValidationError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 5
+      },
+      {
+        "name": "validate_pin",
+        "qualname": "validate_pin",
+        "lineno": 96,
+        "end_lineno": 113,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "pin",
+            "kind": "positional_or_keyword",
+            "annotation": "str",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "str",
+        "docstring": "Validate a 4-to-6 digit numeric security PIN.\n\nRaises TypeError if pin is not str.\nRaises AccountValidationError if pin is not 4..6 digits or is all identical digits.",
+        "branches_count": 6,
+        "raised_exceptions": [
+          "TypeError",
+          "AccountValidationError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 7
+      }
+    ],
+    "public_classes": [
+      {
+        "name": "AccountValidationError",
+        "lineno": 6,
+        "end_lineno": 7,
+        "bases": [
+          "ValueError"
+        ],
+        "docstring": "Raised when an account attribute violates domain constraints.",
+        "methods": []
+      }
+    ],
+    "branches": [
+      {
+        "symbol": "validate_username",
+        "kind": "if",
+        "lineno": 21,
+        "condition_summary": "not isinstance(username, str)"
+      },
+      {
+        "symbol": "validate_username",
+        "kind": "if",
+        "lineno": 24,
+        "condition_summary": "not cleaned"
+      },
+      {
+        "symbol": "validate_username",
+        "kind": "if",
+        "lineno": 26,
+        "condition_summary": "len(cleaned) < 3"
+      },
+      {
+        "symbol": "validate_username",
+        "kind": "if",
+        "lineno": 28,
+        "condition_summary": "len(cleaned) > 20"
+      },
+      {
+        "symbol": "validate_username",
+        "kind": "if",
+        "lineno": 30,
+        "condition_summary": "cleaned[0].isdigit()"
+      },
+      {
+        "symbol": "validate_username",
+        "kind": "if",
+        "lineno": 32,
+        "condition_summary": "' ' in cleaned"
+      },
+      {
+        "symbol": "validate_username",
+        "kind": "if",
+        "lineno": 34,
+        "condition_summary": "cleaned.startswith('-') or cleaned.endswith('-')"
+      },
+      {
+        "symbol": "validate_username",
+        "kind": "bool_op",
+        "lineno": 34,
+        "condition_summary": "cleaned.startswith('-') or cleaned.endswith('-')"
+      },
+      {
+        "symbol": "validate_age",
+        "kind": "if",
+        "lineno": 45,
+        "condition_summary": "isinstance(age, bool) or not isinstance(age, int)"
+      },
+      {
+        "symbol": "validate_age",
+        "kind": "bool_op",
+        "lineno": 45,
+        "condition_summary": "isinstance(age, bool) or not isinstance(age, int)"
+      },
+      {
+        "symbol": "validate_age",
+        "kind": "if",
+        "lineno": 47,
+        "condition_summary": "age < 0"
+      },
+      {
+        "symbol": "validate_age",
+        "kind": "if",
+        "lineno": 49,
+        "condition_summary": "age < 13"
+      },
+      {
+        "symbol": "validate_age",
+        "kind": "if",
+        "lineno": 51,
+        "condition_summary": "age > 120"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "kind": "if",
+        "lineno": 63,
+        "condition_summary": "isinstance(amount, bool) or not isinstance(amount, float)"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "kind": "bool_op",
+        "lineno": 63,
+        "condition_summary": "isinstance(amount, bool) or not isinstance(amount, float)"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "kind": "if",
+        "lineno": 65,
+        "condition_summary": "isinstance(daily_limit, bool) or not isinstance(daily_limit, float)"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "kind": "bool_op",
+        "lineno": 65,
+        "condition_summary": "isinstance(daily_limit, bool) or not isinstance(daily_limit, float)"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "kind": "if",
+        "lineno": 67,
+        "condition_summary": "amount <= 0.0"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "kind": "if",
+        "lineno": 69,
+        "condition_summary": "daily_limit <= 0.0"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "kind": "if",
+        "lineno": 71,
+        "condition_summary": "amount > 1000000.0"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "kind": "if",
+        "lineno": 73,
+        "condition_summary": "amount > daily_limit"
+      },
+      {
+        "symbol": "validate_role",
+        "kind": "if",
+        "lineno": 84,
+        "condition_summary": "not isinstance(role, str)"
+      },
+      {
+        "symbol": "validate_role",
+        "kind": "if",
+        "lineno": 87,
+        "condition_summary": "not cleaned"
+      },
+      {
+        "symbol": "validate_role",
+        "kind": "if",
+        "lineno": 89,
+        "condition_summary": "cleaned == 'guest'"
+      },
+      {
+        "symbol": "validate_role",
+        "kind": "if",
+        "lineno": 91,
+        "condition_summary": "cleaned not in {'viewer', 'editor', 'admin'}"
+      },
+      {
+        "symbol": "validate_pin",
+        "kind": "if",
+        "lineno": 102,
+        "condition_summary": "not isinstance(pin, str)"
+      },
+      {
+        "symbol": "validate_pin",
+        "kind": "if",
+        "lineno": 105,
+        "condition_summary": "not cleaned"
+      },
+      {
+        "symbol": "validate_pin",
+        "kind": "if",
+        "lineno": 107,
+        "condition_summary": "not cleaned.isdigit()"
+      },
+      {
+        "symbol": "validate_pin",
+        "kind": "if",
+        "lineno": 109,
+        "condition_summary": "len(cleaned) < 4 or len(cleaned) > 6"
+      },
+      {
+        "symbol": "validate_pin",
+        "kind": "bool_op",
+        "lineno": 109,
+        "condition_summary": "len(cleaned) < 4 or len(cleaned) > 6"
+      },
+      {
+        "symbol": "validate_pin",
+        "kind": "if",
+        "lineno": 111,
+        "condition_summary": "cleaned == cleaned[0] * len(cleaned)"
+      }
+    ],
+    "raised_exceptions": [
+      {
+        "symbol": "validate_username",
+        "exception_type": "TypeError",
+        "lineno": 22,
+        "condition_hint": "not isinstance(username, str)"
+      },
+      {
+        "symbol": "validate_username",
+        "exception_type": "AccountValidationError",
+        "lineno": 25,
+        "condition_hint": "not cleaned"
+      },
+      {
+        "symbol": "validate_username",
+        "exception_type": "AccountValidationError",
+        "lineno": 27,
+        "condition_hint": "len(cleaned) < 3"
+      },
+      {
+        "symbol": "validate_username",
+        "exception_type": "AccountValidationError",
+        "lineno": 29,
+        "condition_hint": "len(cleaned) > 20"
+      },
+      {
+        "symbol": "validate_username",
+        "exception_type": "AccountValidationError",
+        "lineno": 31,
+        "condition_hint": "cleaned[0].isdigit()"
+      },
+      {
+        "symbol": "validate_username",
+        "exception_type": "AccountValidationError",
+        "lineno": 33,
+        "condition_hint": "' ' in cleaned"
+      },
+      {
+        "symbol": "validate_username",
+        "exception_type": "AccountValidationError",
+        "lineno": 35,
+        "condition_hint": "cleaned.startswith('-') or cleaned.endswith('-')"
+      },
+      {
+        "symbol": "validate_age",
+        "exception_type": "TypeError",
+        "lineno": 46,
+        "condition_hint": "isinstance(age, bool) or not isinstance(age, int)"
+      },
+      {
+        "symbol": "validate_age",
+        "exception_type": "ValueError",
+        "lineno": 48,
+        "condition_hint": "age < 0"
+      },
+      {
+        "symbol": "validate_age",
+        "exception_type": "ValueError",
+        "lineno": 50,
+        "condition_hint": "age < 13"
+      },
+      {
+        "symbol": "validate_age",
+        "exception_type": "ValueError",
+        "lineno": 52,
+        "condition_hint": "age > 120"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "exception_type": "TypeError",
+        "lineno": 64,
+        "condition_hint": "isinstance(amount, bool) or not isinstance(amount, float)"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "exception_type": "TypeError",
+        "lineno": 66,
+        "condition_hint": "isinstance(daily_limit, bool) or not isinstance(daily_limit, float)"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "exception_type": "ValueError",
+        "lineno": 68,
+        "condition_hint": "amount <= 0.0"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "exception_type": "ValueError",
+        "lineno": 70,
+        "condition_hint": "daily_limit <= 0.0"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "exception_type": "AccountValidationError",
+        "lineno": 72,
+        "condition_hint": "amount > 1000000.0"
+      },
+      {
+        "symbol": "validate_transfer_limit",
+        "exception_type": "AccountValidationError",
+        "lineno": 74,
+        "condition_hint": "amount > daily_limit"
+      },
+      {
+        "symbol": "validate_role",
+        "exception_type": "TypeError",
+        "lineno": 85,
+        "condition_hint": "not isinstance(role, str)"
+      },
+      {
+        "symbol": "validate_role",
+        "exception_type": "AccountValidationError",
+        "lineno": 88,
+        "condition_hint": "not cleaned"
+      },
+      {
+        "symbol": "validate_role",
+        "exception_type": "AccountValidationError",
+        "lineno": 90,
+        "condition_hint": "cleaned == 'guest'"
+      },
+      {
+        "symbol": "validate_role",
+        "exception_type": "AccountValidationError",
+        "lineno": 92,
+        "condition_hint": "cleaned not in {'viewer', 'editor', 'admin'}"
+      },
+      {
+        "symbol": "validate_pin",
+        "exception_type": "TypeError",
+        "lineno": 103,
+        "condition_hint": "not isinstance(pin, str)"
+      },
+      {
+        "symbol": "validate_pin",
+        "exception_type": "AccountValidationError",
+        "lineno": 106,
+        "condition_hint": "not cleaned"
+      },
+      {
+        "symbol": "validate_pin",
+        "exception_type": "AccountValidationError",
+        "lineno": 108,
+        "condition_hint": "not cleaned.isdigit()"
+      },
+      {
+        "symbol": "validate_pin",
+        "exception_type": "AccountValidationError",
+        "lineno": 110,
+        "condition_hint": "len(cleaned) < 4 or len(cleaned) > 6"
+      },
+      {
+        "symbol": "validate_pin",
+        "exception_type": "AccountValidationError",
+        "lineno": 112,
+        "condition_hint": "cleaned == cleaned[0] * len(cleaned)"
+      }
+    ],
+    "io_dependencies": [],
+    "existing_conventions": {
+      "test_framework": "pytest",
+      "test_directories": [
+        "tests"
+      ],
+      "existing_test_files": [
+        "tests/__init__.py",
+        "tests/test_smoke.py"
+      ],
+      "conftest_files": [],
+      "fixtures": [],
+      "import_style": "from_import",
+      "sample_test_snippet": "from validators.account_rules import normalize_tag\n\ndef test_smoke_normalize_tag():\n    assert normalize_tag(' Alpha ') == 'alpha'"
+    },
+    "symbol_groups": [
+      {
+        "group_id": "group_1",
+        "symbols": [
+          "normalize_tag",
+          "validate_username",
+          "validate_pin",
+          "AccountValidationError"
+        ],
+        "total_branches": 14,
+        "rationale": "Balanced branch-weight group (14 branches across 4 symbols)."
+      },
+      {
+        "group_id": "group_2",
+        "symbols": [
+          "validate_age",
+          "validate_transfer_limit",
+          "validate_role"
+        ],
+        "total_branches": 17,
+        "rationale": "Balanced branch-weight group (17 branches across 3 symbols)."
+      }
+    ],
+    "warnings": []
+  },
+  "assertion_check": {
+    "passed": true,
+    "test_count": 31,
+    "valid_test_count": 31,
+    "function_reports": [
+      {
+        "test_name": "test_normalize_tag_valid",
+        "lineno": 13,
+        "target_calls": [
+          "normalize_tag"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_username_success",
+        "lineno": 18,
+        "target_calls": [
+          "validate_username"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_username_type_error",
+        "lineno": 23,
+        "target_calls": [
+          "validate_username"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "TypeError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_username_empty",
+        "lineno": 30,
+        "target_calls": [
+          "validate_username"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_username_too_short",
+        "lineno": 37,
+        "target_calls": [
+          "validate_username"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_username_too_long",
+        "lineno": 44,
+        "target_calls": [
+          "validate_username"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_username_starts_with_digit",
+        "lineno": 51,
+        "target_calls": [
+          "validate_username"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_username_contains_space",
+        "lineno": 58,
+        "target_calls": [
+          "validate_username"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_username_hyphen_boundary",
+        "lineno": 65,
+        "target_calls": [
+          "validate_username"
+        ],
+        "assert_count": 4,
+        "raises_checked": [
+          "AccountValidationError",
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_pin_success",
+        "lineno": 76,
+        "target_calls": [
+          "validate_pin"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_pin_type_error",
+        "lineno": 81,
+        "target_calls": [
+          "validate_pin"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "TypeError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_pin_not_digits",
+        "lineno": 88,
+        "target_calls": [
+          "validate_pin"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_pin_length_error",
+        "lineno": 95,
+        "target_calls": [
+          "validate_pin"
+        ],
+        "assert_count": 4,
+        "raises_checked": [
+          "AccountValidationError",
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_pin_repeating_digits",
+        "lineno": 106,
+        "target_calls": [
+          "validate_pin"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_age_success",
+        "lineno": 113,
+        "target_calls": [
+          "validate_age"
+        ],
+        "assert_count": 3,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_age_type_error",
+        "lineno": 119,
+        "target_calls": [
+          "validate_age"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "TypeError",
+          "TypeError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_age_value_error_negative",
+        "lineno": 128,
+        "target_calls": [
+          "validate_age"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_age_value_error_too_young",
+        "lineno": 134,
+        "target_calls": [
+          "validate_age"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_age_value_error_too_old",
+        "lineno": 140,
+        "target_calls": [
+          "validate_age"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_transfer_limit_success",
+        "lineno": 146,
+        "target_calls": [
+          "validate_transfer_limit"
+        ],
+        "assert_count": 3,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_transfer_limit_type_error_amount",
+        "lineno": 156,
+        "target_calls": [
+          "validate_transfer_limit"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "TypeError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_transfer_limit_type_error_limit",
+        "lineno": 162,
+        "target_calls": [
+          "validate_transfer_limit"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "TypeError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_transfer_limit_value_error_non_positive_amount",
+        "lineno": 168,
+        "target_calls": [
+          "validate_transfer_limit"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_transfer_limit_value_error_non_positive_limit",
+        "lineno": 174,
+        "target_calls": [
+          "validate_transfer_limit"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_transfer_limit_exceeds_cap",
+        "lineno": 180,
+        "target_calls": [
+          "validate_transfer_limit"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_transfer_limit_exceeds_daily",
+        "lineno": 186,
+        "target_calls": [
+          "validate_transfer_limit"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_role_success",
+        "lineno": 192,
+        "target_calls": [
+          "validate_role"
+        ],
+        "assert_count": 3,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_role_type_error",
+        "lineno": 198,
+        "target_calls": [
+          "validate_role"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "TypeError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_role_empty_error",
+        "lineno": 204,
+        "target_calls": [
+          "validate_role"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_role_guest_error",
+        "lineno": 210,
+        "target_calls": [
+          "validate_role"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_validate_role_unsupported_error",
+        "lineno": 216,
+        "target_calls": [
+          "validate_role"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "AccountValidationError"
+        ],
+        "passed": true,
+        "findings": []
+      }
+    ],
+    "findings": []
+  },
+  "baseline_tests": {
+    "status": "passed",
+    "exit_code": 0,
+    "collected": 1,
+    "executed": 1,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "test_ids": [
+      "tests.test_smoke::test_smoke_normalize_tag"
+    ],
+    "failures": [],
+    "duration_seconds": 0.033,
+    "command": [
+      "python",
+      "-m",
+      "pytest",
+      "-p",
+      "no:cacheprovider",
+      "--junitxml=<tmp>/junit.xml",
+      "-q",
+      "-p",
+      "pytest_cov",
+      "--cov=validators.account_rules",
+      "--cov-report=json:<tmp>/coverage.json",
+      "--rootdir=/tmp/agent-ws-1m3iu71l/repo"
+    ]
+  },
+  "generated_tests_run": {
+    "status": "passed",
+    "exit_code": 0,
+    "collected": 31,
+    "executed": 31,
+    "passed": 31,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "test_ids": [
+      "tests.test_account_rules_generated::test_normalize_tag_valid",
+      "tests.test_account_rules_generated::test_validate_username_success",
+      "tests.test_account_rules_generated::test_validate_username_type_error",
+      "tests.test_account_rules_generated::test_validate_username_empty",
+      "tests.test_account_rules_generated::test_validate_username_too_short",
+      "tests.test_account_rules_generated::test_validate_username_too_long",
+      "tests.test_account_rules_generated::test_validate_username_starts_with_digit",
+      "tests.test_account_rules_generated::test_validate_username_contains_space",
+      "tests.test_account_rules_generated::test_validate_username_hyphen_boundary",
+      "tests.test_account_rules_generated::test_validate_pin_success",
+      "tests.test_account_rules_generated::test_validate_pin_type_error",
+      "tests.test_account_rules_generated::test_validate_pin_not_digits",
+      "tests.test_account_rules_generated::test_validate_pin_length_error",
+      "tests.test_account_rules_generated::test_validate_pin_repeating_digits",
+      "tests.test_account_rules_generated::test_validate_age_success",
+      "tests.test_account_rules_generated::test_validate_age_type_error",
+      "tests.test_account_rules_generated::test_validate_age_value_error_negative",
+      "tests.test_account_rules_generated::test_validate_age_value_error_too_young",
+      "tests.test_account_rules_generated::test_validate_age_value_error_too_old",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_success",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_type_error_amount",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_type_error_limit",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_value_error_non_positive_amount",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_value_error_non_positive_limit",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_exceeds_cap",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_exceeds_daily",
+      "tests.test_account_rules_generated::test_validate_role_success",
+      "tests.test_account_rules_generated::test_validate_role_type_error",
+      "tests.test_account_rules_generated::test_validate_role_empty_error",
+      "tests.test_account_rules_generated::test_validate_role_guest_error",
+      "tests.test_account_rules_generated::test_validate_role_unsupported_error"
+    ],
+    "failures": [],
+    "duration_seconds": 0.1,
+    "command": [
+      "python",
+      "-m",
+      "pytest",
+      "-p",
+      "no:cacheprovider",
+      "--junitxml=<tmp>/junit.xml",
+      "-q",
+      "-p",
+      "pytest_cov",
+      "--cov=validators.account_rules",
+      "--cov-report=json:<tmp>/coverage.json",
+      "--rootdir=/tmp/agent-ws-1m3iu71l/repo",
+      "tests/test_account_rules_generated.py"
+    ]
+  },
+  "full_suite_run": {
+    "status": "passed",
+    "exit_code": 0,
+    "collected": 32,
+    "executed": 32,
+    "passed": 32,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "test_ids": [
+      "tests.test_account_rules_generated::test_normalize_tag_valid",
+      "tests.test_account_rules_generated::test_validate_username_success",
+      "tests.test_account_rules_generated::test_validate_username_type_error",
+      "tests.test_account_rules_generated::test_validate_username_empty",
+      "tests.test_account_rules_generated::test_validate_username_too_short",
+      "tests.test_account_rules_generated::test_validate_username_too_long",
+      "tests.test_account_rules_generated::test_validate_username_starts_with_digit",
+      "tests.test_account_rules_generated::test_validate_username_contains_space",
+      "tests.test_account_rules_generated::test_validate_username_hyphen_boundary",
+      "tests.test_account_rules_generated::test_validate_pin_success",
+      "tests.test_account_rules_generated::test_validate_pin_type_error",
+      "tests.test_account_rules_generated::test_validate_pin_not_digits",
+      "tests.test_account_rules_generated::test_validate_pin_length_error",
+      "tests.test_account_rules_generated::test_validate_pin_repeating_digits",
+      "tests.test_account_rules_generated::test_validate_age_success",
+      "tests.test_account_rules_generated::test_validate_age_type_error",
+      "tests.test_account_rules_generated::test_validate_age_value_error_negative",
+      "tests.test_account_rules_generated::test_validate_age_value_error_too_young",
+      "tests.test_account_rules_generated::test_validate_age_value_error_too_old",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_success",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_type_error_amount",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_type_error_limit",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_value_error_non_positive_amount",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_value_error_non_positive_limit",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_exceeds_cap",
+      "tests.test_account_rules_generated::test_validate_transfer_limit_exceeds_daily",
+      "tests.test_account_rules_generated::test_validate_role_success",
+      "tests.test_account_rules_generated::test_validate_role_type_error",
+      "tests.test_account_rules_generated::test_validate_role_empty_error",
+      "tests.test_account_rules_generated::test_validate_role_guest_error",
+      "tests.test_account_rules_generated::test_validate_role_unsupported_error",
+      "tests.test_smoke::test_smoke_normalize_tag"
+    ],
+    "failures": [],
+    "duration_seconds": 0.11,
+    "command": [
+      "python",
+      "-m",
+      "pytest",
+      "-p",
+      "no:cacheprovider",
+      "--junitxml=<tmp>/junit.xml",
+      "-q",
+      "-p",
+      "pytest_cov",
+      "--cov=validators.account_rules",
+      "--cov-report=json:<tmp>/coverage.json",
+      "--rootdir=/tmp/agent-ws-1m3iu71l/repo"
+    ]
+  },
+  "coverage": {
+    "before": {
+      "measured_file": "validators/account_rules.py",
+      "source_sha256": "9cc500057f020a92de794ba9246e0543e42ecda82858f95dbdb66333b6da0dfc",
+      "num_statements": 69,
+      "covered_statements": 9,
+      "missing_lines": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113
+      ],
+      "excluded_lines": [],
+      "percent_covered": 13.043478260869565,
+      "measurement_mode": "pytest_cov_json",
+      "pytest_exit_code": 0,
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "--junitxml=<tmp>/junit.xml",
+        "-q",
+        "-p",
+        "pytest_cov",
+        "--cov=validators.account_rules",
+        "--cov-report=json:<tmp>/coverage.json",
+        "--rootdir=/tmp/agent-ws-1m3iu71l/repo"
+      ],
+      "report_sha256": "80617c875054f0cc4d9335bae8cba96e80c5a7ac8aec6ff9f99d8827caf868ab"
+    },
+    "after": {
+      "measured_file": "validators/account_rules.py",
+      "source_sha256": "9cc500057f020a92de794ba9246e0543e42ecda82858f95dbdb66333b6da0dfc",
+      "num_statements": 69,
+      "covered_statements": 68,
+      "missing_lines": [
+        106
+      ],
+      "excluded_lines": [],
+      "percent_covered": 98.55072463768116,
+      "measurement_mode": "pytest_cov_json",
+      "pytest_exit_code": 0,
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "--junitxml=<tmp>/junit.xml",
+        "-q",
+        "-p",
+        "pytest_cov",
+        "--cov=validators.account_rules",
+        "--cov-report=json:<tmp>/coverage.json",
+        "--rootdir=/tmp/agent-ws-1m3iu71l/repo"
+      ],
+      "report_sha256": "44cd5e3bc05d8b37387760773375a10be079e66b0403289a6f1bf96ed965416f"
+    },
+    "delta_percentage_points": 85.51,
+    "min_required_delta": 20.0,
+    "threshold_attainable": true,
+    "threshold_met": true
+  },
+  "bug_reports": [],
+  "repair_history": [
+    {
+      "attempt": 1,
+      "trigger": "test_failure",
+      "reason": "The docstring for `validate_transfer_limit` specifies that it validates the amount and raises certain exceptions, but it does not specify any rounding requirements or that the return value should be rounded to two decimal places. The test makes an undocumented assumption about the rounding method (rounding up to 10.56) which is not supported by the oracle evidence. The implementation uses `round(a",
+      "failing_tests": [
+        "tests.test_account_rules_generated::test_validate_transfer_limit_success"
+      ],
+      "action_taken": "Repair failing test setup or assertions."
+    }
+  ],
+  "invariance": {
+    "verified": true,
+    "target_source_sha256_before": "9cc500057f020a92de794ba9246e0543e42ecda82858f95dbdb66333b6da0dfc",
+    "target_source_sha256_after": "9cc500057f020a92de794ba9246e0543e42ecda82858f95dbdb66333b6da0dfc",
+    "preexisting_file_count": 5,
+    "modified_preexisting_files": [],
+    "deleted_preexisting_files": [],
+    "unexpected_new_files": [],
+    "run_created_test_file": "tests/test_account_rules_generated.py"
+  },
+  "mutation": null,
+  "summary_markdown": "# UC-07 Unit Test Generation Report (`completed`)\n\n- **Run ID:** `uc07-case-UC07-02-49ecb92e`\n- **Target File:** `validators/account_rules.py`\n- **Import Module:** `validators.account_rules`\n- **Generated Test File:** `tests/test_account_rules_generated.py`\n- **Summary:** Generated 31 passing test(s) in 'tests/test_account_rules_generated.py' (coverage 13.04% -> 98.55%, delta +85.51 pp).\n\n## Coverage\n- **Before:** 13.04% (9/69 statements, mode=`pytest_cov_json`)\n- **After:** 98.55% (68/69 statements, mode=`pytest_cov_json`)\n- **Delta:** +85.51 pp (required >= 20.00 pp, attainable=True, met=True)\n\n## Test Execution\n- **Baseline Tests:** status=`passed` (collected=1, passed=1, failed=0, errors=0, skipped=0)\n- **Generated Tests Run:** status=`passed` (collected=31, passed=31, failed=0, errors=0, skipped=0)\n- **Full Suite Run:** status=`passed` (collected=32, passed=32, failed=0, errors=0, skipped=0)\n\n## Static Assertion Quality Check\n- **Passed:** True (31/31 valid tests)\n\n## Repair History (1 attempt(s))\n- **Attempt 1** (`test_failure`): The docstring for `validate_transfer_limit` specifies that it validates the amount and raises certain exceptions, but it does not specify any rounding requirements or that the return value should be rounded to two decimal places. The test makes an undocumented assumption about the rounding method (rounding up to 10.56) which is not supported by the oracle evidence. The implementation uses `round(a -> Repair failing test setup or assertions.\n\n## Workspace Invariance Proof\n- **Verified:** True (preexisting files checked=5)\n- **Run-Created Test File:** `tests/test_account_rules_generated.py`\n",
+  "warnings": [],
+  "trace": [
+    {
+      "step": "request_validated",
+      "seq": 1,
+      "ts": "2026-12-16T16:13:41.972688+00:00",
+      "target_file": "validators/account_rules.py",
+      "dotted_module": null,
+      "min_coverage_delta": 20.0,
+      "max_retries": 2
+    },
+    {
+      "step": "workspace_created",
+      "seq": 2,
+      "ts": "2026-12-16T16:13:41.973839+00:00",
+      "preexisting_files": 5
+    },
+    {
+      "step": "ast_analyzed",
+      "seq": 3,
+      "ts": "2026-12-16T16:13:41.989088+00:00",
+      "target_file": "validators/account_rules.py",
+      "import_module": "validators.account_rules",
+      "public_functions": 6,
+      "public_classes": 1,
+      "symbol_groups": 2
+    },
+    {
+      "step": "baseline_coverage",
+      "seq": 4,
+      "ts": "2026-12-16T16:13:42.293748+00:00",
+      "percent_covered": 13.043478260869565,
+      "collected": 1,
+      "measurement_mode": "pytest_cov_json",
+      "threshold_attainable": true
+    },
+    {
+      "step": "skill_start",
+      "seq": 5,
+      "ts": "2026-12-16T16:13:42.306564+00:00",
+      "skill": "unit-test-generation",
+      "version": "sha256:0e768dc04927",
+      "run_id": "uc07-case-UC07-02-49ecb92e"
+    },
+    {
+      "step": "tool_call",
+      "seq": 6,
+      "ts": "2026-12-16T16:13:42.306635+00:00",
+      "tool": "list_files",
+      "transport": "direct",
+      "input": {
+        "subdirectory": "",
+        "extensions": [
+          ".py",
+          ".md",
+          ".txt",
+          ".toml",
+          ".yaml",
+          ".yml"
+        ],
+        "max_results": 150
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 7,
+      "ts": "2026-12-16T16:13:42.313199+00:00",
+      "tool": "list_files",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {
+        "file_count": 5,
+        "files": [
+          "pyproject.toml",
+          "validators/__init__.py",
+          "validators/account_rules.py",
+          "tests/__init__.py",
+          "tests/test_smoke.py"
+        ],
+        "truncated": false
+      },
+      "duration_ms": 6
+    },
+    {
+      "step": "tool_call",
+      "seq": 8,
+      "ts": "2026-12-16T16:13:42.313237+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "input": {
+        "file_path": "validators/account_rules.py",
+        "start_line": null,
+        "end_line": null,
+        "max_chars": 50000
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 9,
+      "ts": "2026-12-16T16:13:42.318776+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {
+        "file_path": "validators/account_rules.py",
+        "total_lines": 113,
+        "truncated": false
+      },
+      "duration_ms": 5
+    },
+    {
+      "step": "tool_call",
+      "seq": 10,
+      "ts": "2026-12-16T16:13:42.318822+00:00",
+      "tool": "search_code",
+      "transport": "direct",
+      "input": {
+        "query": "account_rules",
+        "is_regex": false,
+        "file_extensions": [
+          ".py"
+        ],
+        "case_sensitive": false,
+        "max_results": 20,
+        "context_lines": 1
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 11,
+      "ts": "2026-12-16T16:13:42.324727+00:00",
+      "tool": "search_code",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {
+        "match_count": 1,
+        "matches": [
+          "tests/test_smoke.py:L1"
+        ],
+        "truncated": false
+      },
+      "duration_ms": 5
+    },
+    {
+      "step": "tool_call",
+      "seq": 12,
+      "ts": "2026-12-16T16:13:42.324762+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "input": {
+        "file_path": "tests/__init__.py",
+        "start_line": null,
+        "end_line": null,
+        "max_chars": 4000
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 13,
+      "ts": "2026-12-16T16:13:42.330292+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "success": false,
+      "error": "start_line=1 exceeds the total number of lines (0) in file 'tests/__init__.py'.",
+      "output": {
+        "total_lines": 0,
+        "truncated": false
+      },
+      "duration_ms": 5
+    },
+    {
+      "step": "tool_call",
+      "seq": 14,
+      "ts": "2026-12-16T16:13:42.330327+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "input": {
+        "file_path": "tests/test_smoke.py",
+        "start_line": null,
+        "end_line": null,
+        "max_chars": 4000
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 15,
+      "ts": "2026-12-16T16:13:42.336375+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {
+        "file_path": "tests/test_smoke.py",
+        "total_lines": 4,
+        "truncated": false
+      },
+      "duration_ms": 6
+    },
+    {
+      "step": "skill_end",
+      "seq": 16,
+      "ts": "2026-12-16T16:13:42.336389+00:00",
+      "skill": "unit-test-generation",
+      "version": "sha256:0e768dc04927",
+      "run_id": "uc07-case-UC07-02-49ecb92e",
+      "status": "completed",
+      "success": true,
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_code"
+      ],
+      "duration_ms": 42
+    },
+    {
+      "step": "tests_generated",
+      "seq": 17,
+      "ts": "2026-12-16T16:14:09.020688+00:00",
+      "attempt": 1,
+      "char_count": 6889,
+      "chunked_groups": 2,
+      "dropped_drafts": 0
+    },
+    {
+      "step": "assertion_checked",
+      "seq": 18,
+      "ts": "2026-12-16T16:14:09.028160+00:00",
+      "passed": true,
+      "test_count": 31,
+      "valid_test_count": 31
+    },
+    {
+      "step": "tool_call",
+      "seq": 19,
+      "ts": "2026-12-16T16:14:09.029739+00:00",
+      "tool": "apply_patch",
+      "transport": "direct",
+      "input": {
+        "diff": "--- /dev/null\n+++ b/tests/test_account_rules_generated.py\n@@ -0,0 +1,178 @@\n+import pytest\n+from validators.account_rules import normalize_tag, validate_username, validate_pin, AccountValidationError\n+from validators.account_rules import validate_age, validate_transfer_limit, validate_role, AccountValidationError\n+\n+\n+def test_normalize_tag_valid():\n+    assert normalize_tag('  Alpha  ') == 'alpha'\n+    assert normalize_tag('BETA') == 'beta'\n+\n+def test_validate_username_success():\n+    assert validate_username('ValidUser') == 'validuser'\n+    assert validate_username('User123') == 'user123'\n+\n+def test_validate_username_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_username(123)\n+    assert exc_info.type is TypeError\n+    assert str(exc_info.value) == 'username must be a string'\n+\n+def test_validate_username_empty():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('   ')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not be empty' in str(exc_info.value)\n+\n+def test_validate_username_too_short():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('ab')\n+    assert exc_info.type is AccountValidationError\n+    assert 'at least 3 characters' in str(exc_info.value)\n+\n+def test_validate_username_too_long():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('a' * 21)\n+    assert exc_info.type is AccountValidationError\n+    assert 'not exceed 20 characters' in str(exc_info.value)\n+\n+def test_validate_username_starts_with_digit():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('1user')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start with a digit' in str(exc_info.value)\n+\n+def test_validate_username_contains_space():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('user name')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not contain spaces' in str(exc_info.value)\n+\n+def test_validate_username_hyphen_boundary():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('-user')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start or end with a hyphen' in str(exc_info.value)\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('user-')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start or end with a hyphen' in str(exc_info.value)\n+\n+def test_validate_pin_success():\n+    assert validate_pin('1234') == '1234'\n+    assert validate_pin('123456') == '123456'\n+\n+def test_validate_pin_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_pin(1234)\n+    assert exc_info.type is TypeError\n+    assert 'pin must be a string' in str(exc_info.value)\n+\n+def test_validate_pin_not_digits():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('12a4')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must contain digits only' in str(exc_info.value)\n+\n+def test_validate_pin_length_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('123')\n+    assert exc_info.type is AccountValidationError\n+    assert 'between 4 and 6 digits' in str(exc_info.value)\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('1234567')\n+    assert exc_info.type is AccountValidationError\n+    assert 'between 4 and 6 digits' in str(exc_info.value)\n+\n+def test_validate_pin_repeating_digits():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('1111')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not repeat a single digit' in str(exc_info.value)\n+\n+def test_validate_age_success():\n+    assert validate_age(25) == 25\n+    assert validate_age(13) == 13\n+    assert validate_age(120) == 120\n+\n+def test_validate_age_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_age('25')\n+    assert exc_info.type is TypeError\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_age(True)\n+    assert exc_info.type is TypeError\n+\n+def test_validate_age_value_error_negative():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(-1)\n+    assert exc_info.type is ValueError\n+\n+def test_validate_age_value_error_too_young():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(12)\n+    assert exc_info.type is ValueError\n+\n+def test_validate_age_value_error_too_old():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(121)\n+    assert exc_info.type is ValueError\n+\n+def test_validate_transfer_limit_success():\n+    assert validate_transfer_limit(100.0, 500.0) == 100.0\n+    assert validate_transfer_limit(1000000.0, 1000000.0) == 1000000.0\n+    assert validate_transfer_limit(10.555, 100.0) == 10.56\n+\n+def test_validate_transfer_limit_type_error_amount():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_transfer_limit(100, 500.0)\n+    assert exc_info.type is TypeError\n+\n+def test_validate_transfer_limit_type_error_limit():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_transfer_limit(100.0, True)\n+    assert exc_info.type is TypeError\n+\n+def test_validate_transfer_limit_value_error_non_positive_amount():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_transfer_limit(0.0, 500.0)\n+    assert exc_info.type is ValueError\n+\n+def test_validate_transfer_limit_value_error_non_positive_limit():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_transfer_limit(100.0, -1.0)\n+    assert exc_info.type is ValueError\n+\n+def test_validate_transfer_limit_exceeds_cap():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_transfer_limit(1000000.01, 2000000.0)\n+    assert exc_info.type is AccountValidationError\n+\n+def test_validate_transfer_limit_exceeds_daily():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_transfer_limit(500.0, 400.0)\n+    assert exc_info.type is AccountValidationError\n+\n+def test_validate_role_success():\n+    assert validate_role('admin') == 'admin'\n+    assert validate_role('  editor  ') == 'editor'\n+    assert validate_role('VIEWER') == 'viewer'\n+\n+def test_validate_role_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_role(123)\n+    assert exc_info.type is TypeError\n+\n+def test_validate_role_empty_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('   ')\n+    assert exc_info.type is AccountValidationError\n+\n+def test_validate_role_guest_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('guest')\n+    assert exc_info.type is AccountValidationError\n+\n+def test_validate_role_unsupported_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('super_user')\n+    assert exc_info.type is AccountValidationError\n",
+        "issue_says_test_is_wrong": false
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 20,
+      "ts": "2026-12-16T16:14:09.045324+00:00",
+      "tool": "apply_patch",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {},
+      "duration_ms": 15
+    },
+    {
+      "step": "tests_written_scoped",
+      "seq": 21,
+      "ts": "2026-12-16T16:14:09.045336+00:00",
+      "file_path": "tests/test_account_rules_generated.py",
+      "lines_added": 178
+    },
+    {
+      "step": "tool_call",
+      "seq": 22,
+      "ts": "2026-12-16T16:14:09.045924+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "input": {
+        "selector": "tests/test_account_rules_generated.py",
+        "timeout": 120.0,
+        "require_network_namespace": false,
+        "cov_target": "validators.account_rules"
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 23,
+      "ts": "2026-12-16T16:14:09.457300+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "success": false,
+      "error": "pytest exit code 1",
+      "output": {},
+      "duration_ms": 411
+    },
+    {
+      "step": "generated_tests_ran",
+      "seq": 24,
+      "ts": "2026-12-16T16:14:09.457448+00:00",
+      "status": "failed",
+      "passed": 30,
+      "failed": 1,
+      "errors": 0,
+      "percent_covered": 98.55072463768116,
+      "delta_percentage_points": 85.51
+    },
+    {
+      "step": "failure_classified",
+      "seq": 25,
+      "ts": "2026-12-16T16:14:13.258551+00:00",
+      "classification": "wrong_test",
+      "bug_count": 0
+    },
+    {
+      "step": "repair_scheduled",
+      "seq": 26,
+      "ts": "2026-12-16T16:14:13.258611+00:00",
+      "attempt": 1,
+      "trigger": "test_failure"
+    },
+    {
+      "step": "tests_generated",
+      "seq": 27,
+      "ts": "2026-12-16T16:14:39.117961+00:00",
+      "attempt": 2,
+      "char_count": 7099,
+      "chunked_groups": 2,
+      "dropped_drafts": 0
+    },
+    {
+      "step": "assertion_checked",
+      "seq": 28,
+      "ts": "2026-12-16T16:14:39.126330+00:00",
+      "passed": true,
+      "test_count": 31,
+      "valid_test_count": 31
+    },
+    {
+      "step": "tool_call",
+      "seq": 29,
+      "ts": "2026-12-16T16:14:39.127874+00:00",
+      "tool": "apply_patch",
+      "transport": "direct",
+      "input": {
+        "diff": "--- /dev/null\n+++ b/tests/test_account_rules_generated.py\n@@ -0,0 +1,219 @@\n+import pytest\n+from validators.account_rules import (\n+    normalize_tag,\n+    validate_username,\n+    validate_age,\n+    validate_transfer_limit,\n+    validate_role,\n+    validate_pin,\n+    AccountValidationError\n+)\n+\n+\n+def test_normalize_tag_valid():\n+    assert normalize_tag('  Alpha  ') == 'alpha'\n+    assert normalize_tag('BETA') == 'beta'\n+\n+\n+def test_validate_username_success():\n+    assert validate_username('ValidUser') == 'validuser'\n+    assert validate_username('User123') == 'user123'\n+\n+\n+def test_validate_username_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_username(123)\n+    assert exc_info.type is TypeError\n+    assert str(exc_info.value) == 'username must be a string'\n+\n+\n+def test_validate_username_empty():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('   ')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not be empty' in str(exc_info.value)\n+\n+\n+def test_validate_username_too_short():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('ab')\n+    assert exc_info.type is AccountValidationError\n+    assert 'at least 3 characters' in str(exc_info.value)\n+\n+\n+def test_validate_username_too_long():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('a' * 21)\n+    assert exc_info.type is AccountValidationError\n+    assert 'not exceed 20 characters' in str(exc_info.value)\n+\n+\n+def test_validate_username_starts_with_digit():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('1user')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start with a digit' in str(exc_info.value)\n+\n+\n+def test_validate_username_contains_space():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('user name')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not contain spaces' in str(exc_info.value)\n+\n+\n+def test_validate_username_hyphen_boundary():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('-user')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start or end with a hyphen' in str(exc_info.value)\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_username('user-')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not start or end with a hyphen' in str(exc_info.value)\n+\n+\n+def test_validate_pin_success():\n+    assert validate_pin('1234') == '1234'\n+    assert validate_pin('123456') == '123456'\n+\n+\n+def test_validate_pin_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_pin(1234)\n+    assert exc_info.type is TypeError\n+    assert 'pin must be a string' in str(exc_info.value)\n+\n+\n+def test_validate_pin_not_digits():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('12a4')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must contain digits only' in str(exc_info.value)\n+\n+\n+def test_validate_pin_length_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('123')\n+    assert exc_info.type is AccountValidationError\n+    assert 'between 4 and 6 digits' in str(exc_info.value)\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('1234567')\n+    assert exc_info.type is AccountValidationError\n+    assert 'between 4 and 6 digits' in str(exc_info.value)\n+\n+\n+def test_validate_pin_repeating_digits():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_pin('1111')\n+    assert exc_info.type is AccountValidationError\n+    assert 'must not repeat a single digit' in str(exc_info.value)\n+\n+\n+def test_validate_age_success():\n+    assert validate_age(25) == 25\n+    assert validate_age(13) == 13\n+    assert validate_age(120) == 120\n+\n+\n+def test_validate_age_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_age('25')\n+    assert exc_info.type is TypeError\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_age(True)\n+    assert exc_info.type is TypeError\n+\n+\n+def test_validate_age_value_error_negative():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(-1)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_age_value_error_too_young():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(12)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_age_value_error_too_old():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_age(121)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_transfer_limit_success():\n+    # Test standard valid amount\n+    assert validate_transfer_limit(100.0, 500.0) == 100.0\n+    # Test boundary amount (equal to limit)\n+    assert validate_transfer_limit(1000000.0, 1000000.0) == 1000000.0\n+    # Test rounding behavior based on implementation (round to nearest even for .5 cases)\n+    # Python's round(10.555, 2) -> 10.55\n+    assert validate_transfer_limit(10.555, 100.0) == 10.55\n+\n+\n+def test_validate_transfer_limit_type_error_amount():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_transfer_limit(100, 500.0)\n+    assert exc_info.type is TypeError\n+\n+\n+def test_validate_transfer_limit_type_error_limit():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_transfer_limit(100.0, True)\n+    assert exc_info.type is TypeError\n+\n+\n+def test_validate_transfer_limit_value_error_non_positive_amount():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_transfer_limit(0.0, 500.0)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_transfer_limit_value_error_non_positive_limit():\n+    with pytest.raises(ValueError) as exc_info:\n+        validate_transfer_limit(100.0, -1.0)\n+    assert exc_info.type is ValueError\n+\n+\n+def test_validate_transfer_limit_exceeds_cap():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_transfer_limit(1000000.01, 2000000.0)\n+    assert exc_info.type is AccountValidationError\n+\n+\n+def test_validate_transfer_limit_exceeds_daily():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_transfer_limit(500.0, 400.0)\n+    assert exc_info.type is AccountValidationError\n+\n+\n+def test_validate_role_success():\n+    assert validate_role('admin') == 'admin'\n+    assert validate_role('  editor  ') == 'editor'\n+    assert validate_role('VIEWER') == 'viewer'\n+\n+\n+def test_validate_role_type_error():\n+    with pytest.raises(TypeError) as exc_info:\n+        validate_role(123)\n+    assert exc_info.type is TypeError\n+\n+\n+def test_validate_role_empty_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('   ')\n+    assert exc_info.type is AccountValidationError\n+\n+\n+def test_validate_role_guest_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('guest')\n+    assert exc_info.type is AccountValidationError\n+\n+\n+def test_validate_role_unsupported_error():\n+    with pytest.raises(AccountValidationError) as exc_info:\n+        validate_role('super_user')\n+    assert exc_info.type is AccountValidationError\n",
+        "issue_says_test_is_wrong": false
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 30,
+      "ts": "2026-12-16T16:14:39.144329+00:00",
+      "tool": "apply_patch",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {},
+      "duration_ms": 16
+    },
+    {
+      "step": "tests_written_scoped",
+      "seq": 31,
+      "ts": "2026-12-16T16:14:39.144339+00:00",
+      "file_path": "tests/test_account_rules_generated.py",
+      "lines_added": 219
+    },
+    {
+      "step": "tool_call",
+      "seq": 32,
+      "ts": "2026-12-16T16:14:39.144907+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "input": {
+        "selector": "tests/test_account_rules_generated.py",
+        "timeout": 120.0,
+        "require_network_namespace": false,
+        "cov_target": "validators.account_rules"
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 33,
+      "ts": "2026-12-16T16:14:39.519447+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {},
+      "duration_ms": 374
+    },
+    {
+      "step": "tool_call",
+      "seq": 34,
+      "ts": "2026-12-16T16:14:39.520034+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "input": {
+        "selector": null,
+        "timeout": 120.0,
+        "require_network_namespace": false,
+        "cov_target": "validators.account_rules"
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 35,
+      "ts": "2026-12-16T16:14:39.899420+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {},
+      "duration_ms": 379
+    },
+    {
+      "step": "generated_tests_ran",
+      "seq": 36,
+      "ts": "2026-12-16T16:14:39.899564+00:00",
+      "status": "passed",
+      "passed": 31,
+      "failed": 0,
+      "errors": 0,
+      "percent_covered": 98.55072463768116,
+      "delta_percentage_points": 85.51
+    },
+    {
+      "step": "invariance_verified",
+      "seq": 37,
+      "ts": "2026-12-16T16:14:39.900968+00:00",
+      "verified": true,
+      "modified": [],
+      "deleted": [],
+      "unexpected": []
+    }
+  ]
+}

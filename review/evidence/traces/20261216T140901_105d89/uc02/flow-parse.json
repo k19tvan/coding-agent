@@ -1,0 +1,38 @@
+{
+  "case": "flow-parse",
+  "run_id": "3c387f0b-6638-4fbe-96af-76b34928a7b9",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T14:09:40.635101+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T14:09:40.635126+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T14:09:40.705975+00:00"
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 4,
+      "ts": "2026-12-16T14:09:40.743784+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 5,
+      "ts": "2026-12-16T14:09:40.749010+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 6,
+      "ts": "2026-12-16T14:09:40.749010+00:00",
+      "duration_ms": 113,
+      "status": "completed"
+    }
+  ]
+}

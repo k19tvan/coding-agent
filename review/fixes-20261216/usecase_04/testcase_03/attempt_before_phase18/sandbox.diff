@@ -1,0 +1,206 @@
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -447,6 +447,132 @@
+         # Hmm, probably invalid syntax, so return unknown.
+         return 'UNKNOWN'
+ 
++    def get_tables(self):
++                tables = []
++                cte_aliases = set()
++
++                def add_table(name):
++                    name = name.replace('"', '').replace('`', '')
++                    if name and name not in tables and name not in cte_aliases:
++                        tables.append(name)
++
++                def walk(tokens):
++                    pending = False
++                    i = 0
++                    while i < len(tokens):
++                        token = tokens[i]
++                        if token.is_whitespace:
++                            i += 1
++                            continue
++
++                        if pending:
++                            if isinstance(token, (IdentifierList, Identifier)):
++                                if isinstance(token, IdentifierList):
++                                    for ident in token.get_identifiers():
++                                        if isinstance(ident, Identifier):
++                                            name = (ident.get_parent_name() + '.' if ident.get_parent_name() else '') + ident.get_real_name()
++                                            add_table(name)
++                                        else:
++                                            add_table(ident.value)
++                                else:
++                                    name = (token.get_parent_name() + '.' if token.get_parent_name() else '') + token.get_real_name()
++                                    add_table(name)
++                                pending = False
++                                i += 1
++                                continue
++                            elif isinstance(token, Parenthesis):
++                                walk(token.tokens)
++                                pending = False
++                                i += 1
++                                while i < len(tokens) and tokens[i].is_whitespace:
++                                    i += 1
++                                if i < len(tokens) and isinstance(tokens[i], Identifier):
++                                    i += 1
++                                continue
++                            else:
++                                add_table(token.value)
++                                pending = False
++                                i += 1
++                                continue
++
++                        val = token.value.upper()
++                        if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):
++                            pending = True
++                        elif val == 'WITH':
++                            j = i + 1
++                            while j < len(tokens) and tokens[j].is_whitespace:
++                                j += 1
++                            if j < len(tokens):
++                                if isinstance(tokens[j], (Identifier, IdentifierList)):
++                                    if isinstance(tokens[j], Identifier):
++                                        cte_aliases.add(tokens[j].get_real_name())
++                                    else:
++                                        for ident in tokens[j].get_identifiers():
++                                            if isinstance(ident, Identifier):
++                                                cte_aliases.add(ident.get_real_name())
++
++                                    k = j + 1
++                                    while k < len(tokens) and tokens[k].is_whitespace:
++                                        k += 1
++                                    if k < len(tokens) and tokens[k].value.upper() == 'AS':
++                                        k += 1
++                                        while k < len(tokens) and tokens[k].is_whitespace:
++                                            k += 1
++                                        if k < len(tokens) and isinstance(tokens[k], Parenthesis):
++                                            walk(tokens[k].tokens)
++                                            i = k
++                                            pending = False
++                                            # Skip the CTE definition part in the main walk
++                                            # We need to find the end of this CTE definition to continue
++                                            # But the simplest way is to let the loop continue after the 'i = k' update
++                                            # However, we must ensure the 'pending' state doesn't trigger on the CTE name
++                                            # The current logic 'i = k' and then 'i += 1' at the end of loop will skip the Parenthesis
++                                            # We need to skip to the end of the CTE definition
++                                            depth = 0
++                                            while k < len(tokens):
++                                                if isinstance(tokens[k], Parenthesis):
++                                                    depth += 1
++                                                elif tokens[k].ttype is T.Punctuation and tokens[k].value == ')':
++                                                    depth -= 1
++                                                    if depth == 0:
++                                                        i = k
++                                                        break
++                                                k += 1
++                                elif isinstance(tokens[j], Parenthesis):
++                                    walk(tokens[j].tokens)
++                                    i = j
++                        elif isinstance(token, Parenthesis):
++                            walk(token.tokens)
++                        i += 1
++
++                start_idx = 0
++                for i, token in enumerate(self.tokens):
++                    if token.is_whitespace:
++                        continue
++                    val = token.value.upper()
++                    if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):
++                        start_idx = i
++                        break
++                    if val in ('INSERT', 'UPDATE', 'DELETE'):
++                        start_idx = i
++                        break
++                    if val == 'SELECT':
++                        found_from = False
++                        for j in range(i + 1, len(self.tokens)):
++                            if self.tokens[j].is_whitespace:
++                                continue
++                            if isinstance(self.tokens[j], Parenthesis):
++                                continue
++                            if self.tokens[j].value.upper() in ('FROM', 'JOIN', 'INTO', 'UPDATE') or self.tokens[j].value.upper().endswith('JOIN'):
++                                start_idx = j
++                                found_from = True
++                                break
++                        if found_from:
++                            break
++
++                walk(self.tokens[start_idx:])
++                return tables
++
+ 
+ class Identifier(NameAliasMixin, TokenList):
+     """Represents an identifier.
+--- a/sqlparse/__init__.py
++++ b/sqlparse/__init__.py
+@@ -14,7 +14,7 @@
+ from sqlparse import cli, engine, filters, formatter, sql, tokens
+ 
+ __version__ = "0.6.1"
+-__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens"]
++__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens", 'extract_tables']
+ 
+ 
+ def parse(
+@@ -73,3 +73,20 @@
+     """
+     stack = engine.FilterStack(strip_semicolon=strip_semicolon)
+     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]
++
++
++def extract_tables(sql: str, encoding: str | None = None) -> list[str]:
++    """Extract table names from SQL.
++
++    :param sql: A string containing one or more SQL statements.
++    :param encoding: The encoding of the statement (optional).
++    :returns: A list of table names.
++    """
++    tables = []
++    seen = set()
++    for statement in parse(sql, encoding):
++        for table in statement.get_tables():
++            if table not in seen:
++                tables.append(table)
++                seen.add(table)
++    return tables
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -160,6 +160,12 @@
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
+ 
++    group.add_argument(
++        '--list-tables',
++        dest='list_tables',
++        action='store_true',
++        default=False,
++        help='list all tables referenced in the SQL')
+     return parser
+ 
+ 
+@@ -192,6 +198,23 @@
+         except OSError as e:
+             return _error(f'Failed to read {filename}: {e}')
+ 
++    if args.list_tables:
++        tables = sqlparse.extract_tables(data)
++        if tables:
++            output = '\n'.join(tables) + '\n'
++            if args.outfile:
++                try:
++                    with open(args.outfile, 'w', encoding=args.encoding) as stream:
++                        stream.write(output)
++                except OSError as e:
++                    return _error(f'Failed to open {args.outfile}: {e}')
++            else:
++                sys.stdout.write(output)
++                sys.stdout.flush()
++            return 0
++        else:
++            return 0
++
+     # Format the SQL before opening the destination. Opening it truncates
+     # the file, so a formatting error would otherwise leave it empty.
+     formatter_opts = vars(args)

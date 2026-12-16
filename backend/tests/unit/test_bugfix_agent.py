@@ -757,3 +757,110 @@ def test_one_line_control_flow_edit_reuses_observed_indentation():
     ctx = LocatedContext(indexed_files={"scan.py": src}, sources=[evidence])
     edit = RangeReplacement(path="scan.py", start_line=4, after=["         continue"])
     assert "+        continue\n" in validated_repair_diff(replacement_diff(edit, [evidence]), ctx)
+
+
+@pytest.mark.parametrize("retry, timed_out", [
+    (False, False), (True, False), (False, True), (False, "subprocess"), (False, "wrapped"),
+])
+def test_collection_shortcut_keeps_evidence_without_constraining_retries_or_timeouts(
+    request_data, retry, timed_out,
+):
+    from agent_system.core.trace import TraceRecorder
+    from agent_system.subagents.bugfix_agent.agent import RepairEdit, _Run
+    from agent_system.subagents.bugfix_agent.contracts import Hypothesis, Iteration, RangeEditSet
+
+    source = "def accept(mode):\n    return mode in ('read',)\n"
+    context = LocatedContext(
+        indexed_files={"calc.py": source, "helper.py": "def helper():\n    return None\n"},
+        sources=[ContextSource(tool_name="read_file", file_path="calc.py",
+                               line_number=1, content=source)],
+        files=["calc.py", "helper.py"],
+    )
+    failure = TestRun(status="timeout" if timed_out is True else "completed", outcomes=FAIL,
+                      failures=["Latest observed failure: execute was incorrectly rejected"] +
+                      (["subprocess.TimeoutExpired: command timed out"] if timed_out == "subprocess" else
+                       ["Process hung indefinitely"] if timed_out == "wrapped" else []))
+    iterations = [Iteration(number=1, observation="initial failure")]
+    if retry:
+        iterations.append(Iteration(number=2, observation="retry after failed extension"))
+    response = (
+        {"edits": [{"path": "calc.py", "start_line": 2, "after": ["    return mode != 'blocked'"]}]}
+        if retry or timed_out else {"extensions": [{"id": 1, "members": ["write"]}]}
+    )
+    llm = FakeLLM([response])
+    runtime = _Run(BugFixAgent(llm), request_data, TraceRecorder("collection-feedback"))
+    edit = runtime.model("Fix the failure", RepairEdit, {
+        "context": context, "iterations": iterations, "reproduction": failure, "target": failure,
+        "hypothesis": Hypothesis(root_cause="The allowed modes reject required input",
+                                 files=["calc.py", "helper.py"], evidence=["calc.py:L2"]),
+    })
+    assert isinstance(edit.root, RangeEditSet)
+    prompt = llm.calls[0][-1].content
+    assert "Latest observed failure: execute was incorrectly rejected" in prompt
+    assert "def accept(mode)" in prompt
+    assert ("Choose the existing collections" in prompt) is (not (retry or timed_out))
+    if timed_out:
+        assert "Check that every loop path advances or terminates" in prompt
+    assert edit.root.edits[0].after == [
+        "    return mode != 'blocked'" if retry or timed_out else "    return mode in ('read', 'write')"
+    ]
+
+
+@pytest.mark.parametrize("error", [
+    "Patch would cause calc.py:L5: unexpected indent",
+    "before must identify exactly one observed block",
+    "Repair edit did not match its schema",
+])
+def test_rejected_range_can_replace_one_ast_scoped_function_without_guessing_line_ranges(request_data, error):
+    from agent_system.core.trace import TraceRecorder
+    from agent_system.subagents.bugfix_agent.agent import RepairEdit, _Run
+    from agent_system.subagents.bugfix_agent.contracts import Hypothesis, Iteration, RangeReplacement
+    from agent_system.subagents.bugfix_agent.patches import replacement_diff, validate_python_edits
+
+    source = "class Worker:\n    def walk(self, values):\n        for value in values:\n            if value:\n                consume(value)\n"
+    context = LocatedContext(indexed_files={"calc.py": source}, sources=[
+        ContextSource(tool_name="read_file", file_path="calc.py", line_number=1, content=source),
+    ])
+    llm = FakeLLM([{"code": "def walk(self, values):\n    for value in values:\n        consume(value)\n"}])
+    runtime = _Run(BugFixAgent(llm), request_data, TraceRecorder("function-repair"))
+    edit = runtime.model("Fix the failure", RepairEdit, {
+        "context": context, "reproduction": TestRun(status="completed", outcomes=FAIL),
+        "iterations": [Iteration(number=1, observation="failure", error=error),
+                       Iteration(number=2, observation="retry")],
+        "hypothesis": Hypothesis(root_cause="The conditional incorrectly skips work",
+                                 files=["calc.py"], evidence=["calc.py:L4"]),
+    })
+    assert isinstance(edit.root, RangeReplacement)
+    assert (edit.root.start_line, edit.root.end_line) == (2, 5)
+    assert edit.root.after[0] == "    def walk(self, values):"
+    assert "complete corrected function" in llm.calls[0][-1].content
+    validate_python_edits(replacement_diff(edit.root, runtime.visible_context.sources), context)
+
+
+@pytest.mark.parametrize("code", [
+    "def renamed(value):\n    return value\n",
+    "def original(value, extra):\n    return value\n",
+    "def original(value):\n    return value\n\ndef extra():\n    pass\n",
+    "@decorate\ndef original(value):\n    return value\n",
+])
+def test_function_repair_cannot_expand_scope_or_change_a_signature(code):
+    from agent_system.subagents.bugfix_agent.candidates import materialize_function
+    from agent_system.subagents.bugfix_agent.contracts import FunctionEdit
+
+    with pytest.raises((ValueError, SyntaxError)):
+        materialize_function(FunctionEdit(code=code), ("calc.py", 1, 2, "def original(value):\n    return value"))
+
+
+def test_function_repair_rejects_ambiguous_diagnosis_and_truncated_modules():
+    from agent_system.subagents.bugfix_agent.candidates import function_site
+
+    text = "def first():\n    return 1\n\ndef second():\n    return 2\n"
+    context = LocatedContext(indexed_files={"calc.py": text})
+    assert function_site(context, ["calc.py"], ["calc.py:L1", "calc.py:L4"]) is None
+    context.truncated_files = ["calc.py"]
+    assert function_site(context, ["calc.py"], ["calc.py:L1"]) is None
+    context.truncated_files = []
+    context.indexed_files["calc.py"] = "def large():\n" + "    pass\n" * 101
+    assert function_site(context, ["calc.py"], ["calc.py:L1"]) is None
+    context.indexed_files["calc.py"] = "def masked():\n    password = '[REDACTED]'\n"
+    assert function_site(context, ["calc.py"], ["calc.py:L1"]) is None

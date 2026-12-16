@@ -1,0 +1,182 @@
+{
+  "case": "uc10-01",
+  "run_id": "uc10-suite-4635cd3b208d-uc10-01",
+  "events": [
+    {
+      "step": "skill_start",
+      "seq": 1,
+      "ts": "2026-12-16T15:29:41.630184+00:00",
+      "skill": "safe-refactor"
+    },
+    {
+      "step": "tool_call",
+      "seq": 2,
+      "ts": "2026-12-16T15:29:41.630250+00:00",
+      "tool": "list_files"
+    },
+    {
+      "step": "tool_result",
+      "seq": 3,
+      "ts": "2026-12-16T15:29:41.640393+00:00",
+      "tool": "list_files",
+      "success": true,
+      "duration_ms": 10
+    },
+    {
+      "step": "tool_call",
+      "seq": 4,
+      "ts": "2026-12-16T15:29:41.640481+00:00",
+      "tool": "git_status"
+    },
+    {
+      "step": "tool_result",
+      "seq": 5,
+      "ts": "2026-12-16T15:29:41.650557+00:00",
+      "tool": "git_status",
+      "success": true,
+      "duration_ms": 10
+    },
+    {
+      "step": "tool_call",
+      "seq": 6,
+      "ts": "2026-12-16T15:29:41.650736+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 7,
+      "ts": "2026-12-16T15:29:41.660340+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 9
+    },
+    {
+      "step": "tool_call",
+      "seq": 8,
+      "ts": "2026-12-16T15:29:41.661103+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 9,
+      "ts": "2026-12-16T15:29:41.671393+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 10
+    },
+    {
+      "step": "tool_call",
+      "seq": 10,
+      "ts": "2026-12-16T15:29:41.671477+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 11,
+      "ts": "2026-12-16T15:29:41.681439+00:00",
+      "tool": "read_file",
+      "success": true,
+      "duration_ms": 9
+    },
+    {
+      "step": "tool_call",
+      "seq": 12,
+      "ts": "2026-12-16T15:29:41.681670+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 13,
+      "ts": "2026-12-16T15:29:41.835710+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 154
+    },
+    {
+      "step": "init_and_baseline",
+      "seq": 14,
+      "ts": "2026-12-16T15:29:41.844465+00:00",
+      "status": "completed",
+      "duration_ms": 250
+    },
+    {
+      "step": "plan_steps",
+      "seq": 15,
+      "ts": "2026-12-16T15:29:46.278242+00:00",
+      "status": "completed",
+      "duration_ms": 4433
+    },
+    {
+      "step": "prepare_step",
+      "seq": 16,
+      "ts": "2026-12-16T15:29:46.300547+00:00",
+      "step_id": "step-1"
+    },
+    {
+      "step": "stage_candidate",
+      "seq": 17,
+      "ts": "2026-12-16T15:29:54.950012+00:00",
+      "step_id": "step-1",
+      "status": "staged",
+      "duration_ms": 8648
+    },
+    {
+      "step": "tool_call",
+      "seq": 18,
+      "ts": "2026-12-16T15:29:54.952960+00:00",
+      "tool": "apply_patch"
+    },
+    {
+      "step": "tool_result",
+      "seq": 19,
+      "ts": "2026-12-16T15:29:54.964138+00:00",
+      "tool": "apply_patch",
+      "success": true,
+      "duration_ms": 11
+    },
+    {
+      "step": "tool_call",
+      "seq": 20,
+      "ts": "2026-12-16T15:29:54.964366+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 21,
+      "ts": "2026-12-16T15:29:55.117208+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 152
+    },
+    {
+      "step": "apply_and_verify",
+      "seq": 22,
+      "ts": "2026-12-16T15:29:55.125578+00:00",
+      "step_id": "step-1",
+      "duration_ms": 174
+    },
+    {
+      "step": "tool_call",
+      "seq": 23,
+      "ts": "2026-12-16T15:29:55.127762+00:00",
+      "tool": "run_tests"
+    },
+    {
+      "step": "tool_result",
+      "seq": 24,
+      "ts": "2026-12-16T15:29:55.309326+00:00",
+      "tool": "run_tests",
+      "success": true,
+      "duration_ms": 181
+    },
+    {
+      "step": "skill_end",
+      "seq": 25,
+      "ts": "2026-12-16T15:29:55.344501+00:00",
+      "skill": "safe-refactor",
+      "status": "completed",
+      "success": true,
+      "duration_ms": 0
+    }
+  ]
+}

@@ -1,0 +1,305 @@
+{
+  "sigkill": {
+    "state_artifact": "artifacts/sigkill/proc/ws/kill-1/agent-ws-drn1me09/repo/.agent_memory/tasks/kill-1/task_state.json",
+    "status": "completed",
+    "plan": {
+      "acceptance_criteria": [
+        "feature/log.py lists every step exactly once"
+      ],
+      "constraints": [
+        "Keep the package importable"
+      ],
+      "conventions": {},
+      "goal": "Record every step in feature/log.py",
+      "specification": "d",
+      "steps": [
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S1",
+          "patch": "--- /dev/null\n+++ b/feature/log.py\n@@ -0,0 +1 @@\n+STEP S1\n",
+          "result": "added S1 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 1"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S2",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1 +1,2 @@\n STEP S1\n+STEP S2\n",
+          "result": "added S2 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 2"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S3",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1,2 +1,3 @@\n STEP S1\n STEP S2\n+STEP S3\n",
+          "result": "added S3 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 3"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S4",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1,3 +1,4 @@\n STEP S1\n STEP S2\n STEP S3\n+STEP S4\n",
+          "result": "added S4 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 4"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S5",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -2,3 +2,4 @@\n STEP S2\n STEP S3\n STEP S4\n+STEP S5\n",
+          "result": "added S5 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 5"
+        }
+      ]
+    },
+    "context_summary": {},
+    "journal": [
+      "propose S1",
+      "apply feature/log.py",
+      "propose S2",
+      "apply feature/log.py",
+      "propose S3",
+      "apply feature/log.py",
+      "propose S4",
+      "apply feature/log.py",
+      "propose S5",
+      "apply feature/log.py"
+    ],
+    "final_file": "STEP S1\nSTEP S2\nSTEP S3\nSTEP S4\nSTEP S5\n"
+  },
+  "two-interruptions": {
+    "state_artifact": "artifacts/two-interruptions/ws/task-d/agent-ws-j77ckp10/repo/.agent_memory/tasks/task-d/task_state.json",
+    "status": "completed",
+    "plan": {
+      "acceptance_criteria": [
+        "feature/log.py lists every step exactly once"
+      ],
+      "constraints": [
+        "Keep the package importable"
+      ],
+      "conventions": {},
+      "goal": "Record every step in feature/log.py",
+      "specification": "Log each step",
+      "steps": [
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S1",
+          "patch": "--- /dev/null\n+++ b/feature/log.py\n@@ -0,0 +1 @@\n+STEP S1\n",
+          "result": "added S1 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 1"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S2",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1 +1,2 @@\n STEP S1\n+STEP S2\n",
+          "result": "added S2 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 2"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S3",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1,2 +1,3 @@\n STEP S1\n STEP S2\n+STEP S3\n",
+          "result": "added S3 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 3"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S4",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1,3 +1,4 @@\n STEP S1\n STEP S2\n STEP S3\n+STEP S4\n",
+          "result": "added S4 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 4"
+        }
+      ]
+    },
+    "context_summary": {}
+  },
+  "compaction": {
+    "state_artifact": "artifacts/compaction/ws/task-m/agent-ws-h29rqyzf/repo/.agent_memory/tasks/task-m/task_state.json",
+    "status": "completed",
+    "plan": {
+      "acceptance_criteria": [
+        "feature/log.py lists every step exactly once"
+      ],
+      "constraints": [
+        "Keep the package importable"
+      ],
+      "conventions": {},
+      "goal": "Record every step in feature/log.py",
+      "specification": "Log each step",
+      "steps": [
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S1",
+          "patch": "--- /dev/null\n+++ b/feature/log.py\n@@ -0,0 +1 @@\n+STEP S1\n",
+          "result": "added S1 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 1"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S2",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1 +1,2 @@\n STEP S1\n+STEP S2\n",
+          "result": "added S2 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 2"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S3",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1,2 +1,3 @@\n STEP S1\n STEP S2\n+STEP S3\n",
+          "result": "added S3 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 3"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S4",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1,3 +1,4 @@\n STEP S1\n STEP S2\n STEP S3\n+STEP S4\n",
+          "result": "added S4 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 4"
+        }
+      ]
+    },
+    "context_summary": {
+      "Completed steps": "S1 done",
+      "Constraints": "Keep importable",
+      "Current state": "S2 next",
+      "Goal": "Log steps",
+      "Open risks & next steps": "None"
+    }
+  },
+  "learned-memory": {
+    "state_artifact": "artifacts/learned-memory/ws/learn-1/agent-ws-8o3at0a_/repo/.agent_memory/tasks/learn-1/task_state.json",
+    "status": "completed",
+    "plan": {
+      "acceptance_criteria": [
+        "feature/log.py lists every step exactly once"
+      ],
+      "constraints": [
+        "Keep the package importable"
+      ],
+      "conventions": {},
+      "goal": "Record every step in feature/log.py",
+      "specification": "Log it",
+      "steps": [
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S1",
+          "patch": "--- /dev/null\n+++ b/feature/log.py\n@@ -0,0 +1 @@\n+STEP S1\n",
+          "result": "added S1 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 1"
+        },
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S2",
+          "patch": "--- a/feature/log.py\n+++ b/feature/log.py\n@@ -1 +1,2 @@\n STEP S1\n+STEP S2\n",
+          "result": "added S2 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 2"
+        }
+      ]
+    },
+    "context_summary": {}
+  },
+  "prompt-memory-reuse": {
+    "state_artifact": "artifacts/prompt-memory-reuse/ws/reuse-1/agent-ws-6sv57rrk/repo/.agent_memory/tasks/reuse-1/task_state.json",
+    "status": "completed",
+    "plan": {
+      "acceptance_criteria": [
+        "feature/log.py lists every step exactly once"
+      ],
+      "constraints": [
+        "Keep the package importable"
+      ],
+      "conventions": {
+        "naming": "snake_case"
+      },
+      "goal": "Record every step in feature/log.py",
+      "specification": "Log it",
+      "steps": [
+        {
+          "attempts": 0,
+          "files": [
+            "feature/log.py"
+          ],
+          "id": "S1",
+          "patch": "--- /dev/null\n+++ b/feature/log.py\n@@ -0,0 +1 @@\n+STEP S1\n",
+          "result": "added S1 | tests: 1 passed",
+          "status": "done",
+          "tests": [],
+          "title": "Add step 1"
+        }
+      ]
+    },
+    "context_summary": {}
+  }
+}

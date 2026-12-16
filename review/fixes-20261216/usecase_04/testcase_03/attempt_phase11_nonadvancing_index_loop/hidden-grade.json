@@ -1,0 +1,87 @@
+{
+  "source": "Actual UI-produced sandbox diff only; no new model call.",
+  "case_id": "feature-003",
+  "ui_job_ids": [
+    "task-5be63f2bf05f875376a4664f"
+  ],
+  "candidate": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase11-repair-grading/feature-003",
+  "diff_present": true,
+  "command": [
+    "grade_workspace",
+    "feature-003",
+    "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase11-repair-grading/feature-003",
+    "target_dir=/workspace/uit/nhom-20/backend/.target_cache/sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32",
+    "allow_network=False",
+    "timeout_override=180"
+  ],
+  "grade": {
+    "resolved": false,
+    "regressions": [],
+    "tests_passed": 0,
+    "tests_failed": 0,
+    "issue_id": "feature-003",
+    "type": "feature",
+    "status": "timeout",
+    "errors": 0,
+    "skipped": 0,
+    "xfailed": 0,
+    "timed_out": true,
+    "duration_seconds": 180.043,
+    "integrity_violations": [],
+    "candidate_import_verified": true,
+    "baseline_suite": {},
+    "hidden_suite": {}
+  },
+  "processes": [
+    {
+      "command": [
+        "/workspace/uit/nhom-20/backend/.venv/bin/python",
+        "-c",
+        "import importlib.util, pathlib, sys; root = pathlib.Path(sys.argv[1]).resolve(); sys.path.insert(0, str(root)); spec = importlib.util.find_spec('sqlparse'); origin = pathlib.Path(spec.origin).resolve() if (spec and spec.origin) else None; print(str(origin) if origin else ''); sys.exit(0 if (origin and origin.is_relative_to(root / 'sqlparse')) else 2)",
+        "/tmp/grade_feature-003_yu1t_s0u/candidate"
+      ],
+      "cwd": "/tmp/grade_feature-003_yu1t_s0u/candidate",
+      "timeout": 15,
+      "environment": {
+        "PYTHONPATH": "/tmp/grade_feature-003_yu1t_s0u/candidate",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONNOUSERSITE": "1"
+      },
+      "exit_code": 0,
+      "stdout": "/tmp/grade_feature-003_yu1t_s0u/candidate/sqlparse/__init__.py\n",
+      "stderr": "",
+      "timed_out": false,
+      "elapsed": 0.02
+    },
+    {
+      "command": [
+        "/workspace/uit/nhom-20/backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "--rootdir=/tmp/grade_feature-003_yu1t_s0u/candidate",
+        "-c",
+        "/tmp/grade_feature-003_yu1t_s0u/candidate/pyproject.toml",
+        "--import-mode=importlib",
+        "tests",
+        "hidden_tests",
+        "--junitxml=/tmp/grade_feature-003_yu1t_s0u/junit.xml",
+        "--basetemp=/tmp/grade_feature-003_yu1t_s0u/pytest_tmp",
+        "-o",
+        "cache_dir=/tmp/grade_feature-003_yu1t_s0u/pytest_cache",
+        "-q"
+      ],
+      "cwd": "/tmp/grade_feature-003_yu1t_s0u/candidate",
+      "timeout": 180,
+      "environment": {
+        "PYTHONPATH": "/tmp/grade_feature-003_yu1t_s0u/candidate",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONNOUSERSITE": "1"
+      },
+      "exit_code": null,
+      "stdout": "",
+      "stderr": "Process timed out after 180s",
+      "timed_out": true,
+      "elapsed": 180.043
+    }
+  ]
+}

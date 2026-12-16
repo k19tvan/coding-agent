@@ -1,0 +1,4 @@
+case_id,category,path,is_benchmark,status,passed,type_correct,expected_type,actual_type,expected_route,actual_route,run_id,failures_count,failures,error
+UC01-CASE-09,schema_error_retry,mechanism,False,passed,True,True,bug,bug,fix,fix,75fea578164c,0,,
+UC01-CASE-10,schema_error_exhausted,mechanism,False,passed,True,,,,,,9a715aa3ff83,0,,"Could not produce a valid ticket after 3 generations (1 initial + 2 retries). Last errors: priority: Input should be 'P0', 'P1', 'P2' or 'P3' (got 'P9'); field 'priority': Input should be 'P0', 'P1', 'P2' or 'P3'"
+UC01-CASE-11,tool_error,mechanism,False,passed,True,,,question,,answer,ae797c8c0642,0,,

@@ -1,0 +1,51 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 2,
+    "unexpected_source_changes": [],
+    "refactor_status": "completed",
+    "api_invariant": "preserved",
+    "baseline_tests": {
+      "phase": "baseline",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.012,
+      "failures": [],
+      "error": null,
+      "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+    },
+    "final_tests": {
+      "phase": "final_full",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.012,
+      "failures": [],
+      "error": null,
+      "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+    },
+    "hidden_oracle": {
+      "case_id": "uc10-02",
+      "passed": true,
+      "returncode": 0,
+      "stdout": "..                                                                       [100%]\n2 passed in 0.01s\n",
+      "stderr": "",
+      "error": null
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "dba700dc5508f0010e687b699f4b1c3a568619b0e08b2facc5a0cf0a6327a87b"
+}

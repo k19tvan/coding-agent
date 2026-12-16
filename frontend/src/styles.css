@@ -10166,7 +10166,7 @@ body.is-resizing * {
 .eval-controls p, .eval-controls a, .eval-json { grid-column: 1 / -1; margin: 0; }
 .eval-json { min-width: 0; }
 .eval-json summary { cursor: pointer; }
-.eval-json pre { max-height: 50vh; overflow: auto; }
+.eval-json pre, .specialist-report pre { max-height: 50vh; overflow: auto; }
 .eval-button { cursor: pointer; white-space: nowrap; }
 .eval-button:disabled { cursor: default; opacity: .58; }
 .eval-muted { color: var(--muted); font-size: 13px; }

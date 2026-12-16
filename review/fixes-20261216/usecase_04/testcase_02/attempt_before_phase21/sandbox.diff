@@ -1,0 +1,146 @@
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -178,3 +178,20 @@
+     def process(stmt):
+         lines = split_unquoted_newlines(stmt)
+         return '\n'.join(line.rstrip() for line in lines)
++
++
++class FunctionCaseFilter:
++    def __init__(self, case=None):
++        self.case_func = getattr(str, case if case else 'upper')
++
++    def process(self, stmt):
++        if isinstance(stmt, sql.Function):
++            name_token = stmt.tokens[0]
++            leaves = list(name_token.flatten())
++            if leaves:
++                last_leaf = leaves[-1]
++                if not last_leaf.value.strip().startswith('"'):
++                    last_leaf.value = self.case_func(last_leaf.value)
++        for sgroup in stmt.get_sublists():
++            self.process(sgroup)
++        return stmt
+--- a/sqlparse/filters/__init__.py
++++ b/sqlparse/filters/__init__.py
+@@ -21,6 +21,7 @@
+     KeywordCaseFilter,
+     TruncateStringFilter,
+ )
++from sqlparse.filters.others import FunctionCaseFilter
+ 
+ __all__ = [
+     'AlignedIndentFilter',
+@@ -36,4 +37,5 @@
+     'StripTrailingSemicolonFilter',
+     'StripWhitespaceFilter',
+     'TruncateStringFilter',
++    'FunctionCaseFilter',
+ ]
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -22,6 +22,10 @@
+     if idcase not in [None, 'upper', 'lower', 'capitalize']:
+         raise SQLParseError('Invalid value for identifier_case: '
+                             f'{idcase!r}')
++
++    fncase = options.get('function_case')
++    if fncase not in [None, 'upper', 'lower', 'capitalize']:
++        raise SQLParseError(f'Invalid value for function_case: {fncase!r}')
+ 
+     ofrmt = options.get('output_format')
+     if ofrmt not in [None, 'sql', 'python', 'php']:
+@@ -150,6 +154,11 @@
+         stack.preprocess.append(
+             filters.IdentifierCaseFilter(options['identifier_case']))
+ 
++    if options.get('function_case'):
++        stack.enable_grouping()
++        stack.stmtprocess.append(
++            filters.FunctionCaseFilter(options['function_case']))
++
+     if options.get('truncate_strings'):
+         stack.preprocess.append(filters.TruncateStringFilter(
+             width=options['truncate_strings'], char=options['truncate_char']))
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -160,6 +160,13 @@
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
+ 
++    group.add_argument(
++        '-f', '--functions',
++        metavar='CHOICE',
++        dest='function_case',
++        choices=_CASE_CHOICES,
++        help='change case of functions, CHOICE is one of {}'.format(
++            ', '.join(f'"{x}"' for x in _CASE_CHOICES)))
+     return parser
+ 
+ 
+--- /dev/null
++++ b/tests/test_function_case_regression.py
+@@ -0,0 +1,63 @@
++import pytest
++import sqlparse
++from sqlparse.exceptions import SQLParseError
++from sqlparse.cli import create_parser
++
++def test_function_case_formatting():
++    sql = "select count(user_id), coalesce(lower(name), 'n/a') from users"
++    formatted = sqlparse.format(
++        sql,
++        keyword_case="upper",
++        identifier_case="lower",
++        function_case="upper"
++    )
++    assert formatted == "SELECT COUNT(user_id), COALESCE(LOWER(name), 'n/a') FROM users"
++
++def test_schema_qualified_function_case():
++    sql = "SELECT AppSchema.calc_total(OrderPrice) FROM Orders"
++    formatted = sqlparse.format(
++        sql,
++        identifier_case="lower",
++        function_case="upper"
++    )
++    assert formatted == "SELECT appschema.CALC_TOTAL(orderprice) FROM orders"
++
++def test_double_quoted_function_name():
++    sql = 'SELECT "myFunc"(col) FROM tbl'
++    formatted = sqlparse.format(
++        sql,
++        function_case="upper"
++    )
++    assert '"myFunc"' in formatted
++
++def test_invalid_function_case():
++    with pytest.raises(SQLParseError) as excinfo:
++        sqlparse.format("SELECT 1", function_case="invalid")
++    assert "Invalid value for function_case: 'invalid'" in str(excinfo.value)
++
++def test_cli_function_case(tmp_path):
++    sql_file = tmp_path / "test.sql"
++    sql_file.write_text("SELECT count(id) FROM users")
++
++    parser = create_parser()
++    args = ["-f", "upper", str(sql_file)]
++    parsed_args = parser.parse_args(args)
++    assert parsed_args.function_case == "upper"
++
++    # Test via main (integration)
++    import sys
++    from sqlparse.cli import main
++
++    # We use a temporary file to capture output
++    out_file = tmp_path / "out.sql"
++    # Note: main() might print to stdout or write to file depending on flags
++    # For simplicity, we test the parser logic and the fact that it doesn't crash
++    # and that the destination is set correctly.
++
++    # Since we can't easily capture the file output of main() without complex mocking,
++    # we verify the parser configuration.
++    assert parser.get_default('function_case') is None
++
++    # Check choices in parser
++    choices = parser._option_string_actions['-f'].dest
++    assert choices == 'function_case'

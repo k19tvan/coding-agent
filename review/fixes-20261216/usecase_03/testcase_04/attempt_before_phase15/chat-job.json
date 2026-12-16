@@ -1,0 +1,592 @@
+{
+  "run_id": "258b559bd444479a81805bf8d11ac51f",
+  "status": "completed",
+  "result": {
+    "user_message": {
+      "id": "5ae6baf06292",
+      "role": "user",
+      "content": "# `Case.get_cases()` and `sqlparse.format(..., reindent=True)` raise `IndexError` on simple `CASE <expr> WHEN ...` statements\n\n## Description\n\nSQL supports two forms of `CASE` expressions:\n1. Searched `CASE`: `CASE WHEN status = 1 THEN 'active' ELSE 'inactive' END`\n2. Simple `CASE`: `CASE status WHEN 1 THEN 'active' ELSE 'inactive' END` (where an expression immediately follows `CASE` before the first `WHEN`).\n\nCalling `get_cases()` on a parsed simple `CASE` expression (or formatting it with `sqlparse.format(..., reindent=True)` / `reindent_aligned=True`) crashes with `IndexError: list index out of range` when encountering tokens between `CASE` and the first `WHEN`.\n\n## Steps to Reproduce\n\n```python\nimport sqlparse\n\nstmt = sqlparse.parse(\"CASE status WHEN 1 THEN 'active' ELSE 'inactive' END\")[0]\ncase_node = stmt.tokens[0]\nprint(case_node.get_cases(skip_ws=True))\n```\n\n## Expected Behavior\n\n`case_node.get_cases(skip_ws=True)` should not raise `IndexError`; it should collect the initial expression before `WHEN` as the first entry in the returned list of `(condition, value)` tuples, and `sqlparse.format(\"SELECT CASE status WHEN 1 THEN 'a' ELSE 'b' END\", reindent=True)` should complete without crashing.\n\n## Actual Behavior\n\nRaises `IndexError: list index out of range` in `Case.get_cases()`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"CASE status WHEN 1 THEN 'active' ELSE 'inactive' END\")[0].tokens[0].get_cases(skip_ws=True)` returns the parsed cases list without raising `IndexError`.\n2. `sqlparse.format(\"SELECT CASE status WHEN 1 THEN 'active' ELSE 'inactive' END FROM users\", reindent=True)` succeeds without error.\n3. Searched `CASE WHEN ... THEN ... END` expressions continue to work as expected.",
+      "created_at": "2026-12-16T17:32:17.822133+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-07-bug-004"
+    },
+    "assistant_message": {
+      "id": "8af7d3c78848",
+      "role": "assistant",
+      "content": "Classified the issue as 'bug' (priority P1) and routed it to the 'fix' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+      "created_at": "2026-12-16T17:32:17.822196+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-07-bug-004",
+      "route": "issue_agent",
+      "result": {
+        "status": "completed",
+        "ticket": {
+          "type": "bug",
+          "priority": "P1",
+          "priority_reason": "The issue reports an IndexError (crash) when using a core feature (CASE expression parsing and formatting), which affects the reliability of the library.",
+          "affected_files": [
+            "sqlparse/sql.py",
+            "sqlparse/filters/reindent.py",
+            "sqlparse/filters/aligned_indent.py"
+          ],
+          "reproduction_steps": [
+            "import sqlparse",
+            "stmt = sqlparse.parse(\"CASE status WHEN 1 THEN 'active' ELSE 'inactive' END\")[0]",
+            "case_node = stmt.tokens[0]",
+            "print(case_node.get_cases(skip_ws=True))"
+          ],
+          "acceptance_criteria": [
+            "sqlparse.parse(\"CASE status WHEN 1 THEN 'active' ELSE 'inactive' END\")[0].tokens[0].get_cases(skip_ws=True) returns the parsed cases list without raising IndexError.",
+            "sqlparse.format(\"SELECT CASE status WHEN 1 THEN 'a' ELSE 'b' END FROM users\", reindent=True) succeeds without error.",
+            "Searched CASE WHEN ... THEN ... END expressions continue to work as expected."
+          ],
+          "missing_info": [],
+          "route": "fix",
+          "clarification_questions": [],
+          "summary": "Simple `CASE` expressions (e.g., `CASE status WHEN 1 ...`) cause an `IndexError: list index out of range` in `Case.get_cases()` and when using `sqlparse.format()` with `reindent=True`. This happens because the parser fails to handle tokens between the `CASE` keyword and the first `WHEN` token in simple case statements."
+        },
+        "message": "Classified the issue as 'bug' (priority P1) and routed it to the 'fix' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+        "warnings": [],
+        "run_id": "c5604478f2ff",
+        "trace": [
+          {
+            "step": "llm_call",
+            "seq": 1,
+            "ts": "2026-12-16T17:32:06.055592+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 930,
+            "completion_tokens": 8,
+            "cost_usd": 0,
+            "duration_ms": 184
+          },
+          {
+            "step": "route",
+            "seq": 2,
+            "ts": "2026-12-16T17:32:06.055957+00:00",
+            "selected": "bugfix_agent"
+          },
+          {
+            "step": "triage_only",
+            "seq": 3,
+            "ts": "2026-12-16T17:32:06.056554+00:00",
+            "requested": "bugfix_agent",
+            "selected": "issue_agent"
+          },
+          {
+            "step": "subagent_request",
+            "seq": 4,
+            "ts": "2026-12-16T17:32:06.063369+00:00",
+            "task": {
+              "task_id": "c5604478f2ff:0",
+              "agent": "issue_agent",
+              "user_message": "# `Case.get_cases()` and `sqlparse.format(..., reindent=True)` raise `IndexError` on simple `CASE <expr> WHEN ...` statements\n\n## Description\n\nSQL supports two forms of `CASE` expressions:\n1. Searched `CASE`: `CASE WHEN status = 1 THEN 'active' ELSE 'inactive' END`\n2. Simple `CASE`: `CASE status WHEN 1 THEN 'active' ELSE 'inactive' END` (where an expression immediately follows `CASE` before the first `WHEN`).\n\nCalling `get_cases()` on a parsed simple `CASE` expression (or formatting it with `sqlparse.format(..., reindent=True)` / `reindent_aligned=True`) crashes with `IndexError: list index out of range` when encountering tokens between `CASE` and the first `WHEN`.\n\n## Steps to Reproduce\n\n```python\nimport sqlparse\n\nstmt = sqlparse.parse(\"CASE status WHEN 1 THEN 'active' ELSE 'inactive' END\")[0]\ncase_node = stmt.tokens[0]\nprint(case_node.get_cases(skip_ws=True))\n```\n\n## Expected Behavior\n\n`case_node.get_cases(skip_ws=True)` should not raise `IndexError`; it should collect the initial expression before `WHEN` as the first entry in the returned list of `(condition, value)` tuples, and `sqlparse.format(\"SELECT CASE status WHEN 1 THEN 'a' ELSE 'b' END\", reindent=True)` should complete without crashing.\n\n## Actual Behavior\n\nRaises `IndexError: list index out of range` in `Case.get_cases()`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"CASE status WHEN 1 THEN 'active' ELSE 'inactive' END\")[0].tokens[0].get_cases(skip_ws=True)` returns the parsed cases list without raising `IndexError`.\n2. `sqlparse.format(\"SELECT CASE status WHEN 1 THEN 'active' ELSE 'inactive' END FROM users\", reindent=True)` succeeds without error.\n3. Searched `CASE WHEN ... THEN ... END` expressions continue to work as expected.",
+              "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-07-bug-004",
+              "action": "Classify the issue using verified repository evidence; ask for missing details.",
+              "expected_outcome": "IssueTicket with a validated route, affected files and clarification questions.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "request_received",
+            "seq": 5,
+            "ts": "2026-12-16T17:32:06.102960+00:00",
+            "request_id": null,
+            "title": "# `Case.get_cases()` and `sqlparse.format(..., reindent=True)` raise `IndexError",
+            "has_clarified_text": false,
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-07-bug-004"
+          },
+          {
+            "step": "skill_start",
+            "seq": 6,
+            "ts": "2026-12-16T17:32:06.118961+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "c5604478f2ff"
+          },
+          {
+            "step": "tool_call",
+            "seq": 7,
+            "ts": "2026-12-16T17:32:06.119913+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "input": {
+              "subdirectory": "",
+              "extensions": [
+                ".py",
+                ".md",
+                ".yaml",
+                ".yml",
+                ".toml"
+              ],
+              "max_results": 50
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 8,
+            "ts": "2026-12-16T17:32:06.990516+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_count": 50,
+              "files": [
+                ".pre-commit-hooks.yaml",
+                ".readthedocs.yaml",
+                "AGENTS.md",
+                "CLAUDE.md",
+                "CONTRIBUTING.md",
+                "ISSUE.md",
+                "README.md",
+                "SECURITY.md",
+                "pyproject.toml",
+                "docs/source/conf.py",
+                "examples/column_defs_lowlevel.py",
+                "examples/extract_table_names.py",
+                ".github/CODE_OF_CONDUCT.md",
+                ".github/PULL_REQUEST_TEMPLATE.md",
+                ".github/workflows/codeql-analysis.yml",
+                ".github/workflows/python-app.yml",
+                ".github/ISSUE_TEMPLATE/bug_report.md",
+                ".github/ISSUE_TEMPLATE/config.yml",
+                ".github/ISSUE_TEMPLATE/feature_request.md",
+                "tests/__init__.py",
+                "tests/conftest.py",
+                "tests/test_cli.py",
+                "tests/test_dos_prevention.py",
+                "tests/test_format.py",
+                "tests/test_grouping.py"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 869
+          },
+          {
+            "step": "tool_call",
+            "seq": 9,
+            "ts": "2026-12-16T17:32:06.991648+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Case",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 10,
+            "ts": "2026-12-16T17:32:07.767904+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "tests/test_dos_prevention.py:L10",
+                "tests/test_dos_prevention.py:L29",
+                "tests/test_dos_prevention.py:L69",
+                "tests/test_dos_prevention.py:L70",
+                "tests/test_dos_prevention.py:L71",
+                "tests/test_dos_prevention.py:L73",
+                "tests/test_dos_prevention.py:L74",
+                "tests/test_dos_prevention.py:L92",
+                "tests/test_dos_prevention.py:L113",
+                "tests/test_format.py:L8",
+                "tests/test_format.py:L10",
+                "tests/test_format.py:L12",
+                "tests/test_format.py:L14",
+                "tests/test_format.py:L17",
+                "tests/test_format.py:L20"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 775
+          },
+          {
+            "step": "tool_call",
+            "seq": 11,
+            "ts": "2026-12-16T17:32:07.768401+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "get_cases",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 12,
+            "ts": "2026-12-16T17:32:08.492746+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 3,
+              "matches": [
+                "sqlparse/sql.py:L581",
+                "sqlparse/filters/aligned_indent.py:L70",
+                "sqlparse/filters/reindent.py:L234"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 723
+          },
+          {
+            "step": "tool_call",
+            "seq": 13,
+            "ts": "2026-12-16T17:32:08.493155+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "True",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 14,
+            "ts": "2026-12-16T17:32:09.255557+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L75",
+                "docs/source/conf.py:L76",
+                "docs/source/conf.py:L78",
+                "docs/source/conf.py:L80",
+                "docs/source/conf.py:L82",
+                "docs/source/conf.py:L133",
+                "docs/source/conf.py:L135",
+                "docs/source/conf.py:L145",
+                "docs/source/conf.py:L148",
+                "docs/source/conf.py:L150",
+                "docs/source/conf.py:L153",
+                "docs/source/conf.py:L154",
+                "docs/source/conf.py:L156",
+                "docs/source/conf.py:L187",
+                "docs/source/conf.py:L198"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 761
+          },
+          {
+            "step": "tool_call",
+            "seq": 15,
+            "ts": "2026-12-16T17:32:09.256081+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "IndexError",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 16,
+            "ts": "2026-12-16T17:32:10.081738+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 1,
+              "matches": [
+                "sqlparse/engine/grouping.py:L71"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 825
+          },
+          {
+            "step": "tool_call",
+            "seq": 17,
+            "ts": "2026-12-16T17:32:10.082139+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Description",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 18,
+            "ts": "2026-12-16T17:32:10.893082+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 7,
+              "matches": [
+                "docs/source/conf.py:L78",
+                "docs/source/conf.py:L156",
+                "examples/column_defs_lowlevel.py:L46",
+                "tests/test_regressions.py:L197",
+                "tests/test_regressions.py:L210",
+                "sqlparse/cli.py:L35",
+                "benchmarks/_harness.py:L164"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 810
+          },
+          {
+            "step": "tool_call",
+            "seq": 19,
+            "ts": "2026-12-16T17:32:10.893641+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "docs/source/conf.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 20,
+            "ts": "2026-12-16T17:32:11.628684+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "docs/source/conf.py",
+              "total_lines": 199,
+              "truncated": true
+            },
+            "duration_ms": 734
+          },
+          {
+            "step": "tool_call",
+            "seq": 21,
+            "ts": "2026-12-16T17:32:11.629128+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "tests/test_dos_prevention.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 22,
+            "ts": "2026-12-16T17:32:12.306132+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "tests/test_dos_prevention.py",
+              "total_lines": 133,
+              "truncated": true
+            },
+            "duration_ms": 676
+          },
+          {
+            "step": "tool_call",
+            "seq": 23,
+            "ts": "2026-12-16T17:32:12.306547+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "tests/test_regressions.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 24,
+            "ts": "2026-12-16T17:32:13.037897+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "tests/test_regressions.py",
+              "total_lines": 529,
+              "truncated": true
+            },
+            "duration_ms": 730
+          },
+          {
+            "step": "skill_end",
+            "seq": 25,
+            "ts": "2026-12-16T17:32:13.038348+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "c5604478f2ff",
+            "status": "completed",
+            "success": true,
+            "tools": [
+              "list_files",
+              "search_code",
+              "read_file"
+            ],
+            "source_count": 24,
+            "files_found": 50,
+            "keywords": [
+              "Case",
+              "get_cases",
+              "True",
+              "IndexError",
+              "Description",
+              "SQL",
+              "Searched",
+              "ELSE",
+              "END",
+              "Simple"
+            ],
+            "duration_ms": 6930
+          },
+          {
+            "step": "llm_request",
+            "seq": 26,
+            "ts": "2026-12-16T17:32:13.042960+00:00",
+            "attempt": 1,
+            "max_attempts": 3,
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "message_count": 2
+          },
+          {
+            "step": "llm_call",
+            "seq": 27,
+            "ts": "2026-12-16T17:32:17.766702+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 8825,
+            "completion_tokens": 413,
+            "cost_usd": 0,
+            "duration_ms": 4722
+          },
+          {
+            "step": "llm_response",
+            "seq": 28,
+            "ts": "2026-12-16T17:32:17.767081+00:00",
+            "attempt": 1,
+            "chars": 1396,
+            "usage": {
+              "prompt_tokens": 8825,
+              "total_tokens": 9238,
+              "completion_tokens": 413
+            },
+            "duration_ms": 4723
+          },
+          {
+            "step": "validation",
+            "seq": 29,
+            "ts": "2026-12-16T17:32:17.774307+00:00",
+            "attempt": 1,
+            "valid": true,
+            "errors": [],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "route",
+            "seq": 30,
+            "ts": "2026-12-16T17:32:17.785277+00:00",
+            "selected": "fix",
+            "proposed": "fix",
+            "reason": "Issue of type 'bug', priority P1, enough information (3 affected file(s)): routed to the fix branch."
+          },
+          {
+            "step": "finish",
+            "seq": 31,
+            "ts": "2026-12-16T17:32:17.785632+00:00",
+            "status": "completed",
+            "warning_count": 0
+          },
+          {
+            "step": "subagent_result",
+            "seq": 32,
+            "ts": "2026-12-16T17:32:17.797514+00:00",
+            "task_id": "c5604478f2ff:0",
+            "agent": "issue_agent",
+            "status": "completed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 33,
+            "ts": "2026-12-16T17:32:17.797514+00:00",
+            "duration_ms": 11741,
+            "tokens": {
+              "prompt": 9755,
+              "completion": 421,
+              "total": 10176
+            },
+            "cost_usd": 0,
+            "tool_calls": 9,
+            "llm_calls": 2,
+            "status": "completed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "specialist_report": null,
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-07-bug-004"
+      },
+      "citations": [],
+      "issue_followup": {
+        "agent": "bugfix_agent",
+        "decision": "pending"
+      }
+    },
+    "session": {
+      "id": "76904d19254c",
+      "session_id": "76904d19254c",
+      "title": "# `Case.get_cases()` and `sqlparse.forma",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-07-bug-004",
+      "created_at": "2026-12-16T17:32:05.433160+00:00",
+      "updated_at": "2026-12-16T17:32:17.822259+00:00",
+      "message_count": 2,
+      "has_pending": false,
+      "pending_approvals": []
+    },
+    "citations": [],
+    "approval_requests": [],
+    "pending_approvals": []
+  }
+}

@@ -143,6 +143,7 @@ class T03RepairBackend:
             source_locations=locations[-12:], status=status, outcomes=result.outcomes, duration=result.duration,
             failures=[f"{f.name}: {f.message}" + (f" at {f.location}" if f.location in primary else "")
                       for f in result.failures],
+            failure_details={f.name: f.details for f in result.failures[:4] if f.details},
             error=result.error or ("Missing per-test evidence" if status == "error" else ""),
         )
 

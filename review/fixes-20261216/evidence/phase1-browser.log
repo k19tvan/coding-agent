@@ -1,0 +1,80 @@
+2026-12-16T16:46:43.374Z START UC2 symbol-parse
+2026-12-16T16:47:46.137Z END UC2 symbol-parse: Đạt 
+2026-12-16T16:47:47.670Z START UC2 symbol-split
+2026-12-16T16:47:55.070Z END UC2 symbol-split: Đạt 
+2026-12-16T16:47:56.600Z START UC2 symbol-lexer
+2026-12-16T16:48:01.380Z END UC2 symbol-lexer: Đạt 
+2026-12-16T16:48:02.907Z START UC2 symbol-validate
+2026-12-16T16:48:07.699Z END UC2 symbol-validate: Đạt 
+2026-12-16T16:48:09.228Z START UC2 flow-parse
+2026-12-16T16:48:41.661Z END UC2 flow-parse: Đạt 
+2026-12-16T16:48:43.209Z START UC2 flow-format
+2026-12-16T16:48:50.618Z END UC2 flow-format: Đạt 
+2026-12-16T16:48:52.144Z START UC2 setup-install
+2026-12-16T16:48:56.862Z END UC2 setup-install: Đạt 
+2026-12-16T16:48:58.390Z START UC2 setup-cli
+2026-12-16T16:49:25.679Z END UC2 setup-cli: Đạt 
+2026-12-16T16:49:27.209Z START UC2 setup-conventions
+2026-12-16T16:49:31.947Z END UC2 setup-conventions: Đạt 
+2026-12-16T16:49:33.471Z START UC2 missing-wallet
+2026-12-16T16:49:53.246Z END UC2 missing-wallet: Đạt 
+2026-12-16T16:49:54.773Z START UC2 missing-kubernetes
+2026-12-16T16:50:14.555Z END UC2 missing-kubernetes: Đạt 
+2026-12-16T16:50:16.084Z START UC2 after-edit
+2026-12-16T16:51:25.118Z END UC2 after-edit: Chưa đạt Expected source coverage 0/1; Updated marker missing in answer.
+2026-12-16T16:51:26.646Z START UC2 missing-auth-vn
+2026-12-16T16:51:46.474Z END UC2 missing-auth-vn: Đạt 
+2026-12-16T16:51:47.998Z START UC2 missing-function-nearby
+2026-12-16T16:52:07.853Z END UC2 missing-function-nearby: Đạt 
+2026-12-16T16:52:09.381Z START UC6 clean
+2026-12-16T16:52:14.150Z END UC6 clean: Đạt 
+2026-12-16T16:52:15.677Z START UC6 logic-boundary
+2026-12-16T16:52:22.967Z END UC6 logic-boundary: Đạt 
+2026-12-16T16:52:24.494Z START UC6 hardcoded-secret
+2026-12-16T16:52:29.250Z END UC6 hardcoded-secret: Đạt 
+2026-12-16T16:52:30.778Z START UC6 missing-test
+2026-12-16T16:52:35.571Z END UC6 missing-test: Đạt 
+2026-12-16T16:52:37.098Z START UC6 naming
+2026-12-16T16:52:41.884Z END UC6 naming: Đạt 
+2026-12-16T16:52:43.408Z START UC6 http-get-default
+2026-12-16T16:52:50.702Z END UC6 http-get-default: Đạt 
+2026-12-16T16:52:52.229Z START UC6 http-get-explicit
+2026-12-16T16:52:59.535Z END UC6 http-get-explicit: Đạt 
+2026-12-16T16:53:01.064Z START UC6 http-post
+2026-12-16T16:53:08.506Z END UC6 http-post: Đạt 
+2026-12-16T16:53:10.030Z START UC6 http-put
+2026-12-16T16:53:17.349Z END UC6 http-put: Đạt 
+2026-12-16T16:53:18.877Z START UC6 http-patch
+2026-12-16T16:53:26.180Z END UC6 http-patch: Đạt 
+2026-12-16T16:53:27.709Z START UC6 http-delete
+2026-12-16T16:53:35.016Z END UC6 http-delete: Đạt 
+2026-12-16T16:53:36.545Z START UC6 http-post-alias
+2026-12-16T16:53:44.034Z END UC6 http-post-alias: Đạt 
+2026-12-16T16:53:45.561Z START UC6 http-patch-wrapper
+2026-12-16T16:53:53.149Z END UC6 http-patch-wrapper: Đạt 
+2026-12-16T16:53:54.677Z START UC6 http-get-on-post
+2026-12-16T16:54:02.009Z END UC6 http-get-on-post: Đạt 
+2026-12-16T16:54:03.533Z START UC6 http-put-on-patch
+2026-12-16T16:54:10.827Z END UC6 http-put-on-patch: Đạt 
+2026-12-16T16:54:12.351Z START UC6 http-alias-other-method
+2026-12-16T16:54:19.682Z END UC6 http-alias-other-method: Đạt 
+2026-12-16T16:54:21.215Z START UC6 http-wrapper-other-path
+2026-12-16T16:54:26.090Z END UC6 http-wrapper-other-path: Đạt 
+2026-12-16T16:54:27.617Z START UC6 http-dynamic-method
+2026-12-16T16:54:35.013Z END UC6 http-dynamic-method: Đạt 
+2026-12-16T16:54:36.543Z START UC6 http-fallback
+2026-12-16T16:54:43.876Z END UC6 http-fallback: Đạt 
+2026-12-16T16:54:45.402Z START UC6 http-retained-field
+2026-12-16T16:54:50.179Z END UC6 http-retained-field: Đạt 
+2026-12-16T16:54:51.709Z START UC6 http-consumer-updated
+2026-12-16T16:54:59.042Z END UC6 http-consumer-updated: Đạt 
+2026-12-16T16:55:00.568Z START UC7 uc07-01
+2026-12-16T16:55:03.920Z END UC7 uc07-01: Chưa đạt Agent status failed; full response recorded.
+2026-12-16T16:55:05.447Z START UC7 uc07-02
+2026-12-16T16:55:08.819Z END UC7 uc07-02: Chưa đạt Agent status failed; full response recorded.
+2026-12-16T16:55:10.345Z START UC7 uc07-03
+2026-12-16T16:55:13.652Z END UC7 uc07-03: Chưa đạt Agent status failed; full response recorded.
+2026-12-16T16:55:15.182Z START UC7 uc07-04
+2026-12-16T16:55:18.570Z END UC7 uc07-04: Chưa đạt Agent status failed; full response recorded.
+2026-12-16T16:55:20.096Z START UC7 uc07-05
+2026-12-16T16:55:23.417Z END UC7 uc07-05: Chưa đạt Agent status failed; full response recorded.

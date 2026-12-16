@@ -1,0 +1,29 @@
+{
+  "case": "clean",
+  "run_id": "clean",
+  "events": [
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T15:37:45.039400+00:00",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T15:37:46.772377+00:00",
+      "prompt_tokens": 1183,
+      "completion_tokens": 13,
+      "duration_ms": 262
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T15:37:46.772520+00:00",
+      "verdict": "approve",
+      "round": 1,
+      "skill": "code-review"
+    }
+  ]
+}

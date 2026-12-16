@@ -1,0 +1,38 @@
+{
+  "case": "setup-install",
+  "run_id": "b026a1e1-dc01-4ce8-9793-1ce8857d9d9b",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T14:09:40.891648+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T14:09:40.891666+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T14:09:40.963745+00:00"
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 4,
+      "ts": "2026-12-16T14:09:40.996892+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 5,
+      "ts": "2026-12-16T14:09:40.999829+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 6,
+      "ts": "2026-12-16T14:09:40.999829+00:00",
+      "duration_ms": 108,
+      "status": "completed"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+# UC-01 / uc01-case-06 — đầu vào sau sửa
+
+Repo: `/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-02-sample_repo`. Bắt đầu: `2026-12-16T17:26:32.570Z`; kết thúc: `2026-12-16T17:26:40.925Z`.
+
+Trạng thái ban đầu: [initial-state.json](initial-state.json). HEAD không ghi riêng; trạng thái xác định bằng SHA-256 từng file. Đây là fixture riêng; không apply patch vào repo nguồn.
+
+Nguồn so sánh: [hồ sơ trước sửa](../../../usecase_01/testcase_12/readme.md). Không tính ảnh hoặc execution cũ cho lượt này.
+
+## Model và kết quả kỳ vọng
+
+````json
+{
+  "llm": {
+    "provider": "openai_compatible",
+    "model": "gemma-4-26b",
+    "is_offline": false
+  },
+  "default_repo_path": "/workspace/uit/nhom-20"
+}
+````
+
+````json
+{
+  "type": "invalid",
+  "route": "reject",
+  "missing_info_empty": true,
+  "has_acceptance_criteria": true
+}
+````
+
+## Nguyên văn từng tin nhắn / trường đã nhập
+
+### Lần 1
+
+````text
+/issue Recipe for making delicious chocolate brownie cake
+Please provide a complete culinary recipe for baking chocolate brownies including ingredients, oven temperature, and preparation steps.
+````
+
+## Thao tác theo thứ tự
+
+1. Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-02-sample_repo → Enter.
+2. Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send.
+
+Request browser thực sự gửi, tham số và response tạo run:
+
+````json
+[
+  {
+    "at": "2026-12-16T17:26:33.293Z",
+    "label": "chat",
+    "request": {
+      "kind": "chat",
+      "body": {
+        "content": "Recipe for making delicious chocolate brownie cake\nPlease provide a complete culinary recipe for baking chocolate brownies including ingredients, oven temperature, and preparation steps.",
+        "triage_only": true,
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-02-sample_repo"
+      },
+      "session_id": "9252308596b2"
+    },
+    "response": {
+      "run_id": "a96eb966d88b4029b8177e71299157f0",
+      "status": "running"
+    }
+  }
+]
+````
+
+[Ảnh đầu vào](01-chat.png) · [Ảnh kết quả](02-result.png) · [Hành vi](behaviour.md)

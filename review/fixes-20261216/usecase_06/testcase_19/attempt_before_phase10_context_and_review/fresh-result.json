@@ -1,0 +1,190 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "http-fallback",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-36-review-http-fallback",
+    "message": "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_19",
+    "expected": [],
+    "anchors": {
+      "api.py": [
+        1,
+        2,
+        3
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_http-fallback",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_19",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-http-fallback"
+  },
+  "started_at": "2026-12-16T16:54:36.543Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-36-review-http-fallback → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T16:54:37.253Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-36-review-http-fallback"
+        },
+        "session_id": "f8f5d0577c33"
+      },
+      "response": {
+        "run_id": "7cdc97db1f914b219777d8b1ad4dc29a",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+  ],
+  "job_ids": [
+    "7cdc97db1f914b219777d8b1ad4dc29a"
+  ],
+  "jobs": [
+    {
+      "run_id": "7cdc97db1f914b219777d8b1ad4dc29a",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "12765488a20b40fd8e3c3dc1300f0c34",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:54:37.227741+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:54:40.225018+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1360,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 254
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:54:40.225476+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:54:40.225476+00:00",
+            "duration_ms": 2997,
+            "tokens": {
+              "prompt": 1360,
+              "completion": 13,
+              "total": 1373
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "approve",
+          "findings": []
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "4e7de896973a",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T16:54:40.227933+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "12765488a20b40fd8e3c3dc1300f0c34",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T16:54:37.227741+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T16:54:40.225018+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1360,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 254
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T16:54:40.225476+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T16:54:40.225476+00:00",
+            "duration_ms": 2997,
+            "tokens": {
+              "prompt": 1360,
+              "completion": 13,
+              "total": 1373
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "approve",
+          "findings": []
+        },
+        "review_diff": "--- a/api.py\n+++ b/api.py\n@@ -1,3 +1,3 @@\n @app.put('/api/cart')\n def cart():\n-    return {'total': 0}\n+    return {'subtotal': 0}\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n2 steps · 1,373 tokens · $0.0000\nXem trong Session →\n3.0s\nCode review\nApproved\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\napi.py\n@@ -1,3 +1,3 @@\n1\n@app.put('/api/cart')\n1\n@app.put('/api/cart')\n2\ndef cart():\n2\ndef cart():\n3\n-\n    return {'total': 0}\n3\n+\n    return {'subtotal': 0}\n04:54 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T16:54:43.875Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

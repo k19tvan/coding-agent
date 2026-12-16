@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-12-16T15:53:05.862498+00:00",
+  "stopped_with": "functions.stop_bash shellId=169; owned Inspector process tree",
+  "ports": [
+    {
+      "port": 6274,
+      "curl_exit_code": 7,
+      "http_status": "000",
+      "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 6274 after 0 ms: Could not connect to server\n",
+      "stopped": true
+    },
+    {
+      "port": 6278,
+      "curl_exit_code": 7,
+      "http_status": "000",
+      "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 6278 after 0 ms: Could not connect to server\n",
+      "stopped": true
+    },
+    {
+      "port": 6279,
+      "curl_exit_code": 7,
+      "http_status": "000",
+      "stderr": "curl: (7) Failed to connect to 127.0.0.1 port 6279 after 0 ms: Could not connect to server\n",
+      "stopped": true
+    }
+  ],
+  "remaining_owned_helpers": [],
+  "application_service_unchanged": true,
+  "application_info": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "probe_note": "Process verification uses executable comm=node/python; the earlier broad command-text matcher matched its own bash command, not a remaining helper."
+}

@@ -1,0 +1,41 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "UI status=failed."
+  ],
+  "metrics": {
+    "actual_model_calls": 2,
+    "ui_route": "test_generation_agent",
+    "ui_status": "failed",
+    "separate_live_harness": {
+      "suite_run_id": "uc07-suite-899db77ec4",
+      "case_run_id": "uc07-case-UC07-03-7fd1d731",
+      "case_id": "UC07-03",
+      "scenario": "io_mocking",
+      "title": "Weather client using urllib.request.urlopen, Path.read_text, and OSError handling",
+      "target_file": "integrations/weather_client.py",
+      "expected_status": "completed",
+      "actual_status": "completed",
+      "case_passed": true,
+      "generated_test_count": 22,
+      "collected": 22,
+      "executed": 22,
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0,
+      "coverage_before": 13.924050632911392,
+      "coverage_after": 98.73417721518987,
+      "coverage_delta": 84.81,
+      "bug_report_count": 0,
+      "oracle_fix_verified": "",
+      "assertion_findings_count": 0,
+      "invariance_verified": true,
+      "symbol_groups_count": 1,
+      "duration_ms": 24697.7,
+      "failures": [],
+      "passed_eval": true
+    },
+    "ui_full_report_available": false
+  },
+  "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+}

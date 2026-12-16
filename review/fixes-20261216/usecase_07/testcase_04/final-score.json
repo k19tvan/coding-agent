@@ -1,0 +1,93 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 2,
+    "unexpected_source_changes": [],
+    "ast": {
+      "syntax_ok": true,
+      "test_count": 21,
+      "empty_tests": [],
+      "tests_without_assert": [],
+      "constant_assert_tests": [],
+      "skip_or_xfail_tests": [],
+      "uses_mock_patch": false,
+      "called_names": [
+        "apply_reserve_hold",
+        "approx",
+        "calculate_refund",
+        "format_settlement_note",
+        "net_payout",
+        "raises",
+        "settlement_fee_tier",
+        "split_settlement",
+        "str",
+        "summarize_batch_totals"
+      ]
+    },
+    "coverage_delta": 85.25,
+    "generated_tests": {
+      "status": "failed",
+      "exit_code": 1,
+      "collected": 21,
+      "executed": 21,
+      "passed": 20,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "test_ids": [
+        "tests.test_settlement_generated::test_format_settlement_note",
+        "tests.test_settlement_generated::test_calculate_refund_success",
+        "tests.test_settlement_generated::test_calculate_refund_exceptions",
+        "tests.test_settlement_generated::test_net_payout_success",
+        "tests.test_settlement_generated::test_net_payout_exceptions",
+        "tests.test_settlement_generated::test_summarize_batch_totals_success",
+        "tests.test_settlement_generated::test_summarize_batch_totals_empty",
+        "tests.test_settlement_generated::test_summarize_batch_totals_exceptions",
+        "tests.test_settlement_generated::test_split_settlement_success",
+        "tests.test_settlement_generated::test_split_settlement_rounding",
+        "tests.test_settlement_generated::test_split_settlement_invalid_parts",
+        "tests.test_settlement_generated::test_split_settlement_negative_total",
+        "tests.test_settlement_generated::test_apply_reserve_hold_success",
+        "tests.test_settlement_generated::test_apply_reserve_hold_minimum_threshold",
+        "tests.test_settlement_generated::test_apply_reserve_hold_negative_amount",
+        "tests.test_settlement_generated::test_apply_reserve_hold_invalid_rate",
+        "tests.test_settlement_generated::test_settlement_fee_tier_high_volume",
+        "tests.test_settlement_generated::test_settlement_fee_tier_mid_high",
+        "tests.test_settlement_generated::test_settlement_fee_tier_mid_low",
+        "tests.test_settlement_generated::test_settlement_fee_tier_low",
+        "tests.test_settlement_generated::test_settlement_fee_tier_negative"
+      ],
+      "failures": [
+        {
+          "name": "tests.test_settlement_generated::test_calculate_refund_success",
+          "kind": "failure",
+          "message": "assert 110.0 == 90.0 ± 9.0e-05\n  \n  comparison failed\n  Obtained: 110.0\n  Expected: 90.0 ± 9.0e-05",
+          "location": "tests/test_settlement_generated.py:L11",
+          "details": "def test_calculate_refund_success():\n>       assert calculate_refund(100.0, 0.1) == pytest.approx(90.0)\nE       assert 110.0 == 90.0 ± 9.0e-05\nE         \nE         comparison failed\nE         Obtained: 110.0\nE         Expected: 90.0 ± 9.0e-05\n\ntests/test_settlement_generated.py:11: AssertionError"
+        }
+      ],
+      "duration_seconds": 0.087,
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "--junitxml=<tmp>/junit.xml",
+        "-q",
+        "-p",
+        "pytest_cov",
+        "--cov=ledger.settlement",
+        "--cov-report=json:<tmp>/coverage.json",
+        "--rootdir=/tmp/agent-ws-lix6j850/repo-42-uc07-04",
+        "tests/test_settlement_generated.py"
+      ]
+    },
+    "symbol_groups_count": 2,
+    "hidden_fix_oracle_passed": true
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "b8717395650d6593d09df36f2f24ceab07e7faa345019e42701267823fd5c513"
+}

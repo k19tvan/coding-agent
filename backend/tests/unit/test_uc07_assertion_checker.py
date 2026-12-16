@@ -135,6 +135,37 @@ def test_nested_raises_exc_info():
     assert res.passed is True, res.findings
 
 
+@pytest.mark.parametrize("extra_decorator", ["", '@patch("pkg.calc.other", new=None)\n'])
+def test_collaborator_patch_decorator_tracks_injected_mock(
+    sample_analysis: ModuleASTAnalysis, extra_decorator: str,
+) -> None:
+    source = f'''
+from unittest.mock import patch
+from pkg.calc import fetch_status
+@patch("pkg.calc.urllib.request.urlopen")
+{extra_decorator}def test_status(mock_urlopen):
+    mock_urlopen.return_value.__enter__.return_value.status = 200
+    status = fetch_status("https://example.com")
+    assert status == 200
+    mock_urlopen.assert_called_once()
+'''
+    result = check_generated_test_source(source, sample_analysis)
+    assert result.passed, result.findings
+
+
+def test_patch_decorator_cannot_mock_the_target(sample_analysis: ModuleASTAnalysis) -> None:
+    source = '''
+from unittest.mock import patch
+from pkg.calc import add
+@patch("pkg.calc.add", return_value=3)
+def test_add(fake_add):
+    assert add(1, 2) == 3
+'''
+    result = check_generated_test_source(source, sample_analysis)
+    assert not result.passed
+    assert "target_mocked_or_shadowed" in _codes(result)
+
+
 # ---------------------------------------------------------------------------
 # Negative & adversarial tests
 # ---------------------------------------------------------------------------

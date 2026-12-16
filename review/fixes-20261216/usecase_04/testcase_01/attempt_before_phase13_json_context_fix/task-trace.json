@@ -1,0 +1,542 @@
+{
+  "source": "fresh-result.json",
+  "source_sha256": "1e0dd99480f8c7187700d83e669c18366b4563c84afd7dd2769cda6c2bb03fa7",
+  "extracted_json_pointer": "/task_report/trace",
+  "note": "Exact historical trace extracted from preserved raw; not a new execution.",
+  "trace": [
+    {
+      "step": "feature_step",
+      "seq": 1,
+      "ts": "2026-12-16T19:29:46.546013+00:00",
+      "node": "plan_task",
+      "active": ""
+    },
+    {
+      "step": "repo_memory_loaded",
+      "seq": 2,
+      "ts": "2026-12-16T19:29:46.548548+00:00",
+      "entries": 3
+    },
+    {
+      "step": "llm_call",
+      "seq": 3,
+      "ts": "2026-12-16T19:29:51.687930+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 1752,
+      "completion_tokens": 550,
+      "cost_usd": 0,
+      "duration_ms": 5134
+    },
+    {
+      "step": "plan_created",
+      "seq": 4,
+      "ts": "2026-12-16T19:29:54.712977+00:00",
+      "steps": 4
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 5,
+      "ts": "2026-12-16T19:29:54.714965+00:00",
+      "node": "plan_task",
+      "duration_ms": 8168
+    },
+    {
+      "step": "feature_step",
+      "seq": 6,
+      "ts": "2026-12-16T19:29:54.720343+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "step_selected",
+      "seq": 7,
+      "ts": "2026-12-16T19:29:54.721565+00:00",
+      "step_id": "S1",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 8,
+      "ts": "2026-12-16T19:29:54.721674+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 9,
+      "ts": "2026-12-16T19:29:54.726775+00:00",
+      "node": "propose_step",
+      "active": "S1"
+    },
+    {
+      "step": "llm_call",
+      "seq": 10,
+      "ts": "2026-12-16T19:30:02.697354+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 6856,
+      "completion_tokens": 775,
+      "cost_usd": 0,
+      "duration_ms": 7959
+    },
+    {
+      "step": "llm_call",
+      "seq": 11,
+      "ts": "2026-12-16T19:30:10.159530+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 3878,
+      "completion_tokens": 769,
+      "cost_usd": 0,
+      "duration_ms": 7455
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 12,
+      "ts": "2026-12-16T19:30:10.166521+00:00",
+      "step_id": "S1",
+      "chars": 3433
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 13,
+      "ts": "2026-12-16T19:30:10.166660+00:00",
+      "node": "propose_step",
+      "duration_ms": 15439
+    },
+    {
+      "step": "feature_step",
+      "seq": 14,
+      "ts": "2026-12-16T19:30:10.173686+00:00",
+      "node": "apply_step",
+      "active": "S1"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 15,
+      "ts": "2026-12-16T19:30:11.287679+00:00",
+      "step_id": "S1",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 16,
+      "ts": "2026-12-16T19:30:11.288861+00:00",
+      "node": "apply_step",
+      "duration_ms": 1115
+    },
+    {
+      "step": "feature_step",
+      "seq": 17,
+      "ts": "2026-12-16T19:30:11.293894+00:00",
+      "node": "verify_step",
+      "active": "S1"
+    },
+    {
+      "step": "step_tested",
+      "seq": 18,
+      "ts": "2026-12-16T19:30:14.273514+00:00",
+      "step_id": "S1",
+      "status": "completed",
+      "tests": 540
+    },
+    {
+      "step": "step_done",
+      "seq": 19,
+      "ts": "2026-12-16T19:30:14.275137+00:00",
+      "step_id": "S1"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 20,
+      "ts": "2026-12-16T19:30:14.275337+00:00",
+      "node": "verify_step",
+      "duration_ms": 2981
+    },
+    {
+      "step": "feature_step",
+      "seq": 21,
+      "ts": "2026-12-16T19:30:14.281232+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "step_selected",
+      "seq": 22,
+      "ts": "2026-12-16T19:30:14.282469+00:00",
+      "step_id": "S2",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 23,
+      "ts": "2026-12-16T19:30:14.282564+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 24,
+      "ts": "2026-12-16T19:30:14.287552+00:00",
+      "node": "propose_step",
+      "active": "S2"
+    },
+    {
+      "step": "llm_call",
+      "seq": 25,
+      "ts": "2026-12-16T19:30:34.030921+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 4742,
+      "completion_tokens": 2051,
+      "cost_usd": 0,
+      "duration_ms": 19738
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 26,
+      "ts": "2026-12-16T19:30:34.037201+00:00",
+      "step_id": "S2",
+      "chars": 1049
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 27,
+      "ts": "2026-12-16T19:30:34.037322+00:00",
+      "node": "propose_step",
+      "duration_ms": 19749
+    },
+    {
+      "step": "feature_step",
+      "seq": 28,
+      "ts": "2026-12-16T19:30:34.044482+00:00",
+      "node": "apply_step",
+      "active": "S2"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 29,
+      "ts": "2026-12-16T19:30:35.196436+00:00",
+      "step_id": "S2",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 30,
+      "ts": "2026-12-16T19:30:35.198258+00:00",
+      "node": "apply_step",
+      "duration_ms": 1153
+    },
+    {
+      "step": "feature_step",
+      "seq": 31,
+      "ts": "2026-12-16T19:30:35.202765+00:00",
+      "node": "verify_step",
+      "active": "S2"
+    },
+    {
+      "step": "step_tested",
+      "seq": 32,
+      "ts": "2026-12-16T19:30:38.185841+00:00",
+      "step_id": "S2",
+      "status": "completed",
+      "tests": 540
+    },
+    {
+      "step": "step_done",
+      "seq": 33,
+      "ts": "2026-12-16T19:30:38.187574+00:00",
+      "step_id": "S2"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 34,
+      "ts": "2026-12-16T19:30:38.187687+00:00",
+      "node": "verify_step",
+      "duration_ms": 2984
+    },
+    {
+      "step": "feature_step",
+      "seq": 35,
+      "ts": "2026-12-16T19:30:38.193274+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "step_selected",
+      "seq": 36,
+      "ts": "2026-12-16T19:30:38.194577+00:00",
+      "step_id": "S3",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 37,
+      "ts": "2026-12-16T19:30:38.194709+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 38,
+      "ts": "2026-12-16T19:30:38.199355+00:00",
+      "node": "propose_step",
+      "active": "S3"
+    },
+    {
+      "step": "llm_call",
+      "seq": 39,
+      "ts": "2026-12-16T19:30:39.164736+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 4787,
+      "completion_tokens": 68,
+      "cost_usd": 0,
+      "duration_ms": 960
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 40,
+      "ts": "2026-12-16T19:30:39.167411+00:00",
+      "step_id": "S3",
+      "chars": 370
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 41,
+      "ts": "2026-12-16T19:30:39.167512+00:00",
+      "node": "propose_step",
+      "duration_ms": 968
+    },
+    {
+      "step": "feature_step",
+      "seq": 42,
+      "ts": "2026-12-16T19:30:39.176010+00:00",
+      "node": "apply_step",
+      "active": "S3"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 43,
+      "ts": "2026-12-16T19:30:40.229533+00:00",
+      "step_id": "S3",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 44,
+      "ts": "2026-12-16T19:30:40.231351+00:00",
+      "node": "apply_step",
+      "duration_ms": 1055
+    },
+    {
+      "step": "feature_step",
+      "seq": 45,
+      "ts": "2026-12-16T19:30:40.236148+00:00",
+      "node": "verify_step",
+      "active": "S3"
+    },
+    {
+      "step": "step_tested",
+      "seq": 46,
+      "ts": "2026-12-16T19:30:43.216889+00:00",
+      "step_id": "S3",
+      "status": "completed",
+      "tests": 540
+    },
+    {
+      "step": "step_done",
+      "seq": 47,
+      "ts": "2026-12-16T19:30:43.218488+00:00",
+      "step_id": "S3"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 48,
+      "ts": "2026-12-16T19:30:43.218609+00:00",
+      "node": "verify_step",
+      "duration_ms": 2982
+    },
+    {
+      "step": "feature_step",
+      "seq": 49,
+      "ts": "2026-12-16T19:30:43.223596+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "step_selected",
+      "seq": 50,
+      "ts": "2026-12-16T19:30:43.225438+00:00",
+      "step_id": "S4",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 51,
+      "ts": "2026-12-16T19:30:43.225551+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 52,
+      "ts": "2026-12-16T19:30:43.231413+00:00",
+      "node": "propose_step",
+      "active": "S4"
+    },
+    {
+      "step": "llm_call",
+      "seq": 53,
+      "ts": "2026-12-16T19:30:47.493125+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 4316,
+      "completion_tokens": 425,
+      "cost_usd": 0,
+      "duration_ms": 4255
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 54,
+      "ts": "2026-12-16T19:30:47.495051+00:00",
+      "step_id": "S4",
+      "chars": 1457
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 55,
+      "ts": "2026-12-16T19:30:47.495154+00:00",
+      "node": "propose_step",
+      "duration_ms": 4263
+    },
+    {
+      "step": "feature_step",
+      "seq": 56,
+      "ts": "2026-12-16T19:30:47.503615+00:00",
+      "node": "apply_step",
+      "active": "S4"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 57,
+      "ts": "2026-12-16T19:30:48.602485+00:00",
+      "step_id": "S4",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 58,
+      "ts": "2026-12-16T19:30:48.603891+00:00",
+      "node": "apply_step",
+      "duration_ms": 1100
+    },
+    {
+      "step": "feature_step",
+      "seq": 59,
+      "ts": "2026-12-16T19:30:48.611327+00:00",
+      "node": "verify_step",
+      "active": "S4"
+    },
+    {
+      "step": "step_tested",
+      "seq": 60,
+      "ts": "2026-12-16T19:30:51.707403+00:00",
+      "step_id": "S4",
+      "status": "completed",
+      "tests": 545
+    },
+    {
+      "step": "step_done",
+      "seq": 61,
+      "ts": "2026-12-16T19:30:51.708845+00:00",
+      "step_id": "S4"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 62,
+      "ts": "2026-12-16T19:30:51.708978+00:00",
+      "node": "verify_step",
+      "duration_ms": 3097
+    },
+    {
+      "step": "feature_step",
+      "seq": 63,
+      "ts": "2026-12-16T19:30:51.714855+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 64,
+      "ts": "2026-12-16T19:30:51.714997+00:00",
+      "node": "select_step",
+      "duration_ms": 0
+    },
+    {
+      "step": "feature_step",
+      "seq": 65,
+      "ts": "2026-12-16T19:30:51.719861+00:00",
+      "node": "finalize",
+      "active": ""
+    },
+    {
+      "step": "review_request",
+      "seq": 66,
+      "ts": "2026-12-16T19:30:51.725395+00:00",
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "llm_call",
+      "seq": 67,
+      "ts": "2026-12-16T19:30:58.797627+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 16106,
+      "completion_tokens": 13,
+      "cost_usd": 0,
+      "duration_ms": 1580
+    },
+    {
+      "step": "review_report",
+      "seq": 68,
+      "ts": "2026-12-16T19:30:58.797805+00:00",
+      "verdict": "approve",
+      "findings": [],
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "delivery_review",
+      "seq": 69,
+      "ts": "2026-12-16T19:30:58.797938+00:00",
+      "status": "approved",
+      "rounds": 1,
+      "diff_sha256": "adc86a9047175d2ed2317f3c76ea2429f8b4bd053b86d75dfbce1e8bd9174661"
+    },
+    {
+      "step": "task_completed",
+      "seq": 70,
+      "ts": "2026-12-16T19:30:58.869637+00:00"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 71,
+      "ts": "2026-12-16T19:30:58.869828+00:00",
+      "node": "finalize",
+      "duration_ms": 7149
+    },
+    {
+      "step": "run_summary",
+      "seq": 72,
+      "ts": "2026-12-16T19:30:58.869828+00:00",
+      "duration_ms": 72323,
+      "tokens": {
+        "prompt": 42437,
+        "completion": 4651,
+        "total": 47088
+      },
+      "cost_usd": 0,
+      "tool_calls": 0,
+      "llm_calls": 7,
+      "status": "completed"
+    }
+  ]
+}

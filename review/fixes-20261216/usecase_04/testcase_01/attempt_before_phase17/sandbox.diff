@@ -1,0 +1,78 @@
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -164,10 +164,31 @@
+ class StripTrailingSemicolonFilter:
+ 
+     def process(self, stmt):
+-        while stmt.tokens and (stmt.tokens[-1].is_whitespace
+-                               or stmt.tokens[-1].value == ';'):
+-            stmt.tokens.pop()
+-        return stmt
++            if not stmt.tokens:
++                return stmt
++
++            has_comment = False
++            if isinstance(stmt.tokens[-1], sql.Comment) or stmt.tokens[-1].ttype in T.Comment:
++                has_comment = True
++                comment = stmt.tokens.pop()
++
++            if has_comment:
++                idx = len(stmt.tokens) - 1
++                while idx >= 0 and stmt.tokens[idx].is_whitespace:
++                    idx -= 1
++
++                if idx >= 0 and stmt.tokens[idx].value == ';':
++                    ws_start = idx
++                    while ws_start > 0 and stmt.tokens[ws_start - 1].is_whitespace:
++                        ws_start -= 1
++                    stmt.tokens[ws_start:idx + 1] = [sql.Token(T.Whitespace, ' ')]
++
++                stmt.tokens.append(comment)
++            else:
++                while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):
++                    stmt.tokens.pop()
++
++            return stmt
+ 
+ 
+ # ---------------------------
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -131,6 +131,12 @@
+             raise SQLParseError('right_margin requires an integer > 10')
+     options['right_margin'] = right_margin
+ 
++    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)
++    if strip_trailing_semicolon not in [True, False]:
++        raise SQLParseError('Invalid value for strip_trailing_semicolon: '
++                            f'{strip_trailing_semicolon!r}')
++    options['strip_trailing_semicolon'] = strip_trailing_semicolon
++
+     return options
+ 
+ 
+@@ -166,6 +172,9 @@
+     if options.get('strip_whitespace') or options.get('reindent'):
+         stack.enable_grouping()
+         stack.stmtprocess.append(filters.StripWhitespaceFilter())
++
++    if options.get('strip_trailing_semicolon'):
++        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())
+ 
+     if options.get('reindent'):
+         stack.enable_grouping()
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -160,6 +160,12 @@
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
+ 
++    group.add_argument(
++        '--strip-semicolon',
++        dest='strip_trailing_semicolon',
++        action='store_true',
++        default=False,
++        help='strip trailing semicolons')
+     return parser
+ 
+ 

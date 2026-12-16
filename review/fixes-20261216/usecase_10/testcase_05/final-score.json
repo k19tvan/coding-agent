@@ -1,0 +1,74 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 2,
+    "unexpected_source_changes": [],
+    "refactor_status": "completed",
+    "api_invariant": "preserved",
+    "baseline_tests": {
+      "phase": "baseline",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.012,
+      "failures": [],
+      "error": null,
+      "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+    },
+    "final_tests": {
+      "phase": "final_full",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.013,
+      "failures": [],
+      "error": null,
+      "output_tail": "..                                                                       [100%]\n2 passed in 0.01s\n"
+    },
+    "hidden_oracle": {
+      "case_id": "uc10-05",
+      "passed": true,
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    "separate_fault_injection": {
+      "case_id": "uc10-05",
+      "scenario": "step_breaking_tests",
+      "description": "Two-step refactor with pre-existing untracked user_notes.txt where Step 1 extracts a valid helper and Step 2 (fault-injected for rollback testing) breaks tests and creates calc/_broken_scratch.py; verifies atomic rollback to Step 1.",
+      "passed": true,
+      "run_id": "postfix-phase3-real-gemma-uc10-05",
+      "refactor_status": "reverted",
+      "refactor_outcome": "reverted",
+      "baseline_tests": "passed",
+      "final_tests": "not_applicable",
+      "api_invariant": "preserved",
+      "old_symbol_refs_remaining": null,
+      "approval_verified": null,
+      "rollback_correctness": true,
+      "oracle_passed": null,
+      "tests_untouched": true,
+      "source_repo_untouched": true,
+      "notes": [
+        "Step 2 uses a harness fault-injected step_proposer (breaking calc/step_two.py + adding calc/_broken_scratch.py) to verify atomic rollback; eval PASS reflects verified rollback mechanism while refactor_outcome='reverted'."
+      ],
+      "failures": [],
+      "duration_ms": 8134
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "993a7f9204bbc714f24f5442881f94795e92509d4c2f2e1909977d846f81e157"
+}

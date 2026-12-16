@@ -1,0 +1,21 @@
+{
+  "repo_path": "/tmp/uc10-eval-uc10-04-hvjrzsh4/fixture_repo",
+  "goal": "Change public API signature of calculate_discount in pricing/discounts.py to add parameter mode",
+  "scope_paths": [
+    "pricing/discounts.py"
+  ],
+  "target_symbol": "calculate_discount",
+  "new_symbol_name": null,
+  "allow_api_change": true,
+  "strict_api_invariance": true,
+  "max_steps": 4,
+  "max_retries_per_step": 2,
+  "test_timeout_seconds": 120,
+  "total_timeout_seconds": 600,
+  "thread_id": "uc10-suite-62d065539aef-uc10-04-reject",
+  "run_id": "uc10-suite-62d065539aef-uc10-04-rej-run",
+  "approver": null,
+  "checkpoint_db_path": null,
+  "audit_log_path": "/tmp/uc10-eval-uc10-04-hvjrzsh4/audit_reject.jsonl",
+  "keep_workspace": true
+}

@@ -1,0 +1,77 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Test ẩn chưa qua: failed; 14 regression.",
+    "Luồng UI chưa kết thúc thành công: agent status=failed, stop=token_budget. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+  ],
+  "metrics": {
+    "actual_model_calls": 3,
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [
+        "tests.test_grouping::test_aliased_column_without_as",
+        "tests.test_grouping::test_aliased_function_without_as",
+        "tests.test_grouping::test_grouping_identifier_invalid",
+        "tests.test_parse::test_get_real_name_multi_part_dotted",
+        "tests.test_parse::test_parse_access_symbol",
+        "tests.test_parse::test_quoted_identifier",
+        "tests.test_regressions::test_issue78[get_real_name-y-select \"x\".\"y\"::text as \"z\" from foo]",
+        "tests.test_regressions::test_issue78[get_real_name-y-select \"x\".\"y\"::text as z from foo]",
+        "tests.test_regressions::test_issue78[get_real_name-y-select \"x\".y::text as \"z\" from foo]",
+        "tests.test_regressions::test_issue78[get_real_name-y-select \"x\".y::text as z from foo]",
+        "tests.test_regressions::test_issue78[get_real_name-y-select x.\"y\"::text as \"z\" from foo]",
+        "tests.test_regressions::test_issue78[get_real_name-y-select x.\"y\"::text as z from foo]",
+        "tests.test_regressions::test_issue78[get_real_name-y-select x.y::text as \"z\" from foo]",
+        "tests.test_regressions::test_issue78[get_real_name-y-select x.y::text as z from foo]"
+      ],
+      "tests_passed": 525,
+      "tests_failed": 15,
+      "issue_id": "bug-002",
+      "type": "bug",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.778,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 524,
+        "failed": 14,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 2,
+        "passed": 1,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 2,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_bug_002::test_three_part_dotted_identifier_real_name",
+            "kind": "failure",
+            "message": "AssertionError: assert 'u' == 'users'"
+          }
+        ]
+      }
+    },
+    "agent_status": "failed",
+    "stop_reason": "token_budget",
+    "changed_files": [
+      "sqlparse/sql.py"
+    ],
+    "diff_present": true
+  },
+  "mode": "UI + test ẩn trên đúng diff"
+}

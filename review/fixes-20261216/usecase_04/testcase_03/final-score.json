@@ -1,0 +1,81 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Oracle chưa qua; regression=0.",
+    "Agent failed, stop=verification_failed."
+  ],
+  "metrics": {
+    "ui_result_status": null,
+    "actual_model_calls_in_parent_trace": 0,
+    "unexpected_source_changes": [],
+    "agent_status": "failed",
+    "stop_reason": "verification_failed",
+    "changed_files": [
+      "sqlparse/__init__.py",
+      "sqlparse/cli.py",
+      "sqlparse/sql.py"
+    ],
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [],
+      "tests_passed": 538,
+      "tests_failed": 4,
+      "issue_id": "feature-003",
+      "type": "feature",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.417,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 4,
+        "passed": 0,
+        "failed": 4,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 4,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_feature_003::test_statement_get_tables_joins_and_comma_lists",
+            "kind": "failure",
+            "message": "AssertionError: assert ['publicusers...rder_itemsoi'] == ['public.user...'order_items']"
+          },
+          {
+            "test_id": "hidden_tests.test_feature_003::test_extract_tables_handles_ctes_subqueries_and_quotes",
+            "kind": "failure",
+            "message": "AssertionError: assert ['active_user...udit_logs)al'] == ['auth.users', 'audit_logs']"
+          },
+          {
+            "test_id": "hidden_tests.test_feature_003::test_extract_tables_multi_statement_dml_deduplicated",
+            "kind": "failure",
+            "message": "AssertionError: assert ['user_sessio...'temp_tokens'] == ['events', 'u...'temp_tokens']"
+          },
+          {
+            "test_id": "hidden_tests.test_feature_003::test_cli_list_tables_flag",
+            "kind": "failure",
+            "message": "AssertionError: assert ['users', 'audit_trail'] == ['users', 'ro...'audit_trail']"
+          }
+        ]
+      }
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "65e6536b3bbeffc92bff836867728d93606d49b5f9bf6a94089404db7f9eae5b"
+}

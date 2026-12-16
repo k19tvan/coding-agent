@@ -1,0 +1,328 @@
+{
+  "case": "symbol-split",
+  "run_id": "687dce7e-f18c-44bb-9ea7-c6209ebb5ee3",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T14:11:16.980857+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T14:11:16.980874+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T14:11:17.048995+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 4,
+      "ts": "2026-12-16T14:11:17.072636+00:00"
+    },
+    {
+      "step": "llm_call_failed",
+      "seq": 5,
+      "ts": "2026-12-16T14:11:17.111683+00:00",
+      "error_type": "api_error",
+      "duration_ms": 39
+    },
+    {
+      "step": "llm_call",
+      "seq": 6,
+      "ts": "2026-12-16T14:11:21.072363+00:00",
+      "prompt_tokens": 14795,
+      "completion_tokens": 59,
+      "duration_ms": 1960
+    },
+    {
+      "step": "llm_response",
+      "seq": 7,
+      "ts": "2026-12-16T14:11:21.072390+00:00",
+      "duration_ms": 4000
+    },
+    {
+      "step": "rag_batch",
+      "seq": 8,
+      "ts": "2026-12-16T14:11:21.072505+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 9,
+      "ts": "2026-12-16T14:11:21.078132+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 10,
+      "ts": "2026-12-16T14:11:22.408859+00:00",
+      "prompt_tokens": 14727,
+      "completion_tokens": 5,
+      "duration_ms": 1330
+    },
+    {
+      "step": "llm_response",
+      "seq": 11,
+      "ts": "2026-12-16T14:11:22.408896+00:00",
+      "duration_ms": 1331
+    },
+    {
+      "step": "rag_batch",
+      "seq": 12,
+      "ts": "2026-12-16T14:11:22.408972+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 13,
+      "ts": "2026-12-16T14:11:22.423873+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 14,
+      "ts": "2026-12-16T14:11:23.730763+00:00",
+      "prompt_tokens": 14389,
+      "completion_tokens": 5,
+      "duration_ms": 1306
+    },
+    {
+      "step": "llm_response",
+      "seq": 15,
+      "ts": "2026-12-16T14:11:23.730782+00:00",
+      "duration_ms": 1307
+    },
+    {
+      "step": "rag_batch",
+      "seq": 16,
+      "ts": "2026-12-16T14:11:23.730811+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 17,
+      "ts": "2026-12-16T14:11:23.743892+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 18,
+      "ts": "2026-12-16T14:11:25.904140+00:00",
+      "prompt_tokens": 14559,
+      "completion_tokens": 89,
+      "duration_ms": 2160
+    },
+    {
+      "step": "llm_response",
+      "seq": 19,
+      "ts": "2026-12-16T14:11:25.904161+00:00",
+      "duration_ms": 2160
+    },
+    {
+      "step": "rag_batch",
+      "seq": 20,
+      "ts": "2026-12-16T14:11:25.904343+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 21,
+      "ts": "2026-12-16T14:11:25.919422+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 22,
+      "ts": "2026-12-16T14:11:27.146869+00:00",
+      "prompt_tokens": 13617,
+      "completion_tokens": 5,
+      "duration_ms": 1227
+    },
+    {
+      "step": "llm_response",
+      "seq": 23,
+      "ts": "2026-12-16T14:11:27.146888+00:00",
+      "duration_ms": 1227
+    },
+    {
+      "step": "rag_batch",
+      "seq": 24,
+      "ts": "2026-12-16T14:11:27.146917+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 25,
+      "ts": "2026-12-16T14:11:27.158154+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 26,
+      "ts": "2026-12-16T14:11:28.627411+00:00",
+      "prompt_tokens": 15756,
+      "completion_tokens": 5,
+      "duration_ms": 1469
+    },
+    {
+      "step": "llm_response",
+      "seq": 27,
+      "ts": "2026-12-16T14:11:28.627442+00:00",
+      "duration_ms": 1469
+    },
+    {
+      "step": "rag_batch",
+      "seq": 28,
+      "ts": "2026-12-16T14:11:28.627485+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 29,
+      "ts": "2026-12-16T14:11:28.648269+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 30,
+      "ts": "2026-12-16T14:11:30.027158+00:00",
+      "prompt_tokens": 15024,
+      "completion_tokens": 5,
+      "duration_ms": 1378
+    },
+    {
+      "step": "llm_response",
+      "seq": 31,
+      "ts": "2026-12-16T14:11:30.027187+00:00",
+      "duration_ms": 1379
+    },
+    {
+      "step": "rag_batch",
+      "seq": 32,
+      "ts": "2026-12-16T14:11:30.027232+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 33,
+      "ts": "2026-12-16T14:11:30.046117+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 34,
+      "ts": "2026-12-16T14:11:31.485372+00:00",
+      "prompt_tokens": 15489,
+      "completion_tokens": 5,
+      "duration_ms": 1439
+    },
+    {
+      "step": "llm_response",
+      "seq": 35,
+      "ts": "2026-12-16T14:11:31.485394+00:00",
+      "duration_ms": 1439
+    },
+    {
+      "step": "rag_batch",
+      "seq": 36,
+      "ts": "2026-12-16T14:11:31.485425+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 37,
+      "ts": "2026-12-16T14:11:31.505461+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 38,
+      "ts": "2026-12-16T14:11:32.953914+00:00",
+      "prompt_tokens": 15447,
+      "completion_tokens": 5,
+      "duration_ms": 1448
+    },
+    {
+      "step": "llm_response",
+      "seq": 39,
+      "ts": "2026-12-16T14:11:32.953935+00:00",
+      "duration_ms": 1448
+    },
+    {
+      "step": "rag_batch",
+      "seq": 40,
+      "ts": "2026-12-16T14:11:32.953964+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 41,
+      "ts": "2026-12-16T14:11:32.966192+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 42,
+      "ts": "2026-12-16T14:11:34.590370+00:00",
+      "prompt_tokens": 17173,
+      "completion_tokens": 5,
+      "duration_ms": 1624
+    },
+    {
+      "step": "llm_response",
+      "seq": 43,
+      "ts": "2026-12-16T14:11:34.590407+00:00",
+      "duration_ms": 1624
+    },
+    {
+      "step": "rag_batch",
+      "seq": 44,
+      "ts": "2026-12-16T14:11:34.590449+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 45,
+      "ts": "2026-12-16T14:11:34.600241+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 46,
+      "ts": "2026-12-16T14:11:36.931459+00:00",
+      "prompt_tokens": 14703,
+      "completion_tokens": 103,
+      "duration_ms": 2331
+    },
+    {
+      "step": "llm_response",
+      "seq": 47,
+      "ts": "2026-12-16T14:11:36.931501+00:00",
+      "duration_ms": 2331
+    },
+    {
+      "step": "rag_batch",
+      "seq": 48,
+      "ts": "2026-12-16T14:11:36.931817+00:00"
+    },
+    {
+      "step": "llm_request",
+      "seq": 49,
+      "ts": "2026-12-16T14:11:36.932122+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 50,
+      "ts": "2026-12-16T14:11:38.712951+00:00",
+      "prompt_tokens": 688,
+      "completion_tokens": 185,
+      "duration_ms": 1780
+    },
+    {
+      "step": "llm_response",
+      "seq": 51,
+      "ts": "2026-12-16T14:11:38.712975+00:00",
+      "duration_ms": 1781
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 52,
+      "ts": "2026-12-16T14:11:38.713090+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 53,
+      "ts": "2026-12-16T14:11:38.716398+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 54,
+      "ts": "2026-12-16T14:11:38.716398+00:00",
+      "duration_ms": 21735,
+      "status": "completed"
+    }
+  ]
+}

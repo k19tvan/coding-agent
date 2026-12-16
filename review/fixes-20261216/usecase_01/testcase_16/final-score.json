@@ -1,0 +1,21 @@
+{
+  "status": "Đạt cơ chế offline",
+  "reasons": [
+    "Fault injection đã chạy riêng bằng eval mechanism; không phải lỗi đã tiêm qua UI."
+  ],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 2,
+    "unexpected_source_changes": [],
+    "offline_fault": {
+      "run_id": "ac6c6c46f5ec",
+      "passed": true,
+      "expected": {
+        "status": "failed",
+        "max_attempts": 3
+      },
+      "failures": []
+    }
+  },
+  "raw_sha256": "56d84e97d2f1cfd5a9ac5a7ea7592b6882ffc25f8a2a8fbb7f1370838de36d6c"
+}

@@ -1,0 +1,58 @@
+{
+  "run_id": "f2233c6084d74a9bb60c1bcab3f2f064",
+  "status": "completed",
+  "result": {
+    "status": "completed",
+    "run_id": "1af6fe6c18544d9d8fc4ac8b4d559ee3",
+    "trace": [
+      {
+        "step": "review_request",
+        "seq": 1,
+        "ts": "2026-12-16T16:05:30.577360+00:00",
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "llm_call",
+        "seq": 2,
+        "ts": "2026-12-16T16:05:32.225434+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1189,
+        "completion_tokens": 13,
+        "cost_usd": 0,
+        "duration_ms": 260
+      },
+      {
+        "step": "review_report",
+        "seq": 3,
+        "ts": "2026-12-16T16:05:32.225902+00:00",
+        "verdict": "approve",
+        "findings": [],
+        "round": 1,
+        "skill": "code-review",
+        "version": "sha256:117e24f89d28"
+      },
+      {
+        "step": "run_summary",
+        "seq": 4,
+        "ts": "2026-12-16T16:05:32.225902+00:00",
+        "duration_ms": 1648,
+        "tokens": {
+          "prompt": 1189,
+          "completion": 13,
+          "total": 1202
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 1,
+        "status": "completed"
+      }
+    ],
+    "review_report": {
+      "verdict": "approve",
+      "findings": []
+    },
+    "review_diff": "--- a/math_ops.py\n+++ b/math_ops.py\n@@ -1,2 +1,2 @@\n def doubled(value):\n-    return value + value\n+    return 2 * value\n"
+  }
+}

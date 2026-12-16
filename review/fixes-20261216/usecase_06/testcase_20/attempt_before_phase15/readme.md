@@ -1,0 +1,37 @@
+# UC-06 · http-retained-field · chạy mới
+
+Thời điểm UTC: 2026-12-16T19:17:31.865Z. Origin chính xác: http://localhost:8000. Browser: Playwright Chromium (không có tool @Browser trong phiên).
+
+## Repo và trạng thái ban đầu
+
+`/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-37-review-http-retained-field`. Bản sao fixture riêng; không sửa repo người dùng. Nguồn: `backend/evals/cases_uc06_review.jsonl`.
+Model xác minh trước ca: `gemma-4-26b`, provider `openai_compatible`, offline=false.
+
+## Nguyên văn đầu vào
+
+### Tin nhắn 1
+
+````text
+/review
+--- a/api.py
++++ b/api.py
+@@ -1,3 +1,3 @@
+ @app.patch('/api/cart')
+ def cart():
+-    return {'total': 0}
++    return {'total': 0, 'subtotal': 0}
+
+````
+
+## Thao tác theo thứ tự
+
+1. Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-37-review-http-retained-field → Enter.
+2. Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send.
+
+## Kết quả kỳ vọng
+
+```json
+[]
+```
+
+Ảnh: [đầu vào](01-chat.png) · [kết quả](02-result.png). Dữ liệu: [fresh-result.json](fresh-result.json).

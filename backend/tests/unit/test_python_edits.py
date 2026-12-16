@@ -139,6 +139,39 @@ def test_unknown_selector_must_be_replanned_before_execution(tmp_path):
     _check_plan_paths(plan, tmp_path)
 
 
+@pytest.mark.parametrize("selector", ["tests=[]", "[]", "run the full suite", ""])
+def test_planner_rejects_literal_empty_list_and_prose_selectors(tmp_path, selector):
+    from agent_system.subagents.feature_agent.proposers import PlanningError, _check_plan_paths
+
+    plan = TaskPlan(goal="change", acceptance_criteria=["check result"], steps=[
+        PlanStep(id="one", title="edit", files=["lib.py"], tests=[selector]),
+    ])
+    with pytest.raises(PlanningError, match="empty JSON array"):
+        _check_plan_paths(plan, tmp_path)
+
+
+def test_planner_retries_bad_selector_without_silently_discarding_it(tmp_path):
+    import json
+    from agent_system.core.contracts import IssueRequest
+    from agent_system.core.llm.client import FakeLLM
+    from agent_system.subagents.feature_agent.contracts import FeatureTaskRequest
+    from agent_system.subagents.feature_agent.proposers import LLMPlanner
+
+    proposal = {
+        "goal": "change", "acceptance_criteria": ["check result"],
+        "steps": [{"id": "one", "title": "edit", "files": ["lib.py"], "tests": ["tests=[]"]}],
+    }
+    bad = json.dumps(proposal)
+    proposal["steps"][0]["tests"] = []
+    trace = TraceRecorder("selector-retry")
+    request = FeatureTaskRequest(issue=IssueRequest(
+        title="Change library", description="Implement change", repo_path=str(tmp_path)))
+    result = LLMPlanner(FakeLLM([bad, json.dumps(proposal)])).plan(request, tmp_path, trace)
+    assert result.steps[0].tests == []
+    rejected = [item for item in trace.steps if item["step"] == "plan_rejected"]
+    assert len(rejected) == 1 and "empty JSON array" in rejected[0]["error"]
+
+
 def test_dependency_excerpts_are_confined_and_not_executed(tmp_path):
     from agent_system.subagents.feature_agent.proposers import _python_context
 

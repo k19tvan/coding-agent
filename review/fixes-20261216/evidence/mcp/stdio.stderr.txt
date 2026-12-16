@@ -1,0 +1,150 @@
+[12/16/26 17:27:26] INFO     run=mcp-6e93706de73b4a309e30f89a6f9263 trace.py:101
+                             ee step=mcp_start                                  
+                    INFO     run=mcp-6e93706de73b4a309e30f89a6f9263 trace.py:101
+                             ee step=mcp_end                                    
+                    INFO     run=mcp-6e93706de73b4a309e30f89a6f9263 trace.py:101
+                             ee step=run_summary                                
+                    INFO     run=mcp-56fdc4a0e726445885c66ccbea6afc trace.py:101
+                             49 step=mcp_start                                  
+                    INFO     run=mcp-56fdc4a0e726445885c66ccbea6afc trace.py:101
+                             49 step=mcp_end                                    
+                    INFO     run=mcp-56fdc4a0e726445885c66ccbea6afc trace.py:101
+                             49 step=run_summary                                
+                    INFO     run=mcp-40db75018aea4531bbaadf387a0743 trace.py:101
+                             a8 step=mcp_start                                  
+                    INFO     run=mcp-40db75018aea4531bbaadf387a0743 trace.py:101
+                             a8 step=mcp_decision                               
+                    INFO     list_files: found 3 file(s),      list_files.py:184
+                             returning 3 (truncated=False)                      
+                    INFO     run=mcp-40db75018aea4531bbaadf387a0743 trace.py:101
+                             a8 step=mcp_decision                               
+                    INFO     run=mcp-40db75018aea4531bbaadf387a0743 trace.py:101
+                             a8 step=mcp_end                                    
+                    INFO     run=mcp-40db75018aea4531bbaadf387a0743 trace.py:101
+                             a8 step=run_summary                                
+                    INFO     run=mcp-ffd65ba3026d47228718c20e190069 trace.py:101
+                             70 step=mcp_start                                  
+                    INFO     run=mcp-ffd65ba3026d47228718c20e190069 trace.py:101
+                             70 step=mcp_decision                               
+                    INFO     read_file: read 'calc.py' (lines   read_file.py:165
+                             1-2 / 2, 32 chars, encoding=utf-8,                 
+                             truncated=False)                                   
+                    INFO     run=mcp-ffd65ba3026d47228718c20e190069 trace.py:101
+                             70 step=mcp_decision                               
+                    INFO     run=mcp-ffd65ba3026d47228718c20e190069 trace.py:101
+                             70 step=mcp_end                                    
+                    INFO     run=mcp-ffd65ba3026d47228718c20e190069 trace.py:101
+                             70 step=run_summary                                
+                    INFO     run=mcp-5890a4ef35bf465f9dc478b58a613d trace.py:101
+                             50 step=mcp_start                                  
+                    INFO     run=mcp-5890a4ef35bf465f9dc478b58a613d trace.py:101
+                             50 step=mcp_decision                               
+                    INFO     search_code: query='add' -> 2    search_code.py:206
+                             match(es), returning 2                             
+                             (truncated=False)                                  
+                    INFO     run=mcp-5890a4ef35bf465f9dc478b58a613d trace.py:101
+                             50 step=mcp_decision                               
+                    INFO     run=mcp-5890a4ef35bf465f9dc478b58a613d trace.py:101
+                             50 step=mcp_end                                    
+                    INFO     run=mcp-5890a4ef35bf465f9dc478b58a613d trace.py:101
+                             50 step=run_summary                                
+                    INFO     run=mcp-c9a3fe9b0fd3447087a6e8e568cfa2 trace.py:101
+                             47 step=mcp_start                                  
+                    INFO     run=mcp-c9a3fe9b0fd3447087a6e8e568cfa2 trace.py:101
+                             47 step=mcp_decision                               
+                    INFO     run=mcp-c9a3fe9b0fd3447087a6e8e568cfa2 trace.py:101
+                             47 step=mcp_end                                    
+                    INFO     run=mcp-c9a3fe9b0fd3447087a6e8e568cfa2 trace.py:101
+                             47 step=run_summary                                
+                    INFO     Tool 'run_tests' failed: "Error       server.py:453
+                             executing tool run_tests: Scope                    
+                             'execute' required for tool                        
+                             'run_tests'. Client 'anonymous' has                
+                             scopes: ['read']"                                  
+                    INFO     run=mcp-f4f4ab391da24c2f87b84614881d7b trace.py:101
+                             28 step=mcp_start                                  
+                    INFO     run=mcp-f4f4ab391da24c2f87b84614881d7b trace.py:101
+                             28 step=mcp_decision                               
+                    INFO     run=mcp-f4f4ab391da24c2f87b84614881d7b trace.py:101
+                             28 step=mcp_decision                               
+                    INFO     run=mcp-f4f4ab391da24c2f87b84614881d7b trace.py:101
+                             28 step=mcp_end                                    
+                    INFO     run=mcp-f4f4ab391da24c2f87b84614881d7b trace.py:101
+                             28 step=run_summary                                
+                    INFO     run=mcp-d04c1e5fa8904683a4d38908457a76 trace.py:101
+                             fa step=mcp_start                                  
+                    INFO     run=mcp-d04c1e5fa8904683a4d38908457a76 trace.py:101
+                             fa step=mcp_decision                               
+                    INFO     run=mcp-d04c1e5fa8904683a4d38908457a76 trace.py:101
+                             fa step=mcp_end                                    
+                    INFO     run=mcp-d04c1e5fa8904683a4d38908457a76 trace.py:101
+                             fa step=run_summary                                
+                    INFO     Tool 'read_file' failed: 'Error       server.py:453
+                             executing tool read_file: Security                 
+                             policy denial: Path traversal or                   
+                             symlink escape outside the workspace               
+                             is prohibited.'                                    
+                    INFO     run=mcp-a3bdce3e5cc94a77837ec31b3d9ff4 trace.py:101
+                             97 step=mcp_start                                  
+                    INFO     run=mcp-a3bdce3e5cc94a77837ec31b3d9ff4 trace.py:101
+                             97 step=mcp_decision                               
+                    INFO     run=mcp-a3bdce3e5cc94a77837ec31b3d9ff4 trace.py:101
+                             97 step=mcp_end                                    
+                    INFO     run=mcp-a3bdce3e5cc94a77837ec31b3d9ff4 trace.py:101
+                             97 step=run_summary                                
+                    INFO     Tool 'read_file' failed: 'Error       server.py:453
+                             executing tool read_file: Security                 
+                             policy denial: Path is on the                      
+                             security denylist (.env).'                         
+                    INFO     run=mcp-83f0f44459cd41d7b31ba8e6b36351 trace.py:101
+                             bc step=mcp_start                                  
+                    INFO     run=mcp-83f0f44459cd41d7b31ba8e6b36351 trace.py:101
+                             bc step=mcp_end                                    
+                    INFO     run=mcp-83f0f44459cd41d7b31ba8e6b36351 trace.py:101
+                             bc step=run_summary                                
+                    INFO     Tool 'read_file' rejected arguments:  server.py:450
+                             ['file_path']                                      
+                    INFO     run=mcp-1b411da7d23c44368a160a7ad921b2 trace.py:101
+                             7d step=mcp_start                                  
+                    INFO     run=mcp-1b411da7d23c44368a160a7ad921b2 trace.py:101
+                             7d step=mcp_end                                    
+                    INFO     run=mcp-1b411da7d23c44368a160a7ad921b2 trace.py:101
+                             7d step=run_summary                                
+                    INFO     Tool 'search_code' rejected           server.py:450
+                             arguments: ['query']                               
+                    INFO     run=mcp-98bea9a5056b410599598299e3e1ce trace.py:101
+                             a1 step=mcp_start                                  
+                    INFO     run=mcp-98bea9a5056b410599598299e3e1ce trace.py:101
+                             a1 step=mcp_decision                               
+                    INFO     read_file: read 'calc.py' (lines   read_file.py:165
+                             1-2 / 2, 32 chars, encoding=utf-8,                 
+                             truncated=False)                                   
+                    INFO     run=mcp-98bea9a5056b410599598299e3e1ce trace.py:101
+                             a1 step=mcp_decision                               
+                    INFO     run=mcp-98bea9a5056b410599598299e3e1ce trace.py:101
+                             a1 step=mcp_end                                    
+                    INFO     run=mcp-98bea9a5056b410599598299e3e1ce trace.py:101
+                             a1 step=run_summary                                
+                    INFO     run=mcp-3bc572dfe0094795a5d8b22f13d547 trace.py:101
+                             56 step=mcp_start                                  
+                    INFO     run=mcp-3bc572dfe0094795a5d8b22f13d547 trace.py:101
+                             56 step=mcp_decision                               
+                    INFO     run=mcp-3bc572dfe0094795a5d8b22f13d547 trace.py:101
+                             56 step=mcp_decision                               
+                    INFO     run=mcp-3bc572dfe0094795a5d8b22f13d547 trace.py:101
+                             56 step=mcp_end                                    
+                    INFO     run=mcp-3bc572dfe0094795a5d8b22f13d547 trace.py:101
+                             56 step=run_summary                                
+                    INFO     run=mcp-0270a1f288f8447fbc408fb2784bd6 trace.py:101
+                             b2 step=mcp_start                                  
+                    INFO     run=mcp-0270a1f288f8447fbc408fb2784bd6 trace.py:101
+                             b2 step=mcp_decision                               
+                    INFO     read_file: read 'AGENTS.md' (lines read_file.py:165
+                             1-2 / 2, 51 chars, encoding=utf-8,                 
+                             truncated=False)                                   
+                    INFO     run=mcp-0270a1f288f8447fbc408fb2784bd6 trace.py:101
+                             b2 step=mcp_decision                               
+                    INFO     run=mcp-0270a1f288f8447fbc408fb2784bd6 trace.py:101
+                             b2 step=mcp_end                                    
+                    INFO     run=mcp-0270a1f288f8447fbc408fb2784bd6 trace.py:101
+                             b2 step=run_summary                                

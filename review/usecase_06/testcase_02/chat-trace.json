@@ -1,0 +1,61 @@
+{
+  "run_id": "3c2240c63f7d4d53ad8ffca9d694f8a0",
+  "trace": [
+    {
+      "step": "run_start",
+      "status": "running"
+    },
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T16:05:36.926835+00:00",
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T16:05:39.393202+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 1218,
+      "completion_tokens": 100,
+      "cost_usd": 0,
+      "duration_ms": 1053
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T16:05:39.393860+00:00",
+      "verdict": "request_changes",
+      "findings": [
+        {
+          "file": "series.py",
+          "line": 10,
+          "severity": "high",
+          "rule": "index-bound",
+          "message": "The loop can index the sequence at its length.",
+          "suggestion": "Iterate over the sequence or stop before its length."
+        }
+      ],
+      "round": 1,
+      "skill": "code-review",
+      "version": "sha256:117e24f89d28"
+    },
+    {
+      "step": "run_summary",
+      "seq": 4,
+      "ts": "2026-12-16T16:05:39.394576+00:00",
+      "duration_ms": 2467,
+      "tokens": {
+        "prompt": 1218,
+        "completion": 100,
+        "total": 1318
+      },
+      "cost_usd": 0,
+      "tool_calls": 0,
+      "llm_calls": 1,
+      "status": "completed"
+    }
+  ]
+}

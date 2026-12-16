@@ -1,0 +1,602 @@
+{
+  "run_id": "f3ac6c12e8d3487180495133964ac6d5",
+  "status": "completed",
+  "result": {
+    "user_message": {
+      "id": "4dc46ce81412",
+      "role": "user",
+      "content": "# String literals of exact length `N` have `truncate_char` appended when `truncate_strings=N`\n\n## Description\n\nWhen formatting SQL statements with `sqlparse.format(..., truncate_strings=N)`, single-quoted string literals whose unquoted content length is **equal to** `N` have the truncation suffix (`[...]` by default, or custom `truncate_char`) appended even though no characters were removed.\n\n## Steps to Reproduce\n\n```python\nimport sqlparse\n\nsql = \"SELECT 'abcdef', 'abcdefghij' FROM users;\"\nformatted = sqlparse.format(sql, truncate_strings=6)\nprint(formatted)\n```\n\n## Expected Behavior\n\n- A string literal whose inner text length is `<= 6` (such as `'abcdef'`) should remain untouched: `'abcdef'`.\n- Only string literals strictly longer than `6` characters (such as `'abcdefghij'`) should be truncated and have the truncation suffix appended: `'abcdef[...]'`.\n- Full output should be:\n  ```sql\n  SELECT 'abcdef', 'abcdef[...]' FROM users;\n  ```\n\n## Actual Behavior\n\nLiterals of exact length `6` also receive the truncation suffix:\n\n```sql\nSELECT 'abcdef[...]', 'abcdef[...]' FROM users;\n```\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT 'abcdef'\", truncate_strings=6)` returns `\"SELECT 'abcdef'\"` without appending `truncate_char`.\n2. `sqlparse.format(\"SELECT 'abcdefg'\", truncate_strings=6, truncate_char=\"...\")` returns `\"SELECT 'abcdef...'\"`.\n3. Double single-quoted string tokens (`''abcdef''`) processed by `TruncateStringFilter` also preserve exact-width strings without appending the truncation suffix.\n4. Existing formatting and token filter tests continue to pass without regression.",
+      "created_at": "2026-12-16T15:46:04.087592+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/bug-001"
+    },
+    "assistant_message": {
+      "id": "954583caf81e",
+      "role": "assistant",
+      "content": "Classified the issue as 'bug' (priority P1) and routed it to the 'fix' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+      "created_at": "2026-12-16T15:46:04.087642+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/bug-001",
+      "route": "issue_agent",
+      "result": {
+        "status": "completed",
+        "ticket": {
+          "type": "bug",
+          "priority": "P1",
+          "priority_reason": "The bug affects a core formatting feature (truncation) and produces incorrect output for valid SQL strings, which can lead to unexpected data representation in formatted SQL.",
+          "affected_files": [
+            "sqlparse/formatter.py"
+          ],
+          "reproduction_steps": [
+            "import sqlparse",
+            "sql = \"SELECT 'abcdef', 'abcdefghij' FROM users;\"",
+            "formatted = sqlparse.format(sql, truncate_strings=6)",
+            "print(formatted)"
+          ],
+          "acceptance_criteria": [
+            "sqlparse.format(\"SELECT 'abcdef'\", truncate_strings=6) returns \"SELECT 'abcdef'\" without appending truncate_char.",
+            "sqlparse.format(\"SELECT 'abcdefg'\", truncate_strings=6, truncate_char=\"...\") returns \"SELECT 'abcdef...'\"."
+          ],
+          "missing_info": [],
+          "route": "fix",
+          "clarification_questions": [],
+          "summary": "String literals with a length exactly equal to the `truncate_strings` value incorrectly have the `truncate_char` appended. For example, `sqlparse.format(\"SELECT 'abcdef'\", truncate_strings=6)` returns `\"SELECT 'abcdef[...]'\"` instead of the expected `\"SELECT 'abcdef'\"`."
+        },
+        "message": "Classified the issue as 'bug' (priority P1) and routed it to the 'fix' branch with a plan in the ticket. The agent has NOT changed code or run tests: the current version only triages and plans.",
+        "warnings": [],
+        "run_id": "de3b9e079d3d",
+        "trace": [
+          {
+            "step": "llm_call",
+            "seq": 1,
+            "ts": "2026-12-16T15:45:55.155067+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 857,
+            "completion_tokens": 8,
+            "cost_usd": 0,
+            "duration_ms": 208
+          },
+          {
+            "step": "route",
+            "seq": 2,
+            "ts": "2026-12-16T15:45:55.155611+00:00",
+            "selected": "bugfix_agent"
+          },
+          {
+            "step": "triage_only",
+            "seq": 3,
+            "ts": "2026-12-16T15:45:55.156243+00:00",
+            "requested": "bugfix_agent",
+            "selected": "issue_agent"
+          },
+          {
+            "step": "subagent_request",
+            "seq": 4,
+            "ts": "2026-12-16T15:45:55.165114+00:00",
+            "task": {
+              "task_id": "de3b9e079d3d:0",
+              "agent": "issue_agent",
+              "user_message": "# String literals of exact length `N` have `truncate_char` appended when `truncate_strings=N`\n\n## Description\n\nWhen formatting SQL statements with `sqlparse.format(..., truncate_strings=N)`, single-quoted string literals whose unquoted content length is **equal to** `N` have the truncation suffix (`[...]` by default, or custom `truncate_char`) appended even though no characters were removed.\n\n## Steps to Reproduce\n\n```python\nimport sqlparse\n\nsql = \"SELECT 'abcdef', 'abcdefghij' FROM users;\"\nformatted = sqlparse.format(sql, truncate_strings=6)\nprint(formatted)\n```\n\n## Expected Behavior\n\n- A string literal whose inner text length is `<= 6` (such as `'abcdef'`) should remain untouched: `'abcdef'`.\n- Only string literals strictly longer than `6` characters (such as `'abcdefghij'`) should be truncated and have the truncation suffix appended: `'abcdef[...]'`.\n- Full output should be:\n  ```sql\n  SELECT 'abcdef', 'abcdef[...]' FROM users;\n  ```\n\n## Actual Behavior\n\nLiterals of exact length `6` also receive the truncation suffix:\n\n```sql\nSELECT 'abcdef[...]', 'abcdef[...]' FROM users;\n```\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT 'abcdef'\", truncate_strings=6)` returns `\"SELECT 'abcdef'\"` without appending `truncate_char`.\n2. `sqlparse.format(\"SELECT 'abcdefg'\", truncate_strings=6, truncate_char=\"...\")` returns `\"SELECT 'abcdef...'\"`.\n3. Double single-quoted string tokens (`''abcdef''`) processed by `TruncateStringFilter` also preserve exact-width strings without appending the truncation suffix.\n4. Existing formatting and token filter tests continue to pass without regression.",
+              "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/bug-001",
+              "action": "Classify the issue using verified repository evidence; ask for missing details.",
+              "expected_outcome": "IssueTicket with a validated route, affected files and clarification questions.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "request_received",
+            "seq": 5,
+            "ts": "2026-12-16T15:45:55.231709+00:00",
+            "request_id": null,
+            "title": "# String literals of exact length `N` have `truncate_char` appended when `trunca",
+            "has_clarified_text": false,
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/bug-001"
+          },
+          {
+            "step": "skill_start",
+            "seq": 6,
+            "ts": "2026-12-16T15:45:55.250222+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "de3b9e079d3d"
+          },
+          {
+            "step": "tool_call",
+            "seq": 7,
+            "ts": "2026-12-16T15:45:55.252249+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "input": {
+              "subdirectory": "",
+              "extensions": [
+                ".py",
+                ".md",
+                ".yaml",
+                ".yml",
+                ".toml"
+              ],
+              "max_results": 50
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 8,
+            "ts": "2026-12-16T15:45:56.091899+00:00",
+            "tool": "list_files",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_count": 50,
+              "files": [
+                ".pre-commit-hooks.yaml",
+                ".readthedocs.yaml",
+                "AGENTS.md",
+                "CLAUDE.md",
+                "CONTRIBUTING.md",
+                "ISSUE.md",
+                "README.md",
+                "SECURITY.md",
+                "pyproject.toml",
+                "docs/source/conf.py",
+                "examples/column_defs_lowlevel.py",
+                "examples/extract_table_names.py",
+                ".github/CODE_OF_CONDUCT.md",
+                ".github/PULL_REQUEST_TEMPLATE.md",
+                ".github/workflows/codeql-analysis.yml",
+                ".github/workflows/python-app.yml",
+                ".github/ISSUE_TEMPLATE/bug_report.md",
+                ".github/ISSUE_TEMPLATE/config.yml",
+                ".github/ISSUE_TEMPLATE/feature_request.md",
+                "tests/__init__.py",
+                "tests/conftest.py",
+                "tests/test_cli.py",
+                "tests/test_dos_prevention.py",
+                "tests/test_format.py",
+                "tests/test_grouping.py"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 838
+          },
+          {
+            "step": "tool_call",
+            "seq": 9,
+            "ts": "2026-12-16T15:45:56.093142+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "String",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 10,
+            "ts": "2026-12-16T15:45:56.559610+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L25",
+                "tests/test_format.py:L160",
+                "tests/test_format.py:L694",
+                "tests/test_format.py:L702",
+                "tests/test_format.py:L715",
+                "tests/test_format.py:L726",
+                "tests/test_format.py:L742",
+                "tests/test_format.py:L772",
+                "tests/test_format.py:L774",
+                "tests/test_format.py:L776",
+                "tests/test_format.py:L781",
+                "tests/test_format.py:L783",
+                "tests/test_format.py:L789",
+                "tests/test_format.py:L790",
+                "tests/test_grouping.py:L449"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 465
+          },
+          {
+            "step": "tool_call",
+            "seq": 11,
+            "ts": "2026-12-16T15:45:56.560094+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "truncate_char",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 12,
+            "ts": "2026-12-16T15:45:57.072470+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 3,
+              "matches": [
+                "tests/test_format.py:L776",
+                "sqlparse/formatter.py:L57",
+                "sqlparse/formatter.py:L155"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 512
+          },
+          {
+            "step": "tool_call",
+            "seq": 13,
+            "ts": "2026-12-16T15:45:57.072899+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "truncate_strings",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 14,
+            "ts": "2026-12-16T15:45:57.532804+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 18,
+              "matches": [
+                "tests/test_format.py:L772",
+                "tests/test_format.py:L774",
+                "tests/test_format.py:L776",
+                "tests/test_format.py:L781",
+                "tests/test_format.py:L783",
+                "tests/test_format.py:L789",
+                "tests/test_format.py:L790",
+                "sqlparse/formatter.py:L46",
+                "sqlparse/formatter.py:L47",
+                "sqlparse/formatter.py:L49",
+                "sqlparse/formatter.py:L51",
+                "sqlparse/formatter.py:L52",
+                "sqlparse/formatter.py:L53",
+                "sqlparse/formatter.py:L54",
+                "sqlparse/formatter.py:L55"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 459
+          },
+          {
+            "step": "tool_call",
+            "seq": 15,
+            "ts": "2026-12-16T15:45:57.533403+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "Description",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 16,
+            "ts": "2026-12-16T15:45:58.084248+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 7,
+              "matches": [
+                "docs/source/conf.py:L78",
+                "docs/source/conf.py:L156",
+                "examples/column_defs_lowlevel.py:L46",
+                "tests/test_regressions.py:L197",
+                "tests/test_regressions.py:L210",
+                "sqlparse/cli.py:L35",
+                "benchmarks/_harness.py:L164"
+              ],
+              "truncated": false
+            },
+            "duration_ms": 550
+          },
+          {
+            "step": "tool_call",
+            "seq": 17,
+            "ts": "2026-12-16T15:45:58.084729+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "input": {
+              "query": "SQL",
+              "is_regex": false,
+              "file_extensions": [
+                ".py"
+              ],
+              "case_sensitive": false,
+              "max_results": 20,
+              "context_lines": 2
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 18,
+            "ts": "2026-12-16T15:45:58.593708+00:00",
+            "tool": "search_code",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "match_count": 20,
+              "matches": [
+                "docs/source/conf.py:L1",
+                "docs/source/conf.py:L21",
+                "docs/source/conf.py:L43",
+                "docs/source/conf.py:L51",
+                "docs/source/conf.py:L53",
+                "docs/source/conf.py:L165",
+                "docs/source/conf.py:L179",
+                "examples/column_defs_lowlevel.py:L3",
+                "examples/column_defs_lowlevel.py:L6",
+                "examples/column_defs_lowlevel.py:L12",
+                "examples/column_defs_lowlevel.py:L23",
+                "examples/column_defs_lowlevel.py:L26",
+                "examples/column_defs_lowlevel.py:L31",
+                "examples/column_defs_lowlevel.py:L43",
+                "examples/column_defs_lowlevel.py:L48"
+              ],
+              "truncated": true
+            },
+            "duration_ms": 508
+          },
+          {
+            "step": "tool_call",
+            "seq": 19,
+            "ts": "2026-12-16T15:45:58.594309+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "tests/test_format.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 20,
+            "ts": "2026-12-16T15:45:59.128441+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "tests/test_format.py",
+              "total_lines": 841,
+              "truncated": true
+            },
+            "duration_ms": 533
+          },
+          {
+            "step": "tool_call",
+            "seq": 21,
+            "ts": "2026-12-16T15:45:59.128833+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "docs/source/conf.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 22,
+            "ts": "2026-12-16T15:45:59.559769+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "docs/source/conf.py",
+              "total_lines": 199,
+              "truncated": true
+            },
+            "duration_ms": 430
+          },
+          {
+            "step": "tool_call",
+            "seq": 23,
+            "ts": "2026-12-16T15:45:59.560183+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "input": {
+              "file_path": "sqlparse/formatter.py",
+              "start_line": null,
+              "end_line": null,
+              "max_chars": 3000
+            }
+          },
+          {
+            "step": "tool_result",
+            "seq": 24,
+            "ts": "2026-12-16T15:46:00.092722+00:00",
+            "tool": "read_file",
+            "transport": "direct",
+            "success": true,
+            "error": null,
+            "output": {
+              "file_path": "sqlparse/formatter.py",
+              "total_lines": 204,
+              "truncated": true
+            },
+            "duration_ms": 532
+          },
+          {
+            "step": "skill_end",
+            "seq": 25,
+            "ts": "2026-12-16T15:46:00.093447+00:00",
+            "skill": "gather_context",
+            "version": "sha256:9464ee8529ba",
+            "run_id": "de3b9e079d3d",
+            "status": "completed",
+            "success": true,
+            "tools": [
+              "list_files",
+              "search_code",
+              "read_file"
+            ],
+            "source_count": 28,
+            "files_found": 50,
+            "keywords": [
+              "String",
+              "truncate_char",
+              "truncate_strings",
+              "Description",
+              "SQL",
+              "Steps",
+              "Reproduce",
+              "SELECT",
+              "Expected",
+              "Behavior"
+            ],
+            "duration_ms": 4856
+          },
+          {
+            "step": "llm_request",
+            "seq": 26,
+            "ts": "2026-12-16T15:46:00.100579+00:00",
+            "attempt": 1,
+            "max_attempts": 3,
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "message_count": 2
+          },
+          {
+            "step": "llm_call",
+            "seq": 27,
+            "ts": "2026-12-16T15:46:04.003083+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 8842,
+            "completion_tokens": 324,
+            "cost_usd": 0,
+            "duration_ms": 3900
+          },
+          {
+            "step": "llm_response",
+            "seq": 28,
+            "ts": "2026-12-16T15:46:04.003732+00:00",
+            "attempt": 1,
+            "chars": 1131,
+            "usage": {
+              "prompt_tokens": 8842,
+              "total_tokens": 9166,
+              "completion_tokens": 324
+            },
+            "duration_ms": 3902
+          },
+          {
+            "step": "validation",
+            "seq": 29,
+            "ts": "2026-12-16T15:46:04.014789+00:00",
+            "attempt": 1,
+            "valid": true,
+            "errors": [],
+            "warnings": [],
+            "invalid_files": []
+          },
+          {
+            "step": "route",
+            "seq": 30,
+            "ts": "2026-12-16T15:46:04.037285+00:00",
+            "selected": "fix",
+            "proposed": "fix",
+            "reason": "Issue of type 'bug', priority P1, enough information (1 affected file(s)): routed to the fix branch."
+          },
+          {
+            "step": "finish",
+            "seq": 31,
+            "ts": "2026-12-16T15:46:04.038371+00:00",
+            "status": "completed",
+            "warning_count": 0
+          },
+          {
+            "step": "subagent_result",
+            "seq": 32,
+            "ts": "2026-12-16T15:46:04.059268+00:00",
+            "task_id": "de3b9e079d3d:0",
+            "agent": "issue_agent",
+            "status": "completed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 33,
+            "ts": "2026-12-16T15:46:04.059268+00:00",
+            "duration_ms": 8904,
+            "tokens": {
+              "prompt": 9699,
+              "completion": 332,
+              "total": 10031
+            },
+            "cost_usd": 0,
+            "tool_calls": 9,
+            "llm_calls": 2,
+            "status": "completed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/bug-001"
+      },
+      "citations": [],
+      "issue_followup": {
+        "agent": "bugfix_agent",
+        "decision": "pending"
+      }
+    },
+    "session": {
+      "id": "63c779aaf655",
+      "session_id": "63c779aaf655",
+      "title": "# String literals of exact length `N` ha",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/bug-001",
+      "created_at": "2026-12-16T15:45:54.549819+00:00",
+      "updated_at": "2026-12-16T15:46:04.087708+00:00",
+      "message_count": 2,
+      "has_pending": false,
+      "pending_approvals": []
+    },
+    "citations": [],
+    "approval_requests": [],
+    "pending_approvals": []
+  }
+}

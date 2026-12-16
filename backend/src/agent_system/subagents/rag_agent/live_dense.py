@@ -74,5 +74,5 @@ def rank_sources(indexer: IncrementalIndexer, query: str, top_k: int, trace: Tra
         priority.setdefault(chunk.file_path, []).append((chunk.start_line, chunk.end_line))
     trace.add("rag_dense_ranking", model=os.getenv("RAG_EMBEDDING_MODEL", getattr(embedder, "model_id", "")),
               dimensions=embedder.dimensions, count=len(hits), embedded_chunks=embedded,
-              top_files=list(priority), fusion="rrf")
+              top_files=list(priority), top_citations=[hit.citation for hit in hits], fusion="rrf")
     return priority

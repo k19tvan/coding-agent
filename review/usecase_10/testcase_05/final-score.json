@@ -1,0 +1,36 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "UI status=needs_user."
+  ],
+  "metrics": {
+    "actual_model_calls": 3,
+    "ui_route": "safe_refactor_agent",
+    "ui_status": "needs_user",
+    "separate_live_harness": {
+      "case_id": "uc10-05",
+      "scenario": "step_breaking_tests",
+      "description": "Two-step refactor with pre-existing untracked user_notes.txt where Step 1 extracts a valid helper and Step 2 (fault-injected for rollback testing) breaks tests and creates calc/_broken_scratch.py; verifies atomic rollback to Step 1.",
+      "passed": true,
+      "run_id": "uc10-suite-62d065539aef-uc10-05",
+      "refactor_status": "reverted",
+      "refactor_outcome": "reverted",
+      "baseline_tests": "passed",
+      "final_tests": "not_applicable",
+      "api_invariant": "preserved",
+      "old_symbol_refs_remaining": null,
+      "approval_verified": null,
+      "rollback_correctness": true,
+      "oracle_passed": null,
+      "tests_untouched": true,
+      "source_repo_untouched": true,
+      "notes": [
+        "Step 2 uses a harness fault-injected step_proposer (breaking calc/step_two.py + adding calc/_broken_scratch.py) to verify atomic rollback; eval PASS reflects verified rollback mechanism while refactor_outcome='reverted'."
+      ],
+      "failures": [],
+      "duration_ms": 7738
+    },
+    "ui_full_report_available": false
+  },
+  "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+}

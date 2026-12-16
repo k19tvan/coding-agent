@@ -1,0 +1,18 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Phân tích live thất bại; excerpt/citation fallback không được tính là câu trả lời hoàn chỉnh."
+  ],
+  "metrics": {
+    "actual_model_calls": 11,
+    "citation_count": 5,
+    "citation_ranges_valid": true,
+    "insufficient_evidence": true,
+    "expected_span_hits": 1,
+    "expected_spans": 1,
+    "live_retrieval_top5": null,
+    "live_recall_at_5": null,
+    "ranking_limitation": "Live branch batches whole-repository sources; no ranked top-five trace. Answer citations are NOT Recall@5."
+  },
+  "mode": "UI"
+}

@@ -1,0 +1,281 @@
+--- a/sqlparse/filters/others.py
++++ b/sqlparse/filters/others.py
+@@ -164,10 +164,234 @@
+ class StripTrailingSemicolonFilter:
+ 
+     def process(self, stmt):
+-        while stmt.tokens and (stmt.tokens[-1].is_whitespace
+-                               or stmt.tokens[-1].value == ';'):
+-            stmt.tokens.pop()
+-        return stmt
++            if not stmt.tokens:
++                return stmt
++
++            # Find the last non-comment, non-whitespace token
++            last_idx = len(stmt.tokens) - 1
++            while last_idx >= 0:
++                token = stmt.tokens[last_idx]
++                if not (token.is_whitespace or isinstance(token, (sql.Comment, T.Comment))):
++                    break
++                last_idx -= 1
++
++            # If the last significant token is a semicolon, we might need to strip it
++            if last_idx >= 0 and stmt.tokens[last_idx].value == ';':
++                # Check if there are trailing comments after the semicolon
++                # The spec says: if it ends with a trailing comment, remove semicolon and whitespace before it,
++                # preserving a single space before the comment.
++
++                # 1. Identify the range of trailing comments/whitespace at the very end
++                comment_end = len(stmt.tokens)
++                comment_start = last_idx + 1
++
++                # We need to find if there's a comment at the end
++                # The loop above stopped at the last non-comment/non-ws token.
++                # If that token is a semicolon, we check if there's a comment following it.
++
++                # Let's find the actual end of the statement (ignoring trailing comments/ws)
++                # The 'last_idx' is the index of the last significant token (the semicolon).
++
++                # Find the start of the trailing comment block
++                # A comment block starts after the semicolon and any whitespace
++                # But we want to remove the semicolon and the whitespace BEFORE it.
++
++                # Let's find the first comment in the trailing sequence
++                first_comment_idx = -1
++                for i in range(last_idx + 1, len(stmt.tokens)):
++                    if isinstance(stmt.tokens[i], (sql.Comment, T.Comment)):
++                        first_comment_idx = i
++                        break
++
++                if first_comment_idx != -1:
++                    # Case: SELECT 1; -- comment
++                    # We want to remove the semicolon and any whitespace immediately preceding it.
++                    # And we want to ensure there is exactly one space before the comment.
++                    # The requirement: "any semicolon token ';' (and whitespace immediately before ';') 
++                    # preceding the trailing comment is removed while preserving a single space before the trailing comment"
++
++                    # Find whitespace before the semicolon
++                    ws_before_idx = last_idx - 1
++                    while ws_before_idx >= 0 and stmt.tokens[ws_before_idx].is_whitespace:
++                        ws_before_idx -= 1
++
++                    # The range to replace is [ws_before_idx + 1 : first_comment_idx]
++                    # We replace it with a single space token if the comment is not at the start.
++                    # However, the simplest way is to remove the semicolon and its preceding whitespace,
++                    # then ensure the token before the comment is a single space.
++
++                    # Let's find the index of the token that should be before the comment
++                    # It's the token at ws_before_idx + 1 (which is the semicolon or whitespace)
++                    # Actually, the spec says: remove semicolon and whitespace before it.
++                    # Then preserve a single space before the comment.
++
++                    # Let's find the last non-whitespace, non-semicolon token before the semicolon
++                    # That is 'ws_before_idx'
++
++                    # New tokens: tokens[:ws_before_idx + 1] + [Space] + tokens[first_comment_idx:]
++                    # But we must be careful about the 'Space' token type.
++                    from sqlparse import tokens as T
++                    space_token = T.Whitespace.Types.Space if hasattr(T.Whitespace, 'Types') else T.Whitespace
++                    # Since we can't easily create new tokens with correct types without knowing the constructor,
++                    # and we should use existing objects, let's see if we can just use a whitespace token.
++
++                    # The requirement is to replace the gap with a single space.
++                    # Let's find a whitespace token to use or just use a simple one.
++                    # Actually, the easiest way to satisfy "preserving a single space" is to
++                    # remove the semicolon and all whitespace around it, then insert one space.
++
++                    # Find the index of the last token that is NOT whitespace and NOT semicolon
++                    # This is 'ws_before_idx'
++
++                    # The tokens to remove are from ws_before_idx + 1 to first_comment_idx - 1
++                    # Wait, if we want to preserve a single space before the comment,
++                    # we should replace the range [ws_before_idx + 1 : first_comment_idx] with a single space.
++
++                    # Let's find the index of the last token that is not whitespace and not semicolon
++                    # We already have it: ws_before_idx.
++
++                    # We need to replace the slice from ws_before_idx + 1 to first_comment_idx
++                    # with a single whitespace token.
++                    # To be safe, let's find an existing whitespace token or create one.
++                    # But we can't easily create one. Let's use the first whitespace token found in the stmt.
++
++                    # Actually, the requirement is simpler: "remove semicolon and whitespace before it... 
++                    # preserving a single space before the trailing comment".
++                    # This means the sequence [..., non-ws, ws, ;, ws, comment] becomes [..., non-ws, ' ', comment].
++
++                    # Let's find the index of the first whitespace token in the trailing part
++                    # or just use the index of the semicolon.
++
++                    # Let's try this: find the last token that is not whitespace and not semicolon.
++                    # Then the next token is the start of the 'to be removed' section.
++                    # The section ends at the first comment.
++
++                    # Find the index of the first comment
++                    # (already found: first_comment_idx)
++
++                    # Find the index of the last token that is not whitespace and not semicolon
++                    # (already found: ws_before_idx)
++
++                    # We need to replace stmt.tokens[ws_before_idx + 1 : first_comment_idx] 
++                    # with a single space token.
++                    # Since we don't have a way to create a Token easily, let's use a token from the list.
++
++                    # Let's find a whitespace token in the statement to use as a template.
++                    space_template = None
++                    for t in stmt.tokens:
++                        if t.is_whitespace:
++                            space_template = t
++                            break
++
++                    if space_template:
++                        # We need a single space. If the template is more than one space, we might need to be careful.
++                        # But the requirement is just "a single space".
++                        # Let's just use a token with value ' '.
++                        # Since we can't easily instantiate Token, let's try to find a single-space token.
++                        for t in stmt.tokens:
++                            if t.is_whitespace and t.value == ' ':
++                                space_template = t
++                                break
++
++                        if space_template:
++                            stmt.tokens[ws_before_idx + 1 : first_comment_idx] = [space_template]
++                        else:
++                            # Fallback: if no single space token, just use the first whitespace token
++                            stmt.tokens[ws_before_idx + 1 : first_comment_idx] = [space_template]
++                    else:
++                        # If no whitespace token exists, we can't easily insert one without knowing the class.
++                        # But in SQL, there's almost always whitespace.
++                        pass
++                else:
++                    # Case: SELECT 1; (no trailing comment)
++                    # Remove semicolon and all trailing whitespace.
++                    # The loop at the beginning of the function already handles this!
++                    # It pops tokens from the end as long as they are whitespace or ';'.
++                    # However, the loop at the beginning might pop the semicolon but leave the comment.
++                    # Wait, the loop at the beginning: 
++                    # while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):
++                    # This will stop at the first comment.
++                    # If the statement is [..., ';', ' ', '-- comment'], the loop stops at '-- comment'.
++                    # So it doesn't remove the semicolon.
++
++                    # Let's refine the logic.
++                    pass
++
++            # Let's restart the logic to be cleaner.
++            # 1. Find the last non-comment, non-whitespace token.
++            # 2. If it's a semicolon:
++            #    a. If there are trailing comments after it:
++            #       Find the first comment. Remove the semicolon and all whitespace between the last 
++            #       non-ws/non-semicolon token and that comment, replacing it with a single space.
++            #    b. If there are no trailing comments:
++            #       Remove the semicolon and all trailing whitespace.
++
++            # Re-implementing:
++            last_sig_idx = -1
++            for i in range(len(stmt.tokens) - 1, -1, -1):
++                tok = stmt.tokens[i]
++                if not (tok.is_whitespace or isinstance(tok, (sql.Comment, T.Comment))):
++                    last_sig_idx = i
++                    break
++
++            if last_sig_idx != -1 and stmt.tokens[last_sig_idx].value == ';':
++                # Check for trailing comments
++                first_comment_idx = -1
++                for i in range(last_sig_idx + 1, len(stmt.tokens)):
++                    if isinstance(stmt.tokens[i], (sql.Comment, T.Comment)):
++                        first_comment_idx = i
++                        break
++
++                if first_comment_idx != -1:
++                    # Case: ... [non-ws/non-semi] [ws/semi] [comment]
++                    # Find the last token that is not whitespace and not semicolon
++                    prev_sig_idx = last_sig_idx - 1
++                    while prev_sig_idx >= 0:
++                        tok = stmt.tokens[prev_sig_idx]
++                        if not (tok.is_whitespace or tok.value == ';' or isinstance(tok, (sql.Comment, T.Comment))):
++                            break
++                        prev_sig_idx -= 1
++
++                    # The range to replace is from prev_sig_idx + 1 to first_comment_idx
++                    # We want to replace it with a single space.
++                    # Find a space token to use.
++                    space_token = None
++                    for i in range(len(stmt.tokens)):
++                        if stmt.tokens[i].is_whitespace and stmt.tokens[i].value == ' ':
++                            space_token = stmt.tokens[i]
++                            break
++                    if not space_token:
++                        for i in range(len(stmt.tokens)):
++                            if stmt.tokens[i].is_whitespace:
++                                space_token = stmt.tokens[i]
++                                break
++
++                    if space_token:
++                        stmt.tokens[prev_sig_idx + 1 : first_comment_idx] = [space_token]
++                    else:
++                        # This should rarely happen in valid SQL
++                        stmt.tokens[prev_sig_idx + 1 : first_comment_idx] = []
++                else:
++                    # Case: ... [non-ws/non-semi] [ws/semi]
++                    # Remove semicolon and all trailing whitespace.
++                    # We need to find the last non-whitespace, non-semicolon token.
++                    # We already have last_sig_idx (the semicolon).
++                    # We need to find the last token that is not whitespace and not semicolon.
++                    # Wait, the semicolon itself is the last_sig_idx.
++                    # We want to remove everything from the first whitespace/semicolon after the last non-ws/non-semi token.
++
++                    # Let's find the last token that is not whitespace and not semicolon.
++                    last_non_ws_non_semi = last_sig_idx - 1
++                    while last_non_ws_non_semi >= 0:
++                        tok = stmt.tokens[last_non_ws_non_semi]
++                        if not (tok.is_whitespace or tok.value == ';'):
++                            break
++                        last_non_ws_non_semi -= 1
++
++                    # The range to remove is from last_non_ws_non_semi + 1 to the end.
++                    stmt.tokens[last_non_ws_non_semi + 1:] = []
++
++            return stmt
+ 
+ 
+ # ---------------------------
+--- a/sqlparse/formatter.py
++++ b/sqlparse/formatter.py
+@@ -42,6 +42,12 @@
+     if strip_ws not in [True, False]:
+         raise SQLParseError('Invalid value for strip_whitespace: '
+                             f'{strip_ws!r}')
++
++    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)
++    if strip_trailing_semicolon not in [True, False]:
++        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '
++                            f'{strip_trailing_semicolon!r}')
++    options['strip_trailing_semicolon'] = strip_trailing_semicolon
+ 
+     truncate_strings = options.get('truncate_strings')
+     if truncate_strings is not None:
+@@ -167,6 +173,9 @@
+         stack.enable_grouping()
+         stack.stmtprocess.append(filters.StripWhitespaceFilter())
+ 
++    if options.get('strip_trailing_semicolon'):
++        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())
++
+     if options.get('reindent'):
+         stack.enable_grouping()
+         stack.stmtprocess.append(
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -160,6 +160,12 @@
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
+ 
++    group.add_argument(
++        '--strip-semicolon',
++        dest='strip_trailing_semicolon',
++        action='store_true',
++        default=False,
++        help='strip trailing semicolons')
+     return parser
+ 
+ 

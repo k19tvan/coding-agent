@@ -1,0 +1,189 @@
+{
+  "case": {
+    "uc": 6,
+    "id": "clean",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-18-review-clean",
+    "message": "/review\n--- a/math_ops.py\n+++ b/math_ops.py\n@@ -1,2 +1,2 @@\n def doubled(value):\n-    return value + value\n+    return 2 * value\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_06/testcase_01",
+    "expected": [],
+    "anchors": {
+      "math_ops.py": [
+        1,
+        2
+      ]
+    },
+    "source": "backend/evals/cases_uc06_review.jsonl",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_clean",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_06/testcase_01",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/review-clean"
+  },
+  "started_at": "2026-12-16T20:29:48.995Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-18-review-clean → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T20:29:49.947Z",
+      "label": "chat",
+      "request": {
+        "kind": "review",
+        "body": {
+          "diff": "--- a/math_ops.py\n+++ b/math_ops.py\n@@ -1,2 +1,2 @@\n def doubled(value):\n-    return value + value\n+    return 2 * value\n",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-18-review-clean"
+        },
+        "session_id": "c0e2898492a4"
+      },
+      "response": {
+        "run_id": "2c5352b472ac47cab76b493294096db3",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/review\n--- a/math_ops.py\n+++ b/math_ops.py\n@@ -1,2 +1,2 @@\n def doubled(value):\n-    return value + value\n+    return 2 * value\n"
+  ],
+  "job_ids": [
+    "2c5352b472ac47cab76b493294096db3"
+  ],
+  "jobs": [
+    {
+      "run_id": "2c5352b472ac47cab76b493294096db3",
+      "status": "completed",
+      "result": {
+        "status": "completed",
+        "run_id": "e4e03f05ba624734ab38052dbd6aa379",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T20:29:49.914668+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T20:29:52.794906+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1388,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 212
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T20:29:52.795356+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T20:29:52.795356+00:00",
+            "duration_ms": 2880,
+            "tokens": {
+              "prompt": 1388,
+              "completion": 13,
+              "total": 1401
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "approve",
+          "findings": []
+        },
+        "review_diff": "--- a/math_ops.py\n+++ b/math_ops.py\n@@ -1,2 +1,2 @@\n def doubled(value):\n-    return value + value\n+    return 2 * value\n"
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "9736cf53e4a4",
+      "role": "assistant",
+      "content": "",
+      "created_at": "2026-12-16T20:29:52.796799+00:00",
+      "route": "reviewer_agent",
+      "result": {
+        "status": "completed",
+        "run_id": "e4e03f05ba624734ab38052dbd6aa379",
+        "trace": [
+          {
+            "step": "review_request",
+            "seq": 1,
+            "ts": "2026-12-16T20:29:49.914668+00:00",
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T20:29:52.794906+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1388,
+            "completion_tokens": 13,
+            "cost_usd": 0,
+            "duration_ms": 212
+          },
+          {
+            "step": "review_report",
+            "seq": 3,
+            "ts": "2026-12-16T20:29:52.795356+00:00",
+            "verdict": "approve",
+            "findings": [],
+            "round": 1,
+            "skill": "code-review",
+            "version": "sha256:117e24f89d28"
+          },
+          {
+            "step": "run_summary",
+            "seq": 4,
+            "ts": "2026-12-16T20:29:52.795356+00:00",
+            "duration_ms": 2880,
+            "tokens": {
+              "prompt": 1388,
+              "completion": 13,
+              "total": 1401
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "status": "completed"
+          }
+        ],
+        "review_report": {
+          "verdict": "approve",
+          "findings": []
+        },
+        "review_diff": "--- a/math_ops.py\n+++ b/math_ops.py\n@@ -1,2 +1,2 @@\n def doubled(value):\n-    return value + value\n+    return 2 * value\n"
+      }
+    }
+  ],
+  "displayed": [
+    "CODE REVIEW\n2 steps · 1,401 tokens · $0.0000\nXem trong Session →\n2.9s\nCode review\nApproved\nTrước / Sau\nUnified Diff\nTRƯỚC THAY ĐỔI\nSAU THAY ĐỔI\nmath_ops.py\n@@ -1,2 +1,2 @@\n1\ndef doubled(value):\n1\ndef doubled(value):\n2\n-\n    return value + value\n2\n+\n    return 2 * value\n08:29 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T20:29:56.575Z",
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

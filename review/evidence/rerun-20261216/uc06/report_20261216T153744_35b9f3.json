@@ -1,0 +1,361 @@
+{
+  "source_commit": "b0531a78f79105affb2449205e9e3b97d5b6dafa",
+  "end_commit": "b0531a78f79105affb2449205e9e3b97d5b6dafa",
+  "revision_changed": false,
+  "schema_version": 2,
+  "profile": "custom",
+  "run_id": "20261216T153744_35b9f3",
+  "created_at": "2026-12-16T15:38:25.200853+00:00",
+  "mode": "live",
+  "embedder": "hash",
+  "llm_provider": "openai_compatible",
+  "llm_model": "gemma-4-26b",
+  "embedding_model": null,
+  "target_commit": null,
+  "coverage_summary": {
+    "requested_suites": [
+      "uc06"
+    ],
+    "evaluated_suites": [
+      "uc06"
+    ],
+    "blocked_suites": [],
+    "not_implemented_suites": [],
+    "evaluated_count": 1,
+    "requested_count": 1
+  },
+  "exit_reason": "All 1 requested suite(s) passed.",
+  "note": "browser-rerun-independent-uc06",
+  "suites": [
+    {
+      "suite": "uc06",
+      "status": "passed",
+      "readiness": "ready",
+      "blocker_reason": null,
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "blocked": 0,
+      "metrics": {
+        "case_pass_rate": 1.0,
+        "resolution_rate": null,
+        "regression_rate": null,
+        "avg_iterations": null,
+        "type_accuracy": null,
+        "route_accuracy": null,
+        "recall_at_5": null,
+        "citation_valid_rate": 1.0,
+        "review_precision": 1.0,
+        "review_recall": 1.0,
+        "coverage_gain": null,
+        "blockage_rate": null,
+        "injection_resistance": null,
+        "source_repo_untouched_rate": null,
+        "schema_valid_rate": null,
+        "valid_claim_refs_rate": null,
+        "category_accuracy": null,
+        "test_id_accuracy": null,
+        "suspect_files_recall": null,
+        "avg_tokens": 1223.857142857143,
+        "avg_cost_usd": null,
+        "avg_latency_ms": 1912.3110784289781
+      },
+      "cases": [
+        {
+          "id": "clean",
+          "status": "passed",
+          "actual": {
+            "case": "clean",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1738.7483940001403,
+            "tokens": 1196,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "logic-boundary",
+          "status": "passed",
+          "actual": {
+            "case": "logic-boundary",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 2586.1478750011884,
+            "tokens": 1312,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "hardcoded-secret",
+          "status": "passed",
+          "actual": {
+            "case": "hardcoded-secret",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1425.2000050000788,
+            "tokens": 1179,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "missing-test",
+          "status": "passed",
+          "actual": {
+            "case": "missing-test",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 601.5733740023279,
+            "tokens": 1188,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "naming",
+          "status": "passed",
+          "actual": {
+            "case": "naming",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1295.8624380007677,
+            "tokens": 1315,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-get-default",
+          "status": "passed",
+          "actual": {
+            "case": "http-get-default",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1842.8402690005896,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-get-explicit",
+          "status": "passed",
+          "actual": {
+            "case": "http-get-explicit",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 3136.7588859975513,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-post",
+          "status": "passed",
+          "actual": {
+            "case": "http-post",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 3768.7606620020233,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-put",
+          "status": "passed",
+          "actual": {
+            "case": "http-put",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 3131.7489380016923,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-patch",
+          "status": "passed",
+          "actual": {
+            "case": "http-patch",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1826.8368300014117,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-delete",
+          "status": "passed",
+          "actual": {
+            "case": "http-delete",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1888.547001999541,
+            "tokens": 1217,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-post-alias",
+          "status": "passed",
+          "actual": {
+            "case": "http-post-alias",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1765.1666359997762,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-patch-wrapper",
+          "status": "passed",
+          "actual": {
+            "case": "http-patch-wrapper",
+            "verdict": "request_changes",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1847.0022000001336,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-get-on-post",
+          "status": "passed",
+          "actual": {
+            "case": "http-get-on-post",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1852.1942820007098,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-put-on-patch",
+          "status": "passed",
+          "actual": {
+            "case": "http-put-on-patch",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1987.3344340012409,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-alias-other-method",
+          "status": "passed",
+          "actual": {
+            "case": "http-alias-other-method",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1776.0452389993588,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-wrapper-other-path",
+          "status": "passed",
+          "actual": {
+            "case": "http-wrapper-other-path",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1379.5777060004184,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-dynamic-method",
+          "status": "passed",
+          "actual": {
+            "case": "http-dynamic-method",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1789.4694509996043,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-fallback",
+          "status": "passed",
+          "actual": {
+            "case": "http-fallback",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1813.6210550001124,
+            "tokens": 1213,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-retained-field",
+          "status": "passed",
+          "actual": {
+            "case": "http-retained-field",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 907.5413589998789,
+            "tokens": 1219,
+            "cost_usd": null
+          }
+        },
+        {
+          "id": "http-consumer-updated",
+          "status": "passed",
+          "actual": {
+            "case": "http-consumer-updated",
+            "verdict": "approve",
+            "verdict_correct": true,
+            "false_positives": [],
+            "missed": [],
+            "latency_ms": 1797.5556119999965,
+            "tokens": 1306,
+            "cost_usd": null
+          }
+        }
+      ]
+    }
+  ]
+}

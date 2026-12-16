@@ -1,0 +1,49 @@
+--- a/sqlparse/engine/statement_splitter.py
++++ b/sqlparse/engine/statement_splitter.py
+@@ -130,7 +130,7 @@
+         # it's a transaction statement, not a block.
+         if self._seen_begin and \
+                 (ttype is T.Keyword or ttype is T.Name) and \
+-                unified in ('TRANSACTION',):
++                unified in ('TRANSACTION', 'WORK', 'DEFERRED', 'IMMEDIATE', 'EXCLUSIVE'):
+             self._seen_begin = False
+             if self._block_stack and self._block_stack[-1] == 'BEGIN':
+                 self._block_stack.pop()
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,35 @@
++import sqlparse
++
++def test_split_transaction_begin_deferred():
++    """
++    Reproduces the issue where sqlparse.split() incorrectly treats certain transaction-starting
++    BEGIN statements (like BEGIN DEFERRED;) as the start of a procedural BEGIN ... END block.
++    """
++    sql = "BEGIN DEFERRED; INSERT INTO users VALUES (1); COMMIT;"
++    expected = ['BEGIN DEFERRED;', ' INSERT INTO users VALUES (1);', ' COMMIT;']
++    # Note: sqlparse.split() preserves leading whitespace of subsequent statements if present.
++    # The issue report shows: ['BEGIN DEFERRED;', 'INSERT INTO users VALUES (1);', 'COMMIT;']
++    # However, depending on the exact input string and how sqlparse handles it, 
++    # we check for the correct number of statements and content.
++    
++    stmts = sqlparse.split(sql)
++    
++    assert len(stmts) == 3, f"Expected 3 statements, but got {len(stmts)}: {stmts}"
++    assert 'BEGIN DEFERRED;' in stmts[0]
++    assert 'INSERT INTO users VALUES (1);' in stmts[1]
++    assert 'COMMIT;' in stmts[2]
++
++def test_split_various_transaction_begins():
++    """
++    Verifies that all specified transaction keywords are handled correctly.
++    """
++    test_cases = [
++        ("BEGIN WORK; SELECT 1;", 2),
++        ("BEGIN IMMEDIATE; SELECT 1;", 2),
++        ("BEGIN EXCLUSIVE; SELECT 1;", 2),
++        ("BEGIN TRANSACTION; SELECT 1;", 2),
++    ]
++    
++    for sql, expected_count in test_cases:
++        stmts = sqlparse.split(sql)
++        assert len(stmts) == expected_count, f"Failed for {sql}: expected {expected_count}, got {len(stmts)}"

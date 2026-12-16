@@ -1,0 +1,24 @@
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,21 @@
++import sqlparse
++import pytest
++
++def test_multi_cte_get_type():
++    """Tests that multi-CTE statements return the correct DML type instead of 'UNKNOWN'."""
++    sql = "WITH cte1 AS (SELECT 1), cte2 AS (SELECT 2) SELECT * FROM cte1, cte2"
++    stmt = sqlparse.parse(sql)[0]
++    assert stmt.get_type() == "SELECT"
++
++def test_as_with_misgrouping():
++    """Tests that 'AS WITH' is not misgrouped as an identifier alias."""
++    sql = "foo AS WITH apple AS 1, banana AS 2"
++    stmt = sqlparse.parse(sql)[0]
++    # The first token should be 'foo', and it should not have 'WITH' as an alias.
++    # In the buggy version, 'foo AS WITH' is grouped into an Identifier with alias 'WITH'.
++    [REDACTED]
++    assert first_token.get_alias() is None
++    # Ensure 'WITH' is a separate token and not part of the first identifier
++    # We check if any token in the first identifier is 'WITH'
++    for token in first_token.tokens:
++        assert token.value.upper() != 'WITH'

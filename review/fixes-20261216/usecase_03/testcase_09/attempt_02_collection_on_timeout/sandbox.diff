@@ -1,0 +1,49 @@
+--- a/sqlparse/filters/aligned_indent.py
++++ b/sqlparse/filters/aligned_indent.py
+@@ -113,7 +113,7 @@
+             else:
+                 token_indent = str(token)
+             tlist.insert_before(token, self.nl(token_indent))
+-            if token.normalized not in ('UNION', 'EXCEPT'):
++            if token.normalized not in ('UNION', 'EXCEPT', 'INTERSECT'):
+                 tidx += 1
+             tidx, token = self._next_token(tlist, tidx)
+ 
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,35 @@
++import sqlparse
++import pytest
++
++def test_reindent_aligned_union_hang():
++    """
++    Reproduces the infinite loop when using reindent_aligned=True with UNION.
++    """
++    sql = "SELECT id, name FROM users UNION SELECT id, name FROM archived_users"
++    # The issue states this hangs indefinitely.
++    # We use a timeout-like approach or simply assert it completes.
++    # Since we cannot easily implement a timeout in a pure pytest assertion without extra libs,
++    # we rely on the fact that if it hangs, the test runner will eventually be killed or timeout.
++    formatted = sqlparse.format(sql, reindent_aligned=True)
++    
++    expected = """SELECT id,
++       name
++  FROM users
++ UNION
++SELECT id,
++       name
++  FROM archived_users"""
++    # Note: The expected output in the issue description uses specific indentation.
++    # We check if the output is not empty and contains the expected keywords to ensure it didn't just crash.
++    assert "UNION" in formatted
++    assert "SELECT" in formatted
++
++def test_reindent_aligned_except_hang():
++    """
++    Reproduces the infinite loop when using reindent_aligned=True with EXCEPT.
++    """
++    sql = "SELECT a FROM t1 EXCEPT SELECT a FROM t2"
++    formatted = sqlparse.format(sql, reindent_aligned=True)
++    
++    assert "EXCEPT" in formatted
++    assert "SELECT" in formatted

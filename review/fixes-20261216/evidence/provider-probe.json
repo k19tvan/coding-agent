@@ -1,0 +1,25 @@
+{
+  "timestamp": "2026-12-16T16:46:12.315111+00:00",
+  "method": "Direct provider probe through the application client and the same private .env; not a UI acceptance execution",
+  "provider": "openai_compatible",
+  "requested_model": "gemma-4-26b",
+  "base_url": "https://llm.uit.edu.vn/gemma/v1",
+  "returned_model": "gemma-4-26b",
+  "message": "Reply with exactly: OK",
+  "response": "OK",
+  "usage": {
+    "prompt_tokens": 18,
+    "total_tokens": 20,
+    "completion_tokens": 2
+  },
+  "rag_configuration": {
+    "RAG_EMBEDDER": "local",
+    "RAG_EMBEDDING_DEVICE": "cpu",
+    "RAG_EMBEDDING_MAX_LENGTH": "512",
+    "RAG_EMBEDDING_MODEL": "intfloat/multilingual-e5-small",
+    "RAG_EMBEDDING_OFFLINE": "1",
+    "RAG_EMBEDDING_REVISION": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "RAG_LIVE_DENSE": "1",
+    "RAG_STRATEGY": "adaptive"
+  }
+}

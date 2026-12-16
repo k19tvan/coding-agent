@@ -1,0 +1,415 @@
+{
+  "application_url": "http://localhost:8000",
+  "model": "gemma-4-26b",
+  "scripts": {
+    "run_fresh_browser.cjs": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs",
+      "saved_copy": "harness/run_fresh_browser.cjs",
+      "sha256": "a820caa00d3d44054d61f02742a7dc5fd6fa2bf5cee98eb4dbf3e336d3f2ddaf"
+    },
+    "grade_fresh_repairs.py": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "saved_copy": "harness/grade_fresh_repairs.py",
+      "sha256": "35d4115fb906d776cd4cf749a4dd33b897d7031e134df87095c4d2a39bdf7816"
+    },
+    "score_postfix_review.py": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/score_postfix_review.py",
+      "saved_copy": "harness/score_postfix_review.py",
+      "sha256": "db40f529254c25616b93cb8f25186719eb4a65b844488638266d20b0eeec9e2c"
+    },
+    "run_postfix_fault.py": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_postfix_fault.py",
+      "saved_copy": "harness/run_postfix_fault.py",
+      "sha256": "f1dd2ed9efcaff80e5e59f3009f68c3ad8faabb32940b049651be94395db6bb5"
+    },
+    "fresh_mechanisms_stdio.py": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh_mechanisms_stdio.py",
+      "saved_copy": "harness/fresh_mechanisms_stdio.py",
+      "sha256": "0536a0ee15241d886570fb4fd47af47a1fe79304575cc312799c7fbc5235a0e5"
+    },
+    "fresh_mechanisms_inspector.cjs": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh_mechanisms_inspector.cjs",
+      "saved_copy": "harness/fresh_mechanisms_inspector.cjs",
+      "sha256": "e2ac0b3869226bde49b1ff6e3516a5b0fc512c280cbcacb7b9786a017af3d900"
+    },
+    "publish_postfix_review.py": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/publish_postfix_review.py",
+      "saved_copy": "harness/publish_postfix_review.py",
+      "sha256": "a51fb4e03d59d8d36c6321de3cd6cefa6b231eb688e86176105a9e694b98a526"
+    },
+    "validate_postfix_review.py": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/validate_postfix_review.py",
+      "saved_copy": "harness/validate_postfix_review.py",
+      "sha256": "75420fa714321afce7206a5343e381a851362cb0bd92aa7b2328cc789faf1de5"
+    },
+    "ci_memory_provenance.py": {
+      "executed_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/ci_memory_provenance.py",
+      "saved_copy": "harness/ci_memory_provenance.py",
+      "sha256": "2e4731d19ff8d99377407759da430f64e767119905e5a756fa6e4b6c28421e41"
+    }
+  },
+  "commands": {
+    "host": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "uv run --no-sync --env-file .env env DEFAULT_REPO_PATH=/workspace/uit/nhom-20 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_TELEMETRY=1 issue-agent-server --host 127.0.0.1 --port 8000",
+      "evidence": "phase21-api-info.json",
+      "note": "The private .env is not copied. Actual provider response is provider-probe-phase21.json."
+    },
+    "ui_phase3": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 7 9 10 1 3 4 8",
+      "stdout_stderr": "phase3-browser.log"
+    },
+    "ui_phase4_retries": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 3 4",
+      "stdout_stderr": "phase4-browser.log",
+      "note": "Only six archived failures were absent; existing saved UI executions are skipped."
+    },
+    "hidden_phase4": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase4-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase4-hidden-grading.log",
+      "note": "Each hidden-grade.json records the actual subprocess argv, cwd, timeout, output and JUnit."
+    },
+    "ui_phase5_retries": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 3 4",
+      "stdout_stderr": "phase5-browser.log",
+      "note": "Only bug-009 and feature-003 had missing raw files; other saved executions were skipped."
+    },
+    "hidden_phase5": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase5-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase5-hidden-grading.log"
+    },
+    "ui_phase6_retries": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 3 4",
+      "stdout_stderr": "phase6-browser.log",
+      "note": "Only bug-009 and feature-003 had missing raw files; other saved executions were skipped."
+    },
+    "hidden_phase6": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase6-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase6-hidden-grading.log"
+    },
+    "ui_phase7_retries": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 3 4",
+      "stdout_stderr": "phase7-browser.log",
+      "note": "Only bug-009 and feature-003 had missing raw files; other saved executions were skipped."
+    },
+    "hidden_phase7": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase7-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase7-hidden-grading.log"
+    },
+    "offline_final": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "LLM_PROVIDER=fake uv run --no-sync pytest -q --junitxml=../review/fixes-20261216/evidence/phase21-final-offline.xml",
+      "stdout_stderr": "phase21-final-offline.log"
+    },
+    "ui_phase8_retries": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 3 4",
+      "stdout_stderr": "phase8-browser.log",
+      "note": "Only bug-009 and feature-003 had missing raw files; other saved executions were skipped."
+    },
+    "hidden_phase8": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase8-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase8-hidden-grading.log"
+    },
+    "ui_phase9_features": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase9-browser.log",
+      "note": "Reruns all three features, preserving earlier successes as well as failures."
+    },
+    "hidden_phase9": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase9-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase9-hidden-grading.log"
+    },
+    "ui_phase10_review_and_features": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 6 4",
+      "stdout_stderr": "phase10-browser.log",
+      "note": "Reruns all 21 reviewer and three feature cases after clarifying grounded triggers."
+    },
+    "hidden_phase10": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase10-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase10-hidden-grading.log"
+    },
+    "ui_phase11_features": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase11-browser.log",
+      "note": "All three features rerun with exact revision preimages, public test usage and scope guards."
+    },
+    "hidden_phase11": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase11-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase11-hidden-grading.log"
+    },
+    "uc01_fault_mechanisms": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "LLM_PROVIDER=fake uv run --no-sync python -m evals.runner --suite mechanism --output-dir ../review/fixes-20261216/evidence/uc01-faults",
+      "exit_code": 1,
+      "stdout_stderr": "uc01-faults.log",
+      "note": "All three mechanisms pass. Exit 1 reflects absent benchmark accuracy (0/0, N/A); this is deliberately offline, not provider/UI fault injection."
+    },
+    "ui_phase12_table_feature": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase12-browser.log",
+      "note": "Only feature-003 raw was archived. Saved passing features 001/002 were skipped."
+    },
+    "hidden_phase12": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase12-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase12-hidden-grading.log"
+    },
+    "ui_phase13_features": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase13-browser.log",
+      "note": "All three features rerun after fixing JSON/source redaction; previous successes and failures retained."
+    },
+    "hidden_phase13": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase13-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase13-hidden-grading.log"
+    },
+    "uc01_fault_mechanisms_phase13": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "LLM_PROVIDER=fake uv run --no-sync python -m evals.runner --suite mechanism --output-dir ../review/fixes-20261216/evidence/uc01-faults-phase13",
+      "exit_code": 1,
+      "stdout_stderr": "uc01-faults-phase13.log",
+      "note": "Actual result verified separately: all three mechanisms pass; CLI also requires absent benchmark accuracy."
+    },
+    "ui_phase14_features": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase14-browser.log",
+      "note": "All three features rerun after including module API bodies, relevant classes and bounded public traceback details."
+    },
+    "hidden_phase14": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase14-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase14-hidden-grading.log"
+    },
+    "ui_phase15_review_and_deliveries": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 6 3 4",
+      "stdout_stderr": "phase15-browser.log",
+      "note": "All 21 reviews, 11 bug fixtures (including frozen controlled stop) and three features rerun."
+    },
+    "hidden_phase15": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase15-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase15-hidden-grading.log"
+    },
+    "ui_phase16_context": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 3 4",
+      "stdout_stderr": "phase16-browser.log",
+      "note": "Only bug-007 and all three feature canonical raw files were archived; all other existing runs skipped."
+    },
+    "hidden_phase16": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase16-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase16-hidden-grading.log"
+    },
+    "uc01_fault_mechanisms_phase16": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "LLM_PROVIDER=fake uv run --no-sync python -m evals.runner --suite mechanism --output-dir ../review/fixes-20261216/evidence/uc01-faults-phase16",
+      "exit_code": 1,
+      "stdout_stderr": "uc01-faults-phase16.log",
+      "note": "Three mechanism outputs checked independently; CLI also requires absent benchmark accuracy (0/0 N/A)."
+    },
+    "ui_phase17_features": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase17-browser.log",
+      "note": "Reruns all features with complete CLI positional declarations, complex-function diagnosis and shared anti-tautology guard."
+    },
+    "hidden_phase17": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase17-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase17-hidden-grading.log"
+    },
+    "ui_phase18_grounded_diagnosis": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase18-browser.log",
+      "note": "Only feature-003 was archived; existing feature-001/002 latest phase17 executions are retained. Diagnosis now cites exact AST-validated operations and traces the concrete public failure from entry."
+    },
+    "hidden_phase18": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase18-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase18-hidden-grading.log"
+    },
+    "ui_phase19_selector_validation": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase19-browser.log",
+      "note": "Only feature-003 rerun. Rejects literal tests=[\"tests=[]\"] and prose selectors during bounded planning instead of failing after 540 passing tests."
+    },
+    "hidden_phase19": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase19-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase19-hidden-grading.log"
+    },
+    "ui_phase20_evidence_choices": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase20-browser.log",
+      "note": "Only feature-003 rerun. Gives the diagnosis schema bounded exact source-quote choices and permits real source spans containing an AST operation; invented source remains rejected."
+    },
+    "hidden_phase20": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase20-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase20-hidden-grading.log"
+    },
+    "ui_phase21_final_features": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "REVIEW_ROOT=/workspace/uit/nhom-20/review/fixes-20261216 REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence NODE_PATH=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/context-browser/node_modules CHROMIUM_EXECUTABLE=/home/enn/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell node /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/run_fresh_browser.cjs 4",
+      "stdout_stderr": "phase21-browser.log",
+      "note": "All three features rerun, including prior successes. Removed experimental source_evidence metadata gate that rejected useful control-flow headers; retained concrete failure walkthrough guidance, bounded diagnosis schema validation and all actual code/test guards."
+    },
+    "hidden_phase21": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "command": "REVIEW_EVIDENCE=/workspace/uit/nhom-20/review/fixes-20261216/evidence REVIEW_GRADING_ROOT=/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-phase21-repair-grading PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/grade_fresh_repairs.py",
+      "stdout_stderr": "phase21-hidden-grading.log"
+    },
+    "ci_memory_provenance_selfcheck": {
+      "cwd": "/workspace/uit/nhom-20",
+      "command": "python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/ci_memory_provenance.py /workspace/uit/nhom-20/review/fixes-20261216/evidence/cases.json /workspace/uit/nhom-20/review/fixes-20261216/evidence/ci-memory-provenance-selfcheck.json",
+      "evidence": "ci-memory-provenance-selfcheck.json",
+      "note": "Recorded appends accepted; preexisting-entry changes, unrecorded appends and recorded-entry corruption rejected in disposable copies."
+    },
+    "score_publish_validate": {
+      "cwd": "/workspace/uit/nhom-20/backend",
+      "commands": [
+        "PYTHONPATH=. uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/score_postfix_review.py",
+        "python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/save_postfix_execution_manifest.py",
+        "uv run --no-sync python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/publish_postfix_review.py",
+        "uv run --no-sync --with pillow python /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/validate_postfix_review.py"
+      ],
+      "evidence": "artifact-validation.json",
+      "note": "Pillow was missing in the first validator command; restored in a temporary uv overlay without changing application dependencies."
+    }
+  },
+  "phase_sources": {
+    "4": {
+      "diff": "phase4-source.diff",
+      "fingerprint": "phase4-source-sha256.json",
+      "provider_probe": "provider-probe-phase4.json"
+    },
+    "5": {
+      "diff": "phase5-source.diff",
+      "fingerprint": "phase5-source-sha256.json",
+      "provider_probe": "provider-probe-phase5.json"
+    },
+    "6": {
+      "diff": "phase6-source.diff",
+      "fingerprint": "phase6-source-sha256.json",
+      "provider_probe": "provider-probe-phase6.json"
+    },
+    "7": {
+      "diff": "phase7-source.diff",
+      "fingerprint": "phase7-source-sha256.json",
+      "provider_probe": "provider-probe-phase7.json"
+    },
+    "8": {
+      "diff": "phase8-source.diff",
+      "fingerprint": "phase8-source-sha256.json",
+      "provider_probe": "provider-probe-phase8.json"
+    },
+    "9": {
+      "diff": "phase9-source.diff",
+      "fingerprint": "phase9-source-sha256.json",
+      "provider_probe": "provider-probe-phase9.json"
+    },
+    "10": {
+      "diff": "phase10-source.diff",
+      "fingerprint": "phase10-source-sha256.json",
+      "provider_probe": "provider-probe-phase10.json"
+    },
+    "11": {
+      "diff": "phase11-source.diff",
+      "fingerprint": "phase11-source-sha256.json",
+      "provider_probe": "provider-probe-phase11.json"
+    },
+    "12": {
+      "diff": "phase12-source.diff",
+      "fingerprint": "phase12-source-sha256.json",
+      "provider_probe": "provider-probe-phase12.json"
+    },
+    "13": {
+      "diff": "phase13-source.diff",
+      "fingerprint": "phase13-source-sha256.json",
+      "provider_probe": "provider-probe-phase13.json"
+    },
+    "14": {
+      "diff": "phase14-source.diff",
+      "fingerprint": "phase14-source-sha256.json",
+      "provider_probe": "provider-probe-phase14.json"
+    },
+    "15": {
+      "diff": "phase15-source.diff",
+      "fingerprint": "phase15-source-sha256.json",
+      "provider_probe": "provider-probe-phase15.json"
+    },
+    "16": {
+      "diff": "phase16-source.diff",
+      "fingerprint": "phase16-source-sha256.json",
+      "provider_probe": "provider-probe-phase16.json"
+    },
+    "17": {
+      "diff": "phase17-source.diff",
+      "fingerprint": "phase17-source-sha256.json",
+      "provider_probe": "provider-probe-phase17.json"
+    },
+    "18": {
+      "diff": "phase18-source.diff",
+      "fingerprint": "phase18-source-sha256.json",
+      "provider_probe": "provider-probe-phase18.json"
+    },
+    "19": {
+      "diff": "phase19-source.diff",
+      "fingerprint": "phase19-source-sha256.json",
+      "provider_probe": "provider-probe-phase19.json"
+    },
+    "20": {
+      "diff": "phase20-source.diff",
+      "fingerprint": "phase20-source-sha256.json",
+      "provider_probe": "provider-probe-phase20.json"
+    },
+    "21": {
+      "diff": "phase21-source.diff",
+      "fingerprint": "phase21-source-sha256.json",
+      "provider_probe": "provider-probe-phase21.json"
+    }
+  },
+  "additional_evidence": {
+    "fault_injection": {
+      "source": "harness/run_postfix_fault.py",
+      "parameters": "../usecase_10/testcase_05/fault-injection/request.json",
+      "all_processes": "../usecase_10/testcase_05/fault-injection/processes.json",
+      "proposals": "../usecase_10/testcase_05/fault-injection/",
+      "note": "Real-model planning, deliberate harness fault; not a natural UI failure."
+    },
+    "mcp": {
+      "source": "harness/fresh_mechanisms_stdio.py",
+      "actual_stdio_argv_and_environment": "mcp/inspector-config.json",
+      "sdk_calls_and_outputs": "mcp/stdio-results.json",
+      "inspector_clicks_and_rendered_outputs": "mcp/inspector-ui-observations.json",
+      "inspector_wire_protocol": "mcp/inspector-protocol-export.json",
+      "note": "MCP/CI are deterministic. No LLM inference is attributed to these tools."
+    }
+  }
+}

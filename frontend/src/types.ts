@@ -141,6 +141,7 @@ export interface IssueResult {
   citations?: Citation[];
   evidence?: EvidenceItem[];
   bugfix_report?: BugFixReport | null;
+  specialist_report?: Record<string, unknown> | null;
   review_report?: ReviewReport;
   review_diff?: string;
   applied?: boolean;

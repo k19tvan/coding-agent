@@ -1,0 +1,17 @@
+{
+  "step_id": "step-1",
+  "operation_kind": "patch",
+  "target_files": [
+    "calc/step_one.py"
+  ],
+  "unified_diff": "--- a/calc/step_one.py\n+++ b/calc/step_one.py\n@@ -1,13 +1,18 @@\n \"\"\"Step one calculation module.\"\"\"\n+\n+\n+def _validate_positive_batch(values: list[int]) -> None:\n+    if not isinstance(values, list) or not values:\n+        raise ValueError(\"values must be non-empty\")\n+    for item in values:\n+        if item < 0:\n+            raise ValueError(\"negative item\")\n \n \n def summarize_batch(values: list[int]) -> int:\n     \"\"\"Validate positive integers and return weighted sum.\"\"\"\n-    if not isinstance(values, list) or not values:\n-        raise ValueError(\"values must be non-empty\")\n+    _validate_positive_batch(values)\n     total = 0\n     for item in values:\n-        if item < 0:\n-            raise ValueError(\"negative item\")\n         total += item * 2\n     return total\n",
+  "diff_sha256": "cdd62fe709a0294ab736ca92f75d974884ab259b9ff93b24b2adbcda701477c5",
+  "rationale": "Step 1 valid helper extraction for rollback eval.",
+  "rename_symbol": null,
+  "new_symbol_name": null,
+  "dynamic_warnings": [],
+  "unsupported_reasons": [],
+  "allow_rename_test_updates": false,
+  "analysis_truncated": false,
+  "truncation_notes": []
+}

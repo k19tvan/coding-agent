@@ -18,7 +18,7 @@ class Contract(BaseModel):
 class BugFixConfig(Contract):
     max_iterations: int = Field(default=5, ge=1, le=5)
     max_patch_retries: int = Field(default=2, ge=0, le=4)
-    max_tokens: int = Field(default=30_000, ge=1)
+    max_tokens: int = Field(default=120_000, ge=1)
     time_limit_seconds: float = Field(default=600, gt=0, allow_inf_nan=False)
     test_timeout_seconds: float = Field(default=120, gt=0, allow_inf_nan=False)
     max_context_chars: int = Field(default=20_000, ge=1000, le=100_000)
@@ -45,6 +45,7 @@ class TestRun(Contract):
     status: Literal["completed", "timeout", "error"]
     outcomes: dict[str, TestStatus] = Field(default_factory=dict)
     failures: list[str] = Field(default_factory=list)
+    failure_details: dict[str, str] = Field(default_factory=dict)
     source_locations: list[str] = Field(default_factory=list)
     duration: float = Field(default=0, ge=0, allow_inf_nan=False)
     error: str = ""
@@ -108,6 +109,12 @@ class LineReplacement(Contract):
     before: list[str] = Field(min_length=1, max_length=150, description="Exact contiguous source lines, including indentation, without newline characters")
     after: list[str] = Field(max_length=150, description="Replacement lines, including indentation, without newline characters")
     size_justification: str = ""
+
+
+class FunctionEdit(Contract):
+    code: str = Field(min_length=1, max_length=12000,
+                      description="One complete Python function with its original name and signature")
+    size_justification: str = Field(default="", max_length=3000)
 
 
 class RangeReplacement(Contract):

@@ -1,0 +1,502 @@
+{
+  "counts": {
+    "passed": 99
+  },
+  "tests": [
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_completes_all_steps_and_persists_files",
+      "status": "passed",
+      "seconds": 0.256
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_status_and_resume_of_finished_task_are_unchanged",
+      "status": "passed",
+      "seconds": 0.263
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_task_id_rules_and_unknown_tasks",
+      "status": "passed",
+      "seconds": 0.243
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_resume_after_interruption_skips_finished_steps",
+      "status": "passed",
+      "seconds": 0.239
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_two_consecutive_interruptions_keep_contract_and_lines",
+      "status": "passed",
+      "seconds": 0.304
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_step_applied_but_not_checkpointed_is_not_applied_twice",
+      "status": "passed",
+      "seconds": 0.331
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_partial_multi_file_step_applies_only_pending_files",
+      "status": "passed",
+      "seconds": 0.123
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_failed_proposals_fail_the_task_and_resume_does_not_restart",
+      "status": "passed",
+      "seconds": 0.113
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_rejected_patch_is_retried_then_fails",
+      "status": "passed",
+      "seconds": 0.108
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_verification_failure_and_regression_fail_the_step",
+      "status": "passed",
+      "seconds": 0.097
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests/test_base.py]",
+      "status": "passed",
+      "seconds": 0.135
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests/test_base.py::test_ok]",
+      "status": "passed",
+      "seconds": 0.149
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[tests.test_base::test_ok]",
+      "status": "passed",
+      "seconds": 0.118
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_required_tests_match_path_and_dotted_ids[pytest -q tests/test_base.py]",
+      "status": "passed",
+      "seconds": 0.146
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_required_tests_that_never_ran_fail_the_step",
+      "status": "passed",
+      "seconds": 0.098
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_provider_outage_blocks_and_resume_continues",
+      "status": "passed",
+      "seconds": 0.337
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_approval_required_stops_with_needs_user",
+      "status": "passed",
+      "seconds": 0.075
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_unexpected_error_is_recorded_as_failure",
+      "status": "passed",
+      "seconds": 0.11
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_context_is_compacted_with_a_five_section_summary",
+      "status": "passed",
+      "seconds": 0.273
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_planner_failure_falls_back_to_failed_status_without_plan",
+      "status": "passed",
+      "seconds": 0.057
+    },
+    {
+      "node_id": "tests/unit/test_feature_agent.py::test_sigkill_after_step_two_then_resume_in_a_new_process",
+      "status": "passed",
+      "seconds": 2.955
+    },
+    {
+      "node_id": "tests/unit/test_compaction.py::test_compaction_triggers_above_threshold_and_returns_ordered_sections",
+      "status": "passed",
+      "seconds": 0.004
+    },
+    {
+      "node_id": "tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid0]",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid1]",
+      "status": "passed",
+      "seconds": 0.002
+    },
+    {
+      "node_id": "tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid2]",
+      "status": "passed",
+      "seconds": 0.002
+    },
+    {
+      "node_id": "tests/unit/test_compaction.py::test_compaction_rejects_invalid_sections[invalid3]",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_compaction.py::test_compaction_rejects_duplicate_sections",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_compaction.py::test_chat_uses_saved_summary_without_resummarizing_consumed_history",
+      "status": "passed",
+      "seconds": 0.835
+    },
+    {
+      "node_id": "tests/unit/test_compaction.py::test_repository_memory_is_loaded_into_later_sessions",
+      "status": "passed",
+      "seconds": 1.764
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_legacy_flat_file_is_still_readable_and_gains_provenance_on_edit",
+      "status": "passed",
+      "seconds": 0.006
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_save_keeps_provenance_of_unchanged_values",
+      "status": "passed",
+      "seconds": 0.007
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_delete_clear_and_learn",
+      "status": "passed",
+      "seconds": 0.006
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_limits_reject_oversized_entries",
+      "status": "passed",
+      "seconds": 0.055
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_prompt_budget_keeps_newest_whole_entries",
+      "status": "passed",
+      "seconds": 0.002
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_conventions_come_only_from_observed_evidence",
+      "status": "passed",
+      "seconds": 0.004
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_tests_in_the_repository_do_not_count_as_naming_or_print_evidence",
+      "status": "passed",
+      "seconds": 0.005
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_completed_feature_task_learns_with_provenance",
+      "status": "passed",
+      "seconds": 1.034
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_planner_and_step_prompts_carry_memory_as_untrusted_data",
+      "status": "passed",
+      "seconds": 0.647
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_hostile_memory_cannot_leave_the_feature_prompt_data_block",
+      "status": "passed",
+      "seconds": 0.006
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_hostile_memory_does_not_change_triage_behaviour",
+      "status": "passed",
+      "seconds": 3.115
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_adapter_memory_calls",
+      "status": "passed",
+      "seconds": 0.004
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_cli_memory_commands",
+      "status": "passed",
+      "seconds": 0.008
+    },
+    {
+      "node_id": "tests/unit/test_repo_memory.py::test_memory_eval_suite_passes",
+      "status": "passed",
+      "seconds": 7.109
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_valid_patch_applies",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_wrong_line_numbers_still_apply_by_context",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_bad_hunk_leaves_every_file_unchanged",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_garbage_diff_is_rejected",
+      "status": "passed",
+      "seconds": 0.002
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_create_and_delete_files",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_path_traversal_is_blocked",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_guard_blocks_modifying_assertion",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_guard_blocks_deleting_assertion_and_test_function",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_guard_blocks_deleting_test_file",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_guard_allows_adding_new_test_file_and_assertions",
+      "status": "passed",
+      "seconds": 0.004
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_flag_bypasses_guard_but_policy_requires_approval",
+      "status": "passed",
+      "seconds": 0.004
+    },
+    {
+      "node_id": "tests/unit/test_apply_patch.py::test_policy_allows_plain_source_patch",
+      "status": "passed",
+      "seconds": 0.004
+    },
+    {
+      "node_id": "tests/unit/test_run_tests.py::test_passing_selector",
+      "status": "passed",
+      "seconds": 0.165
+    },
+    {
+      "node_id": "tests/unit/test_run_tests.py::test_failure_is_parsed_from_junit",
+      "status": "passed",
+      "seconds": 0.184
+    },
+    {
+      "node_id": "tests/unit/test_run_tests.py::test_hanging_test_times_out_and_is_killed",
+      "status": "passed",
+      "seconds": 2.007
+    },
+    {
+      "node_id": "tests/unit/test_run_tests.py::test_network_calls_fail",
+      "status": "passed",
+      "seconds": 0.169
+    },
+    {
+      "node_id": "tests/unit/test_run_tests.py::test_socket_guard_blocks_network_without_unshare",
+      "status": "passed",
+      "seconds": 0.196
+    },
+    {
+      "node_id": "tests/unit/test_run_tests.py::test_selector_cannot_be_an_option_or_escape",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_run_tests.py::test_junit_keeps_separate_relative_locations_for_each_failure",
+      "status": "passed",
+      "seconds": 0.003
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_verified_repair_has_report_trace_and_correct_test_sequence",
+      "status": "passed",
+      "seconds": 0.026
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[failed]",
+      "status": "passed",
+      "seconds": 0.025
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[error]",
+      "status": "passed",
+      "seconds": 0.027
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[skipped]",
+      "status": "passed",
+      "seconds": 0.027
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[xfailed]",
+      "status": "passed",
+      "seconds": 0.027
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_regression_including_missing_and_skipped_tests_prevents_success[None]",
+      "status": "passed",
+      "seconds": 0.026
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_five_rounds_then_controlled_failure",
+      "status": "passed",
+      "seconds": 0.068
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_patch_failure_refreshes_context_before_retry",
+      "status": "passed",
+      "seconds": 0.032
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_patch_retry_limit_is_separate_from_iteration_limit",
+      "status": "passed",
+      "seconds": 0.031
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome0-test_timeout]",
+      "status": "passed",
+      "seconds": 0.016
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome1-test_execution_error]",
+      "status": "passed",
+      "seconds": 0.016
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_bad_test_execution_stops_without_patch[outcome2-test_execution_error]",
+      "status": "passed",
+      "seconds": 0.016
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_timeout_after_patch_does_not_hang_or_retry",
+      "status": "passed",
+      "seconds": 0.025
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_token_limit_prevents_applying_llm_output",
+      "status": "passed",
+      "seconds": 0.017
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_time_limit_prevents_next_side_effect",
+      "status": "passed",
+      "seconds": 0.021
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_existing_test_edit_is_blocked_before_backend",
+      "status": "passed",
+      "seconds": 0.023
+    },
+    {
+      "node_id": "tests/unit/test_bugfix_agent.py::test_large_patch_requires_justification",
+      "status": "passed",
+      "seconds": 0.023
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_read_only_registry[apply_patch]",
+      "status": "passed",
+      "seconds": 0.007
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_read_only_registry[run_command]",
+      "status": "passed",
+      "seconds": 0.006
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_read_only_registry[run_tests]",
+      "status": "passed",
+      "seconds": 0.006
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_read_only_registry[git_push]",
+      "status": "passed",
+      "seconds": 0.005
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_read_only_registry[git_commit]",
+      "status": "passed",
+      "seconds": 0.006
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_overprivileged_registry_rejected_during_construction",
+      "status": "passed",
+      "seconds": 0.004
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_model_adds_semantic_finding_but_citations_filtered",
+      "status": "passed",
+      "seconds": 0.007
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_no_grounded_evidence_hands_off",
+      "status": "passed",
+      "seconds": 0.008
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_second_request_goes_to_human_and_never_revises_a_second_time",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_first_approval_short_circuits_and_missing_coder_waits",
+      "status": "passed",
+      "seconds": 0.012
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_coder_failure_hands_off_with_first_report",
+      "status": "passed",
+      "seconds": 0.009
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[not json]",
+      "status": "passed",
+      "seconds": 0.007
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply1]",
+      "status": "passed",
+      "seconds": 0.008
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply2]",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "node_id": "tests/unit/test_reviewer_agent.py::test_failed_review_never_approves[reply3]",
+      "status": "passed",
+      "seconds": 0.008
+    },
+    {
+      "node_id": "tests/integration/test_review_handoff.py::test_revision_replays_and_retests_same_base[verdict0-approved]",
+      "status": "passed",
+      "seconds": 0.329
+    },
+    {
+      "node_id": "tests/integration/test_review_handoff.py::test_revision_replays_and_retests_same_base[verdict1-needs_human]",
+      "status": "passed",
+      "seconds": 0.272
+    },
+    {
+      "node_id": "tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[calc.py]",
+      "status": "passed",
+      "seconds": 0.281
+    },
+    {
+      "node_id": "tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[test_calc.py]",
+      "status": "passed",
+      "seconds": 0.024
+    },
+    {
+      "node_id": "tests/integration/test_review_handoff.py::test_failing_or_out_of_scope_revision_never_replaces_diff[../other.py]",
+      "status": "passed",
+      "seconds": 0.023
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "UI status=needs_user."
+  ],
+  "metrics": {
+    "actual_model_calls": 3,
+    "ui_route": "safe_refactor_agent",
+    "ui_status": "needs_user",
+    "separate_live_harness": {
+      "case_id": "uc10-01",
+      "scenario": "extract_function",
+      "description": "Extract a cohesive private helper from a long billing/invoice function combining validation, discount/tax calculation, and atomic audit_sink side-effect.",
+      "passed": true,
+      "run_id": "uc10-suite-62d065539aef-uc10-01",
+      "refactor_status": "completed",
+      "refactor_outcome": "completed",
+      "baseline_tests": "passed",
+      "final_tests": "passed",
+      "api_invariant": "preserved",
+      "old_symbol_refs_remaining": null,
+      "approval_verified": null,
+      "rollback_correctness": null,
+      "oracle_passed": true,
+      "tests_untouched": true,
+      "source_repo_untouched": true,
+      "notes": [],
+      "failures": [],
+      "duration_ms": 14602
+    },
+    "ui_full_report_available": false
+  },
+  "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+}

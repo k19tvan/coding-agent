@@ -1,0 +1,22 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collected 113 items
+
+tests/integration/test_uc10_hitl_and_agent.py ..................         [ 15%]
+tests/unit/test_server.py .............................................. [ 56%]
+........                                                                 [ 63%]
+tests/unit/test_orchestrator_specialists.py .....                        [ 68%]
+tests/unit/test_feature_edits.py .....................                   [ 86%]
+tests/unit/test_feature_correction.py ...............                    [100%]
+
+=============================== warnings summary ===============================
+tests/integration/test_uc10_hitl_and_agent.py::test_semantic_rename_end_to_end_with_reference_check
+  /workspace/uit/nhom-20/backend/.venv/lib/python3.13/site-packages/rope/base/project.py:224: DeprecationWarning: Delete once deprecated functions are gone
+    self._init_source_folders()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: /workspace/uit/nhom-20/review/fixes-20261216/evidence/phase2-targeted.xml -
+======================= 113 passed, 1 warning in 16.35s ========================

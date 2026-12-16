@@ -1,0 +1,173 @@
+--- a/sqlparse/sql.py
++++ b/sqlparse/sql.py
+@@ -447,6 +447,98 @@
+         # Hmm, probably invalid syntax, so return unknown.
+         return 'UNKNOWN'
+ 
++    def get_tables(self):
++                        tables = []
++                        cte_aliases = set()
++                        def add_table(name):
++                            name = name.replace('"', '')
++                            if name not in tables:
++                                tables.append(name)
++                        def walk(group):
++                            pending = False
++                            it = iter(group.tokens)
++                            for tok in it:
++                                if tok.is_whitespace:
++                                    continue
++                                val = tok.value.upper()
++                                if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):
++                                    pending = True
++                                    continue
++                                if pending:
++                                    pending = False
++                                    if isinstance(tok, IdentifierList):
++                                        for iden in tok.get_identifiers():
++                                            process_id(iden)
++                                    elif isinstance(tok, Identifier):
++                                        process_id(tok)
++                                    elif isinstance(tok, Parenthesis):
++                                        process_group(tok)
++                                        try:
++                                            next_tok = next(it)
++                                            while next_tok.is_whitespace:
++                                                next_tok = next(it)
++                                            if next_tok.is_group or next_tok.ttype in T.Name:
++                                                pass
++                                        except StopIteration:
++                                            pass
++                                    elif tok.is_group:
++                                        process_group(tok)
++                                        try:
++                                            next_tok = next(it)
++                                            while next_tok.is_whitespace:
++                                                next_tok = next(it)
++                                            if next_tok.is_group or next_tok.ttype in T.Name:
++                                                pass
++                                        except StopIteration:
++                                            pass
++                                    else:
++                                        if tok.value.upper() not in cte_aliases:
++                                            add_table(tok.value)
++                                elif val == 'WITH':
++                                    pass
++                                elif val == 'AS':
++                                    pass
++                                elif tok.is_group:
++                                    process_group(tok)
++                        def process_id(iden):
++                            if isinstance(iden, Identifier):
++                                real = iden.get_real_name()
++                                parent = iden.get_parent_name()
++                                if real:
++                                    name = f"{parent}.{real}" if parent else real
++                                    if name not in cte_aliases:
++                                        add_table(name)
++                                if iden.is_group:
++                                    for t in iden.tokens:
++                                        if t.is_group and t.value.upper() == 'SELECT':
++                                            walk(t)
++                            elif iden.ttype in T.Name:
++                                if iden.value not in cte_aliases:
++                                    add_table(iden.value)
++                        def process_group(group):
++                            if isinstance(group, Parenthesis):
++                                for t in group.tokens:
++                                    if t.is_group:
++                                        if t.value.upper() == 'SELECT':
++                                            walk(t)
++                                        else:
++                                            process_group(t)
++                            else:
++                                walk(group)
++                        # Initial pass to find CTE aliases
++                        it = iter(self.tokens)
++                        for tok in self.tokens:
++                            if tok.value.upper() == 'WITH':
++                                idx = self.token_index(tok)
++                                next_idx, next_tok = self.token_next(idx, skip_ws=True)
++                                if next_tok:
++                                    if isinstance(next_tok, Identifier):
++                                        cte_aliases.add(next_tok.get_real_name())
++                                    elif next_tok.ttype in T.Name:
++                                        cte_aliases.add(next_tok.value)
++                        walk(self)
++                        return tables
++
+ 
+ class Identifier(NameAliasMixin, TokenList):
+     """Represents an identifier.
+--- a/sqlparse/__init__.py
++++ b/sqlparse/__init__.py
+@@ -14,7 +14,7 @@
+ from sqlparse import cli, engine, filters, formatter, sql, tokens
+ 
+ __version__ = "0.6.1"
+-__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens"]
++__all__ = ["cli", "engine", "filters", "formatter", "sql", "tokens", 'extract_tables']
+ 
+ 
+ def parse(
+@@ -73,3 +73,19 @@
+     """
+     stack = engine.FilterStack(strip_semicolon=strip_semicolon)
+     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]
++
++
++def extract_tables(sql: str, encoding: str | None = None) -> list[str]:
++    """Extract all table names from a SQL string.
++
++    :param sql: A string containing one or more SQL statements.
++    :param encoding: The encoding of the statement (optional).
++    :returns: A deduplicated list of table names.
++    """
++    statements = parse(sql, encoding)
++    tables = []
++    for stmt in statements:
++        for table in stmt.get_tables():
++            if table not in tables:
++                tables.append(table)
++    return tables
+--- a/sqlparse/cli.py
++++ b/sqlparse/cli.py
+@@ -160,6 +160,14 @@
+         default='utf-8',
+         help='Specify the input encoding (default utf-8)')
+ 
++    group = parser.add_argument_group('Table Extraction Options')
++
++    group.add_argument(
++        '--list-tables',
++        dest='list_tables',
++        action='store_true',
++        default=False,
++        help='list all tables referenced in the SQL')
+     return parser
+ 
+ 
+@@ -192,6 +200,23 @@
+         except OSError as e:
+             return _error(f'Failed to read {filename}: {e}')
+ 
++    if args.list_tables:
++        tables = sqlparse.extract_tables(data)
++        if tables:
++            output = '\n'.join(tables) + '\n'
++            if args.outfile:
++                try:
++                    with open(args.outfile, 'w', encoding=args.encoding) as stream:
++                        stream.write(output)
++                except OSError as e:
++                    return _error(f'Failed to open {args.outfile}: {e}')
++            else:
++                sys.stdout.write(output)
++                sys.stdout.flush()
++            return 0
++        else:
++            return 0
++
+     # Format the SQL before opening the destination. Opening it truncates
+     # the file, so a formatting error would otherwise leave it empty.
+     formatter_opts = vars(args)

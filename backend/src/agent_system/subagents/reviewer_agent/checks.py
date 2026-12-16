@@ -145,6 +145,7 @@ def static_findings(changes: dict[str, FileChange], conventions: str) -> list[Fi
                             emit("function-naming", line)
                         had_definition = any(kind == "-" and re.search(r"\bdef\s+" + re.escape(node.name) + r"\s*\(", content)
                                              for kind, _, content in file.evidence)
-                        if not had_definition and node.name not in tested_functions:
+                        public_function = not node.name.startswith("_") and not file.added.get(line, "").startswith((" ", "\t"))
+                        if public_function and not had_definition and node.name not in tested_functions:
                             emit("missing-test", line)
     return findings

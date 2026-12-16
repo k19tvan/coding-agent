@@ -1,0 +1,18 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "actual_model_calls": 12,
+    "citation_count": 3,
+    "citation_ranges_valid": true,
+    "insufficient_evidence": false,
+    "expected_span_hits": 1,
+    "expected_spans": 1,
+    "live_retrieval_top5": [
+      "sqlparse/__init__.py:L63-L75",
+      "tests/test_split.py:L169-L192",
+      "sqlparse/engine/filter_stack.py:L1-L24"
+    ]
+  },
+  "mode": "UI"
+}

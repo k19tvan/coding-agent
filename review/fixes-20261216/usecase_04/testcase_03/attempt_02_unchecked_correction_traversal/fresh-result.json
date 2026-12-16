@@ -1,0 +1,1453 @@
+{
+  "case": {
+    "uc": 4,
+    "id": "feature-003",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-17-feature-003",
+    "message": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.\n",
+    "case_dir": "/workspace/uit/nhom-20/review/fixes-20261216/usecase_04/testcase_03",
+    "full_issue": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.\n",
+    "kind": "task",
+    "expected": "Hidden acceptance tests pass with no baseline regressions.",
+    "source": "backend/evals/issues/feature-003/issue.md",
+    "original_case_dir": "/workspace/uit/nhom-20/review/usecase_04/testcase_feature-003",
+    "baseline_case_dir": "/workspace/uit/nhom-20/review/usecase_04/testcase_03",
+    "baseline_repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/feature-003"
+  },
+  "started_at": "2026-12-16T18:11:18.898Z",
+  "actions": [
+    "Mở http://localhost:8000/?task=&repo=<repo>; nhập Repository path, Title và toàn bộ Description từ issue cũ.",
+    "Bấm Start task; chờ phản hồi cuối, không apply diff."
+  ],
+  "operations": [
+    {
+      "label": "task",
+      "request": {
+        "task_id": "task-1b1a8db609ab3dc2557bbc81",
+        "title": "Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option",
+        "description": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.",
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-17-feature-003"
+      },
+      "response": {
+        "task_id": "task-1b1a8db609ab3dc2557bbc81",
+        "run_id": "task-1b1a8db609ab3dc2557bbc81",
+        "status": "failed",
+        "stop_reason": "verification_failed",
+        "detail": "Step S4: Regressions against the baseline: tests.test_table_extraction_regressions::test_cli_list_tables, tests.test_table_extraction_regressions::test_extract_tables_comma_separated, tests.test_table_extraction_regressions::test_extract_tables_cte_and_subquery, tests.test_table_extraction_regressions::test_extract_tables_multiple_statements, tests.test_table_extraction_regressions::test_extract_tables_quoted_identifiers, tests.test_table_extraction_regressions::test_statement_get_tables",
+        "plan": {
+          "goal": "Implement table extraction functionality in `Statement`, `sqlparse.extract_tables`, and add a `--list-tables` CLI option.",
+          "constraints": [
+            "Return deduplicated list of table names preserving order of first appearance.",
+            "Exclude CTE aliases and subquery aliases from the results.",
+            "Support schema-qualified and quoted identifiers (unquote them in the result).",
+            "Handle multiple statements and complex clauses (FROM, JOIN, INTO, UPDATE).",
+            "New tests must be in new files under `tests/`."
+          ],
+          "acceptance_criteria": [
+            "Statement.get_tables() returns correct table names for complex queries including JOINs and schema qualification.",
+            "sqlparse.extract_tables() returns deduplicated table names across multiple statements and handles CTEs correctly.",
+            "The `--list-tables` CLI option correctly outputs table names to stdout/outfile.",
+            "CTE aliases are not included in the extracted table list, but tables inside the CTE are."
+          ],
+          "steps": [
+            {
+              "id": "S1",
+              "title": "Implement Statement.get_tables in sqlparse/sql.py",
+              "files": [
+                "sqlparse/sql.py"
+              ],
+              "status": "done",
+              "result": "Implement Statement.get_tables in sqlparse/sql.py | tests: 538 passed",
+              "tests": [
+                "tests/test_parse.py"
+              ],
+              "attempts": 1,
+              "patch": "--- a/sqlparse/sql.py\n+++ b/sqlparse/sql.py\n@@ -447,6 +447,73 @@\n         # Hmm, probably invalid syntax, so return unknown.\n         return 'UNKNOWN'\n \n+    def get_tables(self):\n+            tables = []\n+            cte_aliases = set()\n+            def _get_name(token):\n+                if isinstance(token, IdentifierList):\n+                    return [token.get_name() for token in token.get_identifiers()]\n+                if isinstance(token, Identifier):\n+                    name = token.get_real_name()\n+                    parent = token.get_parent_name()\n+                    return [f\"{parent}.{name}\" if parent else name]\n+                return [token.value]\n+            def _walk(token_list):\n+                pending = False\n+                i = 0\n+                while i < len(token_list):\n+                    t = token_list[i]\n+                    if t.is_whitespace or t.is_newline:\n+                        i += 1\n+                        continue\n+                    if t.ttype is None:\n+                        i += 1\n+                        continue\n+                    val = t.value.upper()\n+                    if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):\n+                        pending = True\n+                    elif pending:\n+                        if t.is_group:\n+                            if isinstance(t, Parenthesis):\n+                                _walk(t.tokens)\n+                            elif t.get_type() and t.get_type().startswith('WITH'):\n+                                pass\n+                            else:\n+                                for name in _get_name(t):\n+                                    if name not in cte_aliases and name not in tables:\n+                                        tables.append(name)\n+                        elif isinstance(t, IdentifierList):\n+                            for name in t.get_identifiers():\n+                                name_str = name.get_real_name()\n+                                if name_str and name_str not in cte_aliases and name_str not in tables:\n+                                    p = name.get_parent_name()\n+                                    tables.append(f\"{p}.{name_str}\" if p else name_str)\n+                        elif isinstance(t, Identifier):\n+                            name_str = t.get_real_name()\n+                            if name_str and name_str not in cte_aliases and name_str not in tables:\n+                                p = t.get_parent_name()\n+                                tables.append(f\"{p}.{name_str}\" if p else name_str)\n+                        elif t.ttype is not None:\n+                            name_str = t.value\n+                            if name_str not in cte_aliases and name_str not in tables:\n+                                tables.append(name_str)\n+                        pending = False\n+                    elif t.is_group and t.get_type() and t.get_type().startswith('WITH'):\n+                        for sub in t.tokens:\n+                            if sub.ttype is not None and sub.value.upper() == 'AS':\n+                                next_t = sub.token_next()\n+                                while next_t and next_t.is_whitespace: next_t = next_t.token_next()\n+                                if next_t and isinstance(next_t, Identifier):\n+                                    cte_aliases.add(next_t.get_real_name())\n+                                if next_t and isinstance(next_t, Parenthesis):\n+                                    _walk(next_t.tokens)\n+                                break\n+                    elif t.is_group:\n+                        _walk(t.tokens)\n+                    i += 1\n+            _walk(self.tokens)\n+            return tables\n+\n \n class Identifier(NameAliasMixin, TokenList):\n     \"\"\"Represents an identifier.\n"
+            },
+            {
+              "id": "S2",
+              "title": "Implement sqlparse.extract_tables in sqlparse/__init__.py",
+              "files": [
+                "sqlparse/__init__.py"
+              ],
+              "status": "done",
+              "result": "Implement sqlparse.extract_tables in sqlparse/__init__.py | tests: 538 passed",
+              "tests": [
+                "tests/test_parse.py"
+              ],
+              "attempts": 1,
+              "patch": "--- a/sqlparse/__init__.py\n+++ b/sqlparse/__init__.py\n@@ -14,7 +14,7 @@\n from sqlparse import cli, engine, filters, formatter, sql, tokens\n \n __version__ = \"0.6.1\"\n-__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\"]\n+__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\", 'extract_tables']\n \n \n def parse(\n@@ -73,3 +73,21 @@\n     \"\"\"\n     stack = engine.FilterStack(strip_semicolon=strip_semicolon)\n     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]\n+\n+\n+def extract_tables(sql: str, encoding: str | None = None) -> list[str]:\n+    \"\"\"Extract table names from SQL.\n+\n+    :param sql: A string containing one or more SQL statements.\n+    :param encoding: The encoding of the statement (optional).\n+    :returns: A deduplicated list of table names.\n+    \"\"\"\n+    statements = parse(sql, encoding)\n+    tables = []\n+    seen = set()\n+    for stmt in statements:\n+        for table in stmt.get_tables():\n+            if table not in seen:\n+                tables.append(table)\n+                seen.add(table)\n+    return tables\n"
+            },
+            {
+              "id": "S3",
+              "title": "Add --list-tables option to sqlparse/cli.py",
+              "files": [
+                "sqlparse/cli.py"
+              ],
+              "status": "done",
+              "result": "Add --list-tables option to sqlparse/cli.py | tests: 538 passed",
+              "tests": [
+                "tests/test_cli.py"
+              ],
+              "attempts": 0,
+              "patch": "--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -159,6 +159,13 @@\n         dest='encoding',\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n+\n+    group.add_argument(\n+        '--list-tables',\n+        dest='list_tables',\n+        action='store_true',\n+        default=False,\n+        help='list tables in the SQL')\n \n     return parser\n \n@@ -192,6 +199,23 @@\n         except OSError as e:\n             return _error(f'Failed to read {filename}: {e}')\n \n+    if args.list_tables:\n+        tables = sqlparse.extract_tables(data)\n+        output = '\\n'.join(tables)\n+        if output:\n+            output += '\\n'\n+\n+        if args.outfile:\n+            try:\n+                with open(args.outfile, 'w', encoding=args.encoding) as stream:\n+                    stream.write(output)\n+            except OSError as e:\n+                return _error(f'Failed to open {args.outfile}: {e}')\n+        else:\n+            sys.stdout.write(output)\n+            sys.stdout.flush()\n+        return 0\n+\n     # Format the SQL before opening the destination. Opening it truncates\n     # the file, so a formatting error would otherwise leave it empty.\n     formatter_opts = vars(args)\n"
+            },
+            {
+              "id": "S4",
+              "title": "Add regression tests for table extraction",
+              "files": [
+                "tests/test_table_extraction_regressions.py"
+              ],
+              "status": "failed",
+              "result": "Regressions against the baseline: tests.test_table_extraction_regressions::test_cli_list_tables, tests.test_table_extraction_regressions::test_extract_tables_comma_separated, tests.test_table_extraction_regressions::test_extract_tables_cte_and_subquery, tests.test_table_extraction_regressions::test_extract_tables_multiple_statements, tests.test_table_extraction_regressions::test_extract_tables_quoted_identifiers, tests.test_table_extraction_regressions::test_statement_get_tables",
+              "tests": [],
+              "attempts": 1,
+              "patch": "--- /dev/null\n+++ b/tests/test_table_extraction_regressions.py\n@@ -0,0 +1,35 @@\n+import sqlparse\n+import pytest\n+from sqlparse.cli import main\n+from pathlib import Path\n+\n+def test_statement_get_tables():\n+    sql = \"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\"\n+    statements = sqlparse.parse(sql)\n+    assert statements[0].get_tables() == [\"public.users\", \"orders\"]\n+\n+def test_extract_tables_cte_and_subquery():\n+    sql = 'WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;'\n+    assert sqlparse.extract_tables(sql) == [\"auth.users\", \"audit_logs\"]\n+\n+def test_extract_tables_multiple_statements():\n+    sql = \"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\"\n+    assert sqlparse.extract_tables(sql) == [\"events\", \"accounts\"]\n+\n+def test_cli_list_tables(tmp_path, capsys):\n+    sql_content = 'SELECT * FROM \"schema\".\"table1\"; SELECT * FROM table2;'\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(sql_content)\n+\n+    main([\"--list-tables\", str(sql_file)])\n+\n+    captured = capsys.readouterr()\n+    assert captured.out == \"schema.table1\\ntable2\\n\"\n+\n+def test_extract_tables_quoted_identifiers():\n+    sql = 'SELECT * FROM \"sales\".\"invoices\" inv'\n+    assert sqlparse.extract_tables(sql) == [\"sales.invoices\"]\n+\n+def test_extract_tables_comma_separated():\n+    sql = \"SELECT * FROM users u, orders o\"\n+    assert sqlparse.extract_tables(sql) == [\"users\", \"orders\"]\n"
+            }
+          ],
+          "specification": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.",
+          "conventions": {}
+        },
+        "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-1b1a8db609ab3dc2557bbc81/agent-ws-wq656bp1/repo-17-feature-003",
+        "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-1b1a8db609ab3dc2557bbc81/agent-ws-wq656bp1/repo-17-feature-003/.agent_memory/tasks/task-1b1a8db609ab3dc2557bbc81",
+        "diff": "--- a/sqlparse/sql.py\n+++ b/sqlparse/sql.py\n@@ -447,6 +447,73 @@\n         # Hmm, probably invalid syntax, so return unknown.\n         return 'UNKNOWN'\n \n+    def get_tables(self):\n+            tables = []\n+            cte_aliases = set()\n+            def _get_name(token):\n+                if isinstance(token, IdentifierList):\n+                    return [token.get_name() for token in token.get_identifiers()]\n+                if isinstance(token, Identifier):\n+                    name = token.get_real_name()\n+                    parent = token.get_parent_name()\n+                    return [f\"{parent}.{name}\" if parent else name]\n+                return [token.value]\n+            def _walk(token_list):\n+                pending = False\n+                i = 0\n+                while i < len(token_list):\n+                    t = token_list[i]\n+                    if t.is_whitespace or t.is_newline:\n+                        i += 1\n+                        continue\n+                    if t.ttype is None:\n+                        i += 1\n+                        continue\n+                    val = t.value.upper()\n+                    if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):\n+                        pending = True\n+                    elif pending:\n+                        if t.is_group:\n+                            if isinstance(t, Parenthesis):\n+                                _walk(t.tokens)\n+                            elif t.get_type() and t.get_type().startswith('WITH'):\n+                                pass\n+                            else:\n+                                for name in _get_name(t):\n+                                    if name not in cte_aliases and name not in tables:\n+                                        tables.append(name)\n+                        elif isinstance(t, IdentifierList):\n+                            for name in t.get_identifiers():\n+                                name_str = name.get_real_name()\n+                                if name_str and name_str not in cte_aliases and name_str not in tables:\n+                                    p = name.get_parent_name()\n+                                    tables.append(f\"{p}.{name_str}\" if p else name_str)\n+                        elif isinstance(t, Identifier):\n+                            name_str = t.get_real_name()\n+                            if name_str and name_str not in cte_aliases and name_str not in tables:\n+                                p = t.get_parent_name()\n+                                tables.append(f\"{p}.{name_str}\" if p else name_str)\n+                        elif t.ttype is not None:\n+                            name_str = t.value\n+                            if name_str not in cte_aliases and name_str not in tables:\n+                                tables.append(name_str)\n+                        pending = False\n+                    elif t.is_group and t.get_type() and t.get_type().startswith('WITH'):\n+                        for sub in t.tokens:\n+                            if sub.ttype is not None and sub.value.upper() == 'AS':\n+                                next_t = sub.token_next()\n+                                while next_t and next_t.is_whitespace: next_t = next_t.token_next()\n+                                if next_t and isinstance(next_t, Identifier):\n+                                    cte_aliases.add(next_t.get_real_name())\n+                                if next_t and isinstance(next_t, Parenthesis):\n+                                    _walk(next_t.tokens)\n+                                break\n+                    elif t.is_group:\n+                        _walk(t.tokens)\n+                    i += 1\n+            _walk(self.tokens)\n+            return tables\n+\n \n class Identifier(NameAliasMixin, TokenList):\n     \"\"\"Represents an identifier.\n--- a/sqlparse/__init__.py\n+++ b/sqlparse/__init__.py\n@@ -14,7 +14,7 @@\n from sqlparse import cli, engine, filters, formatter, sql, tokens\n \n __version__ = \"0.6.1\"\n-__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\"]\n+__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\", 'extract_tables']\n \n \n def parse(\n@@ -73,3 +73,21 @@\n     \"\"\"\n     stack = engine.FilterStack(strip_semicolon=strip_semicolon)\n     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]\n+\n+\n+def extract_tables(sql: str, encoding: str | None = None) -> list[str]:\n+    \"\"\"Extract table names from SQL.\n+\n+    :param sql: A string containing one or more SQL statements.\n+    :param encoding: The encoding of the statement (optional).\n+    :returns: A deduplicated list of table names.\n+    \"\"\"\n+    statements = parse(sql, encoding)\n+    tables = []\n+    seen = set()\n+    for stmt in statements:\n+        for table in stmt.get_tables():\n+            if table not in seen:\n+                tables.append(table)\n+                seen.add(table)\n+    return tables\n--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -159,6 +159,13 @@\n         dest='encoding',\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n+\n+    group.add_argument(\n+        '--list-tables',\n+        dest='list_tables',\n+        action='store_true',\n+        default=False,\n+        help='list tables in the SQL')\n \n     return parser\n \n@@ -192,6 +199,23 @@\n         except OSError as e:\n             return _error(f'Failed to read {filename}: {e}')\n \n+    if args.list_tables:\n+        tables = sqlparse.extract_tables(data)\n+        output = '\\n'.join(tables)\n+        if output:\n+            output += '\\n'\n+\n+        if args.outfile:\n+            try:\n+                with open(args.outfile, 'w', encoding=args.encoding) as stream:\n+                    stream.write(output)\n+            except OSError as e:\n+                return _error(f'Failed to open {args.outfile}: {e}')\n+        else:\n+            sys.stdout.write(output)\n+            sys.stdout.flush()\n+        return 0\n+\n     # Format the SQL before opening the destination. Opening it truncates\n     # the file, so a formatting error would otherwise leave it empty.\n     formatter_opts = vars(args)\n",
+        "files_changed": [
+          "sqlparse/__init__.py",
+          "sqlparse/cli.py",
+          "sqlparse/sql.py"
+        ],
+        "resumed": false,
+        "approval_requests": [],
+        "next_steps": [
+          "Review /workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-1b1a8db609ab3dc2557bbc81/agent-ws-wq656bp1/repo-17-feature-003/.agent_memory/tasks/task-1b1a8db609ab3dc2557bbc81 and fix manually; unfinished steps: S4"
+        ],
+        "trace": [
+          {
+            "step": "feature_step",
+            "seq": 1,
+            "ts": "2026-12-16T18:11:19.262296+00:00",
+            "node": "plan_task",
+            "active": ""
+          },
+          {
+            "step": "llm_call",
+            "seq": 2,
+            "ts": "2026-12-16T18:11:24.050020+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 1770,
+            "completion_tokens": 513,
+            "cost_usd": 0,
+            "duration_ms": 4782
+          },
+          {
+            "step": "plan_created",
+            "seq": 3,
+            "ts": "2026-12-16T18:11:26.727258+00:00",
+            "steps": 4
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 4,
+            "ts": "2026-12-16T18:11:26.728971+00:00",
+            "node": "plan_task",
+            "duration_ms": 7466
+          },
+          {
+            "step": "feature_step",
+            "seq": 5,
+            "ts": "2026-12-16T18:11:26.733833+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 6,
+            "ts": "2026-12-16T18:11:26.735531+00:00",
+            "step_id": "S1",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 7,
+            "ts": "2026-12-16T18:11:26.735638+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 8,
+            "ts": "2026-12-16T18:11:26.740126+00:00",
+            "node": "propose_step",
+            "active": "S1"
+          },
+          {
+            "step": "llm_call",
+            "seq": 9,
+            "ts": "2026-12-16T18:11:34.902568+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4135,
+            "completion_tokens": 836,
+            "cost_usd": 0,
+            "duration_ms": 8148
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 10,
+            "ts": "2026-12-16T18:11:34.911779+00:00",
+            "step_id": "S1",
+            "chars": 3830
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 11,
+            "ts": "2026-12-16T18:11:34.911911+00:00",
+            "node": "propose_step",
+            "duration_ms": 8171
+          },
+          {
+            "step": "feature_step",
+            "seq": 12,
+            "ts": "2026-12-16T18:11:34.920345+00:00",
+            "node": "apply_step",
+            "active": "S1"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 13,
+            "ts": "2026-12-16T18:11:35.827970+00:00",
+            "step_id": "S1",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 14,
+            "ts": "2026-12-16T18:11:35.829209+00:00",
+            "node": "apply_step",
+            "duration_ms": 908
+          },
+          {
+            "step": "feature_step",
+            "seq": 15,
+            "ts": "2026-12-16T18:11:35.834523+00:00",
+            "node": "verify_step",
+            "active": "S1"
+          },
+          {
+            "step": "step_tested",
+            "seq": 16,
+            "ts": "2026-12-16T18:11:38.541551+00:00",
+            "step_id": "S1",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 17,
+            "ts": "2026-12-16T18:11:38.542801+00:00",
+            "step_id": "S1"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 18,
+            "ts": "2026-12-16T18:11:38.542919+00:00",
+            "node": "verify_step",
+            "duration_ms": 2708
+          },
+          {
+            "step": "feature_step",
+            "seq": 19,
+            "ts": "2026-12-16T18:11:38.548799+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 20,
+            "ts": "2026-12-16T18:11:38.550218+00:00",
+            "step_id": "S2",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 21,
+            "ts": "2026-12-16T18:11:38.550323+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 22,
+            "ts": "2026-12-16T18:11:38.558306+00:00",
+            "node": "propose_step",
+            "active": "S2"
+          },
+          {
+            "step": "llm_call",
+            "seq": 23,
+            "ts": "2026-12-16T18:11:40.557649+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4879,
+            "completion_tokens": 173,
+            "cost_usd": 0,
+            "duration_ms": 1985
+          },
+          {
+            "step": "step_proposal_rejected",
+            "seq": 24,
+            "ts": "2026-12-16T18:11:40.557850+00:00",
+            "step_id": "S2",
+            "attempt": 1,
+            "error": "Invalid Python edit for sqlparse/__init__.py: export requires unique Python identifiers"
+          },
+          {
+            "step": "llm_call",
+            "seq": 25,
+            "ts": "2026-12-16T18:11:42.400719+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4902,
+            "completion_tokens": 157,
+            "cost_usd": 0,
+            "duration_ms": 1831
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 26,
+            "ts": "2026-12-16T18:11:42.403009+00:00",
+            "step_id": "S2",
+            "chars": 1075
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 27,
+            "ts": "2026-12-16T18:11:42.403119+00:00",
+            "node": "propose_step",
+            "duration_ms": 3844
+          },
+          {
+            "step": "feature_step",
+            "seq": 28,
+            "ts": "2026-12-16T18:11:42.411129+00:00",
+            "node": "apply_step",
+            "active": "S2"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 29,
+            "ts": "2026-12-16T18:11:43.284776+00:00",
+            "step_id": "S2",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 30,
+            "ts": "2026-12-16T18:11:43.285837+00:00",
+            "node": "apply_step",
+            "duration_ms": 874
+          },
+          {
+            "step": "feature_step",
+            "seq": 31,
+            "ts": "2026-12-16T18:11:43.290337+00:00",
+            "node": "verify_step",
+            "active": "S2"
+          },
+          {
+            "step": "step_tested",
+            "seq": 32,
+            "ts": "2026-12-16T18:11:45.954293+00:00",
+            "step_id": "S2",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 33,
+            "ts": "2026-12-16T18:11:45.956068+00:00",
+            "step_id": "S2"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 34,
+            "ts": "2026-12-16T18:11:45.956241+00:00",
+            "node": "verify_step",
+            "duration_ms": 2665
+          },
+          {
+            "step": "feature_step",
+            "seq": 35,
+            "ts": "2026-12-16T18:11:45.961199+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 36,
+            "ts": "2026-12-16T18:11:45.962603+00:00",
+            "step_id": "S3",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 37,
+            "ts": "2026-12-16T18:11:45.962764+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 38,
+            "ts": "2026-12-16T18:11:45.967754+00:00",
+            "node": "propose_step",
+            "active": "S3"
+          },
+          {
+            "step": "llm_call",
+            "seq": 39,
+            "ts": "2026-12-16T18:12:01.931236+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 4731,
+            "completion_tokens": 1651,
+            "cost_usd": 0,
+            "duration_ms": 15959
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 40,
+            "ts": "2026-12-16T18:12:01.934926+00:00",
+            "step_id": "S3",
+            "chars": 1206
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 41,
+            "ts": "2026-12-16T18:12:01.935073+00:00",
+            "node": "propose_step",
+            "duration_ms": 15967
+          },
+          {
+            "step": "feature_step",
+            "seq": 42,
+            "ts": "2026-12-16T18:12:01.943421+00:00",
+            "node": "apply_step",
+            "active": "S3"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 43,
+            "ts": "2026-12-16T18:12:02.844798+00:00",
+            "step_id": "S3",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 44,
+            "ts": "2026-12-16T18:12:02.846288+00:00",
+            "node": "apply_step",
+            "duration_ms": 902
+          },
+          {
+            "step": "feature_step",
+            "seq": 45,
+            "ts": "2026-12-16T18:12:02.850846+00:00",
+            "node": "verify_step",
+            "active": "S3"
+          },
+          {
+            "step": "step_tested",
+            "seq": 46,
+            "ts": "2026-12-16T18:12:05.589836+00:00",
+            "step_id": "S3",
+            "status": "completed",
+            "tests": 540
+          },
+          {
+            "step": "step_done",
+            "seq": 47,
+            "ts": "2026-12-16T18:12:05.591488+00:00",
+            "step_id": "S3"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 48,
+            "ts": "2026-12-16T18:12:05.591663+00:00",
+            "node": "verify_step",
+            "duration_ms": 2740
+          },
+          {
+            "step": "feature_step",
+            "seq": 49,
+            "ts": "2026-12-16T18:12:05.597231+00:00",
+            "node": "select_step",
+            "active": ""
+          },
+          {
+            "step": "step_selected",
+            "seq": 50,
+            "ts": "2026-12-16T18:12:05.598306+00:00",
+            "step_id": "S4",
+            "status": "doing"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 51,
+            "ts": "2026-12-16T18:12:05.598407+00:00",
+            "node": "select_step",
+            "duration_ms": 1
+          },
+          {
+            "step": "feature_step",
+            "seq": 52,
+            "ts": "2026-12-16T18:12:05.603746+00:00",
+            "node": "propose_step",
+            "active": "S4"
+          },
+          {
+            "step": "llm_call",
+            "seq": 53,
+            "ts": "2026-12-16T18:12:09.949540+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 2978,
+            "completion_tokens": 447,
+            "cost_usd": 0,
+            "duration_ms": 4342
+          },
+          {
+            "step": "step_patch_recorded",
+            "seq": 54,
+            "ts": "2026-12-16T18:12:09.951330+00:00",
+            "step_id": "S4",
+            "chars": 1543
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 55,
+            "ts": "2026-12-16T18:12:09.951433+00:00",
+            "node": "propose_step",
+            "duration_ms": 4347
+          },
+          {
+            "step": "feature_step",
+            "seq": 56,
+            "ts": "2026-12-16T18:12:09.960789+00:00",
+            "node": "apply_step",
+            "active": "S4"
+          },
+          {
+            "step": "step_patch_applied",
+            "seq": 57,
+            "ts": "2026-12-16T18:12:10.857202+00:00",
+            "step_id": "S4",
+            "applied": true
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 58,
+            "ts": "2026-12-16T18:12:10.858595+00:00",
+            "node": "apply_step",
+            "duration_ms": 897
+          },
+          {
+            "step": "feature_step",
+            "seq": 59,
+            "ts": "2026-12-16T18:12:10.864949+00:00",
+            "node": "verify_step",
+            "active": "S4"
+          },
+          {
+            "step": "step_tested",
+            "seq": 60,
+            "ts": "2026-12-16T18:12:13.654151+00:00",
+            "step_id": "S4",
+            "status": "completed",
+            "tests": 546
+          },
+          {
+            "step": "correction_target",
+            "seq": 61,
+            "ts": "2026-12-16T18:12:13.669177+00:00",
+            "file": "sqlparse/sql.py",
+            "symbol": "Statement.get_tables",
+            "tests": 1,
+            "regenerate": false
+          },
+          {
+            "step": "llm_call",
+            "seq": 62,
+            "ts": "2026-12-16T18:12:22.174332+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 5735,
+            "completion_tokens": 843,
+            "cost_usd": 0,
+            "duration_ms": 8500
+          },
+          {
+            "step": "correction_planned",
+            "seq": 63,
+            "ts": "2026-12-16T18:12:22.186955+00:00",
+            "step_id": "S4",
+            "file": "sqlparse/sql.py",
+            "charged": "S4"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 64,
+            "ts": "2026-12-16T18:12:22.187139+00:00",
+            "node": "verify_step",
+            "duration_ms": 11322
+          },
+          {
+            "step": "feature_step",
+            "seq": 65,
+            "ts": "2026-12-16T18:12:22.196256+00:00",
+            "node": "correct_step",
+            "active": "S4"
+          },
+          {
+            "step": "correction_applied",
+            "seq": 66,
+            "ts": "2026-12-16T18:12:23.113971+00:00",
+            "step_id": "S4",
+            "file": "sqlparse/sql.py"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 67,
+            "ts": "2026-12-16T18:12:23.115157+00:00",
+            "node": "correct_step",
+            "duration_ms": 918
+          },
+          {
+            "step": "feature_step",
+            "seq": 68,
+            "ts": "2026-12-16T18:12:23.121279+00:00",
+            "node": "verify_step",
+            "active": "S4"
+          },
+          {
+            "step": "step_tested",
+            "seq": 69,
+            "ts": "2026-12-16T18:12:25.793440+00:00",
+            "step_id": "S4",
+            "status": "completed",
+            "tests": 546
+          },
+          {
+            "step": "correction_target",
+            "seq": 70,
+            "ts": "2026-12-16T18:12:25.810081+00:00",
+            "file": "sqlparse/sql.py",
+            "symbol": "Statement.get_tables",
+            "tests": 1,
+            "regenerate": false
+          },
+          {
+            "step": "llm_call",
+            "seq": 71,
+            "ts": "2026-12-16T18:12:33.783460+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 5884,
+            "completion_tokens": 788,
+            "cost_usd": 0,
+            "duration_ms": 7968
+          },
+          {
+            "step": "correction_planned",
+            "seq": 72,
+            "ts": "2026-12-16T18:12:33.794281+00:00",
+            "step_id": "S4",
+            "file": "sqlparse/sql.py",
+            "charged": "S1"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 73,
+            "ts": "2026-12-16T18:12:33.794436+00:00",
+            "node": "verify_step",
+            "duration_ms": 10673
+          },
+          {
+            "step": "feature_step",
+            "seq": 74,
+            "ts": "2026-12-16T18:12:33.801902+00:00",
+            "node": "correct_step",
+            "active": "S4"
+          },
+          {
+            "step": "correction_applied",
+            "seq": 75,
+            "ts": "2026-12-16T18:12:34.684474+00:00",
+            "step_id": "S4",
+            "file": "sqlparse/sql.py"
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 76,
+            "ts": "2026-12-16T18:12:34.685639+00:00",
+            "node": "correct_step",
+            "duration_ms": 883
+          },
+          {
+            "step": "feature_step",
+            "seq": 77,
+            "ts": "2026-12-16T18:12:34.689839+00:00",
+            "node": "verify_step",
+            "active": "S4"
+          },
+          {
+            "step": "step_tested",
+            "seq": 78,
+            "ts": "2026-12-16T18:12:37.469885+00:00",
+            "step_id": "S4",
+            "status": "completed",
+            "tests": 546
+          },
+          {
+            "step": "feature_step_end",
+            "seq": 79,
+            "ts": "2026-12-16T18:12:37.480028+00:00",
+            "node": "verify_step",
+            "duration_ms": 2790
+          },
+          {
+            "step": "run_summary",
+            "seq": 80,
+            "ts": "2026-12-16T18:12:37.480028+00:00",
+            "duration_ms": 78217,
+            "tokens": {
+              "prompt": 35014,
+              "completion": 5408,
+              "total": 40422
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 8,
+            "status": "failed"
+          }
+        ]
+      }
+    }
+  ],
+  "messages": [
+    "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.\n"
+  ],
+  "job_ids": [
+    "task-1b1a8db609ab3dc2557bbc81"
+  ],
+  "jobs": [],
+  "agent_responses": [],
+  "displayed": [
+    "Back to chat\nFeature tasks\n\ntask-1b1a8db609ab3dc2557bbc81\nNew task\n\nImplement table extraction functionality in `Statement`, `sqlparse.extract_tables`, and add a `--list-tables` CLI option.\nFailed\n\nStep S4: Regressions against the baseline: tests.test_table_extraction_regressions::test_cli_list_tables, tests.test_table_extraction_regressions::test_extract_tables_comma_separated, tests.test_table_extraction_regressions::test_extract_tables_cte_and_subquery, tests.test_table_extraction_regressions::test_extract_tables_multiple_statements, tests.test_table_extraction_regressions::test_extract_tables_quoted_identifiers, tests.test_table_extraction_regressions::test_statement_get_tables\n\nConstraints\nReturn deduplicated list of table names preserving order of first appearance.\nExclude CTE aliases and subquery aliases from the results.\nSupport schema-qualified and quoted identifiers (unquote them in the result).\nHandle multiple statements and complex clauses (FROM, JOIN, INTO, UPDATE).\nNew tests must be in new files under `tests/`.\nAcceptance criteria\nStatement.get_tables() returns correct table names for complex queries including JOINs and schema qualification.\nsqlparse.extract_tables() returns deduplicated table names across multiple statements and handles CTEs correctly.\nThe `--list-tables` CLI option correctly outputs table names to stdout/outfile.\nCTE aliases are not included in the extracted table list, but tables inside the CTE are.\nPlan steps\n3 of 4 done\nImplement Statement.get_tables in sqlparse/sql.py\nDone\n\nsqlparse/sql.py\n\nImplement Statement.get_tables in sqlparse/sql.py | tests: 538 passed\n\nImplement sqlparse.extract_tables in sqlparse/__init__.py\nDone\n\nsqlparse/__init__.py\n\nImplement sqlparse.extract_tables in sqlparse/__init__.py | tests: 538 passed\n\nAdd --list-tables option to sqlparse/cli.py\nDone\n\nsqlparse/cli.py\n\nAdd --list-tables option to sqlparse/cli.py | tests: 538 passed\n\nAdd regression tests for table extraction\nFailed\n\ntests/test_table_extraction_regressions.py\n\nRegressions against the baseline: tests.test_table_extraction_regressions::test_cli_list_tables, tests.test_table_extraction_regressions::test_extract_tables_comma_separated, tests.test_table_extraction_regressions::test_extract_tables_cte_and_subquery, tests.test_table_extraction_regressions::test_extract_tables_multiple_statements, tests.test_table_extraction_regressions::test_extract_tables_quoted_identifiers, tests.test_table_extraction_regressions::test_statement_get_tables\n\nReview /workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-1b1a8db609ab3dc2557bbc81/agent-ws-wq656bp1/repo-17-feature-003/.agent_memory/tasks/task-1b1a8db609ab3dc2557bbc81 and fix manually; unfinished steps: S4\nTask changes\nTrước / Sau\nUnified Diff\nsqlparse/sql.py\n@@ -447,6 +447,73 @@\n447\n447\n        # Hmm, probably invalid syntax, so return unknown.\n448\n448\n        return 'UNKNOWN'\n449\n449\n \n450\n+\n    def get_tables(self):\n451\n+\n            tables = []\n452\n+\n            cte_aliases = set()\n453\n+\n            def _get_name(token):\n454\n+\n                if isinstance(token, IdentifierList):\n455\n+\n                    return [token.get_name() for token in token.get_identifiers()]\n456\n+\n                if isinstance(token, Identifier):\n457\n+\n                    name = token.get_real_name()\n458\n+\n                    parent = token.get_parent_name()\n459\n+\n                    return [f\"{parent}.{name}\" if parent else name]\n460\n+\n                return [token.value]\n461\n+\n            def _walk(token_list):\n462\n+\n                pending = False\n463\n+\n                i = 0\n464\n+\n                while i < len(token_list):\n465\n+\n                    t = token_list[i]\n466\n+\n                    if t.is_whitespace or t.is_newline:\n467\n+\n                        i += 1\n468\n+\n                        continue\n469\n+\n                    if t.ttype is None:\n470\n+\n                        i += 1\n471\n+\n                        continue\n472\n+\n                    val = t.value.upper()\n473\n+\n                    if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):\n474\n+\n                        pending = True\n475\n+\n                    elif pending:\n476\n+\n                        if t.is_group:\n477\n+\n                            if isinstance(t, Parenthesis):\n478\n+\n                                _walk(t.tokens)\n479\n+\n                            elif t.get_type() and t.get_type().startswith('WITH'):\n480\n+\n                                pass\n481\n+\n                            else:\n482\n+\n                                for name in _get_name(t):\n483\n+\n                                    if name not in cte_aliases and name not in tables:\n484\n+\n                                        tables.append(name)\n485\n+\n                        elif isinstance(t, IdentifierList):\n486\n+\n                            for name in t.get_identifiers():\n487\n+\n                                name_str = name.get_real_name()\n488\n+\n                                if name_str and name_str not in cte_aliases and name_str not in tables:\n489\n+\n                                    p = name.get_parent_name()\n490\n+\n                                    tables.append(f\"{p}.{name_str}\" if p else name_str)\n491\n+\n                        elif isinstance(t, Identifier):\n492\n+\n                            name_str = t.get_real_name()\n493\n+\n                            if name_str and name_str not in cte_aliases and name_str not in tables:\n494\n+\n                                p = t.get_parent_name()\n495\n+\n                                tables.append(f\"{p}.{name_str}\" if p else name_str)\n496\n+\n                        elif t.ttype is not None:\n497\n+\n                            name_str = t.value\n498\n+\n                            if name_str not in cte_aliases and name_str not in tables:\n499\n+\n                                tables.append(name_str)\n500\n+\n                        pending = False\n501\n+\n                    elif t.is_group and t.get_type() and t.get_type().startswith('WITH'):\n502\n+\n                        for sub in t.tokens:\n503\n+\n                            if sub.ttype is not None and sub.value.upper() == 'AS':\n504\n+\n                                next_t = sub.token_next()\n505\n+\n                                while next_t and next_t.is_whitespace: next_t = next_t.token_next()\n506\n+\n                                if next_t and isinstance(next_t, Identifier):\n507\n+\n                                    cte_aliases.add(next_t.get_real_name())\n508\n+\n                                if next_t and isinstance(next_t, Parenthesis):\n509\n+\n                                    _walk(next_t.tokens)\n510\n+\n                                break\n511\n+\n                    elif t.is_group:\n512\n+\n                        _walk(t.tokens)\n513\n+\n                    i += 1\n514\n+\n            _walk(self.tokens)\n515\n+\n            return tables\n516\n+\n \n450\n517\n \n451\n518\nclass Identifier(NameAliasMixin, TokenList):\n452\n519\n    \"\"\"Represents an identifier.\nsqlparse/__init__.py\n@@ -14,7 +14,7 @@\n14\n14\nfrom sqlparse import cli, engine, filters, formatter, sql, tokens\n15\n15\n \n16\n16\n__version__ = \"0.6.1\"\n17\n-\n__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\"]\n17\n+\n__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\", 'extract_tables']\n18\n18\n \n19\n19\n \n20\n20\ndef parse(\n@@ -73,3 +73,21 @@\n73\n73\n    \"\"\"\n74\n74\n    stack = engine.FilterStack(strip_semicolon=strip_semicolon)\n75\n75\n    return [str(stmt).strip() for stmt in stack.run(sql, encoding)]\n76\n+\n \n77\n+\n \n78\n+\ndef extract_tables(sql: str, encoding: str | None = None) -> list[str]:\n79\n+\n    \"\"\"Extract table names from SQL.\n80\n+\n \n81\n+\n    :param sql: A string containing one or more SQL statements.\n82\n+\n    :param encoding: The encoding of the statement (optional).\n83\n+\n    :returns: A deduplicated list of table names.\n84\n+\n    \"\"\"\n85\n+\n    statements = parse(sql, encoding)\n86\n+\n    tables = []\n87\n+\n    seen = set()\n88\n+\n    for stmt in statements:\n89\n+\n        for table in stmt.get_tables():\n90\n+\n            if table not in seen:\n91\n+\n                tables.append(table)\n92\n+\n                seen.add(table)\n93\n+\n    return tables\nsqlparse/cli.py\n@@ -159,6 +159,13 @@\n159\n159\n        dest='encoding',\n160\n160\n        default='utf-8',\n161\n161\n        help='Specify the input encoding (default utf-8)')\n162\n+\n \n163\n+\n    group.add_argument(\n164\n+\n        '--list-tables',\n165\n+\n        dest='list_tables',\n166\n+\n        action='store_true',\n167\n+\n        default=False,\n168\n+\n        help='list tables in the SQL')\n162\n169\n \n163\n170\n    return parser\n164\n171\n \n@@ -192,6 +199,23 @@\n192\n199\n        except OSError as e:\n193\n200\n            return _error(f'Failed to read {filename}: {e}')\n194\n201\n \n202\n+\n    if args.list_tables:\n203\n+\n        tables = sqlparse.extract_tables(data)\n204\n+\n        output = '\\n'.join(tables)\n205\n+\n        if output:\n206\n+\n            output += '\\n'\n207\n+\n \n208\n+\n        if args.outfile:\n209\n+\n            try:\n210\n+\n                with open(args.outfile, 'w', encoding=args.encoding) as stream:\n211\n+\n                    stream.write(output)\n212\n+\n            except OSError as e:\n213\n+\n                return _error(f'Failed to open {args.outfile}: {e}')\n214\n+\n        else:\n215\n+\n            sys.stdout.write(output)\n216\n+\n            sys.stdout.flush()\n217\n+\n        return 0\n218\n+\n \n195\n219\n    # Format the SQL before opening the destination. Opening it truncates\n196\n220\n    # the file, so a formatting error would otherwise leave it empty.\n197\n221\n    formatter_opts = vars(args)"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "task_report": {
+    "task_id": "task-1b1a8db609ab3dc2557bbc81",
+    "run_id": "task-1b1a8db609ab3dc2557bbc81",
+    "status": "failed",
+    "stop_reason": "verification_failed",
+    "detail": "Step S4: Regressions against the baseline: tests.test_table_extraction_regressions::test_cli_list_tables, tests.test_table_extraction_regressions::test_extract_tables_comma_separated, tests.test_table_extraction_regressions::test_extract_tables_cte_and_subquery, tests.test_table_extraction_regressions::test_extract_tables_multiple_statements, tests.test_table_extraction_regressions::test_extract_tables_quoted_identifiers, tests.test_table_extraction_regressions::test_statement_get_tables",
+    "plan": {
+      "goal": "Implement table extraction functionality in `Statement`, `sqlparse.extract_tables`, and add a `--list-tables` CLI option.",
+      "constraints": [
+        "Return deduplicated list of table names preserving order of first appearance.",
+        "Exclude CTE aliases and subquery aliases from the results.",
+        "Support schema-qualified and quoted identifiers (unquote them in the result).",
+        "Handle multiple statements and complex clauses (FROM, JOIN, INTO, UPDATE).",
+        "New tests must be in new files under `tests/`."
+      ],
+      "acceptance_criteria": [
+        "Statement.get_tables() returns correct table names for complex queries including JOINs and schema qualification.",
+        "sqlparse.extract_tables() returns deduplicated table names across multiple statements and handles CTEs correctly.",
+        "The `--list-tables` CLI option correctly outputs table names to stdout/outfile.",
+        "CTE aliases are not included in the extracted table list, but tables inside the CTE are."
+      ],
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement Statement.get_tables in sqlparse/sql.py",
+          "files": [
+            "sqlparse/sql.py"
+          ],
+          "status": "done",
+          "result": "Implement Statement.get_tables in sqlparse/sql.py | tests: 538 passed",
+          "tests": [
+            "tests/test_parse.py"
+          ],
+          "attempts": 1,
+          "patch": "--- a/sqlparse/sql.py\n+++ b/sqlparse/sql.py\n@@ -447,6 +447,73 @@\n         # Hmm, probably invalid syntax, so return unknown.\n         return 'UNKNOWN'\n \n+    def get_tables(self):\n+            tables = []\n+            cte_aliases = set()\n+            def _get_name(token):\n+                if isinstance(token, IdentifierList):\n+                    return [token.get_name() for token in token.get_identifiers()]\n+                if isinstance(token, Identifier):\n+                    name = token.get_real_name()\n+                    parent = token.get_parent_name()\n+                    return [f\"{parent}.{name}\" if parent else name]\n+                return [token.value]\n+            def _walk(token_list):\n+                pending = False\n+                i = 0\n+                while i < len(token_list):\n+                    t = token_list[i]\n+                    if t.is_whitespace or t.is_newline:\n+                        i += 1\n+                        continue\n+                    if t.ttype is None:\n+                        i += 1\n+                        continue\n+                    val = t.value.upper()\n+                    if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):\n+                        pending = True\n+                    elif pending:\n+                        if t.is_group:\n+                            if isinstance(t, Parenthesis):\n+                                _walk(t.tokens)\n+                            elif t.get_type() and t.get_type().startswith('WITH'):\n+                                pass\n+                            else:\n+                                for name in _get_name(t):\n+                                    if name not in cte_aliases and name not in tables:\n+                                        tables.append(name)\n+                        elif isinstance(t, IdentifierList):\n+                            for name in t.get_identifiers():\n+                                name_str = name.get_real_name()\n+                                if name_str and name_str not in cte_aliases and name_str not in tables:\n+                                    p = name.get_parent_name()\n+                                    tables.append(f\"{p}.{name_str}\" if p else name_str)\n+                        elif isinstance(t, Identifier):\n+                            name_str = t.get_real_name()\n+                            if name_str and name_str not in cte_aliases and name_str not in tables:\n+                                p = t.get_parent_name()\n+                                tables.append(f\"{p}.{name_str}\" if p else name_str)\n+                        elif t.ttype is not None:\n+                            name_str = t.value\n+                            if name_str not in cte_aliases and name_str not in tables:\n+                                tables.append(name_str)\n+                        pending = False\n+                    elif t.is_group and t.get_type() and t.get_type().startswith('WITH'):\n+                        for sub in t.tokens:\n+                            if sub.ttype is not None and sub.value.upper() == 'AS':\n+                                next_t = sub.token_next()\n+                                while next_t and next_t.is_whitespace: next_t = next_t.token_next()\n+                                if next_t and isinstance(next_t, Identifier):\n+                                    cte_aliases.add(next_t.get_real_name())\n+                                if next_t and isinstance(next_t, Parenthesis):\n+                                    _walk(next_t.tokens)\n+                                break\n+                    elif t.is_group:\n+                        _walk(t.tokens)\n+                    i += 1\n+            _walk(self.tokens)\n+            return tables\n+\n \n class Identifier(NameAliasMixin, TokenList):\n     \"\"\"Represents an identifier.\n"
+        },
+        {
+          "id": "S2",
+          "title": "Implement sqlparse.extract_tables in sqlparse/__init__.py",
+          "files": [
+            "sqlparse/__init__.py"
+          ],
+          "status": "done",
+          "result": "Implement sqlparse.extract_tables in sqlparse/__init__.py | tests: 538 passed",
+          "tests": [
+            "tests/test_parse.py"
+          ],
+          "attempts": 1,
+          "patch": "--- a/sqlparse/__init__.py\n+++ b/sqlparse/__init__.py\n@@ -14,7 +14,7 @@\n from sqlparse import cli, engine, filters, formatter, sql, tokens\n \n __version__ = \"0.6.1\"\n-__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\"]\n+__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\", 'extract_tables']\n \n \n def parse(\n@@ -73,3 +73,21 @@\n     \"\"\"\n     stack = engine.FilterStack(strip_semicolon=strip_semicolon)\n     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]\n+\n+\n+def extract_tables(sql: str, encoding: str | None = None) -> list[str]:\n+    \"\"\"Extract table names from SQL.\n+\n+    :param sql: A string containing one or more SQL statements.\n+    :param encoding: The encoding of the statement (optional).\n+    :returns: A deduplicated list of table names.\n+    \"\"\"\n+    statements = parse(sql, encoding)\n+    tables = []\n+    seen = set()\n+    for stmt in statements:\n+        for table in stmt.get_tables():\n+            if table not in seen:\n+                tables.append(table)\n+                seen.add(table)\n+    return tables\n"
+        },
+        {
+          "id": "S3",
+          "title": "Add --list-tables option to sqlparse/cli.py",
+          "files": [
+            "sqlparse/cli.py"
+          ],
+          "status": "done",
+          "result": "Add --list-tables option to sqlparse/cli.py | tests: 538 passed",
+          "tests": [
+            "tests/test_cli.py"
+          ],
+          "attempts": 0,
+          "patch": "--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -159,6 +159,13 @@\n         dest='encoding',\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n+\n+    group.add_argument(\n+        '--list-tables',\n+        dest='list_tables',\n+        action='store_true',\n+        default=False,\n+        help='list tables in the SQL')\n \n     return parser\n \n@@ -192,6 +199,23 @@\n         except OSError as e:\n             return _error(f'Failed to read {filename}: {e}')\n \n+    if args.list_tables:\n+        tables = sqlparse.extract_tables(data)\n+        output = '\\n'.join(tables)\n+        if output:\n+            output += '\\n'\n+\n+        if args.outfile:\n+            try:\n+                with open(args.outfile, 'w', encoding=args.encoding) as stream:\n+                    stream.write(output)\n+            except OSError as e:\n+                return _error(f'Failed to open {args.outfile}: {e}')\n+        else:\n+            sys.stdout.write(output)\n+            sys.stdout.flush()\n+        return 0\n+\n     # Format the SQL before opening the destination. Opening it truncates\n     # the file, so a formatting error would otherwise leave it empty.\n     formatter_opts = vars(args)\n"
+        },
+        {
+          "id": "S4",
+          "title": "Add regression tests for table extraction",
+          "files": [
+            "tests/test_table_extraction_regressions.py"
+          ],
+          "status": "failed",
+          "result": "Regressions against the baseline: tests.test_table_extraction_regressions::test_cli_list_tables, tests.test_table_extraction_regressions::test_extract_tables_comma_separated, tests.test_table_extraction_regressions::test_extract_tables_cte_and_subquery, tests.test_table_extraction_regressions::test_extract_tables_multiple_statements, tests.test_table_extraction_regressions::test_extract_tables_quoted_identifiers, tests.test_table_extraction_regressions::test_statement_get_tables",
+          "tests": [],
+          "attempts": 1,
+          "patch": "--- /dev/null\n+++ b/tests/test_table_extraction_regressions.py\n@@ -0,0 +1,35 @@\n+import sqlparse\n+import pytest\n+from sqlparse.cli import main\n+from pathlib import Path\n+\n+def test_statement_get_tables():\n+    sql = \"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\"\n+    statements = sqlparse.parse(sql)\n+    assert statements[0].get_tables() == [\"public.users\", \"orders\"]\n+\n+def test_extract_tables_cte_and_subquery():\n+    sql = 'WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;'\n+    assert sqlparse.extract_tables(sql) == [\"auth.users\", \"audit_logs\"]\n+\n+def test_extract_tables_multiple_statements():\n+    sql = \"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\"\n+    assert sqlparse.extract_tables(sql) == [\"events\", \"accounts\"]\n+\n+def test_cli_list_tables(tmp_path, capsys):\n+    sql_content = 'SELECT * FROM \"schema\".\"table1\"; SELECT * FROM table2;'\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(sql_content)\n+\n+    main([\"--list-tables\", str(sql_file)])\n+\n+    captured = capsys.readouterr()\n+    assert captured.out == \"schema.table1\\ntable2\\n\"\n+\n+def test_extract_tables_quoted_identifiers():\n+    sql = 'SELECT * FROM \"sales\".\"invoices\" inv'\n+    assert sqlparse.extract_tables(sql) == [\"sales.invoices\"]\n+\n+def test_extract_tables_comma_separated():\n+    sql = \"SELECT * FROM users u, orders o\"\n+    assert sqlparse.extract_tables(sql) == [\"users\", \"orders\"]\n"
+        }
+      ],
+      "specification": "# Add `Statement.get_tables()`, `sqlparse.extract_tables()`, and `--list-tables` CLI option\n\n## Overview\n\nUsers frequently use `sqlparse` to inspect which database tables a SQL query or multi-statement script reads or modifies. Currently, `Statement` only provides `get_type()` and requires callers to manually walk the token tree to find table identifiers in `FROM`, `JOIN`, `INSERT INTO`, and `UPDATE` clauses.\n\n## Requirements\n\n1. **`Statement.get_tables(self) -> list[str]` (`sqlparse/sql.py`)**:\n   - Return a deduplicated `list[str]` of table names referenced in the statement, preserving order of first appearance.\n   - Recognize tables following `FROM`, any `JOIN` keyword (`JOIN`, `LEFT JOIN`, `INNER JOIN`, `CROSS JOIN`, etc.), `INTO` (e.g. `INSERT INTO`), and `UPDATE` (DML).\n   - Support comma-separated table lists (`FROM users u, orders o`), schema-qualified tables (`public.users AS u` -> `\"public.users\"`), and quoted identifiers (`\"sales\".\"invoices\" inv` -> `\"sales.invoices\"`).\n   - Recurse into subqueries (`FROM (SELECT * FROM raw_events) sub` -> `[\"raw_events\"]`) without returning the subquery alias `\"sub\"`.\n   - For Common Table Expressions (`WITH cte_name AS (SELECT * FROM base_table) SELECT * FROM cte_name JOIN other_table ...`), include tables referenced inside the CTE body (`\"base_table\"`) and main query (`\"other_table\"`), while excluding the CTE alias name itself (`\"cte_name\"`).\n\n2. **`sqlparse.extract_tables(sql: str, encoding: str | None = None) -> list[str]` (`sqlparse/__init__.py`)**:\n   - Parse `sql` (which may contain multiple statements) and return a deduplicated `list[str]` of table names across all statements in order of first appearance.\n   - Export `\"extract_tables\"` in `sqlparse.__all__`.\n\n3. **CLI `--list-tables` (`sqlparse/cli.py`)**:\n   - Add `--list-tables` (`dest='list_tables'`, `action='store_true'`, `default=False`) to `create_parser()`.\n   - When `--list-tables` is passed, `_process_file` extracts tables from the input SQL using `sqlparse.extract_tables` and writes them separated by `\\n` (with a trailing newline when non-empty) to stdout or `outfile`.\n\n## Acceptance Criteria\n\n1. `sqlparse.parse(\"SELECT u.id FROM public.users u LEFT JOIN orders o ON u.id = o.user_id\")[0].get_tables()` returns `[\"public.users\", \"orders\"]`.\n2. `sqlparse.extract_tables('WITH active_users AS (SELECT * FROM \"auth\".\"users\") SELECT * FROM active_users JOIN (SELECT * FROM audit_logs) l ON active_users.id = l.user_id;')` returns `[\"auth.users\", \"audit_logs\"]`.\n3. `sqlparse.extract_tables(\"INSERT INTO events VALUES (1); UPDATE accounts SET active = 1; SELECT * FROM events;\")` returns `[\"events\", \"accounts\"]`.\n4. `sqlparse.cli.main([\"--list-tables\", <file>])` prints the extracted table names one per line and exits with code `0`.",
+      "conventions": {}
+    },
+    "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-1b1a8db609ab3dc2557bbc81/agent-ws-wq656bp1/repo-17-feature-003",
+    "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-1b1a8db609ab3dc2557bbc81/agent-ws-wq656bp1/repo-17-feature-003/.agent_memory/tasks/task-1b1a8db609ab3dc2557bbc81",
+    "diff": "--- a/sqlparse/sql.py\n+++ b/sqlparse/sql.py\n@@ -447,6 +447,73 @@\n         # Hmm, probably invalid syntax, so return unknown.\n         return 'UNKNOWN'\n \n+    def get_tables(self):\n+            tables = []\n+            cte_aliases = set()\n+            def _get_name(token):\n+                if isinstance(token, IdentifierList):\n+                    return [token.get_name() for token in token.get_identifiers()]\n+                if isinstance(token, Identifier):\n+                    name = token.get_real_name()\n+                    parent = token.get_parent_name()\n+                    return [f\"{parent}.{name}\" if parent else name]\n+                return [token.value]\n+            def _walk(token_list):\n+                pending = False\n+                i = 0\n+                while i < len(token_list):\n+                    t = token_list[i]\n+                    if t.is_whitespace or t.is_newline:\n+                        i += 1\n+                        continue\n+                    if t.ttype is None:\n+                        i += 1\n+                        continue\n+                    val = t.value.upper()\n+                    if val in ('FROM', 'JOIN', 'INTO', 'UPDATE') or val.endswith('JOIN'):\n+                        pending = True\n+                    elif pending:\n+                        if t.is_group:\n+                            if isinstance(t, Parenthesis):\n+                                _walk(t.tokens)\n+                            elif t.get_type() and t.get_type().startswith('WITH'):\n+                                pass\n+                            else:\n+                                for name in _get_name(t):\n+                                    if name not in cte_aliases and name not in tables:\n+                                        tables.append(name)\n+                        elif isinstance(t, IdentifierList):\n+                            for name in t.get_identifiers():\n+                                name_str = name.get_real_name()\n+                                if name_str and name_str not in cte_aliases and name_str not in tables:\n+                                    p = name.get_parent_name()\n+                                    tables.append(f\"{p}.{name_str}\" if p else name_str)\n+                        elif isinstance(t, Identifier):\n+                            name_str = t.get_real_name()\n+                            if name_str and name_str not in cte_aliases and name_str not in tables:\n+                                p = t.get_parent_name()\n+                                tables.append(f\"{p}.{name_str}\" if p else name_str)\n+                        elif t.ttype is not None:\n+                            name_str = t.value\n+                            if name_str not in cte_aliases and name_str not in tables:\n+                                tables.append(name_str)\n+                        pending = False\n+                    elif t.is_group and t.get_type() and t.get_type().startswith('WITH'):\n+                        for sub in t.tokens:\n+                            if sub.ttype is not None and sub.value.upper() == 'AS':\n+                                next_t = sub.token_next()\n+                                while next_t and next_t.is_whitespace: next_t = next_t.token_next()\n+                                if next_t and isinstance(next_t, Identifier):\n+                                    cte_aliases.add(next_t.get_real_name())\n+                                if next_t and isinstance(next_t, Parenthesis):\n+                                    _walk(next_t.tokens)\n+                                break\n+                    elif t.is_group:\n+                        _walk(t.tokens)\n+                    i += 1\n+            _walk(self.tokens)\n+            return tables\n+\n \n class Identifier(NameAliasMixin, TokenList):\n     \"\"\"Represents an identifier.\n--- a/sqlparse/__init__.py\n+++ b/sqlparse/__init__.py\n@@ -14,7 +14,7 @@\n from sqlparse import cli, engine, filters, formatter, sql, tokens\n \n __version__ = \"0.6.1\"\n-__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\"]\n+__all__ = [\"cli\", \"engine\", \"filters\", \"formatter\", \"sql\", \"tokens\", 'extract_tables']\n \n \n def parse(\n@@ -73,3 +73,21 @@\n     \"\"\"\n     stack = engine.FilterStack(strip_semicolon=strip_semicolon)\n     return [str(stmt).strip() for stmt in stack.run(sql, encoding)]\n+\n+\n+def extract_tables(sql: str, encoding: str | None = None) -> list[str]:\n+    \"\"\"Extract table names from SQL.\n+\n+    :param sql: A string containing one or more SQL statements.\n+    :param encoding: The encoding of the statement (optional).\n+    :returns: A deduplicated list of table names.\n+    \"\"\"\n+    statements = parse(sql, encoding)\n+    tables = []\n+    seen = set()\n+    for stmt in statements:\n+        for table in stmt.get_tables():\n+            if table not in seen:\n+                tables.append(table)\n+                seen.add(table)\n+    return tables\n--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -159,6 +159,13 @@\n         dest='encoding',\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n+\n+    group.add_argument(\n+        '--list-tables',\n+        dest='list_tables',\n+        action='store_true',\n+        default=False,\n+        help='list tables in the SQL')\n \n     return parser\n \n@@ -192,6 +199,23 @@\n         except OSError as e:\n             return _error(f'Failed to read {filename}: {e}')\n \n+    if args.list_tables:\n+        tables = sqlparse.extract_tables(data)\n+        output = '\\n'.join(tables)\n+        if output:\n+            output += '\\n'\n+\n+        if args.outfile:\n+            try:\n+                with open(args.outfile, 'w', encoding=args.encoding) as stream:\n+                    stream.write(output)\n+            except OSError as e:\n+                return _error(f'Failed to open {args.outfile}: {e}')\n+        else:\n+            sys.stdout.write(output)\n+            sys.stdout.flush()\n+        return 0\n+\n     # Format the SQL before opening the destination. Opening it truncates\n     # the file, so a formatting error would otherwise leave it empty.\n     formatter_opts = vars(args)\n",
+    "files_changed": [
+      "sqlparse/__init__.py",
+      "sqlparse/cli.py",
+      "sqlparse/sql.py"
+    ],
+    "resumed": false,
+    "approval_requests": [],
+    "next_steps": [
+      "Review /workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-1b1a8db609ab3dc2557bbc81/agent-ws-wq656bp1/repo-17-feature-003/.agent_memory/tasks/task-1b1a8db609ab3dc2557bbc81 and fix manually; unfinished steps: S4"
+    ],
+    "trace": [
+      {
+        "step": "feature_step",
+        "seq": 1,
+        "ts": "2026-12-16T18:11:19.262296+00:00",
+        "node": "plan_task",
+        "active": ""
+      },
+      {
+        "step": "llm_call",
+        "seq": 2,
+        "ts": "2026-12-16T18:11:24.050020+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 1770,
+        "completion_tokens": 513,
+        "cost_usd": 0,
+        "duration_ms": 4782
+      },
+      {
+        "step": "plan_created",
+        "seq": 3,
+        "ts": "2026-12-16T18:11:26.727258+00:00",
+        "steps": 4
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 4,
+        "ts": "2026-12-16T18:11:26.728971+00:00",
+        "node": "plan_task",
+        "duration_ms": 7466
+      },
+      {
+        "step": "feature_step",
+        "seq": 5,
+        "ts": "2026-12-16T18:11:26.733833+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 6,
+        "ts": "2026-12-16T18:11:26.735531+00:00",
+        "step_id": "S1",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 7,
+        "ts": "2026-12-16T18:11:26.735638+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 8,
+        "ts": "2026-12-16T18:11:26.740126+00:00",
+        "node": "propose_step",
+        "active": "S1"
+      },
+      {
+        "step": "llm_call",
+        "seq": 9,
+        "ts": "2026-12-16T18:11:34.902568+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4135,
+        "completion_tokens": 836,
+        "cost_usd": 0,
+        "duration_ms": 8148
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 10,
+        "ts": "2026-12-16T18:11:34.911779+00:00",
+        "step_id": "S1",
+        "chars": 3830
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 11,
+        "ts": "2026-12-16T18:11:34.911911+00:00",
+        "node": "propose_step",
+        "duration_ms": 8171
+      },
+      {
+        "step": "feature_step",
+        "seq": 12,
+        "ts": "2026-12-16T18:11:34.920345+00:00",
+        "node": "apply_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 13,
+        "ts": "2026-12-16T18:11:35.827970+00:00",
+        "step_id": "S1",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 14,
+        "ts": "2026-12-16T18:11:35.829209+00:00",
+        "node": "apply_step",
+        "duration_ms": 908
+      },
+      {
+        "step": "feature_step",
+        "seq": 15,
+        "ts": "2026-12-16T18:11:35.834523+00:00",
+        "node": "verify_step",
+        "active": "S1"
+      },
+      {
+        "step": "step_tested",
+        "seq": 16,
+        "ts": "2026-12-16T18:11:38.541551+00:00",
+        "step_id": "S1",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 17,
+        "ts": "2026-12-16T18:11:38.542801+00:00",
+        "step_id": "S1"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 18,
+        "ts": "2026-12-16T18:11:38.542919+00:00",
+        "node": "verify_step",
+        "duration_ms": 2708
+      },
+      {
+        "step": "feature_step",
+        "seq": 19,
+        "ts": "2026-12-16T18:11:38.548799+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 20,
+        "ts": "2026-12-16T18:11:38.550218+00:00",
+        "step_id": "S2",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 21,
+        "ts": "2026-12-16T18:11:38.550323+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 22,
+        "ts": "2026-12-16T18:11:38.558306+00:00",
+        "node": "propose_step",
+        "active": "S2"
+      },
+      {
+        "step": "llm_call",
+        "seq": 23,
+        "ts": "2026-12-16T18:11:40.557649+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4879,
+        "completion_tokens": 173,
+        "cost_usd": 0,
+        "duration_ms": 1985
+      },
+      {
+        "step": "step_proposal_rejected",
+        "seq": 24,
+        "ts": "2026-12-16T18:11:40.557850+00:00",
+        "step_id": "S2",
+        "attempt": 1,
+        "error": "Invalid Python edit for sqlparse/__init__.py: export requires unique Python identifiers"
+      },
+      {
+        "step": "llm_call",
+        "seq": 25,
+        "ts": "2026-12-16T18:11:42.400719+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4902,
+        "completion_tokens": 157,
+        "cost_usd": 0,
+        "duration_ms": 1831
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 26,
+        "ts": "2026-12-16T18:11:42.403009+00:00",
+        "step_id": "S2",
+        "chars": 1075
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 27,
+        "ts": "2026-12-16T18:11:42.403119+00:00",
+        "node": "propose_step",
+        "duration_ms": 3844
+      },
+      {
+        "step": "feature_step",
+        "seq": 28,
+        "ts": "2026-12-16T18:11:42.411129+00:00",
+        "node": "apply_step",
+        "active": "S2"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 29,
+        "ts": "2026-12-16T18:11:43.284776+00:00",
+        "step_id": "S2",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 30,
+        "ts": "2026-12-16T18:11:43.285837+00:00",
+        "node": "apply_step",
+        "duration_ms": 874
+      },
+      {
+        "step": "feature_step",
+        "seq": 31,
+        "ts": "2026-12-16T18:11:43.290337+00:00",
+        "node": "verify_step",
+        "active": "S2"
+      },
+      {
+        "step": "step_tested",
+        "seq": 32,
+        "ts": "2026-12-16T18:11:45.954293+00:00",
+        "step_id": "S2",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 33,
+        "ts": "2026-12-16T18:11:45.956068+00:00",
+        "step_id": "S2"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 34,
+        "ts": "2026-12-16T18:11:45.956241+00:00",
+        "node": "verify_step",
+        "duration_ms": 2665
+      },
+      {
+        "step": "feature_step",
+        "seq": 35,
+        "ts": "2026-12-16T18:11:45.961199+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 36,
+        "ts": "2026-12-16T18:11:45.962603+00:00",
+        "step_id": "S3",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 37,
+        "ts": "2026-12-16T18:11:45.962764+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 38,
+        "ts": "2026-12-16T18:11:45.967754+00:00",
+        "node": "propose_step",
+        "active": "S3"
+      },
+      {
+        "step": "llm_call",
+        "seq": 39,
+        "ts": "2026-12-16T18:12:01.931236+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 4731,
+        "completion_tokens": 1651,
+        "cost_usd": 0,
+        "duration_ms": 15959
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 40,
+        "ts": "2026-12-16T18:12:01.934926+00:00",
+        "step_id": "S3",
+        "chars": 1206
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 41,
+        "ts": "2026-12-16T18:12:01.935073+00:00",
+        "node": "propose_step",
+        "duration_ms": 15967
+      },
+      {
+        "step": "feature_step",
+        "seq": 42,
+        "ts": "2026-12-16T18:12:01.943421+00:00",
+        "node": "apply_step",
+        "active": "S3"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 43,
+        "ts": "2026-12-16T18:12:02.844798+00:00",
+        "step_id": "S3",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 44,
+        "ts": "2026-12-16T18:12:02.846288+00:00",
+        "node": "apply_step",
+        "duration_ms": 902
+      },
+      {
+        "step": "feature_step",
+        "seq": 45,
+        "ts": "2026-12-16T18:12:02.850846+00:00",
+        "node": "verify_step",
+        "active": "S3"
+      },
+      {
+        "step": "step_tested",
+        "seq": 46,
+        "ts": "2026-12-16T18:12:05.589836+00:00",
+        "step_id": "S3",
+        "status": "completed",
+        "tests": 540
+      },
+      {
+        "step": "step_done",
+        "seq": 47,
+        "ts": "2026-12-16T18:12:05.591488+00:00",
+        "step_id": "S3"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 48,
+        "ts": "2026-12-16T18:12:05.591663+00:00",
+        "node": "verify_step",
+        "duration_ms": 2740
+      },
+      {
+        "step": "feature_step",
+        "seq": 49,
+        "ts": "2026-12-16T18:12:05.597231+00:00",
+        "node": "select_step",
+        "active": ""
+      },
+      {
+        "step": "step_selected",
+        "seq": 50,
+        "ts": "2026-12-16T18:12:05.598306+00:00",
+        "step_id": "S4",
+        "status": "doing"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 51,
+        "ts": "2026-12-16T18:12:05.598407+00:00",
+        "node": "select_step",
+        "duration_ms": 1
+      },
+      {
+        "step": "feature_step",
+        "seq": 52,
+        "ts": "2026-12-16T18:12:05.603746+00:00",
+        "node": "propose_step",
+        "active": "S4"
+      },
+      {
+        "step": "llm_call",
+        "seq": 53,
+        "ts": "2026-12-16T18:12:09.949540+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 2978,
+        "completion_tokens": 447,
+        "cost_usd": 0,
+        "duration_ms": 4342
+      },
+      {
+        "step": "step_patch_recorded",
+        "seq": 54,
+        "ts": "2026-12-16T18:12:09.951330+00:00",
+        "step_id": "S4",
+        "chars": 1543
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 55,
+        "ts": "2026-12-16T18:12:09.951433+00:00",
+        "node": "propose_step",
+        "duration_ms": 4347
+      },
+      {
+        "step": "feature_step",
+        "seq": 56,
+        "ts": "2026-12-16T18:12:09.960789+00:00",
+        "node": "apply_step",
+        "active": "S4"
+      },
+      {
+        "step": "step_patch_applied",
+        "seq": 57,
+        "ts": "2026-12-16T18:12:10.857202+00:00",
+        "step_id": "S4",
+        "applied": true
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 58,
+        "ts": "2026-12-16T18:12:10.858595+00:00",
+        "node": "apply_step",
+        "duration_ms": 897
+      },
+      {
+        "step": "feature_step",
+        "seq": 59,
+        "ts": "2026-12-16T18:12:10.864949+00:00",
+        "node": "verify_step",
+        "active": "S4"
+      },
+      {
+        "step": "step_tested",
+        "seq": 60,
+        "ts": "2026-12-16T18:12:13.654151+00:00",
+        "step_id": "S4",
+        "status": "completed",
+        "tests": 546
+      },
+      {
+        "step": "correction_target",
+        "seq": 61,
+        "ts": "2026-12-16T18:12:13.669177+00:00",
+        "file": "sqlparse/sql.py",
+        "symbol": "Statement.get_tables",
+        "tests": 1,
+        "regenerate": false
+      },
+      {
+        "step": "llm_call",
+        "seq": 62,
+        "ts": "2026-12-16T18:12:22.174332+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 5735,
+        "completion_tokens": 843,
+        "cost_usd": 0,
+        "duration_ms": 8500
+      },
+      {
+        "step": "correction_planned",
+        "seq": 63,
+        "ts": "2026-12-16T18:12:22.186955+00:00",
+        "step_id": "S4",
+        "file": "sqlparse/sql.py",
+        "charged": "S4"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 64,
+        "ts": "2026-12-16T18:12:22.187139+00:00",
+        "node": "verify_step",
+        "duration_ms": 11322
+      },
+      {
+        "step": "feature_step",
+        "seq": 65,
+        "ts": "2026-12-16T18:12:22.196256+00:00",
+        "node": "correct_step",
+        "active": "S4"
+      },
+      {
+        "step": "correction_applied",
+        "seq": 66,
+        "ts": "2026-12-16T18:12:23.113971+00:00",
+        "step_id": "S4",
+        "file": "sqlparse/sql.py"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 67,
+        "ts": "2026-12-16T18:12:23.115157+00:00",
+        "node": "correct_step",
+        "duration_ms": 918
+      },
+      {
+        "step": "feature_step",
+        "seq": 68,
+        "ts": "2026-12-16T18:12:23.121279+00:00",
+        "node": "verify_step",
+        "active": "S4"
+      },
+      {
+        "step": "step_tested",
+        "seq": 69,
+        "ts": "2026-12-16T18:12:25.793440+00:00",
+        "step_id": "S4",
+        "status": "completed",
+        "tests": 546
+      },
+      {
+        "step": "correction_target",
+        "seq": 70,
+        "ts": "2026-12-16T18:12:25.810081+00:00",
+        "file": "sqlparse/sql.py",
+        "symbol": "Statement.get_tables",
+        "tests": 1,
+        "regenerate": false
+      },
+      {
+        "step": "llm_call",
+        "seq": 71,
+        "ts": "2026-12-16T18:12:33.783460+00:00",
+        "model": "gemma-4-26b",
+        "prompt_tokens": 5884,
+        "completion_tokens": 788,
+        "cost_usd": 0,
+        "duration_ms": 7968
+      },
+      {
+        "step": "correction_planned",
+        "seq": 72,
+        "ts": "2026-12-16T18:12:33.794281+00:00",
+        "step_id": "S4",
+        "file": "sqlparse/sql.py",
+        "charged": "S1"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 73,
+        "ts": "2026-12-16T18:12:33.794436+00:00",
+        "node": "verify_step",
+        "duration_ms": 10673
+      },
+      {
+        "step": "feature_step",
+        "seq": 74,
+        "ts": "2026-12-16T18:12:33.801902+00:00",
+        "node": "correct_step",
+        "active": "S4"
+      },
+      {
+        "step": "correction_applied",
+        "seq": 75,
+        "ts": "2026-12-16T18:12:34.684474+00:00",
+        "step_id": "S4",
+        "file": "sqlparse/sql.py"
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 76,
+        "ts": "2026-12-16T18:12:34.685639+00:00",
+        "node": "correct_step",
+        "duration_ms": 883
+      },
+      {
+        "step": "feature_step",
+        "seq": 77,
+        "ts": "2026-12-16T18:12:34.689839+00:00",
+        "node": "verify_step",
+        "active": "S4"
+      },
+      {
+        "step": "step_tested",
+        "seq": 78,
+        "ts": "2026-12-16T18:12:37.469885+00:00",
+        "step_id": "S4",
+        "status": "completed",
+        "tests": 546
+      },
+      {
+        "step": "feature_step_end",
+        "seq": 79,
+        "ts": "2026-12-16T18:12:37.480028+00:00",
+        "node": "verify_step",
+        "duration_ms": 2790
+      },
+      {
+        "step": "run_summary",
+        "seq": 80,
+        "ts": "2026-12-16T18:12:37.480028+00:00",
+        "duration_ms": 78217,
+        "tokens": {
+          "prompt": 35014,
+          "completion": 5408,
+          "total": 40422
+        },
+        "cost_usd": 0,
+        "tool_calls": 0,
+        "llm_calls": 8,
+        "status": "failed"
+      }
+    ]
+  },
+  "finished_at": "2026-12-16T18:12:38.062Z",
+  "verdict": {
+    "status": "Chưa chấm test ẩn",
+    "reasons": [
+      "Feature UI report saved; hidden grading pending."
+    ]
+  }
+}

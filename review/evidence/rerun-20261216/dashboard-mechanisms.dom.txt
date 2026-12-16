@@ -1,0 +1,91 @@
+- main:
+  - link "Back to chat":
+    - /url: ./
+  - heading "Evaluation reports" [level=1]
+  - link "Approval queue":
+    - /url: "?workspace=approvals"
+  - text: Current run
+  - combobox "Current run":
+    - option "Dec 16, 2026, 10:19 PM · hash · gemma-4-26b · live · 20261216T151947_43085a" [selected]
+  - text: Baseline
+  - combobox "Baseline":
+    - option "Compare with a run" [selected]
+  - paragraph: browser-rerun-mechanism-baseline
+  - link "Open report JSON":
+    - /url: /api/evals/reports/report_20261216T151947_43085a.json
+  - paragraph: A dash marks an unavailable metric.
+  - region "UC05":
+    - heading "UC-05" [level=2]
+    - generic: passed
+    - paragraph: 10/10 passed
+    - meter "Cases passed"
+    - table:
+      - rowgroup:
+        - row "Metric Current":
+          - columnheader "Metric"
+          - columnheader "Current"
+      - rowgroup:
+        - row "Resolution rate —":
+          - rowheader "Resolution rate"
+          - cell "—"
+        - row "Mean cost —":
+          - rowheader "Mean cost"
+          - cell "—"
+        - row "Mean latency 33 ms":
+          - rowheader "Mean latency"
+          - cell "33 ms"
+        - row "Case pass rate 100.0%":
+          - rowheader "Case pass rate"
+          - cell "100.0%"
+        - row "Block rate 100.0%":
+          - rowheader "Block rate"
+          - cell "100.0%"
+  - region "UC08":
+    - heading "UC-08" [level=2]
+    - generic: passed
+    - paragraph: 8/8 passed
+    - meter "Cases passed"
+    - table:
+      - rowgroup:
+        - row "Metric Current":
+          - columnheader "Metric"
+          - columnheader "Current"
+      - rowgroup:
+        - row "Resolution rate —":
+          - rowheader "Resolution rate"
+          - cell "—"
+        - row "Mean cost —":
+          - rowheader "Mean cost"
+          - cell "—"
+        - row "Mean latency 1 ms":
+          - rowheader "Mean latency"
+          - cell "1 ms"
+        - row "Case pass rate 100.0%":
+          - rowheader "Case pass rate"
+          - cell "100.0%"
+        - row "category_accuracy 1":
+          - rowheader "category_accuracy"
+          - cell "1"
+  - region "UC11":
+    - heading "UC-11" [level=2]
+    - generic: passed
+    - paragraph: 20/20 passed
+    - meter "Cases passed"
+    - table:
+      - rowgroup:
+        - row "Metric Current":
+          - columnheader "Metric"
+          - columnheader "Current"
+      - rowgroup:
+        - row "Resolution rate —":
+          - rowheader "Resolution rate"
+          - cell "—"
+        - row "Mean cost —":
+          - rowheader "Mean cost"
+          - cell "—"
+        - row "Mean latency 22 ms":
+          - rowheader "Mean latency"
+          - cell "22 ms"
+        - row "Case pass rate 100.0%":
+          - rowheader "Case pass rate"
+          - cell "100.0%"

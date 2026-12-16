@@ -1,0 +1,13 @@
+diff --git a/pricing/discounts.py b/pricing/discounts.py
+index ecccf67..b5a81fd 100644
+--- a/pricing/discounts.py
++++ b/pricing/discounts.py
+@@ -1,7 +1,7 @@
+ """Pricing discount calculations."""
+ 
+ 
+-def calculate_discount(subtotal: float, rate: float) -> float:
++def calculate_discount(subtotal: float, rate: float, mode: str = None) -> float:
+     """Calculate rounded discount amount from subtotal and rate."""
+     if subtotal < 0:
+         raise ValueError("subtotal must be non-negative")

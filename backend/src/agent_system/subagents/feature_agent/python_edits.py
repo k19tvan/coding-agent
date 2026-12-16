@@ -29,7 +29,9 @@ only the requested add_argument call there using the existing argument group, wi
 prepend inserts statements at the start of a function. replace requires the complete def including
 its original signature. method adds a complete new def to a class. append adds new definitions
 at module level. imports adds complete import statements. export adds one new identifier per line
-to __all__ (also include its import in imports when re-exporting). Only use locations in the menu.
+to __all__ (include an import only when re-exporting from another module). A locally defined
+function needs no self-import; never import it from the module currently being initialized.
+Only use locations in the menu.
 Output compact executable code only. No comments, explanations or alternative attempts.
 Limit to 40 lines for simple changes. Use each location at most once. Never edit an existing test.
 For boolean-only options, check isinstance(value, bool). Equality accepts the integers 0 and 1.
@@ -43,7 +45,8 @@ may come from the leaves, so edit the matching leaf, not a cached group value. H
 raw and grouped representations as shown in the source. Preserve unrelated input exactly.
 Use the original specification over plan summaries. For a new file, use ONLY @@ append and
 include imports. Write focused pytest tests using exact inputs and outputs in the specification.
-Do not assume undocumented defaults or invent additional flags."""
+Do not assume undocumented defaults or invent additional flags. Use constructors only from
+declared classes, not capitalized module-level values. Honor helper return contracts."""
 
 
 def _definitions(module):
@@ -93,6 +96,7 @@ class PythonFile:
         parts = PurePosixPath(self.path).parts
         if len(parts) < 2:
             return
+        references = []
         for node in self.module.body:
             if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
                 continue
@@ -104,25 +108,72 @@ class PythonFile:
                 if item.name.isidentifier() and (
                     alias + "." in specification or self.source.count(alias + ".") >= 2
                 ):
-                    yield "/".join([*package, item.name + ".py"])
+                    references.append((
+                        alias + "." in specification, self.source.count(alias + "."),
+                        "/".join([*package, item.name + ".py"]),
+                    ))
+        for _, _, path in sorted(references, key=lambda item: item[:2], reverse=True):
+            yield path
 
     @staticmethod
     def api_excerpt(text, specification):
         """Expose the data model and traversal APIs without importing the target."""
         lines = text.splitlines()
         parts = []
-        for cls in ast.parse(text).body:
-            if not isinstance(cls, ast.ClassDef):
+        module = ast.parse(text)
+        constructors = set()
+        values = []
+        for node in module.body:
+            if not isinstance(node, ast.Assign) or not isinstance(node.value, (ast.Name, ast.Attribute, ast.Call)):
                 continue
+            if any(isinstance(item, ast.Constant) and isinstance(item.value, (str, bytes))
+                   for item in ast.walk(node.value)):
+                continue
+            if isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name):
+                constructors.add(node.value.func.id)
+            declaration = ast.unparse(node)
+            if len(declaration) <= 200 and sum(map(len, values)) + len(declaration) <= 900:
+                values.append(declaration)
+        if values:
+            parts.extend(["# Module-level values (not class declarations):", *values])
+        classes = [node for node in module.body if isinstance(node, ast.ClassDef)]
+        mentioned = {cls.name for cls in classes if re.search(r"\b" + re.escape(cls.name) + r"\b", specification)}
+        if mentioned:
+            for _ in classes:
+                before = set(mentioned)
+                for cls in classes:
+                    if cls.name in mentioned:
+                        mentioned.update(base.id for base in cls.bases if isinstance(base, ast.Name))
+                if mentioned == before:
+                    break
+            classes = [cls for cls in classes if cls.name in mentioned]
+        for cls in classes:
             methods = []
             for method in cls.body:
                 if isinstance(method, ast.FunctionDef) and (
-                    method.name in {"__str__", "__iter__", "__getitem__", "flatten"} or method.name in specification
+                    method.name in {"__init__", "__new__", "__str__", "__iter__", "__getitem__",
+                                    "__contains__", "__getattr__", "flatten"}
+                    or method.name.startswith("get_") or method.name in specification
                 ):
-                    methods.extend(lines[method.lineno - 1:min(method.end_lineno, method.lineno + 12)])
-            if methods or cls.name in specification:
-                parts.extend([lines[cls.lineno - 1], *methods])
-        return "\n".join(parts)[:2400]
+                    body = dedent("\n".join(lines[method.lineno - 1:method.end_lineno]))
+                    limit = 500 if method.name in {"__init__", "flatten", "__contains__", "__getattr__"} else 240
+                    if len(body) > limit:
+                        returns = " -> " + ast.unparse(method.returns) if method.returns is not None else ""
+                        body = f"def {method.name}({ast.unparse(method.args)}){returns}:\n"
+                        doc = ast.get_docstring(method)
+                        if doc:
+                            body += "    " + repr(" ".join(doc.split())[:180]) + "\n"
+                        body += "    pass  # body omitted from API context"
+                    methods.extend("    " + line if line else "" for line in body.splitlines())
+            if methods or cls.name in specification or cls.name in constructors:
+                doc = ast.get_docstring(cls)
+                record = [lines[cls.lineno - 1]]
+                if doc:
+                    record.append("    " + repr(" ".join(doc.split())[:180]))
+                record.extend(methods or ["    pass"])
+                if len("\n".join([*parts, *record])) <= 4800:
+                    parts.extend(record)
+        return "\n".join(parts)
 
     def new_method_context(self, title, specification=""):
         """Use a signature outline only when adding a named method to a large module."""
@@ -181,10 +232,11 @@ class PythonFile:
         return {key: next(iter(sizes)) for key, sizes in shapes.items() if len(sizes) == 1}
 
     def check_indexing(self, code):
+        module = ast.parse(dedent(code))
+        self._check_loop_progress(module)
         shapes = self.unpacked_calls()
         if not shapes:
             return
-        module = ast.parse(dedent(code))
         for function in ast.walk(module):
             if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -205,6 +257,129 @@ class PythonFile:
                         "Unpack the result before using its index, or use direct list operations."
                     )
 
+    @staticmethod
+    def _check_loop_progress(module):
+        predecessors = {}
+        for parent in ast.walk(module):
+            for _, children in ast.iter_fields(parent):
+                if isinstance(children, list):
+                    for index, child in enumerate(children):
+                        if isinstance(child, ast.stmt):
+                            predecessors[child] = children[index - 1] if index else None
+
+        def paths(statements, advanced=False):
+            outcomes = {(advanced, True)}
+            for statement in statements:
+                updated = set()
+                for changed, flowing in outcomes:
+                    if not flowing:
+                        updated.add((changed, False))
+                    elif isinstance(statement, ast.If):
+                        updated.update(paths(statement.body, changed))
+                        updated.update(paths(statement.orelse, changed))
+                    elif isinstance(statement, ast.Continue):
+                        updated.add((changed, False))
+                    elif isinstance(statement, (ast.Break, ast.Return, ast.Raise)):
+                        updated.add((True, False))
+                    else:
+                        writes = any(isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+                                     and node.id == counter for node in ast.walk(statement))
+                        updated.add((changed or writes, True))
+                outcomes = updated
+            return outcomes
+
+        for loop in ast.walk(module):
+            if not isinstance(loop, ast.While):
+                continue
+            condition = loop.test
+            if not (isinstance(condition, ast.Compare) and len(condition.ops) == 1
+                    and isinstance(condition.ops[0], (ast.Lt, ast.LtE))
+                    and isinstance(condition.left, ast.Name) and len(condition.comparators) == 1):
+                continue
+            bound = condition.comparators[0]
+            if not (isinstance(bound, ast.Call) and isinstance(bound.func, ast.Name)
+                    and bound.func.id == "len" and len(bound.args) == 1 and not bound.keywords
+                    and isinstance(bound.args[0], ast.Name)):
+                continue
+            counter, sequence = condition.left.id, bound.args[0].id
+            initial = predecessors.get(loop)
+            if not (isinstance(initial, ast.Assign) and len(initial.targets) == 1
+                    and isinstance(initial.targets[0], ast.Name) and initial.targets[0].id == counter
+                    and isinstance(initial.value, ast.Constant) and type(initial.value.value) is int):
+                continue
+            if any(isinstance(node, (ast.Global, ast.Nonlocal)) and counter in node.names
+                   for node in ast.walk(module)):
+                continue
+            nodes = [node for statement in loop.body for node in ast.walk(statement)]
+            if any(isinstance(node, (ast.Try, ast.TryStar, ast.With, ast.AsyncWith, ast.Match))
+                   or isinstance(node, ast.Nonlocal) and counter in node.names for node in nodes):
+                continue
+            aliases = {sequence}
+            for node in ast.walk(module):
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name) and node.value.id in aliases:
+                    aliases.update(target.id for target in node.targets if isinstance(target, ast.Name))
+            if any(isinstance(node, ast.Delete) and any(
+                    isinstance(item, ast.Name) and item.id in aliases for item in ast.walk(node))
+                   or isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id in aliases
+                   or isinstance(node, ast.Call) and (
+                       isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
+                       and node.func.value.id in aliases
+                       or any(isinstance(arg, ast.Name) and arg.id in aliases for arg in node.args)
+                       and not (isinstance(node.func, ast.Name) and node.func.id == "len")
+                   ) for node in nodes):
+                continue
+            if any(not changed for changed, _ in paths(loop.body)):
+                raise ValueError(
+                    f"Index loop can repeat without advancing {counter} or changing {sequence}. "
+                    "Advance on every continuing branch, or iterate directly with a for loop."
+                )
+
+    def check_scope(self, code):
+        globals_ = set()
+        for node in self.module.body:
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                globals_.update(alias.asname or alias.name.split(".")[0] for alias in node.names)
+        for function in ast.walk(ast.parse(dedent(code))):
+            if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+
+            def local_nodes(node):
+                yield node
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                    return
+                for child in ast.iter_child_nodes(node):
+                    yield from local_nodes(child)
+
+            nodes = [node for statement in function.body for node in local_nodes(statement)]
+            external = {name for node in nodes if isinstance(node, (ast.Global, ast.Nonlocal))
+                        for name in node.names}
+            arguments = {node.arg for node in ast.walk(function.args) if isinstance(node, ast.arg)}
+            for imported in nodes:
+                if not isinstance(imported, (ast.Import, ast.ImportFrom)):
+                    continue
+                for alias in imported.names:
+                    name = alias.asname or alias.name.split(".")[0]
+                    if name not in globals_ or name in external or name in arguments:
+                        continue
+                    loads = [node.lineno for node in nodes if isinstance(node, ast.Name)
+                             and isinstance(node.ctx, ast.Load) and node.id == name
+                             and node.lineno < imported.lineno]
+                    if not loads:
+                        continue
+                    first_load = min(loads)
+                    assigned = any(
+                        isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+                        and node.id == name and node.lineno < first_load
+                        or isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                        and node.name == name and node.lineno < first_load
+                        for node in nodes
+                    )
+                    if not assigned:
+                        raise ValueError(
+                            f"Local import shadows module binding {name} before its first use. "
+                            "Use the existing module import or import before reading the local name."
+                        )
+
     def review_hints(self, examples, proposal):
         """Review recursive edits against the actual renderer and names in the dependencies."""
         if not self.source or not proposal.startswith(("@@ replace ", "@@ append", "@@ method ")):
@@ -221,7 +396,7 @@ class PythonFile:
                              "Resolve indices before modifying a list. Use a single slice assignment "
                              "to replace a contiguous span including surrounding whitespace. Avoid "
                              "stale indices and guessed helper APIs.")
-        if "is_whitespace" in proposal:
+        if "is_whitespace" in proposal and re.search(r"\b(?:Strip|Trim|strip|trim)\w*", proposal.splitlines()[0]):
             notes.append(
                 "Use list indexing on the actual child list. Do not invent accessor methods. "
                 "If the suffix must be preserved, temporarily pop it, then trim the trailing run "
@@ -232,7 +407,7 @@ class PythonFile:
                 "stop at the removed element if spaces follow it. Use the index of the next retained "
                 "item as the exclusive end. Check both existing and absent gaps."
             )
-        if "flatten(" in proposal or "get_sublists(" in proposal:
+        if ("flatten(" in proposal or "get_sublists(" in proposal) and re.search(r"\.\w+\s*=(?!=)", proposal):
             notes.append(
                 "When updating a composite child, do NOT write child.value directly. "
                 "The __str__ implementation consumes individual leaf values. "
@@ -252,6 +427,40 @@ class PythonFile:
     @staticmethod
     def check_traversal(code, examples):
         """Detect checks for a composite inside a loop that can only yield leaves."""
+        tree = ast.parse(dedent(code))
+        nullable_groups = any(
+            re.search(r"self\.ttype\s*=\s*ttype\b", excerpt)
+            and re.search(r"super\(\)\.__init__\(None,[^\n]*\n\s*self\.is_group\s*=\s*True", excerpt)
+            for excerpt in examples.values()
+        )
+        if nullable_groups:
+            for loop in ast.walk(tree):
+                if not isinstance(loop, (ast.For, ast.While)):
+                    continue
+                for index, statement in enumerate(loop.body):
+                    if not (isinstance(statement, ast.If) and not statement.orelse
+                            and isinstance(statement.body[-1], ast.Continue)):
+                        continue
+                    test = statement.test
+                    if not (isinstance(test, ast.Compare) and len(test.ops) == 1
+                            and isinstance(test.ops[0], ast.Is)
+                            and isinstance(test.comparators[0], ast.Constant)
+                            and test.comparators[0].value is None
+                            and isinstance(test.left, ast.Attribute) and test.left.attr == "ttype"
+                            and isinstance(test.left.value, ast.Name)):
+                        continue
+                    name = test.left.value.id
+                    following = [node for item in loop.body[index + 1:] for node in ast.walk(item)]
+                    if any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef))
+                           or isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Store)
+                           for node in following):
+                        continue
+                    if any(isinstance(node, ast.Attribute) and node.attr == "is_group"
+                           and isinstance(node.value, ast.Name) and node.value.id == name for node in following):
+                        raise ValueError(
+                            "The source initializes composite nodes with a null category. "
+                            "Do not skip null categories before processing their child groups."
+                        )
         # Use the imported iterator's own body to identify its child collection.
         fields = set()
         for excerpt in examples.values():
@@ -263,7 +472,7 @@ class PythonFile:
         if not fields:
             return
         collections = {attr for _, attr in fields}
-        for loop in ast.walk(ast.parse(dedent(code))):
+        for loop in ast.walk(tree):
             if not (isinstance(loop, ast.For) and isinstance(loop.target, ast.Name)
                     and isinstance(loop.iter, ast.Call) and isinstance(loop.iter.func, ast.Attribute)
                     and loop.iter.func.attr == "flatten"):
@@ -405,6 +614,8 @@ class PythonFile:
                 replacement = self._export(code, start, stop)
             else:
                 nodes = ast.parse(code).body
+                self.check_scope(code)
+                self.check_indexing(code)
                 if not nodes:
                     raise ValueError("Expected executable Python statements")
                 if key == "imports" and not all(isinstance(n, (ast.Import, ast.ImportFrom)) for n in nodes):
@@ -449,7 +660,23 @@ class PythonFile:
         if result == self.source:
             raise ValueError("Empty edit")
         compile(result, self.path, "exec")
-        for name, count in _definitions(ast.parse(result)).items():
+        module = ast.parse(result)
+        for name, count in _definitions(module).items():
             if count > max(1, self.definitions[name]):
                 raise ValueError("Duplicate function or class definition")
+        parts = list(PurePosixPath(self.path).with_suffix("").parts)
+        if parts[-1] == "__init__":
+            parts.pop()
+        if parts and parts[0] == "src":
+            parts.pop(0)
+        module_name = ".".join(parts)
+        definitions = {node.name: node.lineno for node in module.body
+                       if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+        old_imports = {ast.dump(node) for node in self.module.body if isinstance(node, ast.ImportFrom)}
+        for node in module.body:
+            if (isinstance(node, ast.ImportFrom) and not node.level and node.module == module_name
+                    and ast.dump(node) not in old_imports):
+                if any(alias.asname in (None, alias.name)
+                       and node.lineno < definitions.get(alias.name, 0) for alias in node.names):
+                    raise ValueError("Do not self-import a locally defined symbol before its definition; export it only")
         return FileEdit(path=self.path, content=result)

@@ -1,0 +1,53 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 2,
+    "unexpected_source_changes": [],
+    "refactor_status": "completed",
+    "api_invariant": "changed",
+    "baseline_tests": {
+      "phase": "baseline",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 1,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.01,
+      "failures": [],
+      "error": null,
+      "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    },
+    "final_tests": {
+      "phase": "final_full",
+      "selector": null,
+      "status": "passed",
+      "no_tests_collected": false,
+      "exit_code": 0,
+      "success": true,
+      "passed": 1,
+      "failed": 0,
+      "errors": 0,
+      "duration_seconds": 0.015,
+      "failures": [],
+      "error": null,
+      "output_tail": ".                                                                        [100%]\n1 passed in 0.01s\n"
+    },
+    "hidden_oracle": {
+      "case_id": "uc10-04",
+      "passed": true,
+      "returncode": 0,
+      "stdout": ".                                                                        [100%]\n1 passed in 0.00s\n",
+      "stderr": "",
+      "error": null
+    },
+    "init_calls": 1,
+    "plan_calls": 1
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "3d218aa12a3fce051dfdb3c2002e9911ed7f6c839558139ad51a0f4e8a2840a1"
+}

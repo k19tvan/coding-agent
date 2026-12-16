@@ -1,0 +1,4 @@
+{"run_id": "mcp-773522bad4034ddd830a46f172a9c8e9", "step": "mcp_start", "seq": 1, "ts": "2026-12-16T15:32:55.268805+00:00", "operation": "tools/call", "tool": "run_tests"}
+{"run_id": "mcp-773522bad4034ddd830a46f172a9c8e9", "step": "mcp_decision", "seq": 2, "ts": "2026-12-16T15:32:55.274368+00:00", "tool": "run_tests", "status": "denied", "decision": "rejected", "scopes": ["read"], "argument_names": ["cov_target", "repo_path", "require_network_namespace", "selector", "timeout"]}
+{"run_id": "mcp-773522bad4034ddd830a46f172a9c8e9", "step": "mcp_end", "seq": 3, "ts": "2026-12-16T15:32:55.274607+00:00", "tool": "run_tests", "status": "denied", "duration_ms": 5}
+{"run_id": "mcp-773522bad4034ddd830a46f172a9c8e9", "step": "run_summary", "seq": 4, "ts": "2026-12-16T15:32:55.274607+00:00", "duration_ms": 5, "tokens": "[REDACTED]", "cost_usd": 0, "tool_calls": 0, "llm_calls": 0, "status": "denied"}

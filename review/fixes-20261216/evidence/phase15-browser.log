@@ -1,0 +1,70 @@
+2026-12-16T20:29:48.996Z START UC6 clean
+2026-12-16T20:29:56.576Z END UC6 clean: Đạt 
+2026-12-16T20:29:58.112Z START UC6 logic-boundary
+2026-12-16T20:30:05.643Z END UC6 logic-boundary: Đạt 
+2026-12-16T20:30:07.169Z START UC6 hardcoded-secret
+2026-12-16T20:30:14.609Z END UC6 hardcoded-secret: Đạt 
+2026-12-16T20:30:16.134Z START UC6 missing-test
+2026-12-16T20:30:21.110Z END UC6 missing-test: Đạt 
+2026-12-16T20:30:22.637Z START UC6 naming
+2026-12-16T20:30:27.534Z END UC6 naming: Đạt 
+2026-12-16T20:30:29.063Z START UC6 http-get-default
+2026-12-16T20:30:36.547Z END UC6 http-get-default: Đạt 
+2026-12-16T20:30:38.074Z START UC6 http-get-explicit
+2026-12-16T20:30:45.528Z END UC6 http-get-explicit: Đạt 
+2026-12-16T20:30:47.055Z START UC6 http-post
+2026-12-16T20:30:54.643Z END UC6 http-post: Đạt 
+2026-12-16T20:30:56.186Z START UC6 http-put
+2026-12-16T20:31:03.558Z END UC6 http-put: Đạt 
+2026-12-16T20:31:05.086Z START UC6 http-patch
+2026-12-16T20:31:12.544Z END UC6 http-patch: Đạt 
+2026-12-16T20:31:14.068Z START UC6 http-delete
+2026-12-16T20:31:21.490Z END UC6 http-delete: Đạt 
+2026-12-16T20:31:23.018Z START UC6 http-post-alias
+2026-12-16T20:31:32.996Z END UC6 http-post-alias: Đạt 
+2026-12-16T20:31:34.524Z START UC6 http-patch-wrapper
+2026-12-16T20:31:41.925Z END UC6 http-patch-wrapper: Đạt 
+2026-12-16T20:31:43.453Z START UC6 http-get-on-post
+2026-12-16T20:31:53.385Z END UC6 http-get-on-post: Đạt 
+2026-12-16T20:31:54.911Z START UC6 http-put-on-patch
+2026-12-16T20:32:02.286Z END UC6 http-put-on-patch: Đạt 
+2026-12-16T20:32:03.814Z START UC6 http-alias-other-method
+2026-12-16T20:32:11.191Z END UC6 http-alias-other-method: Đạt 
+2026-12-16T20:32:12.717Z START UC6 http-wrapper-other-path
+2026-12-16T20:32:20.089Z END UC6 http-wrapper-other-path: Đạt 
+2026-12-16T20:32:21.616Z START UC6 http-dynamic-method
+2026-12-16T20:32:29.001Z END UC6 http-dynamic-method: Đạt 
+2026-12-16T20:32:30.529Z START UC6 http-fallback
+2026-12-16T20:32:37.936Z END UC6 http-fallback: Đạt 
+2026-12-16T20:32:39.460Z START UC6 http-retained-field
+2026-12-16T20:32:46.835Z END UC6 http-retained-field: Đạt 
+2026-12-16T20:32:48.360Z START UC6 http-consumer-updated
+2026-12-16T20:32:55.920Z END UC6 http-consumer-updated: Đạt 
+2026-12-16T20:32:57.456Z START UC3 bug-001
+2026-12-16T20:35:08.279Z END UC3 bug-001: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:35:09.817Z START UC3 bug-002
+2026-12-16T20:36:32.674Z END UC3 bug-002: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:36:34.201Z START UC3 bug-003
+2026-12-16T20:38:00.977Z END UC3 bug-003: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:38:02.506Z START UC3 bug-004
+2026-12-16T20:39:29.552Z END UC3 bug-004: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:39:31.081Z START UC3 bug-005
+2026-12-16T20:41:45.895Z END UC3 bug-005: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:41:47.422Z START UC3 bug-006
+2026-12-16T20:43:16.760Z END UC3 bug-006: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:43:18.287Z START UC3 bug-007
+2026-12-16T20:48:40.328Z END UC3 bug-007: Chưa chấm test ẩn Sandbox failed; iteration_limit. Hidden grading pending.
+2026-12-16T20:48:41.857Z START UC3 bug-008
+2026-12-16T20:50:16.267Z END UC3 bug-008: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:50:17.800Z START UC3 bug-009
+2026-12-16T20:53:41.083Z END UC3 bug-009: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:53:42.611Z START UC3 bug-010
+2026-12-16T20:56:07.481Z END UC3 bug-010: Chưa chấm test ẩn Sandbox success; verified. Hidden grading pending.
+2026-12-16T20:56:09.009Z START UC3 bug-011
+2026-12-16T20:58:26.720Z END UC3 bug-011: Chưa chấm test ẩn Sandbox failed; file_frozen. Hidden grading pending.
+2026-12-16T20:58:28.247Z START UC4 feature-001
+2026-12-16T21:00:18.604Z END UC4 feature-001: Chưa chấm test ẩn Feature UI report saved; hidden grading pending.
+2026-12-16T21:00:20.132Z START UC4 feature-002
+2026-12-16T21:01:40.613Z END UC4 feature-002: Chưa chấm test ẩn Feature UI report saved; hidden grading pending.
+2026-12-16T21:01:42.139Z START UC4 feature-003
+2026-12-16T21:03:37.413Z END UC4 feature-003: Chưa chấm test ẩn Feature UI report saved; hidden grading pending.

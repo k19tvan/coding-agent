@@ -1,0 +1,20 @@
+{
+  "status": "Đạt",
+  "reasons": [],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 13,
+    "unexpected_source_changes": [],
+    "actual_dense_top5": [
+      "LICENSE:L1-L25",
+      "pyproject.toml:L1-L117",
+      "sqlparse/engine/statement_splitter.py:L30-L49",
+      "AGENTS.md:L20-L22",
+      "tests/test_dos_prevention.py:L53-L67"
+    ],
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "embedded_chunks": 0
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "0c6de5e96e4bfe8c16d8979012a9a06e2a3e116087396c871f5534370124770d"
+}

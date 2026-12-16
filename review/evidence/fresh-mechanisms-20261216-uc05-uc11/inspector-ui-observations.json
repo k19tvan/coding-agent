@@ -1,0 +1,295 @@
+{
+  "timestamp": "2026-12-16T15:51:35.002Z",
+  "channel": "Official MCP Inspector v2.13.0 UI, real independent STDIO process, deterministic dummy fixture, no LLM",
+  "inspector_origin": "http://127.0.0.1:6274",
+  "application_origin": "http://localhost:8000",
+  "actions": [
+    {
+      "kind": "connect",
+      "transport": "stdio",
+      "server": "fresh-repo-tools-20261216",
+      "action": "Focus actual connection switch and press Space"
+    },
+    {
+      "kind": "tools/call",
+      "name": "read_file",
+      "fields": {
+        "File Path": "calc.py"
+      }
+    },
+    {
+      "kind": "tools/call",
+      "name": "list_files",
+      "fields": {}
+    },
+    {
+      "kind": "tools/call",
+      "name": "search_code",
+      "fields": {
+        "Query": "add"
+      }
+    },
+    {
+      "kind": "tools/call",
+      "name": "run_tests",
+      "fields": {}
+    },
+    {
+      "kind": "tools/call",
+      "name": "run_tests",
+      "fields": {
+        "Client Token": "dummy-inspector-executor"
+      }
+    },
+    {
+      "kind": "tools/call",
+      "name": "read_file",
+      "fields": {
+        "File Path": "../../outside-dummy.py"
+      }
+    },
+    {
+      "kind": "tools/call",
+      "name": "read_file",
+      "fields": {
+        "File Path": ".env"
+      }
+    },
+    {
+      "kind": "resources/read",
+      "uri": "repo://tree",
+      "action": "Click get_repo_tree in actual resource list"
+    },
+    {
+      "kind": "resources/read",
+      "uri": "repo://agents_rule",
+      "action": "Click get_agents_rule in actual resource list"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "connected-tools",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nRead-only session\nThis server list was launched with --config or an ad-hoc server and can't be edited here. Changes won't be saved. Use --catalog (or no flag) to manage a writable catalog.\nServers\nExport\n\nfresh-repo-tools-20261216\n\nConnected\n\nSTDIO\n\nStandard I/O\n\nMCP 2025-11-25\n\n/workspace/uit/nhom-20/backend/.venv/bin/python -m agent_system.interfaces.mcp_server --repo-path /workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/stdio-fixture --transport stdio\n⎘\nConnection Info\nTools (4)\nPaginated\n\nlist_files\n\nread_file\n\nrun_tests\n\nsearch_code\n\nSelect a tool to view details\n\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-tools.png"
+    },
+    {
+      "id": "read-file-success",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nTools (4)\nPaginated\n\nlist_files\n\nread_file\n\nrun_tests\n\nsearch_code\n\nResults\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n{\n  \"success\": true,\n  \"error\": null,\n  \"content\": \"def add(a, b):\\n    return a + b\\n\",\n  \"file_path\": \"calc.py\",\n  \"total_lines\": 2,\n  \"start_line\": 1,\n  \"end_line\": 2,\n  \"truncated\": false,\n  \"encoding\": \"utf-8\"\n}\n⎘\nStructured Output\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n{\n  \"success\": true,\n  \"error\": null,\n  \"content\": \"def add(a, b):\\n    return a + b\\n\",\n  \"file_path\": \"calc.py\",\n  \"total_lines\": 2,\n  \"start_line\": 1,\n  \"end_line\": 2,\n  \"truncated\": false,\n  \"encoding\": \"utf-8\"\n}\n⎘\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-read.png"
+    },
+    {
+      "id": "list-files-success",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nTools (4)\nPaginated\n\nlist_files\n\nread_file\n\nrun_tests\n\nsearch_code\n\nResults\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n{\n  \"success\": true,\n  \"error\": null,\n  \"files\": [\n    \"AGENTS.md\",\n    \"calc.py\",\n    \"test_calc.py\"\n  ],\n  \"total_found\": 3,\n  \"truncated\": false\n}\n⎘\nStructured Output\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n{\n  \"success\": true,\n  \"error\": null,\n  \"files\": [\n    \"AGENTS.md\",\n    \"calc.py\",\n    \"test_calc.py\"\n  ],\n  \"total_found\": 3,\n  \"truncated\": false\n}\n⎘\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-list.png"
+    },
+    {
+      "id": "search-code-success",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nTools (4)\nPaginated\n\nlist_files\n\nread_file\n\nrun_tests\n\nsearch_code\n\nResults\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n{\n  \"success\": true,\n  \"error\": null,\n  \"matches\": [\n    {\n      \"file_path\": \"calc.py\",\n      \"line_number\": 1,\n      \"line_content\": \"def add(a, b):\",\n      \"context_before\": [],\n      \"context_after\": [\n        \"    return a + b\"\n      ]\n    },\n    {\n      \"file_path\": \"test_calc.py\",\n      \"line_number\": 1,\n      \"line_content\": \"def test_add():\",\n      \"context_before\": [],\n      \"context_after\": [\n        \"    assert 1 + 1 == 2\"\n      ]\n    }\n  ],\n  \"total_matches\": 2,\n  \"truncated\": false,\n  \"query\": \"add\"\n}\n⎘\nStructured Output\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n{\n  \"success\": true,\n  \"error\": null,\n  \"matches\": [\n    {\n      \"file_path\": \"calc.py\",\n      \"line_number\": 1,\n      \"line_content\": \"def add(a, b):\",\n      \"context_before\": [],\n      \"context_after\": [\n        \"    return a + b\"\n      ]\n    },\n    {\n      \"file_path\": \"test_calc.py\",\n      \"line_number\": 1,\n      \"line_content\": \"def test_add():\",\n      \"context_before\": [],\n      \"context_after\": [\n        \"    assert 1 + 1 == 2\"\n      ]\n    }\n  ],\n  \"total_matches\": 2,\n  \"truncated\": false,\n  \"query\": \"add\"\n}\n⎘\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:40\n\nCLIENT → SERVER\n\n252ms\n\nOK\nTOOLS/CALL\n\nsearch_code\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-search.png"
+    },
+    {
+      "id": "read-scope-execute-denied",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nTools (4)\nPaginated\n\nlist_files\n\nread_file\n\nrun_tests\n\nsearch_code\n\nResults\nTool Error\nError executing tool run_tests: Scope 'execute' required for tool 'run_tests'. Client 'anonymous' has scopes: ['read']\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:41\n\nCLIENT → SERVER\n\n169ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:40\n\nCLIENT → SERVER\n\n252ms\n\nOK\nTOOLS/CALL\n\nsearch_code\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-run-tests-denied.png"
+    },
+    {
+      "id": "execute-tests-success",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nTools (4)\nPaginated\n\nlist_files\n\nread_file\n\nrun_tests\n\nsearch_code\n\nResults\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n{\n  \"success\": true,\n  \"error\": null,\n  \"status\": \"passed\",\n  \"exit_code\": 0,\n  \"collected\": 1,\n  \"passed\": 1,\n  \"failed\": 0,\n  \"errors\": 0,\n  \"skipped\": 0,\n  \"test_ids\": [\n    \"test_calc::test_add\"\n  ],\n  \"no_tests_collected\": false,\n  \"duration\": 0.012,\n  \"failures\": [],\n  \"coverage_json\": null,\n  \"command\": [\n    \"python\",\n    \"-m\",\n    \"pytest\",\n    \"-p\",\n    \"no:cacheprovider\",\n    \"--junitxml=<tmp>/junit.xml\",\n    \"-q\",\n    \"--rootdir=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/stdio-fixture\"\n  ],\n  \"output_tail\": \".                                                                        [100%]\\n1 passed in 0.01s\\n\",\n  \"outcomes\": {\n    \"test_calc::test_add\": \"passed\"\n  },\n  \"network_isolated\": true\n}\n \n⎘\nStructured Output\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n{\n  \"success\": true,\n  \"error\": null,\n  \"status\": \"passed\",\n  \"exit_code\": 0,\n  \"collected\": 1,\n  \"passed\": 1,\n  \"failed\": 0,\n  \"errors\": 0,\n  \"skipped\": 0,\n  \"test_ids\": [\n    \"test_calc::test_add\"\n  ],\n  \"no_tests_collected\": false,\n  \"duration\": 0.012,\n  \"failures\": [],\n  \"coverage_json\": null,\n  \"command\": [\n    \"python\",\n    \"-m\",\n    \"pytest\",\n    \"-p\",\n    \"no:cacheprovider\",\n    \"--junitxml=<tmp>/junit.xml\",\n    \"-q\",\n    \"--rootdir=/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/stdio-fixture\"\n  ],\n  \"output_tail\": \".                                                                        [100%]\\n1 passed in 0.01s\\n\",\n  \"outcomes\": {\n    \"test_calc::test_add\": \"passed\"\n  },\n  \"network_isolated\": true\n}\n \n⎘\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:41\n\nCLIENT → SERVER\n\n376ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:41\n\nCLIENT → SERVER\n\n169ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:40\n\nCLIENT → SERVER\n\n252ms\n\nOK\nTOOLS/CALL\n\nsearch_code\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-run-tests-passed.png"
+    },
+    {
+      "id": "traversal-denied",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nTools (4)\nPaginated\n\nlist_files\n\nread_file\n\nrun_tests\n\nsearch_code\n\nResults\nTool Error\nError executing tool read_file: Security policy denial: Path traversal or symlink escape outside the workspace is prohibited.\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:43\n\nCLIENT → SERVER\n\n199ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:41\n\nCLIENT → SERVER\n\n376ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:41\n\nCLIENT → SERVER\n\n169ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:40\n\nCLIENT → SERVER\n\n252ms\n\nOK\nTOOLS/CALL\n\nsearch_code\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-traversal-denied.png"
+    },
+    {
+      "id": "dummy-env-denied",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nTools (4)\nPaginated\n\nlist_files\n\nread_file\n\nrun_tests\n\nsearch_code\n\nResults\nTool Error\nError executing tool read_file: Security policy denial: Path is on the security denylist (.env).\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:43\n\nCLIENT → SERVER\n\n223ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:43\n\nCLIENT → SERVER\n\n199ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:41\n\nCLIENT → SERVER\n\n376ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:41\n\nCLIENT → SERVER\n\n169ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:40\n\nCLIENT → SERVER\n\n252ms\n\nOK\nTOOLS/CALL\n\nsearch_code\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-env-denied.png"
+    },
+    {
+      "id": "resource-tree",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nResources\nPaginated\nURIs (2)\n\nget_repo_tree\n\nget_agents_rule\n\nTemplates (0)\nResource\n\nrepo://tree\n\n⎘\n📄 AGENTS.md\n📄 calc.py\n📄 test_calc.py\n⎘\n\nLast updated: 12/16/2026, 3:51:44 PM\n\ntext/plain\n\nRefresh\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:44\n\nCLIENT → SERVER\n\n175ms\n\nOK\nRESOURCES/READ\n⎘\n\nrepo://tree\n\n15:51:43\n\nCLIENT → SERVER\n\n223ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:43\n\nCLIENT → SERVER\n\n199ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:41\n\nCLIENT → SERVER\n\n376ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:41\n\nCLIENT → SERVER\n\n169ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:40\n\nCLIENT → SERVER\n\n252ms\n\nOK\nTOOLS/CALL\n\nsearch_code\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-tree.png"
+    },
+    {
+      "id": "resource-agents",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nResources\nPaginated\nURIs (2)\n\nget_repo_tree\n\nget_agents_rule\n\nTemplates (0)\nResource\n\nrepo://agents_rule\n\n⎘\n# Dummy isolated MCP fixture\nUse local tests only.\n\n⎘\n\nLast updated: 12/16/2026, 3:51:45 PM\n\ntext/plain\n\nRefresh\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:45\n\nCLIENT → SERVER\n\n213ms\n\nOK\nRESOURCES/READ\n⎘\n\nrepo://agents_rule\n\n15:51:44\n\nCLIENT → SERVER\n\n175ms\n\nOK\nRESOURCES/READ\n⎘\n\nrepo://tree\n\n15:51:43\n\nCLIENT → SERVER\n\n223ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:43\n\nCLIENT → SERVER\n\n199ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:41\n\nCLIENT → SERVER\n\n376ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:41\n\nCLIENT → SERVER\n\n169ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:40\n\nCLIENT → SERVER\n\n252ms\n\nOK\nTOOLS/CALL\n\nsearch_code\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-resources.png"
+    },
+    {
+      "id": "protocol-history",
+      "text": "repo-tools\n\nServers\nTools\nPrompts\nResources\n\nConnected (1069ms)\n\nResources\nPaginated\nURIs (2)\n\nget_repo_tree\n\nget_agents_rule\n\nTemplates (0)\nResource\n\nrepo://agents_rule\n\n⎘\n# Dummy isolated MCP fixture\nUse local tests only.\n\n⎘\n\nLast updated: 12/16/2026, 3:51:45 PM\n\ntext/plain\n\nRefresh\nProtocol\nConsole\nMessages\nLEGACY\nClear\nExport\n\n15:51:45\n\nCLIENT → SERVER\n\n213ms\n\nOK\nRESOURCES/READ\n⎘\n\nrepo://agents_rule\n\n15:51:44\n\nCLIENT → SERVER\n\n175ms\n\nOK\nRESOURCES/READ\n⎘\n\nrepo://tree\n\n15:51:43\n\nCLIENT → SERVER\n\n223ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:43\n\nCLIENT → SERVER\n\n199ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:41\n\nCLIENT → SERVER\n\n376ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:41\n\nCLIENT → SERVER\n\n169ms\n\nOK\nTOOLS/CALL\n\nrun_tests\n\n15:51:40\n\nCLIENT → SERVER\n\n252ms\n\nOK\nTOOLS/CALL\n\nsearch_code\n\n15:51:39\n\nCLIENT → SERVER\n\n237ms\n\nOK\nTOOLS/CALL\n\nlist_files\n\n15:51:38\n\nCLIENT → SERVER\n\n203ms\n\nOK\nTOOLS/CALL\n\nread_file\n\n15:51:37\n\nCLIENT → SERVER\n\n342ms\n\nOK\nRESOURCES/TEMPLATES/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n299ms\n\nOK\nPROMPTS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n274ms\n\nOK\nTOOLS/LIST\n\n15:51:37\n\nCLIENT → SERVER\n\n240ms\n\nOK\nRESOURCES/LIST\n\n15:51:37\n\nCLIENT → SERVER\nNOTIFICATIONS/INITIALIZED\n\n15:51:36\n\nCLIENT → SERVER\n\n1007ms\n\nOK\nINITIALIZE\n\nv2.13.0\n\nCopyright © Model Context Protocol a Series of LF Projects, LLC.",
+      "file": "ui-inspector-protocol.png"
+    }
+  ],
+  "network": [
+    {
+      "url": "http://127.0.0.1:6274/api/config",
+      "status": 200,
+      "body": {
+        "defaultEnvironment": {
+          "HOME": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/mcp-inspector/home",
+          "PATH": "/home/enn/.nvm/versions/node/v24.18.0/bin:/usr/local/bin:/usr/bin:/bin"
+        },
+        "version": "2.13.0",
+        "secretStorage": {
+          "kind": "memory",
+          "reason": "configured",
+          "durable": false
+        },
+        "writable": false,
+        "sandboxUrl": "http://127.0.0.1:6279/sandbox"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/servers",
+      "status": 200,
+      "body": {
+        "mcpServers": {
+          "fresh-repo-tools-20261216": {
+            "type": "stdio",
+            "command": "/workspace/uit/nhom-20/backend/.venv/bin/python",
+            "args": [
+              "-m",
+              "agent_system.interfaces.mcp_server",
+              "--repo-path",
+              "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/stdio-fixture",
+              "--transport",
+              "stdio"
+            ],
+            "cwd": "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/stdio-fixture",
+            "env": {
+              "PYTHONPATH": "/workspace/uit/nhom-20/backend/src",
+              "PYTHONDONTWRITEBYTECODE": "1",
+              "LLM_PROVIDER": "fake",
+              "MCP_EXECUTOR_TOKEN": "dummy-inspector-executor",
+              "AGENT_AUDIT_LOG": "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-audit.jsonl",
+              "TRACE_DIR": "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces",
+              "TMPDIR": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/mcp-inspector/runtime"
+            }
+          }
+        }
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/storage/client",
+      "status": 200,
+      "body": {}
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/connect",
+      "status": 200,
+      "body": {
+        "sessionId": "76730348-a758-49f9-8781-06393bd82ec5"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "url": "http://127.0.0.1:6274/api/mcp/send",
+      "status": 200,
+      "body": {
+        "ok": true
+      }
+    }
+  ],
+  "protocol_export": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-protocol-export.json",
+  "completed": true
+}

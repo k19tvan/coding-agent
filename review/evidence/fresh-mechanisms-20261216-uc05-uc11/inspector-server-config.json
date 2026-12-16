@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "fresh-repo-tools-20261216": {
+      "type": "stdio",
+      "command": "/workspace/uit/nhom-20/backend/.venv/bin/python",
+      "args": [
+        "-m",
+        "agent_system.interfaces.mcp_server",
+        "--repo-path",
+        "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/stdio-fixture",
+        "--transport",
+        "stdio"
+      ],
+      "cwd": "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/stdio-fixture",
+      "env": {
+        "PYTHONPATH": "/workspace/uit/nhom-20/backend/src",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "LLM_PROVIDER": "fake",
+        "MCP_EXECUTOR_TOKEN": "dummy-inspector-executor",
+        "AGENT_AUDIT_LOG": "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-audit.jsonl",
+        "TRACE_DIR": "/workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces",
+        "TMPDIR": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/mcp-inspector/runtime"
+      }
+    }
+  }
+}

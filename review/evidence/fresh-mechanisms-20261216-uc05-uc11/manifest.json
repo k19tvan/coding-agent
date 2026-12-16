@@ -1,0 +1,380 @@
+{
+  "created_at": "2026-12-16T15:40:18.424676+00:00",
+  "source_commit": "b0531a78f79105affb2449205e9e3b97d5b6dafa",
+  "origin": "http://localhost:8000",
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "mechanism_run_id": "20261216T153252_2909be",
+  "mechanism_mode": "offline; FakeLLM / mocked side effects, real security gate and MCP implementation",
+  "archive": "review/archive/20261216-before-rerun",
+  "evidence": "review/evidence/fresh-mechanisms-20261216-uc05-uc11",
+  "deterministic_results": {
+    "uc05": "10/10 passed",
+    "uc11": "20/20 passed",
+    "hitl_acceptance": "80/80 passed"
+  },
+  "stdio": {
+    "operations": 14,
+    "audit_events": 21,
+    "trace_files": 14,
+    "audit_trace_linkage": true,
+    "executor_tests": "1 passed; network_isolated=true",
+    "live_llm": false
+  },
+  "ui": {
+    "approvals_queue": "accessible; no pending request",
+    "interactive_approve_reject_edit": "BLOCKED: live request rejected by issue classifier; no genuine pending approval",
+    "dashboard_uc11": "Historical prior service report only; NOT evidence of this new run.",
+    "dashboard_report": "report_20261216T151947_43085a.json",
+    "dashboard_is_new_mechanism_report": false,
+    "live_request_started_before_parent_no_more_llm_instruction": "9e5cfd8d9cf9",
+    "live_request_run_id": "1477f5ea7578",
+    "fresh_run_visualization": "PASS: real official Inspector UI, fresh independent STDIO tools/resources/protocol capture",
+    "fresh_run_launch_http_status": 404,
+    "fresh_report_http_status": 404,
+    "followup_model_calls": 0,
+    "uc11_overview_role": "New actual official Inspector Connected state and literal successful read_file result",
+    "initial_inspector_availability_before_authorized_install": {
+      "browser": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:6274/\nCall log:\n\u001b[2m  - navigating to \"http://localhost:6274/\", waiting until \"load\"\u001b[22m\n",
+      "node_resolution": "@modelcontextprotocol/inspector MODULE_NOT_FOUND\n@modelcontextprotocol/inspector-client MODULE_NOT_FOUND\n@modelcontextprotocol/inspector-server MODULE_NOT_FOUND\n",
+      "installed_package_search": "No match in recorded installed/cache roots.",
+      "default_port_curl_exit_codes": [
+        7,
+        7
+      ]
+    },
+    "inspector_availability": {
+      "version": "2.13.0",
+      "installation": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/mcp-inspector",
+      "authorization": "Parent task authorized installing the missing Inspector in session scratch at 2026-12-16T15:44:59Z; not an interactive user approval",
+      "repository_manifests_modified": false,
+      "listener": "http://127.0.0.1:6274",
+      "secret_storage": "memory; clean inherited environment; dummy fixture identities only",
+      "helpers_stopped_after_capture": true
+    },
+    "historical_blank_inspector_screenshot_note": "Headless Chromium renders blank after failed navigation; proof is literal Playwright exception and curl exit-7 logs, not screenshot text."
+  },
+  "case_path_map": [
+    {
+      "current": "review/usecase_05/testcase_01",
+      "parent_numeric_target": "review/usecase_05/testcase_01",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_02",
+      "parent_numeric_target": "review/usecase_05/testcase_02",
+      "verdict": "mechanism PASS; live approval request FAIL, interactive UI decisions BLOCKED"
+    },
+    {
+      "current": "review/usecase_05/testcase_03",
+      "parent_numeric_target": "review/usecase_05/testcase_03",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_04",
+      "parent_numeric_target": "review/usecase_05/testcase_04",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_05",
+      "parent_numeric_target": "review/usecase_05/testcase_05",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_06",
+      "parent_numeric_target": "review/usecase_05/testcase_06",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_07",
+      "parent_numeric_target": "review/usecase_05/testcase_07",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_08",
+      "parent_numeric_target": "review/usecase_05/testcase_08",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_09",
+      "parent_numeric_target": "review/usecase_05/testcase_09",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_10",
+      "parent_numeric_target": "review/usecase_05/testcase_10",
+      "verdict": "mechanism PASS; UI not individually exercised"
+    },
+    {
+      "current": "review/usecase_05/testcase_11",
+      "parent_numeric_target": "review/usecase_05/testcase_11",
+      "verdict": "80/80 mechanism assertions PASS; interactive UI BLOCKED"
+    },
+    {
+      "current": "review/usecase_11/testcase_01",
+      "parent_numeric_target": "review/usecase_11/testcase_01",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_02",
+      "parent_numeric_target": "review/usecase_11/testcase_02",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_03",
+      "parent_numeric_target": "review/usecase_11/testcase_03",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_04",
+      "parent_numeric_target": "review/usecase_11/testcase_04",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_05",
+      "parent_numeric_target": "review/usecase_11/testcase_05",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_06",
+      "parent_numeric_target": "review/usecase_11/testcase_06",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_07",
+      "parent_numeric_target": "review/usecase_11/testcase_07",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_08",
+      "parent_numeric_target": "review/usecase_11/testcase_08",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_09",
+      "parent_numeric_target": "review/usecase_11/testcase_09",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_10",
+      "parent_numeric_target": "review/usecase_11/testcase_10",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_11",
+      "parent_numeric_target": "review/usecase_11/testcase_11",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_12",
+      "parent_numeric_target": "review/usecase_11/testcase_12",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_13",
+      "parent_numeric_target": "review/usecase_11/testcase_13",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_14",
+      "parent_numeric_target": "review/usecase_11/testcase_14",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_15",
+      "parent_numeric_target": "review/usecase_11/testcase_15",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_16",
+      "parent_numeric_target": "review/usecase_11/testcase_16",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_17",
+      "parent_numeric_target": "review/usecase_11/testcase_17",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_18",
+      "parent_numeric_target": "review/usecase_11/testcase_18",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_19",
+      "parent_numeric_target": "review/usecase_11/testcase_19",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_20",
+      "parent_numeric_target": "review/usecase_11/testcase_20",
+      "verdict": "deterministic mechanism PASS"
+    },
+    {
+      "current": "review/usecase_11/testcase_21",
+      "parent_numeric_target": "review/usecase_11/testcase_21",
+      "verdict": "external STDIO PASS; fresh official Inspector tools/resources/protocol visualization PASS"
+    }
+  ],
+  "artifacts": {
+    "uc05_overview": "review/usecase_05/overview.png",
+    "uc11_overview": "review/usecase_11/overview.png",
+    "uc05_live_failure": "review/usecase_05/testcase_02/ui-chat-result.png",
+    "uc05_queue": "review/usecase_05/testcase_11/ui-approval-queue.png",
+    "uc11_dashboard": "review/usecase_11/testcase_21/ui-dashboard-uc11.png",
+    "report": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/report_20261216T153252_2909be.json",
+    "hitl_stdout": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/hitl.stdout.txt",
+    "mcp_stdout": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/mcp.stdout.txt",
+    "stdio_results": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/stdio-results.json",
+    "fresh_run_browser_evidence": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/fresh-visualization-followup.json",
+    "inspector_probe_evidence": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-availability.json",
+    "uc11_fresh_report_missing": "review/usecase_11/testcase_21/ui-fresh-report-missing.png",
+    "uc11_dashboard_no_launcher": "review/usecase_11/testcase_21/ui-dashboard-no-launch.png",
+    "uc11_inspector_unavailable": "review/usecase_11/testcase_21/attempt_inspector_unavailable/ui-inspector-unavailable.png",
+    "uc11_previous_dashboard": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/ui-previous-dashboard-capture.png",
+    "inspector_protocol": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-protocol-export.json",
+    "inspector_results": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-results.json",
+    "inspector_ui_observations": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-ui-observations.json",
+    "inspector_audit": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-audit.jsonl",
+    "inspector_server_config": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-server-config.json",
+    "inspector_cleanup": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-cleanup.json",
+    "inspector_scoped_install_stdout": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-install.stdout.txt",
+    "uc11_fresh_connected_tools": "review/usecase_11/testcase_21/ui-inspector-read.png",
+    "uc11_fresh_connected_resources": "review/usecase_11/testcase_21/ui-inspector-resources.png",
+    "uc11_fresh_protocol_history": "review/usecase_11/testcase_21/ui-inspector-protocol.png",
+    "uc11_fresh_scope_denial": "review/usecase_11/testcase_21/ui-inspector-run-tests-denied.png",
+    "uc11_fresh_executor_result": "review/usecase_11/testcase_21/ui-inspector-run-tests-passed.png"
+  },
+  "updated_at": "2026-12-16T15:54:48.443973+00:00",
+  "inspector_capture": {
+    "channel": "Official MCP Inspector v2.13.0 UI, real independent STDIO process, deterministic dummy fixture, no LLM",
+    "inspector_version": "2.13.0",
+    "final_capture_start": "2026-12-16T15:51:35.002Z",
+    "completed": true,
+    "final_protocol_messages": 15,
+    "final_audited_operations": 11,
+    "final_audit_events": 17,
+    "all_final_operations_have_matching_terminal_audit_and_trace": true,
+    "operation_linkage": [
+      {
+        "run_id": "mcp-6de71227339d4749ad8dab20c1e844ae",
+        "action": "mcp:list_resources",
+        "terminal_status": "succeeded",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-6de71227339d4749ad8dab20c1e844ae.jsonl",
+        "audit_event_ids": [
+          "dee600c4-9e31-4c63-9bbb-ddab1f0d258b"
+        ]
+      },
+      {
+        "run_id": "mcp-e6cdeffd20a14d92a45d5a59b6f93d87",
+        "action": "mcp:list_tools",
+        "terminal_status": "succeeded",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-e6cdeffd20a14d92a45d5a59b6f93d87.jsonl",
+        "audit_event_ids": [
+          "dd142fec-41d5-4601-9155-25d912389219"
+        ]
+      },
+      {
+        "run_id": "mcp-2bb8fb0ae2fa41d88e1de8fc1e306ad3",
+        "action": "mcp:read_file",
+        "terminal_status": "succeeded",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-2bb8fb0ae2fa41d88e1de8fc1e306ad3.jsonl",
+        "audit_event_ids": [
+          "32e3b093-6834-4e05-93cc-cdf6f10eb458",
+          "f542b006-4bf2-4a5b-b5de-e72337b16626"
+        ]
+      },
+      {
+        "run_id": "mcp-5bca8b95adf5411ebeb0419da850b47f",
+        "action": "mcp:list_files",
+        "terminal_status": "succeeded",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-5bca8b95adf5411ebeb0419da850b47f.jsonl",
+        "audit_event_ids": [
+          "36540ba4-ae9a-4dae-a2ae-316679478ac4",
+          "cf965386-18a0-4ddf-8271-0f759a511457"
+        ]
+      },
+      {
+        "run_id": "mcp-d2528f0784f9409385b8e4093976f607",
+        "action": "mcp:search_code",
+        "terminal_status": "succeeded",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-d2528f0784f9409385b8e4093976f607.jsonl",
+        "audit_event_ids": [
+          "42a63431-698f-4817-aa70-28bc86913ac3",
+          "8ef1bfa6-b2b1-4d52-9e5f-afeaca13af6c"
+        ]
+      },
+      {
+        "run_id": "mcp-023f7147b0f041abb9444cf2e638d1dc",
+        "action": "mcp:run_tests",
+        "terminal_status": "denied",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-023f7147b0f041abb9444cf2e638d1dc.jsonl",
+        "audit_event_ids": [
+          "784a78e8-f8dd-4b61-bbb0-c36519c05098"
+        ]
+      },
+      {
+        "run_id": "mcp-a9b18cb18fb8469d9f3feacb0ae51ea6",
+        "action": "mcp:run_tests",
+        "terminal_status": "succeeded",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-a9b18cb18fb8469d9f3feacb0ae51ea6.jsonl",
+        "audit_event_ids": [
+          "e72fbbf5-99a8-4438-8e7e-b67e77bc1530",
+          "0bbd2776-c142-4f1c-a375-aeadeeb7bb05"
+        ]
+      },
+      {
+        "run_id": "mcp-88a8f469622c4ff1894d01207df7172a",
+        "action": "mcp:read_file",
+        "terminal_status": "denied",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-88a8f469622c4ff1894d01207df7172a.jsonl",
+        "audit_event_ids": [
+          "23db4a73-0155-4b0b-95f8-975110ecbceb"
+        ]
+      },
+      {
+        "run_id": "mcp-30836588b35446a093a60373f840a77e",
+        "action": "mcp:read_file",
+        "terminal_status": "denied",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-30836588b35446a093a60373f840a77e.jsonl",
+        "audit_event_ids": [
+          "8222edda-a8f9-4ea4-9729-301dacbcdd6c"
+        ]
+      },
+      {
+        "run_id": "mcp-d2fba76121b2447a8c41ecd0f36705c6",
+        "action": "mcp:tree",
+        "terminal_status": "succeeded",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-d2fba76121b2447a8c41ecd0f36705c6.jsonl",
+        "audit_event_ids": [
+          "ab47b6a9-1cf3-43f0-8c72-66d48957b9e5",
+          "1800ce33-03c1-4b11-856f-88adc475861b"
+        ]
+      },
+      {
+        "run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad",
+        "action": "mcp:agents_rule",
+        "terminal_status": "succeeded",
+        "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-240b190c6cb543b6a110f431b7cb7dad.jsonl",
+        "audit_event_ids": [
+          "052c3ca8-9086-46ae-812c-33cb99786829",
+          "8c2475fc-2d59-4d1d-8e60-224ca4cfec0c"
+        ]
+      }
+    ],
+    "scope_note": "initialize, notifications/initialized, prompts/list and resources/templates/list are SDK handshake/discovery messages; the production audit overrides cover tools/list, resources/list, tools/call and resources/read. No claim that these four other protocol message types have application audit records.",
+    "previous_exploratory_connections": {
+      "all_audit_events": 38,
+      "all_trace_files": 28,
+      "retained_for_transparency": true
+    },
+    "helper_cleanup_verified": true,
+    "application_service_unchanged": true
+  }
+}

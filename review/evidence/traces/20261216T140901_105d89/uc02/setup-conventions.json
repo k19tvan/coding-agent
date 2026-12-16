@@ -1,0 +1,38 @@
+{
+  "case": "setup-conventions",
+  "run_id": "2d7b46ac-dbaa-4f04-b508-4f29aab99672",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T14:09:41.138430+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T14:09:41.138449+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T14:09:41.210738+00:00"
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 4,
+      "ts": "2026-12-16T14:09:41.243164+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 5,
+      "ts": "2026-12-16T14:09:41.244892+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 6,
+      "ts": "2026-12-16T14:09:41.244892+00:00",
+      "duration_ms": 106,
+      "status": "completed"
+    }
+  ]
+}

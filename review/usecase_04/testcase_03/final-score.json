@@ -1,0 +1,74 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Test ẩn chưa qua: failed; 0 regression.",
+    "Luồng UI chưa kết thúc thành công: agent status=failed, stop=verification_failed. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+  ],
+  "metrics": {
+    "actual_model_calls": 8,
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [],
+      "tests_passed": 539,
+      "tests_failed": 3,
+      "issue_id": "feature-003",
+      "type": "feature",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 3.11,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 4,
+        "passed": 1,
+        "failed": 3,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 4,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_feature_003::test_extract_tables_handles_ctes_subqueries_and_quotes",
+            "kind": "failure",
+            "message": "AssertionError: assert ['active_users', 'al'] == ['auth.users', 'audit_logs']"
+          },
+          {
+            "test_id": "hidden_tests.test_feature_003::test_extract_tables_multi_statement_dml_deduplicated",
+            "kind": "failure",
+            "message": "AssertionError: assert ['user_sessio...'temp_tokens'] == ['events', 'u...'temp_tokens']"
+          },
+          {
+            "test_id": "hidden_tests.test_feature_003::test_cli_list_tables_flag",
+            "kind": "failure",
+            "message": "AssertionError: assert ['users', 'audit_trail'] == ['users', 'ro...'audit_trail']"
+          }
+        ]
+      }
+    },
+    "agent_status": "failed",
+    "stop_reason": "verification_failed",
+    "changed_files": [
+      "sqlparse/__init__.py",
+      "sqlparse/cli.py",
+      "sqlparse/sql.py"
+    ],
+    "diff_present": true
+  },
+  "mode": "UI + test ẩn trên đúng diff"
+}

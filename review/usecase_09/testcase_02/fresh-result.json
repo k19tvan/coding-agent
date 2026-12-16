@@ -1,0 +1,322 @@
+{
+  "case": {
+    "uc": 9,
+    "id": "uc09-02",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02",
+    "message": "Generate a PR description and Keep a Changelog release notes for this repository.\n{\n  \"version_tag\": \"v0.3.0\",\n  \"release_date\": \"2026-11-27\",\n  \"comparison_mode\": \"merge_base\",\n  \"issues\": [\n    {\n      \"issue_id\": \"#205\",\n      \"title\": \"Add streaming JSONL exporter\",\n      \"body\": \"Implement JsonlReportWriter and serialize_record under src/exporter with unit tests.\"\n    }\n  ],\n  \"test_evidence\": null,\n  \"base_ref\": \"e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8\",\n  \"head_ref\": \"HEAD\"\n}",
+    "case_dir": "/workspace/uit/nhom-20/review/usecase_09/testcase_uc09-02",
+    "expected": {
+      "expected_non_empty_categories": [
+        "added"
+      ],
+      "expected_empty_categories": [
+        "changed",
+        "fixed",
+        "removed",
+        "deprecated",
+        "security"
+      ],
+      "expected_category_files": {
+        "added": [
+          "src/exporter/jsonl_writer.py",
+          "src/exporter/__init__.py"
+        ]
+      },
+      "expected_testing_status": "tests_modified_not_executed",
+      "expected_motivation_status": "grounded",
+      "expect_breaking": false,
+      "expected_breaking_categories": [],
+      "must_mention_files": [
+        "src/exporter/jsonl_writer.py",
+        "src/exporter/__init__.py",
+        "tests/test_jsonl_writer.py"
+      ],
+      "must_mention_symbols": [
+        "JsonlReportWriter"
+      ],
+      "must_mention_breaking_symbols": [],
+      "must_cite_all_commits": true,
+      "must_cite_issues": [
+        "#205"
+      ],
+      "forbidden_terms": []
+    },
+    "source": "backend/evals/cases_uc09_release_notes.jsonl"
+  },
+  "started_at": "2026-12-16T16:09:36.965Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02 → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T16:09:37.708Z",
+      "label": "chat",
+      "request": {
+        "kind": "chat",
+        "body": {
+          "content": "Generate a PR description and Keep a Changelog release notes for this repository.\n{\n  \"version_tag\": \"v0.3.0\",\n  \"release_date\": \"2026-11-27\",\n  \"comparison_mode\": \"merge_base\",\n  \"issues\": [\n    {\n      \"issue_id\": \"#205\",\n      \"title\": \"Add streaming JSONL exporter\",\n      \"body\": \"Implement JsonlReportWriter and serialize_record under src/exporter with unit tests.\"\n    }\n  ],\n  \"test_evidence\": null,\n  \"base_ref\": \"e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8\",\n  \"head_ref\": \"HEAD\"\n}",
+          "triage_only": false,
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02"
+        },
+        "session_id": "972d23f351f0"
+      },
+      "response": {
+        "run_id": "673e4887b592459b96db5797241eba14",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "Generate a PR description and Keep a Changelog release notes for this repository.\n{\n  \"version_tag\": \"v0.3.0\",\n  \"release_date\": \"2026-11-27\",\n  \"comparison_mode\": \"merge_base\",\n  \"issues\": [\n    {\n      \"issue_id\": \"#205\",\n      \"title\": \"Add streaming JSONL exporter\",\n      \"body\": \"Implement JsonlReportWriter and serialize_record under src/exporter with unit tests.\"\n    }\n  ],\n  \"test_evidence\": null,\n  \"base_ref\": \"e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8\",\n  \"head_ref\": \"HEAD\"\n}"
+  ],
+  "job_ids": [
+    "673e4887b592459b96db5797241eba14"
+  ],
+  "jobs": [
+    {
+      "run_id": "673e4887b592459b96db5797241eba14",
+      "status": "completed",
+      "result": {
+        "user_message": {
+          "id": "07d745e5a685",
+          "role": "user",
+          "content": "Generate a PR description and Keep a Changelog release notes for this repository.\n{\n  \"version_tag\": \"v0.3.0\",\n  \"release_date\": \"2026-11-27\",\n  \"comparison_mode\": \"merge_base\",\n  \"issues\": [\n    {\n      \"issue_id\": \"#205\",\n      \"title\": \"Add streaming JSONL exporter\",\n      \"body\": \"Implement JsonlReportWriter and serialize_record under src/exporter with unit tests.\"\n    }\n  ],\n  \"test_evidence\": null,\n  \"base_ref\": \"e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8\",\n  \"head_ref\": \"HEAD\"\n}",
+          "created_at": "2026-12-16T16:09:50.743848+00:00",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02"
+        },
+        "assistant_message": {
+          "id": "50661683053f",
+          "role": "assistant",
+          "content": "# Add streaming JSONL exporter with JsonlReportWriter and serialize_record\n\n> **Commit range:** `e932a8d9a149..f510cfb2db5e`\n\n## Summary\n\n- Implemented `JsonlReportWriter` class for writing structured report dictionaries as newline-delimited JSON to a file. [files: `src/exporter/jsonl_writer.py`] (refs: a9d5cc58f5b2, 9df0b6d45a68)\n- Added `serialize_record` helper function for deterministic compact JSON serialization. [files: `src/exporter/jsonl_writer.py`] (refs: 9df0b6d45a68)\n- Exposed `JsonlReportWriter` and `serialize_record` via `src/exporter/__init__.py`. [files: `src/exporter/__init__.py`] (refs: 9df0b6d45a68)\n\n## Motivation\n\n> **[Status: `not_provided` — Not Provided]** External business motivation was not provided in the input.\n\nNo linked issues were provided to establish business motivation.\n\n## Testing & Verification\n\n> **[Status: `tests_modified_not_executed` — Unverified]** Test files were added or modified in the diff, but test execution was **not** verified.\n\nTest execution was not verified via provided test evidence; new test files were added in this diff.\n\n- Added unit tests for `JsonlReportWriter` roundtrip serialization in `tests/test_jsonl_writer.py`. [files: `tests/test_jsonl_writer.py`] (refs: f510cfb2db5e)\n\n## Risks & Breaking Changes\n\nNo specific runtime risks or breaking public API changes were identified in the analyzed diff.\n\nNo breaking API changes detected by AST analysis.\n\n## Rollback Plan\n\n> **[Status: `not_executed_plan_only`]** Rollback plan only — rollback has **not** been executed.\n\n- Plan only (not executed): revert commit(s) f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2 affecting src/exporter/__init__.py, src/exporter/jsonl_writer.py, and tests/test_jsonl_writer.py. (refs: f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2)\n\n## References\n\n- `f510cfb2db5e`\n- `9df0b6d45a68`\n- `a9d5cc58f5b2`\n\n\n## [v0.3.0]\n\n### Added\n\n- Streaming JSONL exporter module containing `JsonlReportWriter` and `serialize_record`. [`src/exporter/jsonl_writer.py`, `src/exporter/__init__.py`] (9df0b6d45a68, a9d5cc58f5b2)\n- Unit tests for JSONL writer in `tests/test_jsonl_writer.py`. [`tests/test_jsonl_writer.py`] (f510cfb2db5e)\n",
+          "created_at": "2026-12-16T16:09:50.743875+00:00",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02",
+          "route": "release_notes_agent",
+          "result": {
+            "status": "completed",
+            "ticket": null,
+            "message": "# Add streaming JSONL exporter with JsonlReportWriter and serialize_record\n\n> **Commit range:** `e932a8d9a149..f510cfb2db5e`\n\n## Summary\n\n- Implemented `JsonlReportWriter` class for writing structured report dictionaries as newline-delimited JSON to a file. [files: `src/exporter/jsonl_writer.py`] (refs: a9d5cc58f5b2, 9df0b6d45a68)\n- Added `serialize_record` helper function for deterministic compact JSON serialization. [files: `src/exporter/jsonl_writer.py`] (refs: 9df0b6d45a68)\n- Exposed `JsonlReportWriter` and `serialize_record` via `src/exporter/__init__.py`. [files: `src/exporter/__init__.py`] (refs: 9df0b6d45a68)\n\n## Motivation\n\n> **[Status: `not_provided` — Not Provided]** External business motivation was not provided in the input.\n\nNo linked issues were provided to establish business motivation.\n\n## Testing & Verification\n\n> **[Status: `tests_modified_not_executed` — Unverified]** Test files were added or modified in the diff, but test execution was **not** verified.\n\nTest execution was not verified via provided test evidence; new test files were added in this diff.\n\n- Added unit tests for `JsonlReportWriter` roundtrip serialization in `tests/test_jsonl_writer.py`. [files: `tests/test_jsonl_writer.py`] (refs: f510cfb2db5e)\n\n## Risks & Breaking Changes\n\nNo specific runtime risks or breaking public API changes were identified in the analyzed diff.\n\nNo breaking API changes detected by AST analysis.\n\n## Rollback Plan\n\n> **[Status: `not_executed_plan_only`]** Rollback plan only — rollback has **not** been executed.\n\n- Plan only (not executed): revert commit(s) f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2 affecting src/exporter/__init__.py, src/exporter/jsonl_writer.py, and tests/test_jsonl_writer.py. (refs: f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2)\n\n## References\n\n- `f510cfb2db5e`\n- `9df0b6d45a68`\n- `a9d5cc58f5b2`\n\n\n## [v0.3.0]\n\n### Added\n\n- Streaming JSONL exporter module containing `JsonlReportWriter` and `serialize_record`. [`src/exporter/jsonl_writer.py`, `src/exporter/__init__.py`] (9df0b6d45a68, a9d5cc58f5b2)\n- Unit tests for JSONL writer in `tests/test_jsonl_writer.py`. [`tests/test_jsonl_writer.py`] (f510cfb2db5e)\n",
+            "warnings": [],
+            "run_id": "33bdcaf0247c",
+            "trace": [
+              {
+                "step": "llm_call",
+                "seq": 1,
+                "ts": "2026-12-16T16:09:37.923519+00:00",
+                "model": "gemma-4-26b",
+                "prompt_tokens": 650,
+                "completion_tokens": 9,
+                "cost_usd": 0,
+                "duration_ms": 191
+              },
+              {
+                "step": "route",
+                "seq": 2,
+                "ts": "2026-12-16T16:09:37.924058+00:00",
+                "selected": "release_notes_agent"
+              },
+              {
+                "step": "subagent_request",
+                "seq": 3,
+                "ts": "2026-12-16T16:09:37.929512+00:00",
+                "task": {
+                  "task_id": "33bdcaf0247c:0",
+                  "agent": "release_notes_agent",
+                  "user_message": "Generate a PR description and Keep a Changelog release notes for this repository.\n{\n  \"version_tag\": \"v0.3.0\",\n  \"release_date\": \"2026-11-27\",\n  \"comparison_mode\": \"merge_base\",\n  \"issues\": [\n    {\n      \"issue_id\": \"#205\",\n      \"title\": \"Add streaming JSONL exporter\",\n      \"body\": \"Implement JsonlReportWriter and serialize_record under src/exporter with unit tests.\"\n    }\n  ],\n  \"test_evidence\": null,\n  \"base_ref\": \"e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8\",\n  \"head_ref\": \"HEAD\"\n}",
+                  "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02",
+                  "action": "Generate release notes from verified changes and the requested Git refs.",
+                  "expected_outcome": "Grounded PR description and changelog, or an explicit failure.",
+                  "history": [],
+                  "repository_memory": {}
+                }
+              },
+              {
+                "step": "specialist_start",
+                "seq": 4,
+                "ts": "2026-12-16T16:09:37.940647+00:00",
+                "agent": "release_notes_agent"
+              },
+              {
+                "step": "llm_call",
+                "seq": 5,
+                "ts": "2026-12-16T16:09:38.717651+00:00",
+                "model": "gemma-4-26b",
+                "prompt_tokens": 740,
+                "completion_tokens": 74,
+                "cost_usd": 0,
+                "duration_ms": 776
+              },
+              {
+                "step": "specialist_end",
+                "seq": 6,
+                "ts": "2026-12-16T16:09:50.712220+00:00",
+                "agent": "release_notes_agent",
+                "status": "completed"
+              },
+              {
+                "step": "subagent_result",
+                "seq": 7,
+                "ts": "2026-12-16T16:09:50.720316+00:00",
+                "task_id": "33bdcaf0247c:0",
+                "agent": "release_notes_agent",
+                "status": "completed"
+              },
+              {
+                "step": "run_summary",
+                "seq": 8,
+                "ts": "2026-12-16T16:09:50.720316+00:00",
+                "duration_ms": 12796,
+                "tokens": {
+                  "prompt": 1390,
+                  "completion": 83,
+                  "total": 1473
+                },
+                "cost_usd": 0,
+                "tool_calls": 0,
+                "llm_calls": 2,
+                "status": "completed"
+              }
+            ],
+            "approval_requests": [],
+            "bugfix_report": null,
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02"
+          },
+          "citations": []
+        },
+        "session": {
+          "id": "972d23f351f0",
+          "session_id": "972d23f351f0",
+          "title": "Generate a PR description and Keep a Cha",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02",
+          "created_at": "2026-12-16T16:09:37.323198+00:00",
+          "updated_at": "2026-12-16T16:09:50.743941+00:00",
+          "message_count": 2,
+          "has_pending": false,
+          "pending_approvals": []
+        },
+        "citations": [],
+        "approval_requests": [],
+        "pending_approvals": []
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "50661683053f",
+      "role": "assistant",
+      "content": "# Add streaming JSONL exporter with JsonlReportWriter and serialize_record\n\n> **Commit range:** `e932a8d9a149..f510cfb2db5e`\n\n## Summary\n\n- Implemented `JsonlReportWriter` class for writing structured report dictionaries as newline-delimited JSON to a file. [files: `src/exporter/jsonl_writer.py`] (refs: a9d5cc58f5b2, 9df0b6d45a68)\n- Added `serialize_record` helper function for deterministic compact JSON serialization. [files: `src/exporter/jsonl_writer.py`] (refs: 9df0b6d45a68)\n- Exposed `JsonlReportWriter` and `serialize_record` via `src/exporter/__init__.py`. [files: `src/exporter/__init__.py`] (refs: 9df0b6d45a68)\n\n## Motivation\n\n> **[Status: `not_provided` — Not Provided]** External business motivation was not provided in the input.\n\nNo linked issues were provided to establish business motivation.\n\n## Testing & Verification\n\n> **[Status: `tests_modified_not_executed` — Unverified]** Test files were added or modified in the diff, but test execution was **not** verified.\n\nTest execution was not verified via provided test evidence; new test files were added in this diff.\n\n- Added unit tests for `JsonlReportWriter` roundtrip serialization in `tests/test_jsonl_writer.py`. [files: `tests/test_jsonl_writer.py`] (refs: f510cfb2db5e)\n\n## Risks & Breaking Changes\n\nNo specific runtime risks or breaking public API changes were identified in the analyzed diff.\n\nNo breaking API changes detected by AST analysis.\n\n## Rollback Plan\n\n> **[Status: `not_executed_plan_only`]** Rollback plan only — rollback has **not** been executed.\n\n- Plan only (not executed): revert commit(s) f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2 affecting src/exporter/__init__.py, src/exporter/jsonl_writer.py, and tests/test_jsonl_writer.py. (refs: f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2)\n\n## References\n\n- `f510cfb2db5e`\n- `9df0b6d45a68`\n- `a9d5cc58f5b2`\n\n\n## [v0.3.0]\n\n### Added\n\n- Streaming JSONL exporter module containing `JsonlReportWriter` and `serialize_record`. [`src/exporter/jsonl_writer.py`, `src/exporter/__init__.py`] (9df0b6d45a68, a9d5cc58f5b2)\n- Unit tests for JSONL writer in `tests/test_jsonl_writer.py`. [`tests/test_jsonl_writer.py`] (f510cfb2db5e)\n",
+      "created_at": "2026-12-16T16:09:50.743875+00:00",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02",
+      "route": "release_notes_agent",
+      "result": {
+        "status": "completed",
+        "ticket": null,
+        "message": "# Add streaming JSONL exporter with JsonlReportWriter and serialize_record\n\n> **Commit range:** `e932a8d9a149..f510cfb2db5e`\n\n## Summary\n\n- Implemented `JsonlReportWriter` class for writing structured report dictionaries as newline-delimited JSON to a file. [files: `src/exporter/jsonl_writer.py`] (refs: a9d5cc58f5b2, 9df0b6d45a68)\n- Added `serialize_record` helper function for deterministic compact JSON serialization. [files: `src/exporter/jsonl_writer.py`] (refs: 9df0b6d45a68)\n- Exposed `JsonlReportWriter` and `serialize_record` via `src/exporter/__init__.py`. [files: `src/exporter/__init__.py`] (refs: 9df0b6d45a68)\n\n## Motivation\n\n> **[Status: `not_provided` — Not Provided]** External business motivation was not provided in the input.\n\nNo linked issues were provided to establish business motivation.\n\n## Testing & Verification\n\n> **[Status: `tests_modified_not_executed` — Unverified]** Test files were added or modified in the diff, but test execution was **not** verified.\n\nTest execution was not verified via provided test evidence; new test files were added in this diff.\n\n- Added unit tests for `JsonlReportWriter` roundtrip serialization in `tests/test_jsonl_writer.py`. [files: `tests/test_jsonl_writer.py`] (refs: f510cfb2db5e)\n\n## Risks & Breaking Changes\n\nNo specific runtime risks or breaking public API changes were identified in the analyzed diff.\n\nNo breaking API changes detected by AST analysis.\n\n## Rollback Plan\n\n> **[Status: `not_executed_plan_only`]** Rollback plan only — rollback has **not** been executed.\n\n- Plan only (not executed): revert commit(s) f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2 affecting src/exporter/__init__.py, src/exporter/jsonl_writer.py, and tests/test_jsonl_writer.py. (refs: f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2)\n\n## References\n\n- `f510cfb2db5e`\n- `9df0b6d45a68`\n- `a9d5cc58f5b2`\n\n\n## [v0.3.0]\n\n### Added\n\n- Streaming JSONL exporter module containing `JsonlReportWriter` and `serialize_record`. [`src/exporter/jsonl_writer.py`, `src/exporter/__init__.py`] (9df0b6d45a68, a9d5cc58f5b2)\n- Unit tests for JSONL writer in `tests/test_jsonl_writer.py`. [`tests/test_jsonl_writer.py`] (f510cfb2db5e)\n",
+        "warnings": [],
+        "run_id": "33bdcaf0247c",
+        "trace": [
+          {
+            "step": "llm_call",
+            "seq": 1,
+            "ts": "2026-12-16T16:09:37.923519+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 650,
+            "completion_tokens": 9,
+            "cost_usd": 0,
+            "duration_ms": 191
+          },
+          {
+            "step": "route",
+            "seq": 2,
+            "ts": "2026-12-16T16:09:37.924058+00:00",
+            "selected": "release_notes_agent"
+          },
+          {
+            "step": "subagent_request",
+            "seq": 3,
+            "ts": "2026-12-16T16:09:37.929512+00:00",
+            "task": {
+              "task_id": "33bdcaf0247c:0",
+              "agent": "release_notes_agent",
+              "user_message": "Generate a PR description and Keep a Changelog release notes for this repository.\n{\n  \"version_tag\": \"v0.3.0\",\n  \"release_date\": \"2026-11-27\",\n  \"comparison_mode\": \"merge_base\",\n  \"issues\": [\n    {\n      \"issue_id\": \"#205\",\n      \"title\": \"Add streaming JSONL exporter\",\n      \"body\": \"Implement JsonlReportWriter and serialize_record under src/exporter with unit tests.\"\n    }\n  ],\n  \"test_evidence\": null,\n  \"base_ref\": \"e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8\",\n  \"head_ref\": \"HEAD\"\n}",
+              "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02",
+              "action": "Generate release notes from verified changes and the requested Git refs.",
+              "expected_outcome": "Grounded PR description and changelog, or an explicit failure.",
+              "history": [],
+              "repository_memory": {}
+            }
+          },
+          {
+            "step": "specialist_start",
+            "seq": 4,
+            "ts": "2026-12-16T16:09:37.940647+00:00",
+            "agent": "release_notes_agent"
+          },
+          {
+            "step": "llm_call",
+            "seq": 5,
+            "ts": "2026-12-16T16:09:38.717651+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 740,
+            "completion_tokens": 74,
+            "cost_usd": 0,
+            "duration_ms": 776
+          },
+          {
+            "step": "specialist_end",
+            "seq": 6,
+            "ts": "2026-12-16T16:09:50.712220+00:00",
+            "agent": "release_notes_agent",
+            "status": "completed"
+          },
+          {
+            "step": "subagent_result",
+            "seq": 7,
+            "ts": "2026-12-16T16:09:50.720316+00:00",
+            "task_id": "33bdcaf0247c:0",
+            "agent": "release_notes_agent",
+            "status": "completed"
+          },
+          {
+            "step": "run_summary",
+            "seq": 8,
+            "ts": "2026-12-16T16:09:50.720316+00:00",
+            "duration_ms": 12796,
+            "tokens": {
+              "prompt": 1390,
+              "completion": 83,
+              "total": 1473
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "status": "completed"
+          }
+        ],
+        "approval_requests": [],
+        "bugfix_report": null,
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/uc09-02"
+      },
+      "citations": []
+    }
+  ],
+  "displayed": [
+    "RELEASE_NOTES_AGENT\n5 steps · 1,473 tokens · $0.0000\nXem trong Session →\n13s\nAdd streaming JSONL exporter with JsonlReportWriter and serialize_record\nCommit range: e932a8d9a149..f510cfb2db5e\nSummary\nImplemented JsonlReportWriter class for writing structured report dictionaries as newline-delimited JSON to a file. [files: src/exporter/jsonl_writer.py] (refs: a9d5cc58f5b2, 9df0b6d45a68)\nAdded serialize_record helper function for deterministic compact JSON serialization. [files: src/exporter/jsonl_writer.py] (refs: 9df0b6d45a68)\nExposed JsonlReportWriter and serialize_record via src/exporter/__init__.py. [files: src/exporter/__init__.py] (refs: 9df0b6d45a68)\nMotivation\n[Status: `not_provided` — Not Provided] External business motivation was not provided in the input.\n\nNo linked issues were provided to establish business motivation.\n\nTesting & Verification\n[Status: `tests_modified_not_executed` — Unverified] Test files were added or modified in the diff, but test execution was not verified.\n\nTest execution was not verified via provided test evidence; new test files were added in this diff.\n\nAdded unit tests for JsonlReportWriter roundtrip serialization in tests/test_jsonl_writer.py. [files: tests/test_jsonl_writer.py] (refs: f510cfb2db5e)\nRisks & Breaking Changes\n\nNo specific runtime risks or breaking public API changes were identified in the analyzed diff.\n\nNo breaking API changes detected by AST analysis.\n\nRollback Plan\n[Status: `not_executed_plan_only`] Rollback plan only — rollback has not been executed.\nPlan only (not executed): revert commit(s) f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2 affecting src/exporter/__init__.py, src/exporter/jsonl_writer.py, and tests/test_jsonl_writer.py. (refs: f510cfb2db5e, 9df0b6d45a68, a9d5cc58f5b2)\nReferences\nf510cfb2db5e\n9df0b6d45a68\na9d5cc58f5b2\n[v0.3.0]\nAdded\nStreaming JSONL exporter module containing JsonlReportWriter and serialize_record. [src/exporter/jsonl_writer.py, src/exporter/__init__.py] (9df0b6d45a68, a9d5cc58f5b2)\nUnit tests for JSONL writer in tests/test_jsonl_writer.py. [tests/test_jsonl_writer.py] (f510cfb2db5e)\n04:09 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T16:09:52.834Z",
+  "verdict": {
+    "status": "Cần kiểm chứng",
+    "reasons": [
+      "UI execution completed; independent acceptance checks required, not inferred from agent's status."
+    ]
+  }
+}

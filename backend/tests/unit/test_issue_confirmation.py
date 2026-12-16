@@ -191,3 +191,25 @@ def test_specialist_missing_input_does_not_resume_issue_triage(saved_issue, tmp_
     )
     assert response["assistant_message"]["result"]["status"] == "needs_user"
     assert session.pending is None
+
+
+def test_plain_followup_refines_unapproved_ticket_instead_of_dispatching(saved_issue, tmp_path, monkeypatch):
+    store, session = saved_issue
+    monkeypatch.setattr(graph, "route_message", lambda *args: "bugfix_agent")
+    monkeypatch.setattr(graph, "run_specialist", lambda *args, **kwargs: pytest.fail("No execution approval"))
+    seen = []
+
+    class IssueAgent:
+        def run(self, request, trace, **kwargs):
+            seen.append(request.description)
+            return IssueResult(status="completed", ticket=make_ticket(type="bug", route="fix"))
+
+    monkeypatch.setattr(graph, "create_issue_agent", lambda *args, **kwargs: IssueAgent())
+    response = server.handle_send_message(
+        session.id, {"content": "The failure happens with an empty list."}, store,
+        chat_fn=lambda turn: run_chat_turn(turn, llm=FakeLLM(["unused"]), checkpoint_path=tmp_path / "runs.db"),
+    )
+    assert seen == ["The failure happens with an empty list."]
+    assert response["assistant_message"]["route"] == "issue_agent"
+    assert response["assistant_message"]["result"]["ticket"]["route"] == "fix"
+    assert response["assistant_message"]["issue_followup"]["decision"] == "pending"

@@ -1,0 +1,138 @@
+{
+  "run_id": "2b88c10c7264",
+  "mode": "offline",
+  "events": [
+    {
+      "seq": 1,
+      "step": "subagent_request"
+    },
+    {
+      "seq": 2,
+      "step": "request_received"
+    },
+    {
+      "seq": 3,
+      "step": "skill_start"
+    },
+    {
+      "seq": 4,
+      "step": "tool_call"
+    },
+    {
+      "seq": 5,
+      "step": "tool_result"
+    },
+    {
+      "seq": 6,
+      "step": "tool_call"
+    },
+    {
+      "seq": 7,
+      "step": "tool_result"
+    },
+    {
+      "seq": 8,
+      "step": "tool_call"
+    },
+    {
+      "seq": 9,
+      "step": "tool_result"
+    },
+    {
+      "seq": 10,
+      "step": "tool_call"
+    },
+    {
+      "seq": 11,
+      "step": "tool_result"
+    },
+    {
+      "seq": 12,
+      "step": "tool_call"
+    },
+    {
+      "seq": 13,
+      "step": "tool_result"
+    },
+    {
+      "seq": 14,
+      "step": "tool_call"
+    },
+    {
+      "seq": 15,
+      "step": "tool_result"
+    },
+    {
+      "seq": 16,
+      "step": "tool_call"
+    },
+    {
+      "seq": 17,
+      "step": "tool_result"
+    },
+    {
+      "seq": 18,
+      "step": "tool_call"
+    },
+    {
+      "seq": 19,
+      "step": "tool_result"
+    },
+    {
+      "seq": 20,
+      "step": "tool_call"
+    },
+    {
+      "seq": 21,
+      "step": "tool_result"
+    },
+    {
+      "seq": 22,
+      "step": "skill_end",
+      "status": "completed"
+    },
+    {
+      "seq": 23,
+      "step": "llm_request"
+    },
+    {
+      "seq": 24,
+      "step": "llm_call"
+    },
+    {
+      "seq": 25,
+      "step": "llm_response"
+    },
+    {
+      "seq": 26,
+      "step": "validation"
+    },
+    {
+      "seq": 27,
+      "step": "route",
+      "selected": "reject"
+    },
+    {
+      "seq": 28,
+      "step": "finish",
+      "status": "completed"
+    },
+    {
+      "seq": 29,
+      "step": "subagent_result",
+      "status": "completed",
+      "task_id": "2b88c10c7264:0"
+    },
+    {
+      "seq": 30,
+      "step": "route_outcome",
+      "selected": "reject",
+      "status": "rejected"
+    },
+    {
+      "seq": 31,
+      "step": "run_summary",
+      "status": "rejected"
+    }
+  ]
+}

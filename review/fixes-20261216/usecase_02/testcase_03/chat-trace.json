@@ -1,0 +1,127 @@
+{
+  "run_id": "ed303f0c01a940ff8f5470fd0eed6038",
+  "trace": [
+    {
+      "step": "run_start",
+      "status": "running"
+    },
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T16:47:57.251586+00:00",
+      "title": "Where is Lexer.get_tokens implemented?",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/postfix-review-workspaces/repo-01-sqlparse-qa"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T16:47:57.251927+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T16:47:57.324522+00:00",
+      "total_files": 76,
+      "indexed_files": 0,
+      "skipped_files": 76,
+      "total_chunks": 652,
+      "embedded_chunks": 0,
+      "indexed_paths": [],
+      "deleted_paths": [],
+      "truncated": false
+    },
+    {
+      "step": "rag_dense_ranking",
+      "seq": 4,
+      "ts": "2026-12-16T16:47:57.376953+00:00",
+      "model": "intfloat/multilingual-e5-small",
+      "dimensions": 384,
+      "count": 5,
+      "embedded_chunks": 0,
+      "top_files": [
+        "sqlparse/lexer.py",
+        "AGENTS.md"
+      ],
+      "top_citations": [
+        "sqlparse/lexer.py:L106-L165",
+        "sqlparse/lexer.py:L168-L174",
+        "AGENTS.md:L72-L78",
+        "sqlparse/lexer.py:L48-L55",
+        "sqlparse/lexer.py:L1-L19"
+      ],
+      "fusion": "rrf"
+    },
+    {
+      "step": "rag_context",
+      "seq": 5,
+      "ts": "2026-12-16T16:47:57.437258+00:00",
+      "passages": 8,
+      "source_bytes": 7232
+    },
+    {
+      "step": "llm_request",
+      "seq": 6,
+      "ts": "2026-12-16T16:47:57.439227+00:00",
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "phase": "answer"
+    },
+    {
+      "step": "llm_call",
+      "seq": 7,
+      "ts": "2026-12-16T16:47:58.009053+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 2836,
+      "completion_tokens": 34,
+      "cost_usd": 0,
+      "duration_ms": 569
+    },
+    {
+      "step": "llm_response",
+      "seq": 8,
+      "ts": "2026-12-16T16:47:58.009418+00:00",
+      "usage": {
+        "prompt_tokens": 2836,
+        "total_tokens": 2870,
+        "completion_tokens": 34
+      },
+      "duration_ms": 570
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 9,
+      "ts": "2026-12-16T16:47:58.010287+00:00",
+      "fusion": "adaptive",
+      "files_read": 4,
+      "source_batches": 1,
+      "retrieved_count": 1,
+      "top_citations": [
+        "sqlparse/lexer.py:L106-L129"
+      ]
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 10,
+      "ts": "2026-12-16T16:47:58.012345+00:00",
+      "answer": "`Lexer.get_tokens` is implemented in `sqlparse/lexer.py` at lines 106-129 `sqlparse/lexer.py:L106-L129`.",
+      "cited_files": [
+        "sqlparse/lexer.py"
+      ]
+    },
+    {
+      "step": "run_summary",
+      "seq": 11,
+      "ts": "2026-12-16T16:47:58.013420+00:00",
+      "duration_ms": 760,
+      "tokens": {
+        "prompt": 2836,
+        "completion": 34,
+        "total": 2870
+      },
+      "cost_usd": 0,
+      "tool_calls": 0,
+      "llm_calls": 1,
+      "status": "completed"
+    }
+  ]
+}

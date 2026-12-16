@@ -72,7 +72,7 @@ class TaskIdConflict(ValueError):
 
 @dataclass
 class FeatureAgentConfig:
-    max_step_attempts: int = 2
+    max_step_attempts: int = 3
     test_timeout_seconds: float = 120.0
     compaction: CompactionPolicy = field(default_factory=CompactionPolicy)
     workspaces_dir: Path | None = None
@@ -572,7 +572,8 @@ class _Flow:
 
             request = FeatureTaskRequest.model_validate(state["request"])
             diff = "".join(s.patch for s in self._plan(state).steps if s.status == "done")
-            review = review_delivery(request.issue.repo_path, diff, trace)
+            review = review_delivery(request.issue.repo_path, diff, trace,
+                                     task_context=request.issue.title + "\n" + request.issue.description)
             review_message = review.message
             if review.outcome.status != "approved":
                 store.log("implementation tested, manual review required")

@@ -1,0 +1,14 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collected 61 items
+
+tests/integration/test_review_handoff.py .....                           [  8%]
+tests/unit/test_reviewer_agent.py ...................................... [ 70%]
+.............                                                            [ 91%]
+tests/unit/test_orchestrator_specialists.py .....                        [100%]
+
+- generated xml file: /workspace/uit/nhom-20/review/fixes-20261216/evidence/phase4-review-context.xml -
+============================== 61 passed in 2.68s ==============================

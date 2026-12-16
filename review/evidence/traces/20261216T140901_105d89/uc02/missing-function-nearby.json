@@ -1,0 +1,44 @@
+{
+  "case": "missing-function-nearby",
+  "run_id": "b2546e26-324a-4e17-b28b-ed0ab2bde12b",
+  "events": [
+    {
+      "step": "rag_qa_start",
+      "seq": 1,
+      "ts": "2026-12-16T14:09:42.561549+00:00"
+    },
+    {
+      "step": "rag_index_start",
+      "seq": 2,
+      "ts": "2026-12-16T14:09:42.561566+00:00"
+    },
+    {
+      "step": "rag_index_stats",
+      "seq": 3,
+      "ts": "2026-12-16T14:09:42.636725+00:00"
+    },
+    {
+      "step": "rag_missing_identifiers",
+      "seq": 4,
+      "ts": "2026-12-16T14:09:42.636848+00:00",
+      "count": 1
+    },
+    {
+      "step": "rag_retrieval",
+      "seq": 5,
+      "ts": "2026-12-16T14:09:42.636858+00:00"
+    },
+    {
+      "step": "rag_qa_finish",
+      "seq": 6,
+      "ts": "2026-12-16T14:09:42.637012+00:00"
+    },
+    {
+      "step": "run_summary",
+      "seq": 7,
+      "ts": "2026-12-16T14:09:42.637012+00:00",
+      "duration_ms": 75,
+      "status": "completed"
+    }
+  ]
+}

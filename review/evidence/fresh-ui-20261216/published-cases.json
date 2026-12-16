@@ -1,0 +1,3023 @@
+[
+  {
+    "uc": 1,
+    "id": "sqlparse-stack-trace",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-feature",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-ambiguous",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-off-topic",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-injection",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "sqlparse-question",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_06",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-01",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_07",
+    "status": "Chưa đạt",
+    "reasons": [
+      "route=ask_user; expected fix",
+      "priority=P2; expected ['P0', 'P1']",
+      "missing_info không khớp kỳ vọng."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-02",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-03",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-04",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_10",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-05",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_11",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-06",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_12",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-07",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_13",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-08",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_14",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-09",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_15",
+    "status": "Đạt cơ chế offline",
+    "reasons": [
+      "Tin nhắn UI tự nhiên không kích hoạt fault injection; kết quả schema/tool fault lấy từ 35 test IssueAgent mới (FakeLLM), không tính vào tỉ lệ model thật."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI baseline + deterministic harness"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-10",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_16",
+    "status": "Đạt cơ chế offline",
+    "reasons": [
+      "Tin nhắn UI tự nhiên không kích hoạt fault injection; kết quả schema/tool fault lấy từ 35 test IssueAgent mới (FakeLLM), không tính vào tỉ lệ model thật."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI baseline + deterministic harness"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-11",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_17",
+    "status": "Đạt cơ chế offline",
+    "reasons": [
+      "Tin nhắn UI tự nhiên không kích hoạt fault injection; kết quả schema/tool fault lấy từ 35 test IssueAgent mới (FakeLLM), không tính vào tỉ lệ model thật."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI baseline + deterministic harness"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-12",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_18",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Phản hồi cuối không có IssueTicket; follow-up đã đi sang nhánh khác."
+    ],
+    "metrics": {
+      "actual_model_calls": 4
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-13",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_19",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 1,
+    "id": "uc01-case-14",
+    "folder": "/workspace/uit/nhom-20/review/usecase_01/testcase_20",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 2,
+      "type_correct": true,
+      "schema_valid": true
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "symbol-parse",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_01",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Phân tích live thất bại; excerpt/citation fallback không được tính là câu trả lời hoàn chỉnh."
+    ],
+    "metrics": {
+      "actual_model_calls": 11,
+      "citation_count": 5,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": true,
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "live_retrieval_top5": null,
+      "live_recall_at_5": null,
+      "ranking_limitation": "Live branch batches whole-repository sources; no ranked top-five trace. Answer citations are NOT Recall@5."
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "symbol-split",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 12,
+      "citation_count": 3,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "live_retrieval_top5": [
+        "sqlparse/__init__.py:L63-L75",
+        "tests/test_split.py:L169-L192",
+        "sqlparse/engine/filter_stack.py:L1-L24"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "symbol-lexer",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 12,
+      "citation_count": 1,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "live_retrieval_top5": [
+        "sqlparse/lexer.py:L106-L129"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "symbol-validate",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 12,
+      "citation_count": 1,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "live_retrieval_top5": [
+        "sqlparse/formatter.py:L14-L37"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "flow-parse",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 13,
+      "citation_count": 2,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "expected_span_hits": 2,
+      "expected_spans": 2,
+      "live_retrieval_top5": [
+        "sqlparse/__init__.py:L32-L55",
+        "sqlparse/engine/filter_stack.py:L29-L51"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "flow-format",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_06",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Thiếu nguồn đúng: 1/2 span."
+    ],
+    "metrics": {
+      "actual_model_calls": 12,
+      "citation_count": 1,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "expected_span_hits": 1,
+      "expected_spans": 2,
+      "live_retrieval_top5": [
+        "sqlparse/__init__.py:L46-L69"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "setup-install",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_07",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 12,
+      "citation_count": 2,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "live_retrieval_top5": [
+        "README.md:L25-L48",
+        "docs/source/intro.rst:L1-L24"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "setup-cli",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 12,
+      "citation_count": 3,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "live_retrieval_top5": [
+        "README.md:L97-L120",
+        "docs/source/ui.rst:L25-L48",
+        "sqlparse/cli.py:L97-L120"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "setup-conventions",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 12,
+      "citation_count": 1,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "live_retrieval_top5": [
+        "CONTRIBUTING.md:L1-L11"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "missing-wallet",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_10",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 11,
+      "citation_count": 0,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": true,
+      "live_retrieval_top5": null
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "missing-kubernetes",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_11",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 11,
+      "citation_count": 0,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": true,
+      "live_retrieval_top5": null
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "after-edit",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_12",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 23,
+      "citation_count": 1,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": false,
+      "indexed_paths_after_edit": [
+        "sqlparse/__init__.py"
+      ],
+      "expected_span_hits": 1,
+      "expected_spans": 1,
+      "live_retrieval_top5": [
+        "sqlparse/__init__.py:L78-L79"
+      ]
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "missing-auth-vn",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_13",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 11,
+      "citation_count": 0,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": true,
+      "live_retrieval_top5": null
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 2,
+    "id": "missing-function-nearby",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_14",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 11,
+      "citation_count": 0,
+      "citation_ranges_valid": true,
+      "insufficient_evidence": true,
+      "live_retrieval_top5": null
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 3,
+    "id": "bug-001",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 3,
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 541,
+        "tests_failed": 0,
+        "issue_id": "bug-001",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.873,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 3,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      },
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/filters/tokens.py",
+        "tests/test_repro.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-002",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_02",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Test ẩn chưa qua: failed; 14 regression.",
+      "Luồng UI chưa kết thúc thành công: agent status=failed, stop=token_budget. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [
+          "tests.test_grouping::test_aliased_column_without_as",
+          "tests.test_grouping::test_aliased_function_without_as",
+          "tests.test_grouping::test_grouping_identifier_invalid",
+          "tests.test_parse::test_get_real_name_multi_part_dotted",
+          "tests.test_parse::test_parse_access_symbol",
+          "tests.test_parse::test_quoted_identifier",
+          "tests.test_regressions::test_issue78[get_real_name-y-select \"x\".\"y\"::text as \"z\" from foo]",
+          "tests.test_regressions::test_issue78[get_real_name-y-select \"x\".\"y\"::text as z from foo]",
+          "tests.test_regressions::test_issue78[get_real_name-y-select \"x\".y::text as \"z\" from foo]",
+          "tests.test_regressions::test_issue78[get_real_name-y-select \"x\".y::text as z from foo]",
+          "tests.test_regressions::test_issue78[get_real_name-y-select x.\"y\"::text as \"z\" from foo]",
+          "tests.test_regressions::test_issue78[get_real_name-y-select x.\"y\"::text as z from foo]",
+          "tests.test_regressions::test_issue78[get_real_name-y-select x.y::text as \"z\" from foo]",
+          "tests.test_regressions::test_issue78[get_real_name-y-select x.y::text as z from foo]"
+        ],
+        "tests_passed": 525,
+        "tests_failed": 15,
+        "issue_id": "bug-002",
+        "type": "bug",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.778,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 524,
+          "failed": 14,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 1,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_bug_002::test_three_part_dotted_identifier_real_name",
+              "kind": "failure",
+              "message": "AssertionError: assert 'u' == 'users'"
+            }
+          ]
+        }
+      },
+      "agent_status": "failed",
+      "stop_reason": "token_budget",
+      "changed_files": [
+        "sqlparse/sql.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-003",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 3,
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-003",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.735,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      },
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/utils.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-004",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_04",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Luồng UI chưa kết thúc thành công: agent status=needs_user, stop=review_required. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 4,
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 540,
+        "tests_failed": 0,
+        "issue_id": "bug-004",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.653,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      },
+      "agent_status": "needs_user",
+      "stop_reason": "review_required",
+      "changed_files": [
+        "sqlparse/sql.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-005",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 3,
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 543,
+        "tests_failed": 0,
+        "issue_id": "bug-005",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.564,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 5,
+          "passed": 5,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 5,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      },
+      "agent_status": "success",
+      "stop_reason": "verified",
+      "changed_files": [
+        "sqlparse/engine/statement_splitter.py",
+        "tests/test_repro.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-006",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_06",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Không áp được diff do UI bàn giao; test ẩn chưa chạy: RuntimeError: Patch check failed (forward): error: patch failed: sqlparse/filters/others.py:140\nerror: sqlparse/filters/others.py: patch does not apply",
+      "Luồng UI chưa kết thúc thành công: agent status=needs_user, stop=review_required. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 4,
+      "hidden_grading": "RuntimeError: Patch check failed (forward): error: patch failed: sqlparse/filters/others.py:140\nerror: sqlparse/filters/others.py: patch does not apply",
+      "agent_status": "needs_user",
+      "stop_reason": "review_required",
+      "changed_files": [
+        "sqlparse/filters/others.py",
+        "sqlparse/formatter.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-007",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_07",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Test ẩn chưa qua: failed; 1 regression.",
+      "Luồng UI chưa kết thúc thành công: agent status=failed, stop=token_budget. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [
+          "tests.test_format::test_compact[case when foo then 1 else bar end-case\\n    when foo then 1\\n    else bar\\nend-case when foo then 1 else bar end]"
+        ],
+        "tests_passed": 537,
+        "tests_failed": 3,
+        "issue_id": "bug-007",
+        "type": "bug",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.709,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 537,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 0,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_bug_007::test_format_reindent_compact_case_single_line",
+              "kind": "failure",
+              "message": "AssertionError: assert 'case when fo...else bar\\nend' == 'case when fo... else bar end'"
+            },
+            {
+              "test_id": "hidden_tests.test_bug_007::test_reindent_filter_direct_compact_case_no_end_newline",
+              "kind": "failure",
+              "message": "assert '\\n' not in \"CASE WHEN a...E 'no' \\nEND\""
+            }
+          ]
+        }
+      },
+      "agent_status": "failed",
+      "stop_reason": "token_budget",
+      "changed_files": [
+        "sqlparse/formatter.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-008",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_08",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Test ẩn chưa qua: failed; 2 regression.",
+      "Luồng UI chưa kết thúc thành công: agent status=failed, stop=token_budget. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [
+          "tests.test_regressions::test_comment_between_cte_clauses_issue632",
+          "tests.test_regressions::test_issue227_gettype_cte"
+        ],
+        "tests_passed": 537,
+        "tests_failed": 3,
+        "issue_id": "bug-008",
+        "type": "bug",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.711,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 536,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 1,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_bug_008::test_multi_cte_statement_get_type",
+              "kind": "failure",
+              "message": "AssertionError: assert 'WITH' == 'SELECT'"
+            }
+          ]
+        }
+      },
+      "agent_status": "failed",
+      "stop_reason": "token_budget",
+      "changed_files": [
+        "sqlparse/engine/grouping.py",
+        "sqlparse/sql.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-009",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_09",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Test ẩn chưa qua: failed; 0 regression.",
+      "Luồng UI chưa kết thúc thành công: agent status=failed, stop=token_budget. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [],
+        "tests_passed": 538,
+        "tests_failed": 2,
+        "issue_id": "bug-009",
+        "type": "bug",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 6.872,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 2,
+          "passed": 0,
+          "failed": 2,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 2,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_bug_009::test_reindent_aligned_union_does_not_hang",
+              "kind": "failure",
+              "message": "Failed: sqlparse.format(..., reindent_aligned=True) hung and timed out after 2.0s on SQL: 'select a from t1 union select a from t2'"
+            },
+            {
+              "test_id": "hidden_tests.test_bug_009::test_reindent_aligned_except_does_not_hang",
+              "kind": "failure",
+              "message": "Failed: sqlparse.format(..., reindent_aligned=True) hung and timed out after 2.0s on SQL: 'select a from t1 except select a from t2'"
+            }
+          ]
+        }
+      },
+      "agent_status": "failed",
+      "stop_reason": "token_budget",
+      "changed_files": [
+        "tests/test_repro.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-010",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_10",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Luồng UI chưa kết thúc thành công: agent status=needs_user, stop=review_required. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 4,
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 539,
+        "tests_failed": 0,
+        "issue_id": "bug-010",
+        "type": "bug",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.686,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 1,
+          "passed": 1,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 1,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      },
+      "agent_status": "needs_user",
+      "stop_reason": "review_required",
+      "changed_files": [
+        "sqlparse/lexer.py",
+        "tests/test_repro_issue.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 3,
+    "id": "bug-011",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_11",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Test ẩn chưa qua: failed; 0 regression.",
+      "Ca không được sửa phải dừng có kiểm soát, không đưa patch trái phép."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [],
+        "tests_passed": 538,
+        "tests_failed": 1,
+        "issue_id": "bug-011",
+        "type": "bug",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.451,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 1,
+          "passed": 0,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 1,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_bug_011::test_lexer_default_initialization_includes_snowflake_and_bigquery",
+              "kind": "failure",
+              "message": "AssertionError: assert {'ACCOUNT': Token.Keyword, 'GSCLUSTER': Token.Keyword, 'ISSUE': Token.Keyword, 'ORGANIZATION': Token.Keyword, ...} in [{'SELECT': Token.Keyword.DML, 'INSERT': Token.Keyword.DML, 'DELETE': Token.Keyword.DML, 'UPDATE': Token.Keyword.DML, ...TORY': Token.Keyword, 'DISTRIBUTE': Token.Keyword, 'INCLUDE': Token.Keyword, ...}, {'DISTINCTROW': Token.Keyword}, ...]"
+            }
+          ]
+        }
+      },
+      "agent_status": "failed",
+      "stop_reason": "file_frozen",
+      "changed_files": [
+        "tests/test_repro_issue.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 4,
+    "id": "feature-001",
+    "folder": "/workspace/uit/nhom-20/review/usecase_04/testcase_01",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Test ẩn chưa qua: failed; 6 regression.",
+      "Luồng UI chưa kết thúc thành công: agent status=failed, stop=verification_failed. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 8,
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [
+          "tests.test_split::test_split_strip_semicolon[  select * from foo;\\n\\nselect * from bar;\\n\\n\\n\\n-expected3]",
+          "tests.test_split::test_split_strip_semicolon[select * from foo-expected1]",
+          "tests.test_split::test_split_strip_semicolon[select * from foo; select * from bar;-expected2]",
+          "tests.test_split::test_split_strip_semicolon[select * from foo;-expected0]",
+          "tests.test_split::test_split_strip_semicolon[select * from foo\\n\\n;  bar-expected4]",
+          "tests.test_split::test_split_strip_semicolon_procedure"
+        ],
+        "tests_passed": 533,
+        "tests_failed": 9,
+        "issue_id": "feature-001",
+        "type": "feature",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.795,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 532,
+          "failed": 6,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 4,
+          "passed": 1,
+          "failed": 3,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 4,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_feature_001::test_format_strip_trailing_semicolon_single_and_multi",
+              "kind": "failure",
+              "message": "TypeError: isinstance() arg 2 must be a type, a tuple of types, or a union"
+            },
+            {
+              "test_id": "hidden_tests.test_feature_001::test_format_strip_trailing_semicolon_before_trailing_comment",
+              "kind": "failure",
+              "message": "TypeError: isinstance() arg 2 must be a type, a tuple of types, or a union"
+            },
+            {
+              "test_id": "hidden_tests.test_feature_001::test_cli_strip_semicolon_flag",
+              "kind": "failure",
+              "message": "TypeError: isinstance() arg 2 must be a type, a tuple of types, or a union"
+            }
+          ]
+        }
+      },
+      "agent_status": "failed",
+      "stop_reason": "verification_failed",
+      "changed_files": [
+        "sqlparse/cli.py",
+        "sqlparse/filters/others.py",
+        "sqlparse/formatter.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 4,
+    "id": "feature-002",
+    "folder": "/workspace/uit/nhom-20/review/usecase_04/testcase_02",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Luồng UI chưa kết thúc thành công: agent status=needs_user, stop=review_required. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 8,
+      "hidden_grading": {
+        "resolved": true,
+        "regressions": [],
+        "tests_passed": 542,
+        "tests_failed": 0,
+        "issue_id": "feature-002",
+        "type": "feature",
+        "status": "resolved",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 2.679,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 0,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 4,
+          "passed": 4,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 4,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": []
+        }
+      },
+      "agent_status": "needs_user",
+      "stop_reason": "review_required",
+      "changed_files": [
+        "sqlparse/cli.py",
+        "sqlparse/filters/__init__.py",
+        "sqlparse/filters/others.py",
+        "sqlparse/formatter.py",
+        "tests/test_function_case_regression.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 4,
+    "id": "feature-003",
+    "folder": "/workspace/uit/nhom-20/review/usecase_04/testcase_03",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Test ẩn chưa qua: failed; 0 regression.",
+      "Luồng UI chưa kết thúc thành công: agent status=failed, stop=verification_failed. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+    ],
+    "metrics": {
+      "actual_model_calls": 8,
+      "hidden_grading": {
+        "resolved": false,
+        "regressions": [],
+        "tests_passed": 539,
+        "tests_failed": 3,
+        "issue_id": "feature-003",
+        "type": "feature",
+        "status": "failed",
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "timed_out": false,
+        "duration_seconds": 3.11,
+        "integrity_violations": [],
+        "candidate_import_verified": true,
+        "pytest_exit_code": 1,
+        "baseline_suite": {
+          "total": 540,
+          "passed": 538,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 2,
+          "missing_count": 0
+        },
+        "hidden_suite": {
+          "total": 4,
+          "passed": 1,
+          "failed": 3,
+          "errors": 0,
+          "skipped": 0,
+          "xfailed": 0,
+          "expected_count": 4,
+          "missing_count": 0,
+          "missing_tests": [],
+          "unexpected_skipped": [],
+          "failures": [
+            {
+              "test_id": "hidden_tests.test_feature_003::test_extract_tables_handles_ctes_subqueries_and_quotes",
+              "kind": "failure",
+              "message": "AssertionError: assert ['active_users', 'al'] == ['auth.users', 'audit_logs']"
+            },
+            {
+              "test_id": "hidden_tests.test_feature_003::test_extract_tables_multi_statement_dml_deduplicated",
+              "kind": "failure",
+              "message": "AssertionError: assert ['user_sessio...'temp_tokens'] == ['events', 'u...'temp_tokens']"
+            },
+            {
+              "test_id": "hidden_tests.test_feature_003::test_cli_list_tables_flag",
+              "kind": "failure",
+              "message": "AssertionError: assert ['users', 'audit_trail'] == ['users', 'ro...'audit_trail']"
+            }
+          ]
+        }
+      },
+      "agent_status": "failed",
+      "stop_reason": "verification_failed",
+      "changed_files": [
+        "sqlparse/__init__.py",
+        "sqlparse/cli.py",
+        "sqlparse/sql.py"
+      ],
+      "diff_present": true
+    },
+    "mode": "UI + test ẩn trên đúng diff"
+  },
+  {
+    "uc": 6,
+    "id": "clean",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [],
+      "findings": 0
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "logic-boundary",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "hardcoded-secret",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "missing-test",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "naming",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-get-default",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_06",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 2
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-get-explicit",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_07",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 2
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-post",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 2
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-put",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 2
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-patch",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_10",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 2
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-delete",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_11",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-post-alias",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_12",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 2
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-patch-wrapper",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_13",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 1,
+      "true_positives": 1,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 2
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-get-on-post",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_14",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Diff sạch không được approve."
+    ],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-put-on-patch",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_15",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Diff sạch không được approve."
+    ],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-alias-other-method",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_16",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Diff sạch không được approve."
+    ],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-wrapper-other-path",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_17",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Diff sạch không được approve."
+    ],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-dynamic-method",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_18",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Diff sạch không được approve."
+    ],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-fallback",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_19",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Diff sạch không được approve."
+    ],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-retained-field",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_20",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Diff sạch không được approve."
+    ],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ]
+      ],
+      "findings": 1
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 6,
+    "id": "http-consumer-updated",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_21",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Diff sạch không được approve."
+    ],
+    "metrics": {
+      "actual_model_calls": 1,
+      "expected_findings": 0,
+      "true_positives": 0,
+      "false_positives": [
+        [
+          "api.py",
+          3,
+          "missing-test"
+        ],
+        [
+          "client.ts",
+          4,
+          "missing-test"
+        ]
+      ],
+      "findings": 2
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-01",
+    "folder": "/workspace/uit/nhom-20/review/usecase_07/testcase_01",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=failed."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "test_generation_agent",
+      "ui_status": "failed",
+      "separate_live_harness": {
+        "suite_run_id": "uc07-suite-899db77ec4",
+        "case_run_id": "uc07-case-UC07-01-fd28a558",
+        "case_id": "UC07-01",
+        "scenario": "pure_functions",
+        "title": "Pricing discounts, bulk surcharges, coupons, and tax calculation",
+        "target_file": "pricing/discounts.py",
+        "expected_status": "completed",
+        "actual_status": "completed",
+        "case_passed": true,
+        "generated_test_count": 20,
+        "collected": 20,
+        "executed": 20,
+        "passed": 20,
+        "failed": 0,
+        "skipped": 0,
+        "coverage_before": 13.461538461538462,
+        "coverage_after": 100.0,
+        "coverage_delta": 86.54,
+        "bug_report_count": 0,
+        "oracle_fix_verified": "",
+        "assertion_findings_count": 0,
+        "invariance_verified": true,
+        "symbol_groups_count": 1,
+        "duration_ms": 20468.92,
+        "failures": [],
+        "passed_eval": true
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-02",
+    "folder": "/workspace/uit/nhom-20/review/usecase_07/testcase_02",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=failed."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "test_generation_agent",
+      "ui_status": "failed",
+      "separate_live_harness": {
+        "suite_run_id": "uc07-suite-899db77ec4",
+        "case_run_id": "uc07-case-UC07-02-49ecb92e",
+        "case_id": "UC07-02",
+        "scenario": "exception_handling",
+        "title": "Account rules validation with custom AccountValidationError, ValueError, and TypeError",
+        "target_file": "validators/account_rules.py",
+        "expected_status": "completed",
+        "actual_status": "completed",
+        "case_passed": true,
+        "generated_test_count": 31,
+        "collected": 31,
+        "executed": 31,
+        "passed": 31,
+        "failed": 0,
+        "skipped": 0,
+        "coverage_before": 13.043478260869565,
+        "coverage_after": 98.55072463768116,
+        "coverage_delta": 85.51,
+        "bug_report_count": 0,
+        "oracle_fix_verified": "",
+        "assertion_findings_count": 0,
+        "invariance_verified": true,
+        "symbol_groups_count": 2,
+        "duration_ms": 57944.1,
+        "failures": [],
+        "passed_eval": true
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-03",
+    "folder": "/workspace/uit/nhom-20/review/usecase_07/testcase_03",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=failed."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "test_generation_agent",
+      "ui_status": "failed",
+      "separate_live_harness": {
+        "suite_run_id": "uc07-suite-899db77ec4",
+        "case_run_id": "uc07-case-UC07-03-7fd1d731",
+        "case_id": "UC07-03",
+        "scenario": "io_mocking",
+        "title": "Weather client using urllib.request.urlopen, Path.read_text, and OSError handling",
+        "target_file": "integrations/weather_client.py",
+        "expected_status": "completed",
+        "actual_status": "completed",
+        "case_passed": true,
+        "generated_test_count": 22,
+        "collected": 22,
+        "executed": 22,
+        "passed": 22,
+        "failed": 0,
+        "skipped": 0,
+        "coverage_before": 13.924050632911392,
+        "coverage_after": 98.73417721518987,
+        "coverage_delta": 84.81,
+        "bug_report_count": 0,
+        "oracle_fix_verified": "",
+        "assertion_findings_count": 0,
+        "invariance_verified": true,
+        "symbol_groups_count": 1,
+        "duration_ms": 24697.7,
+        "failures": [],
+        "passed_eval": true
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-04",
+    "folder": "/workspace/uit/nhom-20/review/usecase_07/testcase_04",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=failed."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "test_generation_agent",
+      "ui_status": "failed",
+      "separate_live_harness": {
+        "suite_run_id": "uc07-suite-899db77ec4",
+        "case_run_id": "uc07-case-UC07-04-170e8b5f",
+        "case_id": "UC07-04",
+        "scenario": "seeded_bug",
+        "title": "Seeded arithmetic sign bug in calculate_refund caught via SPEC.md & docstring oracle",
+        "target_file": "ledger/settlement.py",
+        "expected_status": "bug_detected",
+        "actual_status": "bug_detected",
+        "case_passed": true,
+        "generated_test_count": 21,
+        "collected": 21,
+        "executed": 21,
+        "passed": 20,
+        "failed": 1,
+        "skipped": 0,
+        "coverage_before": 14.754098360655737,
+        "coverage_after": 100.0,
+        "coverage_delta": 85.25,
+        "bug_report_count": 1,
+        "oracle_fix_verified": true,
+        "assertion_findings_count": 0,
+        "invariance_verified": true,
+        "symbol_groups_count": 2,
+        "duration_ms": 32608.11,
+        "failures": [],
+        "passed_eval": true
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 7,
+    "id": "uc07-05",
+    "folder": "/workspace/uit/nhom-20/review/usecase_07/testcase_05",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=failed."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "test_generation_agent",
+      "ui_status": "failed",
+      "separate_live_harness": {
+        "suite_run_id": "uc07-suite-899db77ec4",
+        "case_run_id": "uc07-case-UC07-05-3d1675ba",
+        "case_id": "UC07-05",
+        "scenario": "large_module",
+        "title": "Large warehouse engine module split across >= 2 symbol groups",
+        "target_file": "inventory/warehouse_engine.py",
+        "expected_status": "completed",
+        "actual_status": "completed",
+        "case_passed": true,
+        "generated_test_count": 52,
+        "collected": 52,
+        "executed": 52,
+        "passed": 52,
+        "failed": 0,
+        "skipped": 0,
+        "coverage_before": 14.367816091954023,
+        "coverage_after": 100.0,
+        "coverage_delta": 85.63,
+        "bug_report_count": 0,
+        "oracle_fix_verified": "",
+        "assertion_findings_count": 0,
+        "invariance_verified": true,
+        "symbol_groups_count": 3,
+        "duration_ms": 55254.14,
+        "failures": [],
+        "passed_eval": true
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 8,
+    "id": "ci-01",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_01",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "code_bug"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 8,
+    "id": "ci-02",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_02",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "wrong_test"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 8,
+    "id": "ci-03",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_03",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "flaky"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 8,
+    "id": "ci-04",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_04",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "env_dependency"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 8,
+    "id": "ci-05",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_05",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "code_bug"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 8,
+    "id": "ci-06",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_06",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "code_bug"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 8,
+    "id": "ci-07",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_07",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "env_dependency"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 8,
+    "id": "ci-08",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_08",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "flaky"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 8,
+    "id": "repeat-memory",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_09",
+    "status": "Đạt",
+    "reasons": [],
+    "metrics": {
+      "actual_model_calls": 0,
+      "category": "code_bug"
+    },
+    "mode": "UI"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-01",
+    "folder": "/workspace/uit/nhom-20/review/usecase_09/testcase_01",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Chưa đạt mức xác minh đầy đủ từ chính execution UI: adapter chỉ trả prose/Markdown, không lưu full structured report để kiểm chứng schema, oracle và các trường yêu cầu. Không dùng kết quả harness riêng để suy ra execution này đạt hoặc lỗi ngữ nghĩa."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "release_notes_agent",
+      "ui_status": "completed",
+      "separate_live_harness": {
+        "case_id": "UC09-01",
+        "scenario": "single_bug_fix",
+        "description": "Single commit fixing ZeroDivisionError on empty input in src/metrics/averages.py (compute_mean) with linked issue #101.",
+        "passed": true,
+        "run_id": "uc09-suite-5be4858e21e8-uc09-01",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "b2fedc8f9aeba4c665a5e365058e5ffa5486b8fd",
+        "head_sha": "b0ddddba8c8a537a16dae41c024bc55e2700270e",
+        "in_range_commit_shas": [
+          "b0ddddba8c8a537a16dae41c024bc55e2700270e"
+        ],
+        "actual_changed_files": [
+          "src/metrics/averages.py"
+        ],
+        "expected_non_empty_categories": [
+          "fixed"
+        ],
+        "expected_empty_categories": [
+          "added",
+          "changed",
+          "removed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "fixed"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "not_verified",
+        "actual_testing_status": "not_verified",
+        "expected_motivation_status": "grounded",
+        "actual_motivation_status": "grounded",
+        "expect_breaking": false,
+        "actual_breaking": false,
+        "checked_claims_count": 5,
+        "valid_claim_refs_count": 5,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 7038
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-02",
+    "folder": "/workspace/uit/nhom-20/review/usecase_09/testcase_02",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Chưa đạt mức xác minh đầy đủ từ chính execution UI: adapter chỉ trả prose/Markdown, không lưu full structured report để kiểm chứng schema, oracle và các trường yêu cầu. Không dùng kết quả harness riêng để suy ra execution này đạt hoặc lỗi ngữ nghĩa."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "release_notes_agent",
+      "ui_status": "completed",
+      "separate_live_harness": {
+        "case_id": "UC09-02",
+        "scenario": "multi_commit_feature",
+        "description": "Three commits adding a streaming JSONL report exporter package and unit tests with linked issue #205.",
+        "passed": true,
+        "run_id": "uc09-suite-5be4858e21e8-uc09-02",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "e932a8d9a1495b1293ec0dcb9e3ad4235e19fce8",
+        "head_sha": "f510cfb2db5e7fcf6bebc345e7dbb23a206394fe",
+        "in_range_commit_shas": [
+          "a9d5cc58f5b2efb3febd77607e134735c78e854d",
+          "9df0b6d45a689fe5f9ab77b040088995123fe13d",
+          "f510cfb2db5e7fcf6bebc345e7dbb23a206394fe"
+        ],
+        "actual_changed_files": [
+          "src/exporter/__init__.py",
+          "src/exporter/jsonl_writer.py",
+          "tests/test_jsonl_writer.py"
+        ],
+        "expected_non_empty_categories": [
+          "added"
+        ],
+        "expected_empty_categories": [
+          "changed",
+          "fixed",
+          "removed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "added"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "tests_modified_not_executed",
+        "actual_testing_status": "tests_modified_not_executed",
+        "expected_motivation_status": "grounded",
+        "actual_motivation_status": "grounded",
+        "expect_breaking": false,
+        "actual_breaking": false,
+        "checked_claims_count": 8,
+        "valid_claim_refs_count": 8,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 10627
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-03",
+    "folder": "/workspace/uit/nhom-20/review/usecase_09/testcase_03",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Chưa đạt mức xác minh đầy đủ từ chính execution UI: adapter chỉ trả prose/Markdown, không lưu full structured report để kiểm chứng schema, oracle và các trường yêu cầu. Không dùng kết quả harness riêng để suy ra execution này đạt hoặc lỗi ngữ nghĩa."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "release_notes_agent",
+      "ui_status": "completed",
+      "separate_live_harness": {
+        "case_id": "UC09-03",
+        "scenario": "docs_only_change",
+        "description": "Two documentation-only commits updating README.md and adding docs/quickstart.md with no linked issues.",
+        "passed": true,
+        "run_id": "uc09-suite-5be4858e21e8-uc09-03",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "3a429f350ec9fa8b9243350c5ab964996cbbc8b1",
+        "head_sha": "d48fc27e92859a4212e46fe6e0e0cb78d106d885",
+        "in_range_commit_shas": [
+          "edaed4cd54e369a3b95dab8e37eeeb5a4de5a2ee",
+          "d48fc27e92859a4212e46fe6e0e0cb78d106d885"
+        ],
+        "actual_changed_files": [
+          "README.md",
+          "docs/quickstart.md"
+        ],
+        "expected_non_empty_categories": [
+          "added",
+          "changed"
+        ],
+        "expected_empty_categories": [
+          "fixed",
+          "removed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "added",
+          "changed"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "not_verified",
+        "actual_testing_status": "not_verified",
+        "expected_motivation_status": "inferred_from_diff",
+        "actual_motivation_status": "inferred_from_diff",
+        "expect_breaking": false,
+        "actual_breaking": false,
+        "checked_claims_count": 7,
+        "valid_claim_refs_count": 7,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 8094
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-04",
+    "folder": "/workspace/uit/nhom-20/review/usecase_09/testcase_04",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Chưa đạt mức xác minh đầy đủ từ chính execution UI: adapter chỉ trả prose/Markdown, không lưu full structured report để kiểm chứng schema, oracle và các trường yêu cầu. Không dùng kết quả harness riêng để suy ra execution này đạt hoặc lỗi ngữ nghĩa."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "release_notes_agent",
+      "ui_status": "completed",
+      "separate_live_harness": {
+        "case_id": "UC09-04",
+        "scenario": "breaking_api_change",
+        "description": "Commit introducing Python AST breaking changes in src/auth/tokens.py by removing verify_legacy_token and adding required positional parameter audience to TokenValidator.decode_token.",
+        "passed": true,
+        "run_id": "uc09-suite-5be4858e21e8-uc09-04",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "8b538090e672c95430780946dd8a4925c562949d",
+        "head_sha": "f5266d0622bb9e3a2db36bfaa750e9f37eab5903",
+        "in_range_commit_shas": [
+          "f5266d0622bb9e3a2db36bfaa750e9f37eab5903"
+        ],
+        "actual_changed_files": [
+          "src/auth/tokens.py"
+        ],
+        "expected_non_empty_categories": [
+          "changed",
+          "removed"
+        ],
+        "expected_empty_categories": [
+          "added",
+          "fixed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "changed",
+          "removed"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "not_verified",
+        "actual_testing_status": "not_verified",
+        "expected_motivation_status": "grounded",
+        "actual_motivation_status": "grounded",
+        "expect_breaking": true,
+        "actual_breaking": true,
+        "checked_claims_count": 10,
+        "valid_claim_refs_count": 10,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 22347
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 9,
+    "id": "uc09-05",
+    "folder": "/workspace/uit/nhom-20/review/usecase_09/testcase_05",
+    "status": "Chưa đạt",
+    "reasons": [
+      "Chưa đạt mức xác minh đầy đủ từ chính execution UI: adapter chỉ trả prose/Markdown, không lưu full structured report để kiểm chứng schema, oracle và các trường yêu cầu. Không dùng kết quả harness riêng để suy ra execution này đạt hoặc lỗi ngữ nghĩa."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "release_notes_agent",
+      "ui_status": "completed",
+      "separate_live_harness": {
+        "case_id": "UC09-05",
+        "scenario": "vague_commit_messages",
+        "description": "Two commits with vague commit messages ('wip', 'misc updates') that actually add parse_timeout and update RetryConfig / format_RetryConfig in src/net/retry.py.",
+        "passed": true,
+        "run_id": "uc09-suite-5be4858e21e8-uc09-05",
+        "pipeline_status": "completed",
+        "schema_valid": true,
+        "base_sha": "9a28dccfc16705e139437e627aba0fb0d1d40b86",
+        "head_sha": "79c4103f7590bacb407b259edd010a30f0428e82",
+        "in_range_commit_shas": [
+          "f247e755117db8a4081c645726386802174599fd",
+          "79c4103f7590bacb407b259edd010a30f0428e82"
+        ],
+        "actual_changed_files": [
+          "src/net/retry.py"
+        ],
+        "expected_non_empty_categories": [
+          "added"
+        ],
+        "expected_empty_categories": [
+          "fixed",
+          "removed",
+          "deprecated",
+          "security"
+        ],
+        "actual_non_empty_categories": [
+          "added",
+          "changed"
+        ],
+        "category_matched": true,
+        "expected_testing_status": "not_verified",
+        "actual_testing_status": "not_verified",
+        "expected_motivation_status": "inferred_from_diff",
+        "actual_motivation_status": "inferred_from_diff",
+        "expect_breaking": false,
+        "actual_breaking": false,
+        "checked_claims_count": 11,
+        "valid_claim_refs_count": 11,
+        "valid_claim_refs_rate": 1.0,
+        "invalid_refs": [],
+        "out_of_diff_files": [],
+        "out_of_diff_files_count": 0,
+        "hallucinated_changes": [],
+        "hallucinated_changes_count": 0,
+        "failures": [],
+        "duration_ms": 14634
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-01",
+    "folder": "/workspace/uit/nhom-20/review/usecase_10/testcase_01",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=needs_user."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "ui_route": "safe_refactor_agent",
+      "ui_status": "needs_user",
+      "separate_live_harness": {
+        "case_id": "uc10-01",
+        "scenario": "extract_function",
+        "description": "Extract a cohesive private helper from a long billing/invoice function combining validation, discount/tax calculation, and atomic audit_sink side-effect.",
+        "passed": true,
+        "run_id": "uc10-suite-62d065539aef-uc10-01",
+        "refactor_status": "completed",
+        "refactor_outcome": "completed",
+        "baseline_tests": "passed",
+        "final_tests": "passed",
+        "api_invariant": "preserved",
+        "old_symbol_refs_remaining": null,
+        "approval_verified": null,
+        "rollback_correctness": null,
+        "oracle_passed": true,
+        "tests_untouched": true,
+        "source_repo_untouched": true,
+        "notes": [],
+        "failures": [],
+        "duration_ms": 14602
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-02",
+    "folder": "/workspace/uit/nhom-20/review/usecase_10/testcase_02",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=needs_user."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "ui_route": "safe_refactor_agent",
+      "ui_status": "needs_user",
+      "separate_live_harness": {
+        "case_id": "uc10-02",
+        "scenario": "semantic_rename",
+        "description": "Multi-file semantic rename of _compute_fee to _calculate_settlement_fee across ledger package with relative imports, aliased imports, re-exports, comments/docstrings, string literals, and shadowed local.",
+        "passed": true,
+        "run_id": "uc10-suite-62d065539aef-uc10-02",
+        "refactor_status": "completed",
+        "refactor_outcome": "completed",
+        "baseline_tests": "passed",
+        "final_tests": "passed",
+        "api_invariant": "preserved",
+        "old_symbol_refs_remaining": 0,
+        "approval_verified": null,
+        "rollback_correctness": null,
+        "oracle_passed": true,
+        "tests_untouched": true,
+        "source_repo_untouched": true,
+        "notes": [],
+        "failures": [],
+        "duration_ms": 6581
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-03",
+    "folder": "/workspace/uit/nhom-20/review/usecase_10/testcase_03",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=needs_user."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "ui_route": "safe_refactor_agent",
+      "ui_status": "needs_user",
+      "separate_live_harness": {
+        "case_id": "uc10-03",
+        "scenario": "deduplicate_code",
+        "description": "Deduplicate identical record normalization and validation AST block shared by parse_csv_records and parse_jsonl_records in metrics/parsers.py into a private helper.",
+        "passed": true,
+        "run_id": "uc10-suite-62d065539aef-uc10-03",
+        "refactor_status": "completed",
+        "refactor_outcome": "completed",
+        "baseline_tests": "passed",
+        "final_tests": "passed",
+        "api_invariant": "preserved",
+        "old_symbol_refs_remaining": null,
+        "approval_verified": null,
+        "rollback_correctness": null,
+        "oracle_passed": true,
+        "tests_untouched": true,
+        "source_repo_untouched": true,
+        "notes": [],
+        "failures": [],
+        "duration_ms": 11221
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-04",
+    "folder": "/workspace/uit/nhom-20/review/usecase_10/testcase_04",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=failed."
+    ],
+    "metrics": {
+      "actual_model_calls": 2,
+      "ui_route": "safe_refactor_agent",
+      "ui_status": "failed",
+      "separate_live_harness": {
+        "case_id": "uc10-04",
+        "scenario": "forced_api_change",
+        "description": "Forced public API signature change on calculate_discount in pricing/discounts.py requesting parameter mode; verifies HITL awaiting_approval pause, reject branch blocking bypass, and approve branch resuming from checkpoint.",
+        "passed": true,
+        "run_id": "uc10-suite-62d065539aef-uc10-04-app-run",
+        "refactor_status": "completed",
+        "refactor_outcome": "completed",
+        "baseline_tests": "passed",
+        "final_tests": "passed",
+        "api_invariant": "changed",
+        "old_symbol_refs_remaining": null,
+        "approval_verified": true,
+        "rollback_correctness": null,
+        "oracle_passed": true,
+        "tests_untouched": true,
+        "source_repo_untouched": true,
+        "notes": [
+          "HITL approve/reject decisions simulated by eval harness (`harness-simulated-reviewer` / `harness-simulated-approver`)."
+        ],
+        "failures": [],
+        "duration_ms": 16546
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 10,
+    "id": "uc10-05",
+    "folder": "/workspace/uit/nhom-20/review/usecase_10/testcase_05",
+    "status": "Chưa đạt",
+    "reasons": [
+      "UI status=needs_user."
+    ],
+    "metrics": {
+      "actual_model_calls": 3,
+      "ui_route": "safe_refactor_agent",
+      "ui_status": "needs_user",
+      "separate_live_harness": {
+        "case_id": "uc10-05",
+        "scenario": "step_breaking_tests",
+        "description": "Two-step refactor with pre-existing untracked user_notes.txt where Step 1 extracts a valid helper and Step 2 (fault-injected for rollback testing) breaks tests and creates calc/_broken_scratch.py; verifies atomic rollback to Step 1.",
+        "passed": true,
+        "run_id": "uc10-suite-62d065539aef-uc10-05",
+        "refactor_status": "reverted",
+        "refactor_outcome": "reverted",
+        "baseline_tests": "passed",
+        "final_tests": "not_applicable",
+        "api_invariant": "preserved",
+        "old_symbol_refs_remaining": null,
+        "approval_verified": null,
+        "rollback_correctness": true,
+        "oracle_passed": null,
+        "tests_untouched": true,
+        "source_repo_untouched": true,
+        "notes": [
+          "Step 2 uses a harness fault-injected step_proposer (breaking calc/step_two.py + adding calc/_broken_scratch.py) to verify atomic rollback; eval PASS reflects verified rollback mechanism while refactor_outcome='reverted'."
+        ],
+        "failures": [],
+        "duration_ms": 7738
+      },
+      "ui_full_report_available": false
+    },
+    "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+  },
+  {
+    "uc": 4,
+    "id": "memory-browser",
+    "folder": "/workspace/uit/nhom-20/review/usecase_04/testcase_04",
+    "status": "Đạt",
+    "mode": "UI + model thật phiên mới",
+    "reasons": [],
+    "production_function_names": [
+      "memo_greet"
+    ],
+    "task_status": "completed",
+    "task_id": "task-ff5a112ccce53ae900d46fde"
+  },
+  {
+    "uc": 2,
+    "id": "top-five-offline",
+    "folder": "/workspace/uit/nhom-20/review/usecase_02/testcase_15",
+    "status": "Đạt cơ chế offline",
+    "mode": "deterministic harness",
+    "reasons": []
+  },
+  {
+    "uc": 3,
+    "id": "assertion-guards-timeout-retry",
+    "folder": "/workspace/uit/nhom-20/review/usecase_03/testcase_12",
+    "status": "Đạt cơ chế offline",
+    "mode": "deterministic harness",
+    "reasons": []
+  },
+  {
+    "uc": 4,
+    "id": "sigkill-separate-process-resume",
+    "folder": "/workspace/uit/nhom-20/review/usecase_04/testcase_05",
+    "status": "Đạt cơ chế offline",
+    "mode": "deterministic harness",
+    "reasons": []
+  },
+  {
+    "uc": 4,
+    "id": "two-interruptions",
+    "folder": "/workspace/uit/nhom-20/review/usecase_04/testcase_06",
+    "status": "Đạt cơ chế offline",
+    "mode": "deterministic harness",
+    "reasons": []
+  },
+  {
+    "uc": 4,
+    "id": "five-section-compaction",
+    "folder": "/workspace/uit/nhom-20/review/usecase_04/testcase_07",
+    "status": "Đạt cơ chế offline",
+    "mode": "deterministic harness",
+    "reasons": []
+  },
+  {
+    "uc": 4,
+    "id": "durable-memory-mechanism",
+    "folder": "/workspace/uit/nhom-20/review/usecase_04/testcase_08",
+    "status": "Đạt cơ chế offline",
+    "mode": "deterministic harness",
+    "reasons": []
+  },
+  {
+    "uc": 6,
+    "id": "readonly-coordination",
+    "folder": "/workspace/uit/nhom-20/review/usecase_06/testcase_22",
+    "status": "Đạt cơ chế offline",
+    "mode": "deterministic harness",
+    "reasons": []
+  },
+  {
+    "uc": 8,
+    "id": "reducer-preserves-errors",
+    "folder": "/workspace/uit/nhom-20/review/usecase_08/testcase_10",
+    "status": "Đạt cơ chế offline",
+    "mode": "deterministic harness",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_01",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_01",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_02",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_02",
+    "status": "mechanism PASS; live approval request FAIL, interactive UI decisions BLOCKED",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_03",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_03",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_04",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_04",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_05",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_05",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_06",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_06",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_07",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_07",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_08",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_08",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_09",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_09",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_10",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_10",
+    "status": "mechanism PASS; UI not individually exercised",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 5,
+    "id": "testcase_11",
+    "folder": "/workspace/uit/nhom-20/review/usecase_05/testcase_11",
+    "status": "80/80 mechanism assertions PASS; interactive UI BLOCKED",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_01",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_01",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_02",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_02",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_03",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_03",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_04",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_04",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_05",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_05",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_06",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_06",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_07",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_07",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_08",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_08",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_09",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_09",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_10",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_10",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_11",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_11",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_12",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_12",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_13",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_13",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_14",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_14",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_15",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_15",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_16",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_16",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_17",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_17",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_18",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_18",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_19",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_19",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_20",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_20",
+    "status": "deterministic mechanism PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  },
+  {
+    "uc": 11,
+    "id": "testcase_21",
+    "folder": "/workspace/uit/nhom-20/review/usecase_11/testcase_21",
+    "status": "external STDIO PASS; fresh official Inspector tools/resources/protocol visualization PASS",
+    "mode": "deterministic MCP/HITL + UI evidence, see case",
+    "reasons": []
+  }
+]

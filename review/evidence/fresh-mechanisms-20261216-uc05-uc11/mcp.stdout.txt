@@ -1,0 +1,30 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0 -- /workspace/uit/nhom-20/backend/.venv/bin/python
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collecting ... collected 20 items
+
+tests/unit/test_mcp_server.py::test_mcp_server_lists_four_tools_and_two_resources PASSED [  5%]
+tests/unit/test_mcp_server.py::test_client_scope_read_calling_run_tests_is_rejected PASSED [ 10%]
+tests/unit/test_mcp_server.py::test_read_file_path_traversal_and_denylist_are_blocked PASSED [ 15%]
+tests/unit/test_mcp_server.py::test_invalid_parameters_fail_with_mcp_error_without_crashing PASSED [ 20%]
+tests/unit/test_mcp_server.py::test_mcp_resources_reading PASSED         [ 25%]
+tests/unit/test_mcp_server.py::test_executor_client_can_run_tests_and_logs_audit PASSED [ 30%]
+tests/unit/test_mcp_server.py::test_tool_registry_routes_through_mcp_when_enabled PASSED [ 35%]
+tests/unit/test_mcp_server.py::test_inspector_default_listing_and_hidden_paths PASSED [ 40%]
+tests/unit/test_mcp_server.py::test_each_mcp_tool_pins_host_root[list_files-params0] PASSED [ 45%]
+tests/unit/test_mcp_server.py::test_each_mcp_tool_pins_host_root[read_file-params1] PASSED [ 50%]
+tests/unit/test_mcp_server.py::test_each_mcp_tool_pins_host_root[search_code-params2] PASSED [ 55%]
+tests/unit/test_mcp_server.py::test_each_mcp_tool_pins_host_root[run_tests-params3] PASSED [ 60%]
+tests/unit/test_mcp_server.py::test_invalid_token_is_not_echoed PASSED   [ 65%]
+tests/unit/test_mcp_server.py::test_search_honors_shared_and_legacy_filters[filters0] PASSED [ 70%]
+tests/unit/test_mcp_server.py::test_search_honors_shared_and_legacy_filters[filters1] PASSED [ 75%]
+tests/unit/test_mcp_server.py::test_test_options_cannot_weaken_host_policy[True-False] PASSED [ 80%]
+tests/unit/test_mcp_server.py::test_test_options_cannot_weaken_host_policy[False-True] PASSED [ 85%]
+tests/unit/test_mcp_server.py::test_audit_outage_prevents_call PASSED    [ 90%]
+tests/unit/test_mcp_server.py::test_mcp_trace_links_denials_and_schema_failures_without_arguments PASSED [ 95%]
+tests/unit/test_mcp_server.py::test_adapter_cannot_override_read_scope PASSED [100%]
+
+- generated xml file: /workspace/uit/nhom-20/review/evidence/fresh-mechanisms-20261216-uc05-uc11/mcp.xml -
+============================== 20 passed in 1.84s ==============================

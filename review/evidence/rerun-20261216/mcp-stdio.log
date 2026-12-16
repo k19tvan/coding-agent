@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/workspace/uit/nhom-20/backend/../review/evidence/rerun-20261216/mcp-stdio-replay.py", line 59, in <module>
+    asyncio.run(main())
+    ~~~~~~~~~~~^^^^^^^^
+  File "/home/enn/miniconda3/lib/python3.13/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/home/enn/miniconda3/lib/python3.13/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/enn/miniconda3/lib/python3.13/asyncio/base_events.py", line 725, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/workspace/uit/nhom-20/backend/../review/evidence/rerun-20261216/mcp-stdio-replay.py", line 26, in main
+    evidence = {"transport": "stdio", "command": ["uv", *args], "calls": {}}
+                                                         ^^^^
+UnboundLocalError: cannot access local variable 'args' where it is not associated with a value

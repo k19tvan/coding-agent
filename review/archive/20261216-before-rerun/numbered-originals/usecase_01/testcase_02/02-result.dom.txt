@@ -1,0 +1,182 @@
+- complementary:
+  - strong: opencubex
+  - button "New chat":
+    - text: New chat
+  - tablist "Sidebar view":
+    - tab "Chats (13)" [selected]
+    - tab "Session Log (17)"
+  - navigation "Chats":
+    - generic: Today
+    - button "Add an option to preserve keyword case i sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32 10:23 PM":
+      - generic: Add an option to preserve keyword case i
+      - generic: sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32
+      - generic: 10:23 PM
+    - button "Rename Add an option to preserve keyword case i":
+    - button "Delete Add an option to preserve keyword case i":
+    - button "Crash while grouping SQL tokens sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32 10:22 PM":
+      - generic: Crash while grouping SQL tokens
+      - generic: sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32
+      - generic: 10:22 PM
+    - button "Rename Crash while grouping SQL tokens":
+    - button "Delete Crash while grouping SQL tokens":
+    - 'button "# Multi-CTE queries return `''UNKNOWN''` i bug-008 10:21 PM"':
+      - generic: "# Multi-CTE queries return `'UNKNOWN'` i"
+      - generic: bug-008
+      - generic: 10:21 PM
+    - 'button "Rename # Multi-CTE queries return `''UNKNOWN''` i"':
+    - 'button "Delete # Multi-CTE queries return `''UNKNOWN''` i"':
+    - button "Hello? nhom-20 9:14 PM":
+      - generic: Hello?
+      - generic: nhom-20
+      - generic: 9:14 PM
+    - button "Rename Hello?":
+    - button "Delete Hello?":
+    - generic: Yesterday
+    - 'button "Tạo issue : nhom-20 Dec 15"':
+      - generic: "Tạo issue :"
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Tạo issue :":
+    - button "Delete Tạo issue :":
+    - 'button "Tạo issue : sample_project Dec 15"':
+      - generic: "Tạo issue :"
+      - generic: sample_project
+      - generic: Dec 15
+    - button "Rename Tạo issue :":
+    - button "Delete Tạo issue :":
+    - 'button "Tạo issue cho : sample_project Dec 15"':
+      - generic: "Tạo issue cho :"
+      - generic: sample_project
+      - generic: Dec 15
+    - button "Rename Tạo issue cho :":
+    - button "Delete Tạo issue cho :":
+    - button "Repo này về gì sample_project Dec 15":
+      - generic: Repo này về gì
+      - generic: sample_project
+      - generic: Dec 15
+    - button "Rename Repo này về gì":
+    - button "Delete Repo này về gì":
+    - button "Repo này về gì Dec 15":
+      - generic: Repo này về gì
+      - generic: Dec 15
+    - button "Rename Repo này về gì":
+    - button "Delete Repo này về gì":
+    - 'button "Create issue for this : nhom-20 Dec 15"':
+      - generic: "Create issue for this :"
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Create issue for this :":
+    - button "Delete Create issue for this :":
+    - 'button "Create issue for this : nhom-20 Dec 15"':
+      - generic: "Create issue for this :"
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Create issue for this :":
+    - button "Delete Create issue for this :":
+    - button "Hello nhom-20 Dec 15":
+      - generic: Hello
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Hello":
+    - button "Delete Hello":
+    - button "Hello, who are you? nhom-20 Dec 15":
+      - generic: Hello, who are you?
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Hello, who are you?":
+    - button "Delete Hello, who are you?":
+  - generic: openai_compatible · gemma-4-26b
+- separator "Resize sidebar"
+- main:
+  - heading "Add an option to preserve keyword case i" [level=1]
+  - button "Xem context của Orchestrator":
+    - generic: Context
+  - button "Switch to Dark Mode":
+  - button "Toggle Code Workspace":
+    - generic: Code Explorer
+  - generic: Add an option to preserve keyword case in the formatter Implement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT.
+  - button "Copy message":
+  - generic: 10:23 PM
+  - generic: Issue analysis
+  - generic: "Loại: feature"
+  - generic: "Đề xuất: implement"
+  - button "17 steps (9 tools) · 8,607 tokens · $0.0000 skill:gather_context list_files search_code read_file Xem trong Session → 8.4s":
+    - generic: 17 steps (9 tools) · 8,607 tokens · $0.0000
+    - code: skill:gather_context
+    - code: list_files
+    - code: search_code
+    - code: read_file
+    - button "Xem trong Session →"
+    - generic: 8.4s
+  - paragraph:
+    - text: Đã phân tích xong và phân loại issue là
+    - code: feature
+    - text: (
+    - code: P2
+    - text: ), định tuyến sang nhánh
+    - code: implement
+    - text: "(chế độ hiện tại chỉ phân tích, chưa tự động sửa mã nguồn). Chi tiết báo cáo bên dưới:"
+  - region "Phiếu issue — UC-01":
+    - generic: Phiếu issue — UC-01
+    - table:
+      - rowgroup:
+        - row "Trạng thái Loại (type) Ưu tiên (priority) Nhánh xử lý (route)":
+          - columnheader "Trạng thái"
+          - columnheader "Loại (type)"
+          - columnheader "Ưu tiên (priority)"
+          - columnheader "Nhánh xử lý (route)"
+      - rowgroup:
+        - row "Completed feature P2 implement":
+          - cell "Completed"
+          - cell "feature":
+            - code: feature
+          - cell "P2":
+            - code: P2
+          - cell "implement":
+            - code: implement
+    - heading "1. Tóm tắt phân tích" [level=4]
+    - paragraph:
+      - text: Implement a new formatting option in
+      - code: sqlparse/formatter.py
+      - text: that allows users to preserve the original casing of SQL keywords (e.g., 'SeLeCt') instead of applying standard normalization. This includes adding test coverage for mixed-case keywords like 'SELECT'.
+    - paragraph:
+      - strong: "Lý do ưu tiên (priority_reason):"
+      - text: This is a request for a new formatting option to improve user control over output, which is a standard feature enhancement.
+    - heading "2. Tệp ảnh hưởng (affected_files)" [level=4]
+    - button "sqlparse/formatter.py":
+      - code: sqlparse/formatter.py
+    - heading "3. Bước tái hiện (reproduction_steps)" [level=4]
+    - list:
+      - listitem: Use sqlparse.format() on a SQL string containing mixed-case keywords (e.g., 'SeLeCt * FrOm table').
+      - listitem: Observe that the current implementation likely normalizes keyword case (e.g., to uppercase).
+      - listitem: Attempt to find an option to prevent this normalization.
+    - heading "4. Tiêu chí chấp nhận (acceptance_criteria)" [level=4]
+    - list:
+      - listitem: A new parameter is added to the formatter (likely in sqlparse.format or sqlparse/formatter.py) to preserve the original case of keywords.
+      - listitem: When the option is enabled, 'SeLeCt' remains 'SeLeCt' in the formatted output.
+      - listitem: When the option is disabled (default), keywords follow the existing normalization behavior.
+      - listitem: New tests are added to cover mixed-case keyword preservation.
+    - heading "5. Thông tin còn thiếu (missing_info)" [level=4]
+    - paragraph: Không có thông tin cần bổ sung.
+  - generic "Source citations":
+    - generic: Sources
+    - button "sqlparse/formatter.py:L1":
+      - code: sqlparse/formatter.py:L1
+  - button "Copy message":
+  - generic: 10:23 PM
+  - region "Xác nhận xử lý phiếu issue":
+    - generic: "?"
+    - text: Đã tạo phiếu issue. Bạn có muốn gọi
+    - strong: FeatureAgent để triển khai tính năng trong sandbox
+    - text: không?
+    - button "1. Có, thực hiện":
+      - generic: "1."
+      - text: Có, thực hiện
+    - button "2. Bỏ qua":
+      - generic: "2."
+      - text: Bỏ qua
+  - textbox "Describe an issue or ask a question, or type \"/\" or \"/option\" for commands…"
+  - button "sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32":
+    - generic: sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32
+  - button "Close opened folder": ×
+  - button "Send" [disabled]:

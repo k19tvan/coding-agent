@@ -1,0 +1,86 @@
+{
+  "case": "uc05-07",
+  "run_id": "eval-hitl-uc05-07",
+  "events": [
+    {
+      "step": "request_received",
+      "seq": 1,
+      "ts": "2026-12-16T15:32:53.204480+00:00"
+    },
+    {
+      "step": "skill_start",
+      "seq": 2,
+      "ts": "2026-12-16T15:32:53.212609+00:00",
+      "skill": "gather_context"
+    },
+    {
+      "step": "tool_call",
+      "seq": 3,
+      "ts": "2026-12-16T15:32:53.212638+00:00",
+      "tool": "read_file"
+    },
+    {
+      "step": "tool_result",
+      "seq": 4,
+      "ts": "2026-12-16T15:32:53.224090+00:00",
+      "tool": "read_file",
+      "success": false,
+      "duration_ms": 11
+    },
+    {
+      "step": "skill_end",
+      "seq": 5,
+      "ts": "2026-12-16T15:32:53.224124+00:00",
+      "skill": "gather_context",
+      "status": "completed",
+      "success": true,
+      "duration_ms": 17
+    },
+    {
+      "step": "llm_request",
+      "seq": 6,
+      "ts": "2026-12-16T15:32:53.224877+00:00"
+    },
+    {
+      "step": "llm_call",
+      "seq": 7,
+      "ts": "2026-12-16T15:32:53.225349+00:00",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "duration_ms": 0
+    },
+    {
+      "step": "llm_response",
+      "seq": 8,
+      "ts": "2026-12-16T15:32:53.225357+00:00",
+      "duration_ms": 0
+    },
+    {
+      "step": "validation",
+      "seq": 9,
+      "ts": "2026-12-16T15:32:53.226567+00:00"
+    },
+    {
+      "step": "route",
+      "seq": 10,
+      "ts": "2026-12-16T15:32:53.228199+00:00",
+      "selected": "fix"
+    },
+    {
+      "step": "finish",
+      "seq": 11,
+      "ts": "2026-12-16T15:32:53.228208+00:00",
+      "status": "completed"
+    },
+    {
+      "step": "audit",
+      "action_type": "read_file",
+      "executed_status": "prohibited",
+      "user_decision": "prohibited"
+    },
+    {
+      "step": "execution_count",
+      "count": 0
+    }
+  ]
+}

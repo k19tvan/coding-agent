@@ -1,0 +1,3 @@
+/issue Add an option to preserve keyword case in the formatter
+
+Implement a formatting option in sqlparse/formatter.py that keeps the original keyword spelling while applying indentation. Add coverage for mixed-case SELECT.

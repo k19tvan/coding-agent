@@ -1,0 +1,69 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Test ẩn chưa qua: failed; 1 regression.",
+    "Luồng UI chưa kết thúc thành công: agent status=failed, stop=token_budget. Patch qua test ẩn (nếu có) không thay thế bước bàn giao/duyệt còn thiếu."
+  ],
+  "metrics": {
+    "actual_model_calls": 3,
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [
+        "tests.test_format::test_compact[case when foo then 1 else bar end-case\\n    when foo then 1\\n    else bar\\nend-case when foo then 1 else bar end]"
+      ],
+      "tests_passed": 537,
+      "tests_failed": 3,
+      "issue_id": "bug-007",
+      "type": "bug",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 2.709,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 537,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 2,
+        "passed": 0,
+        "failed": 2,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 2,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_bug_007::test_format_reindent_compact_case_single_line",
+            "kind": "failure",
+            "message": "AssertionError: assert 'case when fo...else bar\\nend' == 'case when fo... else bar end'"
+          },
+          {
+            "test_id": "hidden_tests.test_bug_007::test_reindent_filter_direct_compact_case_no_end_newline",
+            "kind": "failure",
+            "message": "assert '\\n' not in \"CASE WHEN a...E 'no' \\nEND\""
+          }
+        ]
+      }
+    },
+    "agent_status": "failed",
+    "stop_reason": "token_budget",
+    "changed_files": [
+      "sqlparse/formatter.py"
+    ],
+    "diff_present": true
+  },
+  "mode": "UI + test ẩn trên đúng diff"
+}

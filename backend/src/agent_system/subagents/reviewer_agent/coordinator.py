@@ -17,12 +17,14 @@ class ReviewOutcome(BaseModel):
 
 
 def coordinate_review(reviewer: ReviewerAgent, diff: str, *,
-                      revise: Callable[[str, ReviewReport], str] | None = None) -> ReviewOutcome:
+                      revise: Callable[[str, ReviewReport], str] | None = None,
+                      task_context: str = "") -> ReviewOutcome:
     """Revise once against the same base and review the complete replacement diff."""
     reports = []
     for round_number in (1, 2):
         try:
-            report = reviewer.review(diff, round_number=round_number)
+            report = (reviewer.review(diff, round_number=round_number, task_context=task_context)
+                      if task_context else reviewer.review(diff, round_number=round_number))
         except Exception as exc:
             reason = f"Review unavailable ({type(exc).__name__})"
             break

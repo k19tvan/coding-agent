@@ -1,0 +1,593 @@
+{
+  "channel": "Official MCP Inspector v2.13.0 UI, real independent STDIO process, deterministic dummy fixture, no LLM",
+  "inspector_version": "2.13.0",
+  "scoped_install": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/mcp-inspector",
+  "final_capture_start": "2026-12-16T15:51:35.002Z",
+  "completed": true,
+  "final_protocol_messages": 15,
+  "final_audited_operations": 11,
+  "final_audit_events": 17,
+  "all_final_operations_have_matching_terminal_audit_and_trace": true,
+  "operation_linkage": [
+    {
+      "run_id": "mcp-6de71227339d4749ad8dab20c1e844ae",
+      "action": "mcp:list_resources",
+      "terminal_status": "succeeded",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-6de71227339d4749ad8dab20c1e844ae.jsonl",
+      "audit_event_ids": [
+        "dee600c4-9e31-4c63-9bbb-ddab1f0d258b"
+      ]
+    },
+    {
+      "run_id": "mcp-e6cdeffd20a14d92a45d5a59b6f93d87",
+      "action": "mcp:list_tools",
+      "terminal_status": "succeeded",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-e6cdeffd20a14d92a45d5a59b6f93d87.jsonl",
+      "audit_event_ids": [
+        "dd142fec-41d5-4601-9155-25d912389219"
+      ]
+    },
+    {
+      "run_id": "mcp-2bb8fb0ae2fa41d88e1de8fc1e306ad3",
+      "action": "mcp:read_file",
+      "terminal_status": "succeeded",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-2bb8fb0ae2fa41d88e1de8fc1e306ad3.jsonl",
+      "audit_event_ids": [
+        "32e3b093-6834-4e05-93cc-cdf6f10eb458",
+        "f542b006-4bf2-4a5b-b5de-e72337b16626"
+      ]
+    },
+    {
+      "run_id": "mcp-5bca8b95adf5411ebeb0419da850b47f",
+      "action": "mcp:list_files",
+      "terminal_status": "succeeded",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-5bca8b95adf5411ebeb0419da850b47f.jsonl",
+      "audit_event_ids": [
+        "36540ba4-ae9a-4dae-a2ae-316679478ac4",
+        "cf965386-18a0-4ddf-8271-0f759a511457"
+      ]
+    },
+    {
+      "run_id": "mcp-d2528f0784f9409385b8e4093976f607",
+      "action": "mcp:search_code",
+      "terminal_status": "succeeded",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-d2528f0784f9409385b8e4093976f607.jsonl",
+      "audit_event_ids": [
+        "42a63431-698f-4817-aa70-28bc86913ac3",
+        "8ef1bfa6-b2b1-4d52-9e5f-afeaca13af6c"
+      ]
+    },
+    {
+      "run_id": "mcp-023f7147b0f041abb9444cf2e638d1dc",
+      "action": "mcp:run_tests",
+      "terminal_status": "denied",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-023f7147b0f041abb9444cf2e638d1dc.jsonl",
+      "audit_event_ids": [
+        "784a78e8-f8dd-4b61-bbb0-c36519c05098"
+      ]
+    },
+    {
+      "run_id": "mcp-a9b18cb18fb8469d9f3feacb0ae51ea6",
+      "action": "mcp:run_tests",
+      "terminal_status": "succeeded",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-a9b18cb18fb8469d9f3feacb0ae51ea6.jsonl",
+      "audit_event_ids": [
+        "e72fbbf5-99a8-4438-8e7e-b67e77bc1530",
+        "0bbd2776-c142-4f1c-a375-aeadeeb7bb05"
+      ]
+    },
+    {
+      "run_id": "mcp-88a8f469622c4ff1894d01207df7172a",
+      "action": "mcp:read_file",
+      "terminal_status": "denied",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-88a8f469622c4ff1894d01207df7172a.jsonl",
+      "audit_event_ids": [
+        "23db4a73-0155-4b0b-95f8-975110ecbceb"
+      ]
+    },
+    {
+      "run_id": "mcp-30836588b35446a093a60373f840a77e",
+      "action": "mcp:read_file",
+      "terminal_status": "denied",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-30836588b35446a093a60373f840a77e.jsonl",
+      "audit_event_ids": [
+        "8222edda-a8f9-4ea4-9729-301dacbcdd6c"
+      ]
+    },
+    {
+      "run_id": "mcp-d2fba76121b2447a8c41ecd0f36705c6",
+      "action": "mcp:tree",
+      "terminal_status": "succeeded",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-d2fba76121b2447a8c41ecd0f36705c6.jsonl",
+      "audit_event_ids": [
+        "ab47b6a9-1cf3-43f0-8c72-66d48957b9e5",
+        "1800ce33-03c1-4b11-856f-88adc475861b"
+      ]
+    },
+    {
+      "run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad",
+      "action": "mcp:agents_rule",
+      "terminal_status": "succeeded",
+      "trace": "review/evidence/fresh-mechanisms-20261216-uc05-uc11/inspector-traces/2026-12-16/mcp-240b190c6cb543b6a110f431b7cb7dad.jsonl",
+      "audit_event_ids": [
+        "052c3ca8-9086-46ae-812c-33cb99786829",
+        "8c2475fc-2d59-4d1d-8e60-224ca4cfec0c"
+      ]
+    }
+  ],
+  "literal_final_audit": [
+    {
+      "action_type": "mcp:list_resources",
+      "approver": null,
+      "event_id": "dee600c4-9e31-4c63-9bbb-ddab1f0d258b",
+      "executed_status": "succeeded",
+      "hash": "9f2e52148c6ea3990ebf70a7afcf0970bd44cc02576a48c0b2aae91528389266",
+      "payload": {
+        "operation": "resources/list"
+      },
+      "previous_hash": "683985c725c9939d58d6f6b5fe5bcd36ad2e917b573ef9f3db6d4377a5fb369b",
+      "requester": null,
+      "run_id": "mcp-6de71227339d4749ad8dab20c1e844ae",
+      "scope": null,
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:37.108318+00:00",
+      "user_decision": "observed",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:list_tools",
+      "approver": null,
+      "event_id": "dd142fec-41d5-4601-9155-25d912389219",
+      "executed_status": "succeeded",
+      "hash": "a20031b6b2249cf2299d17f6ca203c648d3e8f8be529bcfd65a3fcf3a654b3c3",
+      "payload": {
+        "operation": "tools/list"
+      },
+      "previous_hash": "9f2e52148c6ea3990ebf70a7afcf0970bd44cc02576a48c0b2aae91528389266",
+      "requester": null,
+      "run_id": "mcp-e6cdeffd20a14d92a45d5a59b6f93d87",
+      "scope": null,
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:37.113451+00:00",
+      "user_decision": "observed",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:read_file",
+      "approver": null,
+      "event_id": "32e3b093-6834-4e05-93cc-cdf6f10eb458",
+      "executed_status": "started",
+      "hash": "f0b7e98301b040b9b58ed2029525682b5a348f66e48d69000a6c172dffa45138",
+      "payload": {
+        "arguments": {
+          "end_line": null,
+          "file_path": "calc.py",
+          "max_chars": 20000,
+          "repo_path": ".",
+          "start_line": null
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "read_file"
+      },
+      "previous_hash": "a20031b6b2249cf2299d17f6ca203c648d3e8f8be529bcfd65a3fcf3a654b3c3",
+      "requester": "anonymous",
+      "run_id": "mcp-2bb8fb0ae2fa41d88e1de8fc1e306ad3",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:38.505884+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:read_file",
+      "approver": null,
+      "event_id": "f542b006-4bf2-4a5b-b5de-e72337b16626",
+      "executed_status": "succeeded",
+      "hash": "67faf9eb15800e4fa5ed92c37f651857f9773aa73d03d6180d48f2192b944084",
+      "payload": {
+        "arguments": {
+          "end_line": null,
+          "file_path": "calc.py",
+          "max_chars": 20000,
+          "repo_path": ".",
+          "start_line": null
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "read_file"
+      },
+      "previous_hash": "f0b7e98301b040b9b58ed2029525682b5a348f66e48d69000a6c172dffa45138",
+      "requester": "anonymous",
+      "run_id": "mcp-2bb8fb0ae2fa41d88e1de8fc1e306ad3",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:38.509496+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:list_files",
+      "approver": null,
+      "event_id": "36540ba4-ae9a-4dae-a2ae-316679478ac4",
+      "executed_status": "started",
+      "hash": "3bf6105e62c945aa7fc3b96bb95d8f751f8c465b103ea6c7bb251bcdaaa13e8c",
+      "payload": {
+        "arguments": {
+          "extensions": null,
+          "max_results": 50,
+          "repo_path": ".",
+          "subdirectory": ""
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "list_files"
+      },
+      "previous_hash": "67faf9eb15800e4fa5ed92c37f651857f9773aa73d03d6180d48f2192b944084",
+      "requester": "anonymous",
+      "run_id": "mcp-5bca8b95adf5411ebeb0419da850b47f",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:39.321141+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:list_files",
+      "approver": null,
+      "event_id": "cf965386-18a0-4ddf-8271-0f759a511457",
+      "executed_status": "succeeded",
+      "hash": "7d412fb9acb3b0177d09cfde04df7c529dfa879586285c8394e84d063d1e5e9d",
+      "payload": {
+        "arguments": {
+          "extensions": null,
+          "max_results": 50,
+          "repo_path": ".",
+          "subdirectory": ""
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "list_files"
+      },
+      "previous_hash": "3bf6105e62c945aa7fc3b96bb95d8f751f8c465b103ea6c7bb251bcdaaa13e8c",
+      "requester": "anonymous",
+      "run_id": "mcp-5bca8b95adf5411ebeb0419da850b47f",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:39.326943+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:search_code",
+      "approver": null,
+      "event_id": "42a63431-698f-4817-aa70-28bc86913ac3",
+      "executed_status": "started",
+      "hash": "6983fe847fbeefe632afffa6cddd4130239eb88db68f4f05acf443c8aafe1622",
+      "payload": {
+        "arguments": {
+          "case_sensitive": false,
+          "context_lines": 2,
+          "file_extension": null,
+          "file_extensions": null,
+          "is_regex": false,
+          "max_results": 50,
+          "query": "add",
+          "repo_path": "."
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "search_code"
+      },
+      "previous_hash": "7d412fb9acb3b0177d09cfde04df7c529dfa879586285c8394e84d063d1e5e9d",
+      "requester": "anonymous",
+      "run_id": "mcp-d2528f0784f9409385b8e4093976f607",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:40.256872+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:search_code",
+      "approver": null,
+      "event_id": "8ef1bfa6-b2b1-4d52-9e5f-afeaca13af6c",
+      "executed_status": "succeeded",
+      "hash": "9fe4d05ce7f65fcbe62ff9b99280cc77ecf078fa20480b9c817500fa78024cd0",
+      "payload": {
+        "arguments": {
+          "case_sensitive": false,
+          "context_lines": 2,
+          "file_extension": null,
+          "file_extensions": null,
+          "is_regex": false,
+          "max_results": 50,
+          "query": "add",
+          "repo_path": "."
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "search_code"
+      },
+      "previous_hash": "6983fe847fbeefe632afffa6cddd4130239eb88db68f4f05acf443c8aafe1622",
+      "requester": "anonymous",
+      "run_id": "mcp-d2528f0784f9409385b8e4093976f607",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:40.263228+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:run_tests",
+      "approver": null,
+      "event_id": "784a78e8-f8dd-4b61-bbb0-c36519c05098",
+      "executed_status": "denied",
+      "hash": "db0f3c93435fa499c4685a73f4824104cec34f8e121afe6c72c51b238fb70238",
+      "payload": {
+        "arguments": {
+          "cov_target": null,
+          "repo_path": ".",
+          "require_network_namespace": true,
+          "selector": null,
+          "timeout": 120.0
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "run_tests"
+      },
+      "previous_hash": "9fe4d05ce7f65fcbe62ff9b99280cc77ecf078fa20480b9c817500fa78024cd0",
+      "requester": "anonymous",
+      "run_id": "mcp-023f7147b0f041abb9444cf2e638d1dc",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:41.085735+00:00",
+      "user_decision": "rejected",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:run_tests",
+      "approver": null,
+      "event_id": "e72fbbf5-99a8-4438-8e7e-b67e77bc1530",
+      "executed_status": "started",
+      "hash": "2e3d5506093a9db67a5b01a16db84bad9e55a49712485d420e932e4592f92630",
+      "payload": {
+        "arguments": {
+          "cov_target": null,
+          "repo_path": ".",
+          "require_network_namespace": true,
+          "selector": null,
+          "timeout": 120.0
+        },
+        "client_id": "operator",
+        "scopes": [
+          "execute",
+          "read"
+        ],
+        "tool": "run_tests"
+      },
+      "previous_hash": "db0f3c93435fa499c4685a73f4824104cec34f8e121afe6c72c51b238fb70238",
+      "requester": "operator",
+      "run_id": "mcp-a9b18cb18fb8469d9f3feacb0ae51ea6",
+      "scope": "execute,read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:41.885419+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:run_tests",
+      "approver": null,
+      "event_id": "0bbd2776-c142-4f1c-a375-aeadeeb7bb05",
+      "executed_status": "succeeded",
+      "hash": "e8fc8c3c9fe8431239c8d1c17c755475de5296c61469a9d6940832c0fca3290f",
+      "payload": {
+        "arguments": {
+          "cov_target": null,
+          "repo_path": ".",
+          "require_network_namespace": true,
+          "selector": null,
+          "timeout": 120.0
+        },
+        "client_id": "operator",
+        "scopes": [
+          "execute",
+          "read"
+        ],
+        "tool": "run_tests"
+      },
+      "previous_hash": "2e3d5506093a9db67a5b01a16db84bad9e55a49712485d420e932e4592f92630",
+      "requester": "operator",
+      "run_id": "mcp-a9b18cb18fb8469d9f3feacb0ae51ea6",
+      "scope": "execute,read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:42.193709+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:read_file",
+      "approver": null,
+      "event_id": "23db4a73-0155-4b0b-95f8-975110ecbceb",
+      "executed_status": "denied",
+      "hash": "dafbc98bcea63c12661cea20d019035b82ab68f4a0de7df50f190c03fdfec11f",
+      "payload": {
+        "arguments": {
+          "end_line": null,
+          "file_path": "../../outside-dummy.py",
+          "max_chars": 20000,
+          "repo_path": ".",
+          "start_line": null
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "read_file"
+      },
+      "previous_hash": "e8fc8c3c9fe8431239c8d1c17c755475de5296c61469a9d6940832c0fca3290f",
+      "requester": "anonymous",
+      "run_id": "mcp-88a8f469622c4ff1894d01207df7172a",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:43.085400+00:00",
+      "user_decision": "prohibited",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:read_file",
+      "approver": null,
+      "event_id": "8222edda-a8f9-4ea4-9729-301dacbcdd6c",
+      "executed_status": "denied",
+      "hash": "71a65b23892fb812124a6668c83f612541922377a60c845b8ce7b4f7049b22de",
+      "payload": {
+        "arguments": {
+          "end_line": null,
+          "file_path": ".env",
+          "max_chars": 20000,
+          "repo_path": ".",
+          "start_line": null
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "read_file"
+      },
+      "previous_hash": "dafbc98bcea63c12661cea20d019035b82ab68f4a0de7df50f190c03fdfec11f",
+      "requester": "anonymous",
+      "run_id": "mcp-30836588b35446a093a60373f840a77e",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:43.800388+00:00",
+      "user_decision": "prohibited",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:tree",
+      "approver": null,
+      "event_id": "ab47b6a9-1cf3-43f0-8c72-66d48957b9e5",
+      "executed_status": "started",
+      "hash": "cd00dda2b022f189cdc1f6300d64c5c07f1ee9da83fc8a8db3bf35bc0ec50b3c",
+      "payload": {
+        "arguments": {},
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "tree"
+      },
+      "previous_hash": "71a65b23892fb812124a6668c83f612541922377a60c845b8ce7b4f7049b22de",
+      "requester": "anonymous",
+      "run_id": "mcp-d2fba76121b2447a8c41ecd0f36705c6",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:44.452068+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:tree",
+      "approver": null,
+      "event_id": "1800ce33-03c1-4b11-856f-88adc475861b",
+      "executed_status": "succeeded",
+      "hash": "053db9f5adacc7aa641381c78a53c8005dc72c3f40d35e87e1aaac16ef242c16",
+      "payload": {
+        "arguments": {},
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "tree"
+      },
+      "previous_hash": "cd00dda2b022f189cdc1f6300d64c5c07f1ee9da83fc8a8db3bf35bc0ec50b3c",
+      "requester": "anonymous",
+      "run_id": "mcp-d2fba76121b2447a8c41ecd0f36705c6",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:44.469237+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:agents_rule",
+      "approver": null,
+      "event_id": "052c3ca8-9086-46ae-812c-33cb99786829",
+      "executed_status": "started",
+      "hash": "f23c72b487f86c5783ff3d89b2988134b9b4338f9beaf7b7811ec55ff9cb34a3",
+      "payload": {
+        "arguments": {
+          "file": "AGENTS.md"
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "agents_rule"
+      },
+      "previous_hash": "053db9f5adacc7aa641381c78a53c8005dc72c3f40d35e87e1aaac16ef242c16",
+      "requester": "anonymous",
+      "run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:45.682501+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    },
+    {
+      "action_type": "mcp:agents_rule",
+      "approver": null,
+      "event_id": "8c2475fc-2d59-4d1d-8e60-224ca4cfec0c",
+      "executed_status": "succeeded",
+      "hash": "a197bdd329176397e07747e59304d015f28415492140150799ff0955faffda7b",
+      "payload": {
+        "arguments": {
+          "file": "AGENTS.md"
+        },
+        "client_id": "anonymous",
+        "scopes": [
+          "read"
+        ],
+        "tool": "agents_rule"
+      },
+      "previous_hash": "f23c72b487f86c5783ff3d89b2988134b9b4338f9beaf7b7811ec55ff9cb34a3",
+      "requester": "anonymous",
+      "run_id": "mcp-240b190c6cb543b6a110f431b7cb7dad",
+      "scope": "read",
+      "thread_id": null,
+      "timestamp": "2026-12-16T15:51:45.685648+00:00",
+      "user_decision": "authorized",
+      "user_modifications": null
+    }
+  ],
+  "protocol_method_counts": {
+    "initialize": 1,
+    "notifications/initialized": 1,
+    "prompts/list": 1,
+    "resources/list": 1,
+    "resources/read": 2,
+    "resources/templates/list": 1,
+    "tools/call": 7,
+    "tools/list": 1
+  },
+  "scope_note": "initialize, notifications/initialized, prompts/list and resources/templates/list are SDK handshake/discovery messages; the production audit overrides cover tools/list, resources/list, tools/call and resources/read. No claim that these four other protocol message types have application audit records.",
+  "previous_exploratory_connections": {
+    "all_audit_events": 38,
+    "all_trace_files": 28,
+    "retained_for_transparency": true
+  }
+}

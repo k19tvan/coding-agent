@@ -1,0 +1,175 @@
+- complementary:
+  - strong: opencubex
+  - button "New chat":
+    - text: New chat
+  - tablist "Sidebar view":
+    - tab "Chats (12)" [selected]
+    - tab "Session Log (17)"
+  - navigation "Chats":
+    - generic: Today
+    - button "Crash while grouping SQL tokens sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32 10:22 PM":
+      - generic: Crash while grouping SQL tokens
+      - generic: sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32
+      - generic: 10:22 PM
+    - button "Rename Crash while grouping SQL tokens":
+    - button "Delete Crash while grouping SQL tokens":
+    - 'button "# Multi-CTE queries return `''UNKNOWN''` i bug-008 10:21 PM"':
+      - generic: "# Multi-CTE queries return `'UNKNOWN'` i"
+      - generic: bug-008
+      - generic: 10:21 PM
+    - 'button "Rename # Multi-CTE queries return `''UNKNOWN''` i"':
+    - 'button "Delete # Multi-CTE queries return `''UNKNOWN''` i"':
+    - button "Hello? nhom-20 9:14 PM":
+      - generic: Hello?
+      - generic: nhom-20
+      - generic: 9:14 PM
+    - button "Rename Hello?":
+    - button "Delete Hello?":
+    - generic: Yesterday
+    - 'button "Tạo issue : nhom-20 Dec 15"':
+      - generic: "Tạo issue :"
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Tạo issue :":
+    - button "Delete Tạo issue :":
+    - 'button "Tạo issue : sample_project Dec 15"':
+      - generic: "Tạo issue :"
+      - generic: sample_project
+      - generic: Dec 15
+    - button "Rename Tạo issue :":
+    - button "Delete Tạo issue :":
+    - 'button "Tạo issue cho : sample_project Dec 15"':
+      - generic: "Tạo issue cho :"
+      - generic: sample_project
+      - generic: Dec 15
+    - button "Rename Tạo issue cho :":
+    - button "Delete Tạo issue cho :":
+    - button "Repo này về gì sample_project Dec 15":
+      - generic: Repo này về gì
+      - generic: sample_project
+      - generic: Dec 15
+    - button "Rename Repo này về gì":
+    - button "Delete Repo này về gì":
+    - button "Repo này về gì Dec 15":
+      - generic: Repo này về gì
+      - generic: Dec 15
+    - button "Rename Repo này về gì":
+    - button "Delete Repo này về gì":
+    - 'button "Create issue for this : nhom-20 Dec 15"':
+      - generic: "Create issue for this :"
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Create issue for this :":
+    - button "Delete Create issue for this :":
+    - 'button "Create issue for this : nhom-20 Dec 15"':
+      - generic: "Create issue for this :"
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Create issue for this :":
+    - button "Delete Create issue for this :":
+    - button "Hello nhom-20 Dec 15":
+      - generic: Hello
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Hello":
+    - button "Delete Hello":
+    - button "Hello, who are you? nhom-20 Dec 15":
+      - generic: Hello, who are you?
+      - generic: nhom-20
+      - generic: Dec 15
+    - button "Rename Hello, who are you?":
+    - button "Delete Hello, who are you?":
+  - generic: openai_compatible · gemma-4-26b
+- separator "Resize sidebar"
+- main:
+  - heading "Crash while grouping SQL tokens" [level=1]
+  - button "Xem context của Orchestrator":
+    - generic: Context
+  - button "Switch to Dark Mode":
+  - button "Toggle Code Workspace":
+    - generic: Code Explorer
+  - generic: "Crash while grouping SQL tokens Parsing a nested SELECT crashes. Traceback (most recent call last): File sqlparse/engine/grouping.py, in group: IndexError: list index out of range. Reproduce with sqlparse.parse('SELECT (1)'). Investigate grouping.py and preserve existing behavior."
+  - button "Copy message":
+  - generic: 10:22 PM
+  - generic: Issue analysis
+  - generic: "Loại: bug"
+  - generic: "Đề xuất: fix"
+  - button "17 steps (9 tools) · 8,587 tokens · $0.0000 skill:gather_context list_files search_code read_file Xem trong Session → 6.6s":
+    - generic: 17 steps (9 tools) · 8,587 tokens · $0.0000
+    - code: skill:gather_context
+    - code: list_files
+    - code: search_code
+    - code: read_file
+    - button "Xem trong Session →"
+    - generic: 6.6s
+  - paragraph:
+    - text: Đã phân tích xong và phân loại issue là
+    - code: bug
+    - text: (
+    - code: P1
+    - text: ), định tuyến sang nhánh
+    - code: fix
+    - text: "(chế độ hiện tại chỉ phân tích, chưa tự động sửa mã nguồn). Chi tiết báo cáo bên dưới:"
+  - region "Phiếu issue — UC-01":
+    - generic: Phiếu issue — UC-01
+    - table:
+      - rowgroup:
+        - row "Trạng thái Loại (type) Ưu tiên (priority) Nhánh xử lý (route)":
+          - columnheader "Trạng thái"
+          - columnheader "Loại (type)"
+          - columnheader "Ưu tiên (priority)"
+          - columnheader "Nhánh xử lý (route)"
+      - rowgroup:
+        - row "Completed bug P1 fix":
+          - cell "Completed"
+          - cell "bug":
+            - code: bug
+          - cell "P1":
+            - code: P1
+          - cell "fix":
+            - code: fix
+    - heading "1. Tóm tắt phân tích" [level=4]
+    - paragraph:
+      - text: Parsing a nested SELECT statement like 'SELECT (1)' causes a crash in
+      - code: sqlparse/engine/grouping.py
+      - text: with an
+      - code: "IndexError: list index out of range"
+      - text: during the grouping phase.
+    - paragraph:
+      - strong: "Lý do ưu tiên (priority_reason):"
+      - text: The issue reports a crash (IndexError) when parsing specific SQL syntax, which is a core functionality of the library.
+    - heading "2. Tệp ảnh hưởng (affected_files)" [level=4]
+    - button "sqlparse/engine/grouping.py":
+      - code: sqlparse/engine/grouping.py
+    - heading "3. Bước tái hiện (reproduction_steps)" [level=4]
+    - list:
+      - listitem: Import sqlparse
+      - listitem: Call sqlparse.parse('SELECT (1)')
+    - heading "4. Tiêu chí chấp nhận (acceptance_criteria)" [level=4]
+    - list:
+      - listitem: The call to sqlparse.parse('SELECT (1)') completes without raising an IndexError.
+      - listitem: Existing grouping behavior for other SQL structures remains unchanged.
+    - heading "5. Thông tin còn thiếu (missing_info)" [level=4]
+    - paragraph: Không có thông tin cần bổ sung.
+  - generic "Source citations":
+    - generic: Sources
+    - button "sqlparse/engine/grouping.py:L1":
+      - code: sqlparse/engine/grouping.py:L1
+  - button "Copy message":
+  - generic: 10:22 PM
+  - region "Xác nhận xử lý phiếu issue":
+    - generic: "?"
+    - text: Đã tạo phiếu issue. Bạn có muốn gọi
+    - strong: BugFixAgent để sửa lỗi trong sandbox
+    - text: không?
+    - button "1. Có, thực hiện":
+      - generic: "1."
+      - text: Có, thực hiện
+    - button "2. Bỏ qua":
+      - generic: "2."
+      - text: Bỏ qua
+  - textbox "Describe an issue or ask a question, or type \"/\" or \"/option\" for commands…"
+  - button "sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32":
+    - generic: sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32
+  - button "Close opened folder": ×
+  - button "Send" [disabled]:

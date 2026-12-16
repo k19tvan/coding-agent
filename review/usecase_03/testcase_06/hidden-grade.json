@@ -1,0 +1,20 @@
+{
+  "source": "Actual UI-produced sandbox diff only; no new model call.",
+  "case_id": "bug-006",
+  "ui_job_ids": [
+    "14eb2065e92c464c85a55fdf1521cfca",
+    "946d761ffaec43638bfe7e5cdaea5a4f"
+  ],
+  "candidate": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-grading/bug-006",
+  "diff_present": true,
+  "command": [
+    "grade_workspace",
+    "bug-006",
+    "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-grading/bug-006",
+    "target_dir=/workspace/uit/nhom-20/backend/.target_cache/sqlparse-09dbe1eec31ed1b3cd05366748865f11ba427d32",
+    "allow_network=False",
+    "timeout_override=180"
+  ],
+  "error": "RuntimeError: Patch check failed (forward): error: patch failed: sqlparse/filters/others.py:140\nerror: sqlparse/filters/others.py: patch does not apply",
+  "processes": []
+}

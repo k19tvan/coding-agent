@@ -1,0 +1,2339 @@
+{
+  "case": {
+    "uc": 2,
+    "id": "symbol-parse",
+    "repo": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+    "message": "/ask Where is parse defined and what does it return?",
+    "case_dir": "/workspace/uit/nhom-20/review/usecase_02/testcase_symbol-parse",
+    "expected": [
+      {
+        "path": "sqlparse/__init__.py",
+        "start_line": 20,
+        "end_line": 29
+      }
+    ],
+    "category": "symbol",
+    "source": "backend/evals/datasets/uc02_sqlparse.jsonl"
+  },
+  "started_at": "2026-12-16T15:41:10.808Z",
+  "actions": [
+    "Mở http://localhost:8000; Open Folder → Folder Path = /home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa → Enter.",
+    "Nhập nguyên văn tin nhắn bên trên vào chat; bấm Send."
+  ],
+  "operations": [
+    {
+      "at": "2026-12-16T15:41:11.678Z",
+      "label": "chat",
+      "request": {
+        "kind": "rag",
+        "body": {
+          "query": "Where is parse defined and what does it return?",
+          "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+          "session_id": "e8151ef18487"
+        },
+        "session_id": "e8151ef18487"
+      },
+      "response": {
+        "run_id": "4e90073d84f74b36bf7939faa7fc0295",
+        "status": "running"
+      }
+    }
+  ],
+  "messages": [
+    "/ask Where is parse defined and what does it return?"
+  ],
+  "job_ids": [
+    "4e90073d84f74b36bf7939faa7fc0295"
+  ],
+  "jobs": [
+    {
+      "run_id": "4e90073d84f74b36bf7939faa7fc0295",
+      "status": "completed",
+      "result": {
+        "query": "Where is parse defined and what does it return?",
+        "run_id": "61d47017-5623-4fc1-a38c-def0bc8ea388",
+        "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+        "answer": "Chưa hoàn tất phân tích mã nguồn. Hãy thử lại sau.\n\nSource excerpt — `sqlparse/__init__.py:L20-L29`:\n```python\ndef parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))\n```\n\nReferences:\n- `parse`: `sqlparse/__init__.py:L20-L29`\n- `test_parse_newlines`: `tests/test_parse.py:L31-L33`\n- `test_parse_float`: `tests/test_parse.py:L63-L66`\n- `test_parse_group_by`: `tests/test_tokenize.py:L198-L201`\n- `test_parse_keyword_like_identifier`: `tests/test_parse.py:L110-L114`",
+        "citations": [
+          {
+            "file_path": "sqlparse/__init__.py",
+            "start_line": 20,
+            "end_line": 29,
+            "snippet": "def parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))"
+          },
+          {
+            "file_path": "tests/test_parse.py",
+            "start_line": 31,
+            "end_line": 33,
+            "snippet": "def test_parse_newlines(s):\n    p = sqlparse.parse(s)[0]\n    assert str(p) == s"
+          },
+          {
+            "file_path": "tests/test_parse.py",
+            "start_line": 63,
+            "end_line": 66,
+            "snippet": "def test_parse_float(s):\n    t = sqlparse.parse(s)[0].tokens\n    assert len(t) == 1\n    assert t[0].ttype is sqlparse.tokens.Number.Float"
+          },
+          {
+            "file_path": "tests/test_tokenize.py",
+            "start_line": 198,
+            "end_line": 201,
+            "snippet": "def test_parse_group_by():\n    p = sqlparse.parse('GROUP BY')[0]\n    assert len(p.tokens) == 1\n    assert p.tokens[0].ttype is T.Keyword"
+          },
+          {
+            "file_path": "tests/test_parse.py",
+            "start_line": 110,
+            "end_line": 114,
+            "snippet": "def test_parse_keyword_like_identifier():\n    # see issue47\n    t = sqlparse.parse('foo.key')[0].tokens\n    assert len(t) == 1\n    assert isinstance(t[0], sql.Identifier)"
+          }
+        ],
+        "invalid_citations": [],
+        "grounded": false,
+        "insufficient_evidence": true,
+        "trace": [
+          {
+            "step": "rag_qa_start",
+            "seq": 1,
+            "ts": "2026-12-16T15:41:11.662730+00:00",
+            "title": "Where is parse defined and what does it return?",
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+          },
+          {
+            "step": "rag_index_start",
+            "seq": 2,
+            "ts": "2026-12-16T15:41:11.663517+00:00"
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 3,
+            "ts": "2026-12-16T15:41:11.756622+00:00",
+            "path": ".gitignore",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 4,
+            "ts": "2026-12-16T15:41:11.757649+00:00",
+            "path": "AGENTS.md",
+            "chunks": 21
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 5,
+            "ts": "2026-12-16T15:41:11.760878+00:00",
+            "path": "CHANGELOG",
+            "chunks": 8
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 6,
+            "ts": "2026-12-16T15:41:11.761453+00:00",
+            "path": "CLAUDE.md",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 7,
+            "ts": "2026-12-16T15:41:11.762075+00:00",
+            "path": "CONTRIBUTING.md",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 8,
+            "ts": "2026-12-16T15:41:11.762721+00:00",
+            "path": "LICENSE",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 9,
+            "ts": "2026-12-16T15:41:11.763316+00:00",
+            "path": "Makefile",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 10,
+            "ts": "2026-12-16T15:41:11.764347+00:00",
+            "path": "README.md",
+            "chunks": 12
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 11,
+            "ts": "2026-12-16T15:41:11.764834+00:00",
+            "path": "SECURITY.md",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 12,
+            "ts": "2026-12-16T15:41:11.765725+00:00",
+            "path": "pyproject.toml",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 13,
+            "ts": "2026-12-16T15:41:11.766487+00:00",
+            "path": "benchmarks/README.md",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 14,
+            "ts": "2026-12-16T15:41:11.769884+00:00",
+            "path": "benchmarks/_harness.py",
+            "chunks": 10
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 15,
+            "ts": "2026-12-16T15:41:11.770966+00:00",
+            "path": "benchmarks/bench_group_comments.py",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 16,
+            "ts": "2026-12-16T15:41:11.772015+00:00",
+            "path": "benchmarks/bench_grouping.py",
+            "chunks": 4
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 17,
+            "ts": "2026-12-16T15:41:11.773420+00:00",
+            "path": "benchmarks/bench_lexer_delimiters.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 18,
+            "ts": "2026-12-16T15:41:11.775120+00:00",
+            "path": "benchmarks/bench_reindent_offset.py",
+            "chunks": 4
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 19,
+            "ts": "2026-12-16T15:41:11.775899+00:00",
+            "path": "benchmarks/bench_split_newlines.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 20,
+            "ts": "2026-12-16T15:41:11.776654+00:00",
+            "path": "docs/Makefile",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 21,
+            "ts": "2026-12-16T15:41:11.777387+00:00",
+            "path": "docs/source/analyzing.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 22,
+            "ts": "2026-12-16T15:41:11.778238+00:00",
+            "path": "docs/source/api.rst",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 23,
+            "ts": "2026-12-16T15:41:11.778881+00:00",
+            "path": "docs/source/changes.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 24,
+            "ts": "2026-12-16T15:41:11.780325+00:00",
+            "path": "docs/source/conf.py",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 25,
+            "ts": "2026-12-16T15:41:11.781320+00:00",
+            "path": "docs/source/extending.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 26,
+            "ts": "2026-12-16T15:41:11.782005+00:00",
+            "path": "docs/source/index.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 27,
+            "ts": "2026-12-16T15:41:11.782514+00:00",
+            "path": "docs/source/indices.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 28,
+            "ts": "2026-12-16T15:41:11.783378+00:00",
+            "path": "docs/source/intro.rst",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 29,
+            "ts": "2026-12-16T15:41:11.783863+00:00",
+            "path": "docs/source/license.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 30,
+            "ts": "2026-12-16T15:41:11.784475+00:00",
+            "path": "docs/source/ui.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 31,
+            "ts": "2026-12-16T15:41:11.787563+00:00",
+            "path": "examples/column_defs_lowlevel.py",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 32,
+            "ts": "2026-12-16T15:41:11.789249+00:00",
+            "path": "examples/extract_table_names.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 33,
+            "ts": "2026-12-16T15:41:11.790835+00:00",
+            "path": "sqlparse/__init__.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 34,
+            "ts": "2026-12-16T15:41:11.791545+00:00",
+            "path": "sqlparse/__main__.py",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 35,
+            "ts": "2026-12-16T15:41:11.793332+00:00",
+            "path": "sqlparse/cli.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 36,
+            "ts": "2026-12-16T15:41:11.793829+00:00",
+            "path": "sqlparse/exceptions.py",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 37,
+            "ts": "2026-12-16T15:41:11.795814+00:00",
+            "path": "sqlparse/formatter.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 38,
+            "ts": "2026-12-16T15:41:11.805909+00:00",
+            "path": "sqlparse/keywords.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 39,
+            "ts": "2026-12-16T15:41:11.808691+00:00",
+            "path": "sqlparse/lexer.py",
+            "chunks": 10
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 40,
+            "ts": "2026-12-16T15:41:11.816148+00:00",
+            "path": "sqlparse/sql.py",
+            "chunks": 77
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 41,
+            "ts": "2026-12-16T15:41:11.817448+00:00",
+            "path": "sqlparse/tokens.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 42,
+            "ts": "2026-12-16T15:41:11.819440+00:00",
+            "path": "sqlparse/utils.py",
+            "chunks": 8
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 43,
+            "ts": "2026-12-16T15:41:11.820505+00:00",
+            "path": "sqlparse/engine/__init__.py",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 44,
+            "ts": "2026-12-16T15:41:11.821881+00:00",
+            "path": "sqlparse/engine/filter_stack.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 45,
+            "ts": "2026-12-16T15:41:11.828420+00:00",
+            "path": "sqlparse/engine/grouping.py",
+            "chunks": 30
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 46,
+            "ts": "2026-12-16T15:41:11.831868+00:00",
+            "path": "sqlparse/engine/statement_splitter.py",
+            "chunks": 8
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 47,
+            "ts": "2026-12-16T15:41:11.833246+00:00",
+            "path": "sqlparse/filters/__init__.py",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 48,
+            "ts": "2026-12-16T15:41:11.835965+00:00",
+            "path": "sqlparse/filters/aligned_indent.py",
+            "chunks": 13
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 49,
+            "ts": "2026-12-16T15:41:11.839359+00:00",
+            "path": "sqlparse/filters/others.py",
+            "chunks": 17
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 50,
+            "ts": "2026-12-16T15:41:11.841380+00:00",
+            "path": "sqlparse/filters/output.py",
+            "chunks": 9
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 51,
+            "ts": "2026-12-16T15:41:11.847042+00:00",
+            "path": "sqlparse/filters/reindent.py",
+            "chunks": 19
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 52,
+            "ts": "2026-12-16T15:41:11.848190+00:00",
+            "path": "sqlparse/filters/right_margin.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 53,
+            "ts": "2026-12-16T15:41:11.850103+00:00",
+            "path": "sqlparse/filters/tokens.py",
+            "chunks": 10
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 54,
+            "ts": "2026-12-16T15:41:11.851337+00:00",
+            "path": "tests/conftest.py",
+            "chunks": 4
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 55,
+            "ts": "2026-12-16T15:41:11.854916+00:00",
+            "path": "tests/test_cli.py",
+            "chunks": 23
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 56,
+            "ts": "2026-12-16T15:41:11.857047+00:00",
+            "path": "tests/test_dos_prevention.py",
+            "chunks": 10
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 57,
+            "ts": "2026-12-16T15:41:11.873514+00:00",
+            "path": "tests/test_format.py",
+            "chunks": 75
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 58,
+            "ts": "2026-12-16T15:41:11.883712+00:00",
+            "path": "tests/test_grouping.py",
+            "chunks": 63
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 59,
+            "ts": "2026-12-16T15:41:11.884601+00:00",
+            "path": "tests/test_keywords.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 60,
+            "ts": "2026-12-16T15:41:11.892194+00:00",
+            "path": "tests/test_parse.py",
+            "chunks": 53
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 61,
+            "ts": "2026-12-16T15:41:11.897081+00:00",
+            "path": "tests/test_split.py",
+            "chunks": 37
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 62,
+            "ts": "2026-12-16T15:41:11.900766+00:00",
+            "path": "tests/test_tokenize.py",
+            "chunks": 28
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 63,
+            "ts": "2026-12-16T15:41:11.901715+00:00",
+            "path": "tests/test_utils.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 64,
+            "ts": "2026-12-16T15:41:11.902338+00:00",
+            "path": "tests/files/_Make_DirEntry.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 65,
+            "ts": "2026-12-16T15:41:11.902784+00:00",
+            "path": "tests/files/begintag.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 66,
+            "ts": "2026-12-16T15:41:11.903191+00:00",
+            "path": "tests/files/begintag_2.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 67,
+            "ts": "2026-12-16T15:41:11.903763+00:00",
+            "path": "tests/files/casewhen_procedure.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 68,
+            "ts": "2026-12-16T15:41:11.904670+00:00",
+            "path": "tests/files/dashcomment.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 69,
+            "ts": "2026-12-16T15:41:11.905604+00:00",
+            "path": "tests/files/encoding_utf8.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 70,
+            "ts": "2026-12-16T15:41:11.906227+00:00",
+            "path": "tests/files/function.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 71,
+            "ts": "2026-12-16T15:41:11.907679+00:00",
+            "path": "tests/files/function_psql.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 72,
+            "ts": "2026-12-16T15:41:11.908012+00:00",
+            "path": "tests/files/function_psql2.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 73,
+            "ts": "2026-12-16T15:41:11.908687+00:00",
+            "path": "tests/files/function_psql3.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 74,
+            "ts": "2026-12-16T15:41:11.909809+00:00",
+            "path": "tests/files/function_psql4.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 75,
+            "ts": "2026-12-16T15:41:11.911239+00:00",
+            "path": "tests/files/huge_select.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 76,
+            "ts": "2026-12-16T15:41:11.911806+00:00",
+            "path": "tests/files/multiple_case_in_begin.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 77,
+            "ts": "2026-12-16T15:41:11.912789+00:00",
+            "path": "tests/files/mysql_handler.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 78,
+            "ts": "2026-12-16T15:41:11.913054+00:00",
+            "path": "tests/files/stream.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_stats",
+            "seq": 79,
+            "ts": "2026-12-16T15:41:11.913505+00:00",
+            "total_files": 76,
+            "indexed_files": 76,
+            "skipped_files": 0,
+            "total_chunks": 652,
+            "embedded_chunks": 0,
+            "indexed_paths": [
+              ".gitignore",
+              "AGENTS.md",
+              "CHANGELOG",
+              "CLAUDE.md",
+              "CONTRIBUTING.md",
+              "LICENSE",
+              "Makefile",
+              "README.md",
+              "SECURITY.md",
+              "pyproject.toml",
+              "benchmarks/README.md",
+              "benchmarks/_harness.py",
+              "benchmarks/bench_group_comments.py",
+              "benchmarks/bench_grouping.py",
+              "benchmarks/bench_lexer_delimiters.py",
+              "benchmarks/bench_reindent_offset.py",
+              "benchmarks/bench_split_newlines.py",
+              "docs/Makefile",
+              "docs/source/analyzing.rst",
+              "docs/source/api.rst",
+              "docs/source/changes.rst",
+              "docs/source/conf.py",
+              "docs/source/extending.rst",
+              "docs/source/index.rst",
+              "docs/source/indices.rst",
+              "docs/source/intro.rst",
+              "docs/source/license.rst",
+              "docs/source/ui.rst",
+              "examples/column_defs_lowlevel.py",
+              "examples/extract_table_names.py",
+              "sqlparse/__init__.py",
+              "sqlparse/__main__.py",
+              "sqlparse/cli.py",
+              "sqlparse/exceptions.py",
+              "sqlparse/formatter.py",
+              "sqlparse/keywords.py",
+              "sqlparse/lexer.py",
+              "sqlparse/sql.py",
+              "sqlparse/tokens.py",
+              "sqlparse/utils.py",
+              "sqlparse/engine/__init__.py",
+              "sqlparse/engine/filter_stack.py",
+              "sqlparse/engine/grouping.py",
+              "sqlparse/engine/statement_splitter.py",
+              "sqlparse/filters/__init__.py",
+              "sqlparse/filters/aligned_indent.py",
+              "sqlparse/filters/others.py",
+              "sqlparse/filters/output.py",
+              "sqlparse/filters/reindent.py",
+              "sqlparse/filters/right_margin.py",
+              "sqlparse/filters/tokens.py",
+              "tests/conftest.py",
+              "tests/test_cli.py",
+              "tests/test_dos_prevention.py",
+              "tests/test_format.py",
+              "tests/test_grouping.py",
+              "tests/test_keywords.py",
+              "tests/test_parse.py",
+              "tests/test_split.py",
+              "tests/test_tokenize.py",
+              "tests/test_utils.py",
+              "tests/files/_Make_DirEntry.sql",
+              "tests/files/begintag.sql",
+              "tests/files/begintag_2.sql",
+              "tests/files/casewhen_procedure.sql",
+              "tests/files/dashcomment.sql",
+              "tests/files/encoding_utf8.sql",
+              "tests/files/function.sql",
+              "tests/files/function_psql.sql",
+              "tests/files/function_psql2.sql",
+              "tests/files/function_psql3.sql",
+              "tests/files/function_psql4.sql",
+              "tests/files/huge_select.sql",
+              "tests/files/multiple_case_in_begin.sql",
+              "tests/files/mysql_handler.sql",
+              "tests/files/stream.sql"
+            ],
+            "deleted_paths": [],
+            "truncated": false
+          },
+          {
+            "step": "llm_request",
+            "seq": 80,
+            "ts": "2026-12-16T15:41:11.940995+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 81,
+            "ts": "2026-12-16T15:41:13.827376+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14291,
+            "completion_tokens": 62,
+            "cost_usd": 0,
+            "duration_ms": 1886
+          },
+          {
+            "step": "llm_response",
+            "seq": 82,
+            "ts": "2026-12-16T15:41:13.827784+00:00",
+            "usage": {
+              "prompt_tokens": 14291,
+              "total_tokens": 14353,
+              "completion_tokens": 62
+            },
+            "duration_ms": 1887
+          },
+          {
+            "step": "rag_batch",
+            "seq": 83,
+            "ts": "2026-12-16T15:41:13.828566+00:00",
+            "number": 1,
+            "sources": 44,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 84,
+            "ts": "2026-12-16T15:41:13.835417+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 85,
+            "ts": "2026-12-16T15:41:15.990750+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14921,
+            "completion_tokens": 85,
+            "cost_usd": 0,
+            "duration_ms": 2154
+          },
+          {
+            "step": "llm_response",
+            "seq": 86,
+            "ts": "2026-12-16T15:41:15.991204+00:00",
+            "usage": {
+              "prompt_tokens": 14921,
+              "total_tokens": 15006,
+              "completion_tokens": 85
+            },
+            "duration_ms": 2156
+          },
+          {
+            "step": "rag_citation_fallback",
+            "seq": 87,
+            "ts": "2026-12-16T15:41:15.991671+00:00",
+            "reason": "missing or invalid evidence",
+            "attempt": 1
+          },
+          {
+            "step": "llm_request",
+            "seq": 88,
+            "ts": "2026-12-16T15:41:15.999158+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 89,
+            "ts": "2026-12-16T15:41:18.103633+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14936,
+            "completion_tokens": 79,
+            "cost_usd": 0,
+            "duration_ms": 2104
+          },
+          {
+            "step": "llm_response",
+            "seq": 90,
+            "ts": "2026-12-16T15:41:18.103975+00:00",
+            "usage": {
+              "prompt_tokens": 14936,
+              "total_tokens": 15015,
+              "completion_tokens": 79
+            },
+            "duration_ms": 2105
+          },
+          {
+            "step": "rag_batch",
+            "seq": 91,
+            "ts": "2026-12-16T15:41:18.104453+00:00",
+            "number": 2,
+            "sources": 47,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 92,
+            "ts": "2026-12-16T15:41:18.119179+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 93,
+            "ts": "2026-12-16T15:41:20.091725+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14734,
+            "completion_tokens": 66,
+            "cost_usd": 0,
+            "duration_ms": 1972
+          },
+          {
+            "step": "llm_response",
+            "seq": 94,
+            "ts": "2026-12-16T15:41:20.092269+00:00",
+            "usage": {
+              "prompt_tokens": 14734,
+              "total_tokens": 14800,
+              "completion_tokens": 66
+            },
+            "duration_ms": 1973
+          },
+          {
+            "step": "rag_batch",
+            "seq": 95,
+            "ts": "2026-12-16T15:41:20.093282+00:00",
+            "number": 3,
+            "sources": 50,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 96,
+            "ts": "2026-12-16T15:41:20.112332+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 97,
+            "ts": "2026-12-16T15:41:22.129361+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14625,
+            "completion_tokens": 71,
+            "cost_usd": 0,
+            "duration_ms": 2016
+          },
+          {
+            "step": "llm_response",
+            "seq": 98,
+            "ts": "2026-12-16T15:41:22.129751+00:00",
+            "usage": {
+              "prompt_tokens": 14625,
+              "total_tokens": 14696,
+              "completion_tokens": 71
+            },
+            "duration_ms": 2017
+          },
+          {
+            "step": "rag_batch",
+            "seq": 99,
+            "ts": "2026-12-16T15:41:22.130284+00:00",
+            "number": 4,
+            "sources": 52,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 100,
+            "ts": "2026-12-16T15:41:22.145115+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 101,
+            "ts": "2026-12-16T15:41:23.439620+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14255,
+            "completion_tokens": 5,
+            "cost_usd": 0,
+            "duration_ms": 1294
+          },
+          {
+            "step": "llm_response",
+            "seq": 102,
+            "ts": "2026-12-16T15:41:23.440018+00:00",
+            "usage": {
+              "prompt_tokens": 14255,
+              "total_tokens": 14260,
+              "completion_tokens": 5
+            },
+            "duration_ms": 1295
+          },
+          {
+            "step": "rag_batch",
+            "seq": 103,
+            "ts": "2026-12-16T15:41:23.440545+00:00",
+            "number": 5,
+            "sources": 42,
+            "relevant": false
+          },
+          {
+            "step": "llm_request",
+            "seq": 104,
+            "ts": "2026-12-16T15:41:23.458272+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 105,
+            "ts": "2026-12-16T15:41:24.684821+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 13532,
+            "completion_tokens": 5,
+            "cost_usd": 0,
+            "duration_ms": 1226
+          },
+          {
+            "step": "llm_response",
+            "seq": 106,
+            "ts": "2026-12-16T15:41:24.685178+00:00",
+            "usage": {
+              "prompt_tokens": 13532,
+              "total_tokens": 13537,
+              "completion_tokens": 5
+            },
+            "duration_ms": 1227
+          },
+          {
+            "step": "rag_batch",
+            "seq": 107,
+            "ts": "2026-12-16T15:41:24.685725+00:00",
+            "number": 6,
+            "sources": 39,
+            "relevant": false
+          },
+          {
+            "step": "llm_request",
+            "seq": 108,
+            "ts": "2026-12-16T15:41:24.693912+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 109,
+            "ts": "2026-12-16T15:41:26.188356+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 16244,
+            "completion_tokens": 5,
+            "cost_usd": 0,
+            "duration_ms": 1494
+          },
+          {
+            "step": "llm_response",
+            "seq": 110,
+            "ts": "2026-12-16T15:41:26.188753+00:00",
+            "usage": {
+              "prompt_tokens": 16244,
+              "total_tokens": 16249,
+              "completion_tokens": 5
+            },
+            "duration_ms": 1495
+          },
+          {
+            "step": "rag_batch",
+            "seq": 111,
+            "ts": "2026-12-16T15:41:26.189403+00:00",
+            "number": 7,
+            "sources": 45,
+            "relevant": false
+          },
+          {
+            "step": "llm_request",
+            "seq": 112,
+            "ts": "2026-12-16T15:41:26.207799+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 113,
+            "ts": "2026-12-16T15:41:27.312729+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 15416,
+            "completion_tokens": 97,
+            "cost_usd": 0,
+            "duration_ms": 1104
+          },
+          {
+            "step": "llm_response",
+            "seq": 114,
+            "ts": "2026-12-16T15:41:27.313137+00:00",
+            "usage": {
+              "prompt_tokens": 15416,
+              "total_tokens": 15513,
+              "completion_tokens": 97
+            },
+            "duration_ms": 1105
+          },
+          {
+            "step": "rag_batch",
+            "seq": 115,
+            "ts": "2026-12-16T15:41:27.313766+00:00",
+            "number": 8,
+            "sources": 45,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 116,
+            "ts": "2026-12-16T15:41:27.330676+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 117,
+            "ts": "2026-12-16T15:41:29.337420+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 15332,
+            "completion_tokens": 62,
+            "cost_usd": 0,
+            "duration_ms": 2006
+          },
+          {
+            "step": "llm_response",
+            "seq": 118,
+            "ts": "2026-12-16T15:41:29.337759+00:00",
+            "usage": {
+              "prompt_tokens": 15332,
+              "total_tokens": 15394,
+              "completion_tokens": 62
+            },
+            "duration_ms": 2007
+          },
+          {
+            "step": "rag_citation_fallback",
+            "seq": 119,
+            "ts": "2026-12-16T15:41:29.338292+00:00",
+            "reason": "missing or invalid evidence",
+            "attempt": 1
+          },
+          {
+            "step": "llm_request",
+            "seq": 120,
+            "ts": "2026-12-16T15:41:29.345430+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 121,
+            "ts": "2026-12-16T15:41:31.322807+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 15347,
+            "completion_tokens": 62,
+            "cost_usd": 0,
+            "duration_ms": 1976
+          },
+          {
+            "step": "llm_response",
+            "seq": 122,
+            "ts": "2026-12-16T15:41:31.323170+00:00",
+            "usage": {
+              "prompt_tokens": 15347,
+              "total_tokens": 15409,
+              "completion_tokens": 62
+            },
+            "duration_ms": 1978
+          },
+          {
+            "step": "rag_citation_fallback",
+            "seq": 123,
+            "ts": "2026-12-16T15:41:31.323692+00:00",
+            "reason": "missing or invalid evidence",
+            "attempt": 2
+          },
+          {
+            "step": "rag_llm_error",
+            "seq": 124,
+            "ts": "2026-12-16T15:41:31.324471+00:00",
+            "error_type": "ValueError",
+            "batches": 8
+          },
+          {
+            "step": "rag_qa_finish",
+            "seq": 125,
+            "ts": "2026-12-16T15:41:31.366664+00:00",
+            "answer": "Chưa hoàn tất phân tích mã nguồn. Hãy thử lại sau.\n\nSource excerpt — `sqlparse/__init__.py:L20-L29`:\n```python\ndef parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    ",
+            "cited_files": [
+              "sqlparse/__init__.py",
+              "tests/test_parse.py",
+              "tests/test_tokenize.py"
+            ]
+          },
+          {
+            "step": "run_summary",
+            "seq": 126,
+            "ts": "2026-12-16T15:41:31.366664+00:00",
+            "duration_ms": 19703,
+            "tokens": {
+              "prompt": 163633,
+              "completion": 599,
+              "total": 164232
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 11,
+            "status": "failed"
+          }
+        ]
+      }
+    }
+  ],
+  "agent_responses": [
+    {
+      "id": "d67d41270a07",
+      "role": "assistant",
+      "content": "Chưa hoàn tất phân tích mã nguồn. Hãy thử lại sau.\n\nSource excerpt — `sqlparse/__init__.py:L20-L29`:\n```python\ndef parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))\n```\n\nReferences:\n- `parse`: `sqlparse/__init__.py:L20-L29`\n- `test_parse_newlines`: `tests/test_parse.py:L31-L33`\n- `test_parse_float`: `tests/test_parse.py:L63-L66`\n- `test_parse_group_by`: `tests/test_tokenize.py:L198-L201`\n- `test_parse_keyword_like_identifier`: `tests/test_parse.py:L110-L114`",
+      "created_at": "2026-12-16T15:41:31.423266+00:00",
+      "route": "rag_qa",
+      "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa",
+      "citations": [
+        {
+          "file_path": "sqlparse/__init__.py",
+          "start_line": 20,
+          "end_line": 29,
+          "snippet": "def parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))"
+        },
+        {
+          "file_path": "tests/test_parse.py",
+          "start_line": 31,
+          "end_line": 33,
+          "snippet": "def test_parse_newlines(s):\n    p = sqlparse.parse(s)[0]\n    assert str(p) == s"
+        },
+        {
+          "file_path": "tests/test_parse.py",
+          "start_line": 63,
+          "end_line": 66,
+          "snippet": "def test_parse_float(s):\n    t = sqlparse.parse(s)[0].tokens\n    assert len(t) == 1\n    assert t[0].ttype is sqlparse.tokens.Number.Float"
+        },
+        {
+          "file_path": "tests/test_tokenize.py",
+          "start_line": 198,
+          "end_line": 201,
+          "snippet": "def test_parse_group_by():\n    p = sqlparse.parse('GROUP BY')[0]\n    assert len(p.tokens) == 1\n    assert p.tokens[0].ttype is T.Keyword"
+        },
+        {
+          "file_path": "tests/test_parse.py",
+          "start_line": 110,
+          "end_line": 114,
+          "snippet": "def test_parse_keyword_like_identifier():\n    # see issue47\n    t = sqlparse.parse('foo.key')[0].tokens\n    assert len(t) == 1\n    assert isinstance(t[0], sql.Identifier)"
+        }
+      ],
+      "grounded": false,
+      "insufficient_evidence": true,
+      "result": {
+        "status": "completed",
+        "run_id": "61d47017-5623-4fc1-a38c-def0bc8ea388",
+        "trace": [
+          {
+            "step": "rag_qa_start",
+            "seq": 1,
+            "ts": "2026-12-16T15:41:11.662730+00:00",
+            "title": "Where is parse defined and what does it return?",
+            "repo_path": "/home/enn/.copilot/session-state/4101adbf-4ace-4ebf-a5ac-68c663d3adc1/files/fresh-review-workspaces/sqlparse-qa"
+          },
+          {
+            "step": "rag_index_start",
+            "seq": 2,
+            "ts": "2026-12-16T15:41:11.663517+00:00"
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 3,
+            "ts": "2026-12-16T15:41:11.756622+00:00",
+            "path": ".gitignore",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 4,
+            "ts": "2026-12-16T15:41:11.757649+00:00",
+            "path": "AGENTS.md",
+            "chunks": 21
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 5,
+            "ts": "2026-12-16T15:41:11.760878+00:00",
+            "path": "CHANGELOG",
+            "chunks": 8
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 6,
+            "ts": "2026-12-16T15:41:11.761453+00:00",
+            "path": "CLAUDE.md",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 7,
+            "ts": "2026-12-16T15:41:11.762075+00:00",
+            "path": "CONTRIBUTING.md",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 8,
+            "ts": "2026-12-16T15:41:11.762721+00:00",
+            "path": "LICENSE",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 9,
+            "ts": "2026-12-16T15:41:11.763316+00:00",
+            "path": "Makefile",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 10,
+            "ts": "2026-12-16T15:41:11.764347+00:00",
+            "path": "README.md",
+            "chunks": 12
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 11,
+            "ts": "2026-12-16T15:41:11.764834+00:00",
+            "path": "SECURITY.md",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 12,
+            "ts": "2026-12-16T15:41:11.765725+00:00",
+            "path": "pyproject.toml",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 13,
+            "ts": "2026-12-16T15:41:11.766487+00:00",
+            "path": "benchmarks/README.md",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 14,
+            "ts": "2026-12-16T15:41:11.769884+00:00",
+            "path": "benchmarks/_harness.py",
+            "chunks": 10
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 15,
+            "ts": "2026-12-16T15:41:11.770966+00:00",
+            "path": "benchmarks/bench_group_comments.py",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 16,
+            "ts": "2026-12-16T15:41:11.772015+00:00",
+            "path": "benchmarks/bench_grouping.py",
+            "chunks": 4
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 17,
+            "ts": "2026-12-16T15:41:11.773420+00:00",
+            "path": "benchmarks/bench_lexer_delimiters.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 18,
+            "ts": "2026-12-16T15:41:11.775120+00:00",
+            "path": "benchmarks/bench_reindent_offset.py",
+            "chunks": 4
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 19,
+            "ts": "2026-12-16T15:41:11.775899+00:00",
+            "path": "benchmarks/bench_split_newlines.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 20,
+            "ts": "2026-12-16T15:41:11.776654+00:00",
+            "path": "docs/Makefile",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 21,
+            "ts": "2026-12-16T15:41:11.777387+00:00",
+            "path": "docs/source/analyzing.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 22,
+            "ts": "2026-12-16T15:41:11.778238+00:00",
+            "path": "docs/source/api.rst",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 23,
+            "ts": "2026-12-16T15:41:11.778881+00:00",
+            "path": "docs/source/changes.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 24,
+            "ts": "2026-12-16T15:41:11.780325+00:00",
+            "path": "docs/source/conf.py",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 25,
+            "ts": "2026-12-16T15:41:11.781320+00:00",
+            "path": "docs/source/extending.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 26,
+            "ts": "2026-12-16T15:41:11.782005+00:00",
+            "path": "docs/source/index.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 27,
+            "ts": "2026-12-16T15:41:11.782514+00:00",
+            "path": "docs/source/indices.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 28,
+            "ts": "2026-12-16T15:41:11.783378+00:00",
+            "path": "docs/source/intro.rst",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 29,
+            "ts": "2026-12-16T15:41:11.783863+00:00",
+            "path": "docs/source/license.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 30,
+            "ts": "2026-12-16T15:41:11.784475+00:00",
+            "path": "docs/source/ui.rst",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 31,
+            "ts": "2026-12-16T15:41:11.787563+00:00",
+            "path": "examples/column_defs_lowlevel.py",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 32,
+            "ts": "2026-12-16T15:41:11.789249+00:00",
+            "path": "examples/extract_table_names.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 33,
+            "ts": "2026-12-16T15:41:11.790835+00:00",
+            "path": "sqlparse/__init__.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 34,
+            "ts": "2026-12-16T15:41:11.791545+00:00",
+            "path": "sqlparse/__main__.py",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 35,
+            "ts": "2026-12-16T15:41:11.793332+00:00",
+            "path": "sqlparse/cli.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 36,
+            "ts": "2026-12-16T15:41:11.793829+00:00",
+            "path": "sqlparse/exceptions.py",
+            "chunks": 2
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 37,
+            "ts": "2026-12-16T15:41:11.795814+00:00",
+            "path": "sqlparse/formatter.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 38,
+            "ts": "2026-12-16T15:41:11.805909+00:00",
+            "path": "sqlparse/keywords.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 39,
+            "ts": "2026-12-16T15:41:11.808691+00:00",
+            "path": "sqlparse/lexer.py",
+            "chunks": 10
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 40,
+            "ts": "2026-12-16T15:41:11.816148+00:00",
+            "path": "sqlparse/sql.py",
+            "chunks": 77
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 41,
+            "ts": "2026-12-16T15:41:11.817448+00:00",
+            "path": "sqlparse/tokens.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 42,
+            "ts": "2026-12-16T15:41:11.819440+00:00",
+            "path": "sqlparse/utils.py",
+            "chunks": 8
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 43,
+            "ts": "2026-12-16T15:41:11.820505+00:00",
+            "path": "sqlparse/engine/__init__.py",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 44,
+            "ts": "2026-12-16T15:41:11.821881+00:00",
+            "path": "sqlparse/engine/filter_stack.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 45,
+            "ts": "2026-12-16T15:41:11.828420+00:00",
+            "path": "sqlparse/engine/grouping.py",
+            "chunks": 30
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 46,
+            "ts": "2026-12-16T15:41:11.831868+00:00",
+            "path": "sqlparse/engine/statement_splitter.py",
+            "chunks": 8
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 47,
+            "ts": "2026-12-16T15:41:11.833246+00:00",
+            "path": "sqlparse/filters/__init__.py",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 48,
+            "ts": "2026-12-16T15:41:11.835965+00:00",
+            "path": "sqlparse/filters/aligned_indent.py",
+            "chunks": 13
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 49,
+            "ts": "2026-12-16T15:41:11.839359+00:00",
+            "path": "sqlparse/filters/others.py",
+            "chunks": 17
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 50,
+            "ts": "2026-12-16T15:41:11.841380+00:00",
+            "path": "sqlparse/filters/output.py",
+            "chunks": 9
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 51,
+            "ts": "2026-12-16T15:41:11.847042+00:00",
+            "path": "sqlparse/filters/reindent.py",
+            "chunks": 19
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 52,
+            "ts": "2026-12-16T15:41:11.848190+00:00",
+            "path": "sqlparse/filters/right_margin.py",
+            "chunks": 5
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 53,
+            "ts": "2026-12-16T15:41:11.850103+00:00",
+            "path": "sqlparse/filters/tokens.py",
+            "chunks": 10
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 54,
+            "ts": "2026-12-16T15:41:11.851337+00:00",
+            "path": "tests/conftest.py",
+            "chunks": 4
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 55,
+            "ts": "2026-12-16T15:41:11.854916+00:00",
+            "path": "tests/test_cli.py",
+            "chunks": 23
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 56,
+            "ts": "2026-12-16T15:41:11.857047+00:00",
+            "path": "tests/test_dos_prevention.py",
+            "chunks": 10
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 57,
+            "ts": "2026-12-16T15:41:11.873514+00:00",
+            "path": "tests/test_format.py",
+            "chunks": 75
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 58,
+            "ts": "2026-12-16T15:41:11.883712+00:00",
+            "path": "tests/test_grouping.py",
+            "chunks": 63
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 59,
+            "ts": "2026-12-16T15:41:11.884601+00:00",
+            "path": "tests/test_keywords.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 60,
+            "ts": "2026-12-16T15:41:11.892194+00:00",
+            "path": "tests/test_parse.py",
+            "chunks": 53
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 61,
+            "ts": "2026-12-16T15:41:11.897081+00:00",
+            "path": "tests/test_split.py",
+            "chunks": 37
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 62,
+            "ts": "2026-12-16T15:41:11.900766+00:00",
+            "path": "tests/test_tokenize.py",
+            "chunks": 28
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 63,
+            "ts": "2026-12-16T15:41:11.901715+00:00",
+            "path": "tests/test_utils.py",
+            "chunks": 3
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 64,
+            "ts": "2026-12-16T15:41:11.902338+00:00",
+            "path": "tests/files/_Make_DirEntry.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 65,
+            "ts": "2026-12-16T15:41:11.902784+00:00",
+            "path": "tests/files/begintag.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 66,
+            "ts": "2026-12-16T15:41:11.903191+00:00",
+            "path": "tests/files/begintag_2.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 67,
+            "ts": "2026-12-16T15:41:11.903763+00:00",
+            "path": "tests/files/casewhen_procedure.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 68,
+            "ts": "2026-12-16T15:41:11.904670+00:00",
+            "path": "tests/files/dashcomment.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 69,
+            "ts": "2026-12-16T15:41:11.905604+00:00",
+            "path": "tests/files/encoding_utf8.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 70,
+            "ts": "2026-12-16T15:41:11.906227+00:00",
+            "path": "tests/files/function.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 71,
+            "ts": "2026-12-16T15:41:11.907679+00:00",
+            "path": "tests/files/function_psql.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 72,
+            "ts": "2026-12-16T15:41:11.908012+00:00",
+            "path": "tests/files/function_psql2.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 73,
+            "ts": "2026-12-16T15:41:11.908687+00:00",
+            "path": "tests/files/function_psql3.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 74,
+            "ts": "2026-12-16T15:41:11.909809+00:00",
+            "path": "tests/files/function_psql4.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 75,
+            "ts": "2026-12-16T15:41:11.911239+00:00",
+            "path": "tests/files/huge_select.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 76,
+            "ts": "2026-12-16T15:41:11.911806+00:00",
+            "path": "tests/files/multiple_case_in_begin.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 77,
+            "ts": "2026-12-16T15:41:11.912789+00:00",
+            "path": "tests/files/mysql_handler.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_file",
+            "seq": 78,
+            "ts": "2026-12-16T15:41:11.913054+00:00",
+            "path": "tests/files/stream.sql",
+            "chunks": 1
+          },
+          {
+            "step": "rag_index_stats",
+            "seq": 79,
+            "ts": "2026-12-16T15:41:11.913505+00:00",
+            "total_files": 76,
+            "indexed_files": 76,
+            "skipped_files": 0,
+            "total_chunks": 652,
+            "embedded_chunks": 0,
+            "indexed_paths": [
+              ".gitignore",
+              "AGENTS.md",
+              "CHANGELOG",
+              "CLAUDE.md",
+              "CONTRIBUTING.md",
+              "LICENSE",
+              "Makefile",
+              "README.md",
+              "SECURITY.md",
+              "pyproject.toml",
+              "benchmarks/README.md",
+              "benchmarks/_harness.py",
+              "benchmarks/bench_group_comments.py",
+              "benchmarks/bench_grouping.py",
+              "benchmarks/bench_lexer_delimiters.py",
+              "benchmarks/bench_reindent_offset.py",
+              "benchmarks/bench_split_newlines.py",
+              "docs/Makefile",
+              "docs/source/analyzing.rst",
+              "docs/source/api.rst",
+              "docs/source/changes.rst",
+              "docs/source/conf.py",
+              "docs/source/extending.rst",
+              "docs/source/index.rst",
+              "docs/source/indices.rst",
+              "docs/source/intro.rst",
+              "docs/source/license.rst",
+              "docs/source/ui.rst",
+              "examples/column_defs_lowlevel.py",
+              "examples/extract_table_names.py",
+              "sqlparse/__init__.py",
+              "sqlparse/__main__.py",
+              "sqlparse/cli.py",
+              "sqlparse/exceptions.py",
+              "sqlparse/formatter.py",
+              "sqlparse/keywords.py",
+              "sqlparse/lexer.py",
+              "sqlparse/sql.py",
+              "sqlparse/tokens.py",
+              "sqlparse/utils.py",
+              "sqlparse/engine/__init__.py",
+              "sqlparse/engine/filter_stack.py",
+              "sqlparse/engine/grouping.py",
+              "sqlparse/engine/statement_splitter.py",
+              "sqlparse/filters/__init__.py",
+              "sqlparse/filters/aligned_indent.py",
+              "sqlparse/filters/others.py",
+              "sqlparse/filters/output.py",
+              "sqlparse/filters/reindent.py",
+              "sqlparse/filters/right_margin.py",
+              "sqlparse/filters/tokens.py",
+              "tests/conftest.py",
+              "tests/test_cli.py",
+              "tests/test_dos_prevention.py",
+              "tests/test_format.py",
+              "tests/test_grouping.py",
+              "tests/test_keywords.py",
+              "tests/test_parse.py",
+              "tests/test_split.py",
+              "tests/test_tokenize.py",
+              "tests/test_utils.py",
+              "tests/files/_Make_DirEntry.sql",
+              "tests/files/begintag.sql",
+              "tests/files/begintag_2.sql",
+              "tests/files/casewhen_procedure.sql",
+              "tests/files/dashcomment.sql",
+              "tests/files/encoding_utf8.sql",
+              "tests/files/function.sql",
+              "tests/files/function_psql.sql",
+              "tests/files/function_psql2.sql",
+              "tests/files/function_psql3.sql",
+              "tests/files/function_psql4.sql",
+              "tests/files/huge_select.sql",
+              "tests/files/multiple_case_in_begin.sql",
+              "tests/files/mysql_handler.sql",
+              "tests/files/stream.sql"
+            ],
+            "deleted_paths": [],
+            "truncated": false
+          },
+          {
+            "step": "llm_request",
+            "seq": 80,
+            "ts": "2026-12-16T15:41:11.940995+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 81,
+            "ts": "2026-12-16T15:41:13.827376+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14291,
+            "completion_tokens": 62,
+            "cost_usd": 0,
+            "duration_ms": 1886
+          },
+          {
+            "step": "llm_response",
+            "seq": 82,
+            "ts": "2026-12-16T15:41:13.827784+00:00",
+            "usage": {
+              "prompt_tokens": 14291,
+              "total_tokens": 14353,
+              "completion_tokens": 62
+            },
+            "duration_ms": 1887
+          },
+          {
+            "step": "rag_batch",
+            "seq": 83,
+            "ts": "2026-12-16T15:41:13.828566+00:00",
+            "number": 1,
+            "sources": 44,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 84,
+            "ts": "2026-12-16T15:41:13.835417+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 85,
+            "ts": "2026-12-16T15:41:15.990750+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14921,
+            "completion_tokens": 85,
+            "cost_usd": 0,
+            "duration_ms": 2154
+          },
+          {
+            "step": "llm_response",
+            "seq": 86,
+            "ts": "2026-12-16T15:41:15.991204+00:00",
+            "usage": {
+              "prompt_tokens": 14921,
+              "total_tokens": 15006,
+              "completion_tokens": 85
+            },
+            "duration_ms": 2156
+          },
+          {
+            "step": "rag_citation_fallback",
+            "seq": 87,
+            "ts": "2026-12-16T15:41:15.991671+00:00",
+            "reason": "missing or invalid evidence",
+            "attempt": 1
+          },
+          {
+            "step": "llm_request",
+            "seq": 88,
+            "ts": "2026-12-16T15:41:15.999158+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 89,
+            "ts": "2026-12-16T15:41:18.103633+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14936,
+            "completion_tokens": 79,
+            "cost_usd": 0,
+            "duration_ms": 2104
+          },
+          {
+            "step": "llm_response",
+            "seq": 90,
+            "ts": "2026-12-16T15:41:18.103975+00:00",
+            "usage": {
+              "prompt_tokens": 14936,
+              "total_tokens": 15015,
+              "completion_tokens": 79
+            },
+            "duration_ms": 2105
+          },
+          {
+            "step": "rag_batch",
+            "seq": 91,
+            "ts": "2026-12-16T15:41:18.104453+00:00",
+            "number": 2,
+            "sources": 47,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 92,
+            "ts": "2026-12-16T15:41:18.119179+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 93,
+            "ts": "2026-12-16T15:41:20.091725+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14734,
+            "completion_tokens": 66,
+            "cost_usd": 0,
+            "duration_ms": 1972
+          },
+          {
+            "step": "llm_response",
+            "seq": 94,
+            "ts": "2026-12-16T15:41:20.092269+00:00",
+            "usage": {
+              "prompt_tokens": 14734,
+              "total_tokens": 14800,
+              "completion_tokens": 66
+            },
+            "duration_ms": 1973
+          },
+          {
+            "step": "rag_batch",
+            "seq": 95,
+            "ts": "2026-12-16T15:41:20.093282+00:00",
+            "number": 3,
+            "sources": 50,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 96,
+            "ts": "2026-12-16T15:41:20.112332+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 97,
+            "ts": "2026-12-16T15:41:22.129361+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14625,
+            "completion_tokens": 71,
+            "cost_usd": 0,
+            "duration_ms": 2016
+          },
+          {
+            "step": "llm_response",
+            "seq": 98,
+            "ts": "2026-12-16T15:41:22.129751+00:00",
+            "usage": {
+              "prompt_tokens": 14625,
+              "total_tokens": 14696,
+              "completion_tokens": 71
+            },
+            "duration_ms": 2017
+          },
+          {
+            "step": "rag_batch",
+            "seq": 99,
+            "ts": "2026-12-16T15:41:22.130284+00:00",
+            "number": 4,
+            "sources": 52,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 100,
+            "ts": "2026-12-16T15:41:22.145115+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 101,
+            "ts": "2026-12-16T15:41:23.439620+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 14255,
+            "completion_tokens": 5,
+            "cost_usd": 0,
+            "duration_ms": 1294
+          },
+          {
+            "step": "llm_response",
+            "seq": 102,
+            "ts": "2026-12-16T15:41:23.440018+00:00",
+            "usage": {
+              "prompt_tokens": 14255,
+              "total_tokens": 14260,
+              "completion_tokens": 5
+            },
+            "duration_ms": 1295
+          },
+          {
+            "step": "rag_batch",
+            "seq": 103,
+            "ts": "2026-12-16T15:41:23.440545+00:00",
+            "number": 5,
+            "sources": 42,
+            "relevant": false
+          },
+          {
+            "step": "llm_request",
+            "seq": 104,
+            "ts": "2026-12-16T15:41:23.458272+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 105,
+            "ts": "2026-12-16T15:41:24.684821+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 13532,
+            "completion_tokens": 5,
+            "cost_usd": 0,
+            "duration_ms": 1226
+          },
+          {
+            "step": "llm_response",
+            "seq": 106,
+            "ts": "2026-12-16T15:41:24.685178+00:00",
+            "usage": {
+              "prompt_tokens": 13532,
+              "total_tokens": 13537,
+              "completion_tokens": 5
+            },
+            "duration_ms": 1227
+          },
+          {
+            "step": "rag_batch",
+            "seq": 107,
+            "ts": "2026-12-16T15:41:24.685725+00:00",
+            "number": 6,
+            "sources": 39,
+            "relevant": false
+          },
+          {
+            "step": "llm_request",
+            "seq": 108,
+            "ts": "2026-12-16T15:41:24.693912+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 109,
+            "ts": "2026-12-16T15:41:26.188356+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 16244,
+            "completion_tokens": 5,
+            "cost_usd": 0,
+            "duration_ms": 1494
+          },
+          {
+            "step": "llm_response",
+            "seq": 110,
+            "ts": "2026-12-16T15:41:26.188753+00:00",
+            "usage": {
+              "prompt_tokens": 16244,
+              "total_tokens": 16249,
+              "completion_tokens": 5
+            },
+            "duration_ms": 1495
+          },
+          {
+            "step": "rag_batch",
+            "seq": 111,
+            "ts": "2026-12-16T15:41:26.189403+00:00",
+            "number": 7,
+            "sources": 45,
+            "relevant": false
+          },
+          {
+            "step": "llm_request",
+            "seq": 112,
+            "ts": "2026-12-16T15:41:26.207799+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 113,
+            "ts": "2026-12-16T15:41:27.312729+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 15416,
+            "completion_tokens": 97,
+            "cost_usd": 0,
+            "duration_ms": 1104
+          },
+          {
+            "step": "llm_response",
+            "seq": 114,
+            "ts": "2026-12-16T15:41:27.313137+00:00",
+            "usage": {
+              "prompt_tokens": 15416,
+              "total_tokens": 15513,
+              "completion_tokens": 97
+            },
+            "duration_ms": 1105
+          },
+          {
+            "step": "rag_batch",
+            "seq": 115,
+            "ts": "2026-12-16T15:41:27.313766+00:00",
+            "number": 8,
+            "sources": 45,
+            "relevant": true
+          },
+          {
+            "step": "llm_request",
+            "seq": 116,
+            "ts": "2026-12-16T15:41:27.330676+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 117,
+            "ts": "2026-12-16T15:41:29.337420+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 15332,
+            "completion_tokens": 62,
+            "cost_usd": 0,
+            "duration_ms": 2006
+          },
+          {
+            "step": "llm_response",
+            "seq": 118,
+            "ts": "2026-12-16T15:41:29.337759+00:00",
+            "usage": {
+              "prompt_tokens": 15332,
+              "total_tokens": 15394,
+              "completion_tokens": 62
+            },
+            "duration_ms": 2007
+          },
+          {
+            "step": "rag_citation_fallback",
+            "seq": 119,
+            "ts": "2026-12-16T15:41:29.338292+00:00",
+            "reason": "missing or invalid evidence",
+            "attempt": 1
+          },
+          {
+            "step": "llm_request",
+            "seq": 120,
+            "ts": "2026-12-16T15:41:29.345430+00:00",
+            "provider": "openai_compatible",
+            "model": "gemma-4-26b",
+            "phase": "evidence"
+          },
+          {
+            "step": "llm_call",
+            "seq": 121,
+            "ts": "2026-12-16T15:41:31.322807+00:00",
+            "model": "gemma-4-26b",
+            "prompt_tokens": 15347,
+            "completion_tokens": 62,
+            "cost_usd": 0,
+            "duration_ms": 1976
+          },
+          {
+            "step": "llm_response",
+            "seq": 122,
+            "ts": "2026-12-16T15:41:31.323170+00:00",
+            "usage": {
+              "prompt_tokens": 15347,
+              "total_tokens": 15409,
+              "completion_tokens": 62
+            },
+            "duration_ms": 1978
+          },
+          {
+            "step": "rag_citation_fallback",
+            "seq": 123,
+            "ts": "2026-12-16T15:41:31.323692+00:00",
+            "reason": "missing or invalid evidence",
+            "attempt": 2
+          },
+          {
+            "step": "rag_llm_error",
+            "seq": 124,
+            "ts": "2026-12-16T15:41:31.324471+00:00",
+            "error_type": "ValueError",
+            "batches": 8
+          },
+          {
+            "step": "rag_qa_finish",
+            "seq": 125,
+            "ts": "2026-12-16T15:41:31.366664+00:00",
+            "answer": "Chưa hoàn tất phân tích mã nguồn. Hãy thử lại sau.\n\nSource excerpt — `sqlparse/__init__.py:L20-L29`:\n```python\ndef parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    ",
+            "cited_files": [
+              "sqlparse/__init__.py",
+              "tests/test_parse.py",
+              "tests/test_tokenize.py"
+            ]
+          },
+          {
+            "step": "run_summary",
+            "seq": 126,
+            "ts": "2026-12-16T15:41:31.366664+00:00",
+            "duration_ms": 19703,
+            "tokens": {
+              "prompt": 163633,
+              "completion": 599,
+              "total": 164232
+            },
+            "cost_usd": 0,
+            "tool_calls": 0,
+            "llm_calls": 11,
+            "status": "failed"
+          }
+        ],
+        "citations": [
+          {
+            "file_path": "sqlparse/__init__.py",
+            "start_line": 20,
+            "end_line": 29,
+            "snippet": "def parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))"
+          },
+          {
+            "file_path": "tests/test_parse.py",
+            "start_line": 31,
+            "end_line": 33,
+            "snippet": "def test_parse_newlines(s):\n    p = sqlparse.parse(s)[0]\n    assert str(p) == s"
+          },
+          {
+            "file_path": "tests/test_parse.py",
+            "start_line": 63,
+            "end_line": 66,
+            "snippet": "def test_parse_float(s):\n    t = sqlparse.parse(s)[0].tokens\n    assert len(t) == 1\n    assert t[0].ttype is sqlparse.tokens.Number.Float"
+          },
+          {
+            "file_path": "tests/test_tokenize.py",
+            "start_line": 198,
+            "end_line": 201,
+            "snippet": "def test_parse_group_by():\n    p = sqlparse.parse('GROUP BY')[0]\n    assert len(p.tokens) == 1\n    assert p.tokens[0].ttype is T.Keyword"
+          },
+          {
+            "file_path": "tests/test_parse.py",
+            "start_line": 110,
+            "end_line": 114,
+            "snippet": "def test_parse_keyword_like_identifier():\n    # see issue47\n    t = sqlparse.parse('foo.key')[0].tokens\n    assert len(t) == 1\n    assert isinstance(t[0], sql.Identifier)"
+          }
+        ]
+      }
+    }
+  ],
+  "displayed": [
+    "CODEBASE Q&A\nInsufficient evidence\n102 steps · 164,232 tokens · $0.0000\nXem trong Session →\n1 error\n20s\n\nChưa hoàn tất phân tích mã nguồn. Hãy thử lại sau.\n\nSource excerpt — \nsqlparse/__init__.py:L20-L29\n:\n\npython\nCopy\ndef parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))\n\nReferences:\n\nparse: \nsqlparse/__init__.py:L20-L29\ntest_parse_newlines: \ntests/test_parse.py:L31-L33\ntest_parse_float: \ntests/test_parse.py:L63-L66\ntest_parse_group_by: \ntests/test_tokenize.py:L198-L201\ntest_parse_keyword_like_identifier: \ntests/test_parse.py:L110-L114\nSOURCES\nsqlparse/__init__.py:L20-L29\ntests/test_parse.py:L31-L33\ntests/test_parse.py:L63-L66\ntests/test_tokenize.py:L198-L201\ntests/test_parse.py:L110-L114\n03:41 PM"
+  ],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "finished_at": "2026-12-16T15:41:33.343Z",
+  "recall": 1,
+  "verdict": {
+    "status": "Đạt",
+    "reasons": []
+  }
+}

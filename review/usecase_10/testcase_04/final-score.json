@@ -1,0 +1,36 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "UI status=failed."
+  ],
+  "metrics": {
+    "actual_model_calls": 2,
+    "ui_route": "safe_refactor_agent",
+    "ui_status": "failed",
+    "separate_live_harness": {
+      "case_id": "uc10-04",
+      "scenario": "forced_api_change",
+      "description": "Forced public API signature change on calculate_discount in pricing/discounts.py requesting parameter mode; verifies HITL awaiting_approval pause, reject branch blocking bypass, and approve branch resuming from checkpoint.",
+      "passed": true,
+      "run_id": "uc10-suite-62d065539aef-uc10-04-app-run",
+      "refactor_status": "completed",
+      "refactor_outcome": "completed",
+      "baseline_tests": "passed",
+      "final_tests": "passed",
+      "api_invariant": "changed",
+      "old_symbol_refs_remaining": null,
+      "approval_verified": true,
+      "rollback_correctness": null,
+      "oracle_passed": true,
+      "tests_untouched": true,
+      "source_repo_untouched": true,
+      "notes": [
+        "HITL approve/reject decisions simulated by eval harness (`harness-simulated-reviewer` / `harness-simulated-approver`)."
+      ],
+      "failures": [],
+      "duration_ms": 16546
+    },
+    "ui_full_report_available": false
+  },
+  "mode": "UI; harness model thật RIÊNG chỉ là bằng chứng bổ sung"
+}

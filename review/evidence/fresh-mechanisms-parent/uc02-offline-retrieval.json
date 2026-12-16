@@ -1,0 +1,662 @@
+{
+  "suite": "uc02",
+  "cases": [
+    {
+      "id": "symbol-parse",
+      "category": "symbol",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "sqlparse/__init__.py",
+          "start_line": 20,
+          "end_line": 29
+        }
+      ],
+      "retrieved": [
+        "sqlparse/__init__.py:L20-L29",
+        "tests/test_parse.py:L31-L33",
+        "tests/test_parse.py:L63-L66",
+        "tests/test_tokenize.py:L198-L201",
+        "tests/test_parse.py:L110-L114"
+      ],
+      "citations": [
+        {
+          "file_path": "sqlparse/__init__.py",
+          "start_line": 20,
+          "end_line": 29,
+          "snippet": "def parse(\n    sql: str, encoding: str | None = None\n) -> tuple[sql.Statement, ...]:\n    \"\"\"Parse sql and return a list of statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :returns: A tuple of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    return tuple(parsestream(sql, encoding))"
+        },
+        {
+          "file_path": "tests/test_parse.py",
+          "start_line": 31,
+          "end_line": 33,
+          "snippet": "def test_parse_newlines(s):\n    p = sqlparse.parse(s)[0]\n    assert str(p) == s"
+        },
+        {
+          "file_path": "tests/test_parse.py",
+          "start_line": 63,
+          "end_line": 66,
+          "snippet": "def test_parse_float(s):\n    t = sqlparse.parse(s)[0].tokens\n    assert len(t) == 1\n    assert t[0].ttype is sqlparse.tokens.Number.Float"
+        },
+        {
+          "file_path": "tests/test_tokenize.py",
+          "start_line": 198,
+          "end_line": 201,
+          "snippet": "def test_parse_group_by():\n    p = sqlparse.parse('GROUP BY')[0]\n    assert len(p.tokens) == 1\n    assert p.tokens[0].ttype is T.Keyword"
+        },
+        {
+          "file_path": "tests/test_parse.py",
+          "start_line": 110,
+          "end_line": 114,
+          "snippet": "def test_parse_keyword_like_identifier():\n    # see issue47\n    t = sqlparse.parse('foo.key')[0].tokens\n    assert len(t) == 1\n    assert isinstance(t[0], sql.Identifier)"
+        }
+      ],
+      "emitted_citations": 5,
+      "valid_citations": 5,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 820.5777410003066,
+      "run_id": "dc0a164c-60db-4a08-9d7d-afb4e56f73f5",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "symbol-split",
+      "category": "symbol",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "sqlparse/__init__.py",
+          "start_line": 63,
+          "end_line": 75
+        }
+      ],
+      "retrieved": [
+        "sqlparse/__init__.py:L63-L75",
+        "tests/test_split.py:L184-L188",
+        "tests/test_split.py:L191-L196",
+        "sqlparse/engine/filter_stack.py:L18-L24",
+        "tests/test_split.py:L1-L202"
+      ],
+      "citations": [
+        {
+          "file_path": "sqlparse/__init__.py",
+          "start_line": 63,
+          "end_line": 75,
+          "snippet": "def split(\n    sql: str, encoding: str | None = None, strip_semicolon: bool = False\n) -> list[str]:\n    \"\"\"Split *sql* into single statements.\n\n    :param sql: A string containing one or more SQL statements.\n    :param encoding: The encoding of the statement (optional).\n    :param strip_semicolon: If True, remove trailing semicolons\n        (default: False).\n    :returns: A list of strings.\n    \"\"\"\n    stack = engine.FilterStack(strip_semicolon=strip_semicolon)\n    return [str(stmt).strip() for stmt in stack.run(sql, encoding)]"
+        },
+        {
+          "file_path": "tests/test_split.py",
+          "start_line": 184,
+          "end_line": 188,
+          "snippet": "def test_split_strip_semicolon(sql, expected):\n    stmts = sqlparse.split(sql, strip_semicolon=True)\n    assert len(stmts) == len(expected)\n    for idx, expectation in enumerate(expected):\n        assert stmts[idx] == expectation"
+        },
+        {
+          "file_path": "tests/test_split.py",
+          "start_line": 191,
+          "end_line": 196,
+          "snippet": "def test_split_strip_semicolon_procedure(load_file):\n    stmts = sqlparse.split(load_file('mysql_handler.sql'),\n                           strip_semicolon=True)\n    assert len(stmts) == 2\n    assert stmts[0].endswith('end')\n    assert stmts[1].endswith('end')"
+        },
+        {
+          "file_path": "sqlparse/engine/filter_stack.py",
+          "start_line": 18,
+          "end_line": 24,
+          "snippet": "    def __init__(self, strip_semicolon=False):\n        self.preprocess = []\n        self.stmtprocess = []\n        self.postprocess = []\n        self._grouping = False\n        if strip_semicolon:\n            self.stmtprocess.append(StripTrailingSemicolonFilter())"
+        },
+        {
+          "file_path": "tests/test_split.py",
+          "start_line": 1,
+          "end_line": 202,
+          "snippet": "# Tests splitting functions.\n\nimport types\nfrom io import StringIO\n\nimport pytest\n\nimport sqlparse\n\n\ndef test_split_semicolon():\n    sql1 = 'select * from foo;'\n    sql2 = \"select * from foo where bar = 'foo;bar';\"\n    stmts = sqlparse.parse(''.join([sql1, sql2]))\n    assert len(stmts) == 2\n    assert str(stmts[0]) == sql1\n    assert str(stmts[1]) == sql2\n\n\ndef test_split_backslash():\n    stmts = sqlparse.parse(\"select '\\'; select '\\'';\")\n    assert len(stmts) == 2\n\n\n@pytest.mark.parametrize('fn', ['function.sql',\n                                'function_psql.sql',\n                                'function_psql2.sql',\n                                'function_psql3.sql',\n                                'function_psql4.sql'])\ndef test_split_create_function(load_file, fn):\n    sql = load_file(fn)\n    stmts = sqlparse.parse(sql)\n    assert len(stmts) == 1\n    assert str(stmts[0]) == sql\n\n\ndef test_split_dashcomments(load_file):\n    sql = load_file('dashcomment.sql')\n    stmts = sqlparse.parse(sql)\n    assert len(stmts) == 3\n    assert ''.join(str(q) for q in stmts) == sql\n\n\n@pytest.mark.parametrize('s', ['select foo; -- comment\\n',\n                               'select foo; -- comment\\r',\n                               'select foo; -- comment\\r\\n',\n                               'select foo; -- comment'])\ndef test_split_dashcomments_eol(s):\n    stmts = sqlparse.parse(s)\n    assert len(stmts) == 1\n\n\ndef test_split_begintag(load_file):\n    sql = load_file('begintag.sql')\n    stmts = sqlparse.parse(sql)\n    assert len(stmts) == 3\n    assert ''.join(str(q) for q in stmts) == sql\n\n\ndef test_split_begintag_2(load_file):\n    sql = load_file('begintag_2.sql')\n    stmts = sqlparse.parse(sql)\n    assert len(stmts) == 1\n    assert ''.join(str(q) for q in stmts) == sql\n\n\ndef test_split_dropif():\n    sql = 'DROP TABLE IF EXISTS FOO;\\n\\nSELECT * FROM BAR;'\n    stmts = sqlparse.parse(sql)\n    assert len(stmts) == 2\n    assert ''.join(str(q) for q in stmts) == sql\n\n\ndef test_split_comment_with_umlaut():\n    sql = ('select * from foo;\\n'\n           '-- Testing an umlaut: ä\\n'\n           'select * from bar;')\n    stmts = sqlparse.parse(sql)\n    assert len(stmts) == 2\n    assert ''.join(str(q) for q in stmts) == sql\n\n\ndef test_split_comment_end_of_line():\n    sql = ('select * from foo; -- foo\\n'\n           'select * from bar;')\n    stmts = sqlparse.parse(sql)\n    assert len(stmts) == 2\n    assert ''.join(str(q) for q in stmts) == sql\n    # make sure the comment belongs to first query\n    assert str(stmts[0]) == 'select * from foo; -- foo\\n'\n\n\ndef test_split_casewhen():\n    sql = (\"SELECT case when val = 1 then 2 else null end as foo;\\n\"\n           \"comment on table actor is 'The actor table.';\")\n    stmts = sqlparse.split(sql)\n    assert len(stmts) == 2\n\n\ndef test_split_casewhen_procedure(load_file):\n    # see issue580\n    stmts = sqlparse.split(load_file('casewhen_procedure.sql'))\n    assert len(stmts) == 2\n\n\ndef test_split_cursor_declare():\n    sql = ('DECLARE CURSOR \"foo\" AS SELECT 1;\\n'\n           'SELECT 2;')\n    stmts = sqlparse.split(sql)\n    assert len(stmts) == 2\n\n\ndef test_split_if_function():  # see issue 33\n    # don't let IF as a function confuse the splitter\n    sql = ('CREATE TEMPORARY TABLE tmp '\n           'SELECT IF(a=1, a, b) AS o FROM one; '\n           'SELECT t FROM two')\n    stmts = sqlparse.split(sql)\n    assert len(stmts) == 2\n\n\ndef test_split_stream():\n    stream = StringIO(\"SELECT 1; SELECT 2;\")\n    stmts = sqlparse.parsestream(stream)\n    assert isinstance(stmts, types.GeneratorType)\n    assert len(list(stmts)) == 2\n\n\ndef test_split_encoding_parsestream():\n    stream = StringIO(\"SELECT 1; SELECT 2;\")\n    stmts = list(sqlparse.parsestream(stream))\n    assert isinstance(stmts[0].tokens[0].value, str)\n\n\ndef test_split_unicode_parsestream():\n    stream = StringIO('SELECT ö')\n    stmts = list(sqlparse.parsestream(stream))\n    assert str(stmts[0]) == 'SELECT ö'\n\n\ndef test_split_simple():\n    stmts = sqlparse.split('select * from foo; select * from bar;')\n    assert len(stmts) == 2\n    assert stmts[0] == 'select * from foo;'\n    assert stmts[1] == 'select * from bar;'\n\n\ndef test_split_ignores_empty_newlines():\n    stmts = sqlparse.split('select foo;\\nselect bar;\\n')\n    assert len(stmts) == 2\n    assert stmts[0] == 'select foo;'\n    assert stmts[1] == 'select bar;'\n\n\ndef test_split_quotes_with_new_line():\n    stmts = sqlparse.split('select \"foo\\nbar\"')\n    assert len(stmts) == 1\n    assert stmts[0] == 'select \"foo\\nbar\"'\n\n    stmts = sqlparse.split(\"select 'foo\\n\\bar'\")\n    assert len(stmts) == 1\n    assert stmts[0] == \"select 'foo\\n\\bar'\"\n\n\ndef test_split_mysql_handler_for(load_file):\n    # see issue581\n    stmts = sqlparse.split(load_file('mysql_handler.sql'))\n    assert len(stmts) == 2\n\n\n@pytest.mark.parametrize('sql, expected', [\n    ('select * from foo;', ['select * from foo']),\n    ('select * from foo', ['select * from foo']),\n    ('select * from foo; select * from bar;', [\n        'select * from foo',\n        'select * from bar',\n    ]),\n    ('  select * from foo;\\n\\nselect * from bar;\\n\\n\\n\\n', [\n        'select * from foo',\n        'select * from bar',\n    ]),\n    ('select * from foo\\n\\n;  bar', ['select * from foo', 'bar']),\n])\ndef test_split_strip_semicolon(sql, expected):\n    stmts = sqlparse.split(sql, strip_semicolon=True)\n    assert len(stmts) == len(expected)\n    for idx, expectation in enumerate(expected):\n        assert stmts[idx] == expectation\n\n\ndef test_split_strip_semicolon_procedure(load_file):\n    stmts = sqlparse.split(load_file('mysql_handler.sql'),\n                           strip_semicolon=True)\n    assert len(stmts) == 2\n    assert stmts[0].endswith('end')\n    assert stmts[1].endswith('end')\n\n@pytest.mark.parametrize('sql, num', [\n    ('USE foo;\\nGO\\nSELECT 1;\\nGO', 4),\n    ('SELECT * FROM foo;\\nGO', 2),\n    ('USE foo;\\nGO 2\\nSELECT 1;', 3)\n])"
+        }
+      ],
+      "emitted_citations": 5,
+      "valid_citations": 5,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 118.93777300065267,
+      "run_id": "5280c241-054e-415b-8ebc-303c77dda94b",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "symbol-lexer",
+      "category": "symbol",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "sqlparse/lexer.py",
+          "start_line": 106,
+          "end_line": 125
+        }
+      ],
+      "retrieved": [
+        "sqlparse/lexer.py:L106-L165",
+        "sqlparse/lexer.py:L168-L174",
+        "tests/test_grouping.py:L173-L194",
+        "tests/test_parse.py:L526-L569",
+        "sqlparse/lexer.py:L22-L165"
+      ],
+      "citations": [
+        {
+          "file_path": "sqlparse/lexer.py",
+          "start_line": 106,
+          "end_line": 165,
+          "snippet": "    def get_tokens(self, text, encoding=None):\n        \"\"\"\n        Return an iterable of (tokentype, value) pairs generated from\n        `text`. If `unfiltered` is set to `True`, the filtering mechanism\n        is bypassed even if filters are defined.\n\n        Also preprocess the text, i.e. expand tabs and strip it if\n        wanted and applies registered filters.\n\n        Split ``text`` into (tokentype, text) pairs.\n\n        ``stack`` is the initial stack (default: ``['root']``)\n        \"\"\"\n        if isinstance(text, TextIOBase):\n            text = text.read()\n\n        if isinstance(text, str):\n            pass\n        elif isinstance(text, bytes):\n            if encoding:\n                text = text.decode(encoding)\n            else:\n                try:\n                    text = text.decode('utf-8')\n                except UnicodeDecodeError:\n                    text = text.decode('unicode-escape')\n        else:\n            raise TypeError(f\"Expected text or file-like object, got {type(text)!r}\")\n\n        delimited_spans = keywords.find_delimited_spans(text)\n        span_openers = delimited_spans.openers\n\n        iterable = enumerate(text)\n        for pos, char in iterable:\n            # Only positions the lexer actually reaches may open a\n            # dollar-quoted literal or a multiline comment; a delimiter\n            # inside a string literal or behind a \"--\" comment is skipped\n            # along with its surrounding token and never resolved.\n            if pos in span_openers:\n                resolved = delimited_spans.resolve(pos)\n                if resolved is not None:\n                    end, ttype = resolved\n                    yield ttype, text[pos:end]\n                    consume(iterable, end - pos - 1)\n                    continue\n\n            for rexmatch, action in self._SQL_REGEX:\n                m = rexmatch(text, pos)\n\n                if not m:\n                    continue\n                elif isinstance(action, tokens._TokenType):\n                    yield action, m.group()\n                elif action is keywords.PROCESS_AS_KEYWORD:\n                    yield self.is_keyword(m.group())\n\n                consume(iterable, m.end() - pos - 1)\n                break\n            else:\n                yield tokens.Error, char"
+        },
+        {
+          "file_path": "sqlparse/lexer.py",
+          "start_line": 168,
+          "end_line": 174,
+          "snippet": "def tokenize(sql, encoding=None):\n    \"\"\"Tokenize sql.\n\n    Tokenize *sql* using the :class:`Lexer` and return a 2-tuple stream\n    of ``(token type, value)`` items.\n    \"\"\"\n    return Lexer.get_default_instance().get_tokens(sql, encoding)"
+        },
+        {
+          "file_path": "tests/test_grouping.py",
+          "start_line": 173,
+          "end_line": 194,
+          "snippet": "def test_grouping_identifier_function():\n    p = sqlparse.parse('foo() as bar')[0]\n    assert isinstance(p.tokens[0], sql.Identifier)\n    assert isinstance(p.tokens[0].tokens[0], sql.Function)\n    p = sqlparse.parse('foo()||col2 bar')[0]\n    assert isinstance(p.tokens[0], sql.Identifier)\n    assert isinstance(p.tokens[0].tokens[0], sql.Operation)\n    assert isinstance(p.tokens[0].tokens[0].tokens[0], sql.Function)\n    p = sqlparse.parse('foo(c1) over win1 as bar')[0]\n    assert isinstance(p.tokens[0], sql.Identifier)\n    assert isinstance(p.tokens[0].tokens[0], sql.Function)\n    assert len(p.tokens[0].tokens[0].tokens) == 4\n    assert isinstance(p.tokens[0].tokens[0].tokens[3], sql.Over)\n    assert isinstance(p.tokens[0].tokens[0].tokens[3].tokens[2],\n                      sql.Identifier)\n    p = sqlparse.parse('foo(c1) over (partition by c2 order by c3) as bar')[0]\n    assert isinstance(p.tokens[0], sql.Identifier)\n    assert isinstance(p.tokens[0].tokens[0], sql.Function)\n    assert len(p.tokens[0].tokens[0].tokens) == 4\n    assert isinstance(p.tokens[0].tokens[0].tokens[3], sql.Over)\n    assert isinstance(p.tokens[0].tokens[0].tokens[3].tokens[2],\n                      sql.Parenthesis)"
+        },
+        {
+          "file_path": "tests/test_parse.py",
+          "start_line": 526,
+          "end_line": 569,
+          "snippet": "def test_configurable_keywords():\n    sql = \"\"\"select * from foo BACON SPAM EGGS;\"\"\"\n    [REDACTED]\n\n    assert list(\n        (t.ttype, t.value)\n        for t in tokens\n        if t.ttype not in sqlparse.tokens.Whitespace\n    ) == [\n        (sqlparse.tokens.Keyword.DML, \"select\"),\n        (sqlparse.tokens.Wildcard, \"*\"),\n        (sqlparse.tokens.Keyword, \"from\"),\n        (None, \"foo BACON\"),\n        (None, \"SPAM EGGS\"),\n        (sqlparse.tokens.Punctuation, \";\"),\n    ]\n\n    Lexer.get_default_instance().add_keywords(\n        {\n            \"BACON\": sqlparse.tokens.Name.Builtin,\n            \"SPAM\": sqlparse.tokens.Keyword,\n            \"EGGS\": sqlparse.tokens.Keyword,\n        }\n    )\n\n    [REDACTED]\n\n    # reset the syntax for later tests.\n    Lexer.get_default_instance().default_initialization()\n\n    assert list(\n        (t.ttype, t.value)\n        for t in tokens\n        if t.ttype not in sqlparse.tokens.Whitespace\n    ) == [\n        (sqlparse.tokens.Keyword.DML, \"select\"),\n        (sqlparse.tokens.Wildcard, \"*\"),\n        (sqlparse.tokens.Keyword, \"from\"),\n        (None, \"foo\"),\n        (sqlparse.tokens.Name.Builtin, \"BACON\"),\n        (sqlparse.tokens.Keyword, \"SPAM\"),\n        (sqlparse.tokens.Keyword, \"EGGS\"),\n        (sqlparse.tokens.Punctuation, \";\"),\n    ]"
+        },
+        {
+          "file_path": "sqlparse/lexer.py",
+          "start_line": 22,
+          "end_line": 165,
+          "snippet": "class Lexer:\n    \"\"\"The Lexer supports configurable syntax.\n    To add support for additional keywords, use the `add_keywords` method.\"\"\"\n\n    _default_instance = None\n    _lock = Lock()\n\n    # Development notes:\n    # - This class is prepared to be able to support additional SQL dialects\n    #   in the future by adding additional functions that take the place of\n    #   the function default_initialization().\n    # - The lexer class uses an explicit singleton behavior with the\n    #   instance-getter method get_default_instance(). This mechanism has\n    #   the advantage that the call signature of the entry-points to the\n    #   sqlparse library are not affected. Also, usage of sqlparse in third\n    #   party code does not need to be adapted. On the other hand, the current\n    #   implementation does not easily allow for multiple SQL dialects to be\n    #   parsed in the same process.\n    #   Such behavior can be supported in the future by passing a\n    #   suitably initialized lexer object as an additional parameter to the\n    #   entry-point functions (such as `parse`). Code will need to be written\n    #   to pass down and utilize such an object. The current implementation\n    #   is prepared to support this thread safe approach without the\n    #   default_instance part needing to change interface.\n\n    @classmethod\n    def get_default_instance(cls):\n        \"\"\"Returns the lexer instance used internally\n        by the sqlparse core functions.\"\"\"\n        with cls._lock:\n            if cls._default_instance is None:\n                cls._default_instance = cls()\n                cls._default_instance.default_initialization()\n        return cls._default_instance\n\n    def default_initialization(self):\n        \"\"\"Initialize the lexer with default dictionaries.\n        Useful if you need to revert custom syntax settings.\"\"\"\n        self.clear()\n        self.set_SQL_REGEX(keywords.SQL_REGEX)\n        self.add_keywords(keywords.KEYWORDS_COMMON)\n        self.add_keywords(keywords.KEYWORDS_ORACLE)\n        self.add_keywords(keywords.KEYWORDS_MYSQL)\n        self.add_keywords(keywords.KEYWORDS_PLPGSQL)\n        self.add_keywords(keywords.KEYWORDS_HQL)\n        self.add_keywords(keywords.KEYWORDS_MSACCESS)\n        self.add_keywords(keywords.KEYWORDS_SNOWFLAKE)\n        self.add_keywords(keywords.KEYWORDS_BIGQUERY)\n        self.add_keywords(keywords.KEYWORDS)\n\n    def clear(self):\n        \"\"\"Clear all syntax configurations.\n        Useful if you want to load a reduced set of syntax configurations.\n        After this call, regexps and keyword dictionaries need to be loaded\n        to make the lexer functional again.\"\"\"\n        self._SQL_REGEX = []\n        self._keywords = []\n\n    def set_SQL_REGEX(self, SQL_REGEX):\n        \"\"\"Set the list of regex that will parse the SQL.\"\"\"\n        FLAGS = re.IGNORECASE | re.UNICODE\n        self._SQL_REGEX = [\n            (re.compile(rx, FLAGS).match, tt)\n            for rx, tt in SQL_REGEX\n        ]\n\n    def add_keywords(self, keywords):\n        \"\"\"Add keyword dictionaries. Keywords are looked up in the same order\n        that dictionaries were added.\"\"\"\n        self._keywords.append(keywords)\n\n    def is_keyword(self, value):\n        \"\"\"Checks for a keyword.\n\n        If the given value is in one of the KEYWORDS_* dictionary\n        it's considered a keyword. Otherwise, tokens.Name is returned.\n        \"\"\"\n        val = value.upper()\n        for kwdict in self._keywords:\n            if val in kwdict:\n                return kwdict[val], value\n        else:\n            return tokens.Name, value\n\n    def get_tokens(self, text, encoding=None):\n        \"\"\"\n        Return an iterable of (tokentype, value) pairs generated from\n        `text`. If `unfiltered` is set to `True`, the filtering mechanism\n        is bypassed even if filters are defined.\n\n        Also preprocess the text, i.e. expand tabs and strip it if\n        wanted and applies registered filters.\n\n        Split ``text`` into (tokentype, text) pairs.\n\n        ``stack`` is the initial stack (default: ``['root']``)\n        \"\"\"\n        if isinstance(text, TextIOBase):\n            text = text.read()\n\n        if isinstance(text, str):\n            pass\n        elif isinstance(text, bytes):\n            if encoding:\n                text = text.decode(encoding)\n            else:\n                try:\n                    text = text.decode('utf-8')\n                except UnicodeDecodeError:\n                    text = text.decode('unicode-escape')\n        else:\n            raise TypeError(f\"Expected text or file-like object, got {type(text)!r}\")\n\n        delimited_spans = keywords.find_delimited_spans(text)\n        span_openers = delimited_spans.openers\n\n        iterable = enumerate(text)\n        for pos, char in iterable:\n            # Only positions the lexer actually reaches may open a\n            # dollar-quoted literal or a multiline comment; a delimiter\n            # inside a string literal or behind a \"--\" comment is skipped\n            # along with its surrounding token and never resolved.\n            if pos in span_openers:\n                resolved = delimited_spans.resolve(pos)\n                if resolved is not None:\n                    end, ttype = resolved\n                    yield ttype, text[pos:end]\n                    consume(iterable, end - pos - 1)\n                    continue\n\n            for rexmatch, action in self._SQL_REGEX:\n                m = rexmatch(text, pos)\n\n                if not m:\n                    continue\n                elif isinstance(action, tokens._TokenType):\n                    yield action, m.group()\n                elif action is keywords.PROCESS_AS_KEYWORD:\n                    yield self.is_keyword(m.group())\n\n                consume(iterable, m.end() - pos - 1)\n                break\n            else:\n                yield tokens.Error, char"
+        }
+      ],
+      "emitted_citations": 5,
+      "valid_citations": 5,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 159.50923199852696,
+      "run_id": "4e567dae-cb53-40b2-9bee-30b2741cc6f0",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "symbol-validate",
+      "category": "symbol",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "sqlparse/formatter.py",
+          "start_line": 14,
+          "end_line": 36
+        }
+      ],
+      "retrieved": [
+        "sqlparse/formatter.py:L14-L134",
+        "sqlparse/__init__.py:L46-L60",
+        "sqlparse/formatter.py:L137-L204",
+        "README.md:L56-L72",
+        "benchmarks/bench_grouping.py:L31-L35"
+      ],
+      "citations": [
+        {
+          "file_path": "sqlparse/formatter.py",
+          "start_line": 14,
+          "end_line": 134,
+          "snippet": "def validate_options(options):\n    \"\"\"Validates options.\"\"\"\n    kwcase = options.get('keyword_case')\n    if kwcase not in [None, 'upper', 'lower', 'capitalize']:\n        raise SQLParseError('Invalid value for keyword_case: '\n                            f'{kwcase!r}')\n\n    idcase = options.get('identifier_case')\n    if idcase not in [None, 'upper', 'lower', 'capitalize']:\n        raise SQLParseError('Invalid value for identifier_case: '\n                            f'{idcase!r}')\n\n    ofrmt = options.get('output_format')\n    if ofrmt not in [None, 'sql', 'python', 'php']:\n        raise SQLParseError('Unknown output format: '\n                            f'{ofrmt!r}')\n\n    strip_comments = options.get('strip_comments', False)\n    if strip_comments not in [True, False]:\n        raise SQLParseError('Invalid value for strip_comments: '\n                            f'{strip_comments!r}')\n\n    space_around_operators = options.get('use_space_around_operators', False)\n    if space_around_operators not in [True, False]:\n        raise SQLParseError('Invalid value for use_space_around_operators: '\n                            f'{space_around_operators!r}')\n\n    strip_ws = options.get('strip_whitespace', False)\n    if strip_ws not in [True, False]:\n        raise SQLParseError('Invalid value for strip_whitespace: '\n                            f'{strip_ws!r}')\n\n    truncate_strings = options.get('truncate_strings')\n    if truncate_strings is not None:\n        try:\n            truncate_strings = int(truncate_strings)\n        except (ValueError, TypeError):\n            raise SQLParseError('Invalid value for truncate_strings: '\n                                f'{truncate_strings!r}')\n        if truncate_strings <= 1:\n            raise SQLParseError('Invalid value for truncate_strings: '\n                                f'{truncate_strings!r}')\n        options['truncate_strings'] = truncate_strings\n        options['truncate_char'] = options.get('truncate_char', '[...]')\n\n    indent_columns = options.get('indent_columns', False)\n    if indent_columns not in [True, False]:\n        raise SQLParseError('Invalid value for indent_columns: '\n                            f'{indent_columns!r}')\n    elif indent_columns:\n        options['reindent'] = True  # enforce reindent\n    options['indent_columns'] = indent_columns\n\n    reindent = options.get('reindent', False)\n    if reindent not in [True, False]:\n        raise SQLParseError('Invalid value for reindent: '\n                            f'{reindent!r}')\n    elif reindent:\n        options['strip_whitespace'] = True\n\n    reindent_aligned = options.get('reindent_aligned', False)\n    if reindent_aligned not in [True, False]:\n        raise SQLParseError('Invalid value for reindent_aligned: '\n                            f'{reindent!r}')\n    elif reindent_aligned:\n        options['strip_whitespace'] = True\n\n    indent_after_first = options.get('indent_after_first', False)\n    if indent_after_first not in [True, False]:\n        raise SQLParseError('Invalid value for indent_after_first: '\n                            f'{indent_after_first!r}')\n    options['indent_after_first'] = indent_after_first\n\n    indent_tabs = options.get('indent_tabs', False)\n    if indent_tabs not in [True, False]:\n        raise SQLParseError('Invalid value for indent_tabs: '\n                            f'{indent_tabs!r}')\n    elif indent_tabs:\n        options['indent_char'] = '\\t'\n    else:\n        options['indent_char'] = ' '\n\n    indent_width = options.get('indent_width', 2)\n    try:\n        indent_width = int(indent_width)\n    except (TypeError, ValueError):\n        raise SQLParseError('indent_width requires an integer')\n    if indent_width < 1:\n        raise SQLParseError('indent_width requires a positive integer')\n    options['indent_width'] = indent_width\n\n    wrap_after = options.get('wrap_after', 0)\n    try:\n        wrap_after = int(wrap_after)\n    except (TypeError, ValueError):\n        raise SQLParseError('wrap_after requires an integer')\n    if wrap_after < 0:\n        raise SQLParseError('wrap_after requires a positive integer')\n    options['wrap_after'] = wrap_after\n\n    comma_first = options.get('comma_first', False)\n    if comma_first not in [True, False]:\n        raise SQLParseError('comma_first requires a boolean value')\n    options['comma_first'] = comma_first\n\n    compact = options.get('compact', False)\n    if compact not in [True, False]:\n        raise SQLParseError('compact requires a boolean value')\n    options['compact'] = compact\n\n    right_margin = options.get('right_margin')\n    if right_margin is not None:\n        try:\n            right_margin = int(right_margin)\n        except (TypeError, ValueError):\n            raise SQLParseError('right_margin requires an integer')\n        if right_margin < 10:\n            raise SQLParseError('right_margin requires an integer > 10')\n    options['right_margin'] = right_margin\n\n    return options"
+        },
+        {
+          "file_path": "sqlparse/__init__.py",
+          "start_line": 46,
+          "end_line": 60,
+          "snippet": "def format(sql: str, encoding: str | None = None, **options: Any) -> str:\n    \"\"\"Format *sql* according to *options*.\n\n    Available options are documented in :ref:`formatting`.\n\n    In addition to the formatting options this function accepts the\n    keyword \"encoding\" which determines the encoding of the statement.\n\n    :returns: The formatted SQL statement as string.\n    \"\"\"\n    stack = engine.FilterStack()\n    options = formatter.validate_options(options)\n    stack = formatter.build_filter_stack(stack, options)\n    stack.postprocess.append(filters.SerializerUnicode())\n    return \"\".join(stack.run(sql, encoding))"
+        },
+        {
+          "file_path": "sqlparse/formatter.py",
+          "start_line": 137,
+          "end_line": 204,
+          "snippet": "def build_filter_stack(stack, options):\n    \"\"\"Setup and return a filter stack.\n\n    Args:\n      stack: :class:`~sqlparse.filters.FilterStack` instance\n      options: Dictionary with options validated by validate_options.\n    \"\"\"\n    # Token filter\n    if options.get('keyword_case'):\n        stack.preprocess.append(\n            filters.KeywordCaseFilter(options['keyword_case']))\n\n    if options.get('identifier_case'):\n        stack.preprocess.append(\n            filters.IdentifierCaseFilter(options['identifier_case']))\n\n    if options.get('truncate_strings'):\n        stack.preprocess.append(filters.TruncateStringFilter(\n            width=options['truncate_strings'], char=options['truncate_char']))\n\n    if options.get('use_space_around_operators', False):\n        stack.enable_grouping()\n        stack.stmtprocess.append(filters.SpacesAroundOperatorsFilter())\n\n    # After grouping\n    if options.get('strip_comments'):\n        stack.enable_grouping()\n        stack.stmtprocess.append(filters.StripCommentsFilter())\n\n    if options.get('strip_whitespace') or options.get('reindent'):\n        stack.enable_grouping()\n        stack.stmtprocess.append(filters.StripWhitespaceFilter())\n\n    if options.get('reindent'):\n        stack.enable_grouping()\n        stack.stmtprocess.append(\n            filters.ReindentFilter(\n                char=options['indent_char'],\n                width=options['indent_width'],\n                indent_after_first=options['indent_after_first'],\n                indent_columns=options['indent_columns'],\n                wrap_after=options['wrap_after'],\n                comma_first=options['comma_first'],\n                compact=options['compact'],))\n\n    if options.get('reindent_aligned', False):\n        stack.enable_grouping()\n        stack.stmtprocess.append(\n            filters.AlignedIndentFilter(char=options['indent_char']))\n\n    if options.get('right_margin'):\n        stack.enable_grouping()\n        stack.stmtprocess.append(\n            filters.RightMarginFilter(width=options['right_margin']))\n\n    # Serializer\n    if options.get('output_format'):\n        frmt = options['output_format']\n        if frmt.lower() == 'php':\n            fltr = filters.OutputPHPFilter()\n        elif frmt.lower() == 'python':\n            fltr = filters.OutputPythonFilter()\n        else:\n            fltr = None\n        if fltr is not None:\n            stack.postprocess.append(fltr)\n\n    return stack"
+        }
+      ],
+      "emitted_citations": 3,
+      "valid_citations": 3,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 124.1369230010605,
+      "run_id": "c8f849bb-a3f7-4245-a257-0a377a77c531",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "flow-parse",
+      "category": "flow",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "sqlparse/__init__.py",
+          "start_line": 32,
+          "end_line": 43
+        },
+        {
+          "path": "sqlparse/engine/filter_stack.py",
+          "start_line": 29,
+          "end_line": 51
+        }
+      ],
+      "retrieved": [
+        "sqlparse/engine/filter_stack.py:L29-L51",
+        "sqlparse/engine/grouping.py:L446-L479",
+        "sqlparse/__init__.py:L32-L43",
+        "sqlparse/lexer.py:L168-L174",
+        "sqlparse/engine/grouping.py:L88-L89"
+      ],
+      "citations": [
+        {
+          "file_path": "sqlparse/engine/filter_stack.py",
+          "start_line": 29,
+          "end_line": 51,
+          "snippet": "    def run(self, sql, encoding=None):\n        try:\n            stream = lexer.tokenize(sql, encoding)\n            # Process token stream\n            for filter_ in self.preprocess:\n                stream = filter_.process(stream)\n\n            stream = StatementSplitter().process(stream)\n\n            # Output: Stream processed Statements\n            for stmt in stream:\n                if self._grouping:\n                    stmt = grouping.group(stmt)\n\n                for filter_ in self.stmtprocess:\n                    filter_.process(stmt)\n\n                for filter_ in self.postprocess:\n                    stmt = filter_.process(stmt)\n\n                yield stmt\n        except RecursionError as err:\n            raise SQLParseError('Maximum recursion depth exceeded') from err"
+        },
+        {
+          "file_path": "sqlparse/engine/grouping.py",
+          "start_line": 446,
+          "end_line": 479,
+          "snippet": "def group(stmt):\n    for func in [\n        group_comments,\n\n        # _group_matching\n        group_brackets,\n        group_parenthesis,\n        group_case,\n        group_if,\n        group_for,\n        group_begin,\n\n        group_over,\n        group_functions,\n        group_where,\n        group_period,\n        group_arrays,\n        group_identifier,\n        group_order,\n        group_typecasts,\n        group_tzcasts,\n        group_typed_literal,\n        group_operator,\n        group_comparison,\n        group_as,\n        group_aliased,\n        group_assignment,\n\n        align_comments,\n        group_identifier_list,\n        group_values,\n    ]:\n        func(stmt)\n    return stmt"
+        },
+        {
+          "file_path": "sqlparse/__init__.py",
+          "start_line": 32,
+          "end_line": 43,
+          "snippet": "def parsestream(\n    stream: str | IO[str], encoding: str | None = None\n) -> Generator[sql.Statement, None, None]:\n    \"\"\"Parses sql statements from file-like object.\n\n    :param stream: A file-like object.\n    :param encoding: The encoding of the stream contents (optional).\n    :returns: A generator of :class:`~sqlparse.sql.Statement` instances.\n    \"\"\"\n    stack = engine.FilterStack()\n    stack.enable_grouping()\n    return stack.run(stream, encoding)"
+        },
+        {
+          "file_path": "sqlparse/lexer.py",
+          "start_line": 168,
+          "end_line": 174,
+          "snippet": "def tokenize(sql, encoding=None):\n    \"\"\"Tokenize sql.\n\n    Tokenize *sql* using the :class:`Lexer` and return a 2-tuple stream\n    of ``(token type, value)`` items.\n    \"\"\"\n    return Lexer.get_default_instance().get_tokens(sql, encoding)"
+        },
+        {
+          "file_path": "sqlparse/engine/grouping.py",
+          "start_line": 88,
+          "end_line": 89,
+          "snippet": "def group_case(tlist):\n    _group_matching(tlist, sql.Case)"
+        }
+      ],
+      "emitted_citations": 5,
+      "valid_citations": 5,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 123.84186599956593,
+      "run_id": "e677937d-a586-4bb0-97cc-3ebe434477cf",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "flow-format",
+      "category": "flow",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "sqlparse/__init__.py",
+          "start_line": 46,
+          "end_line": 60
+        },
+        {
+          "path": "sqlparse/formatter.py",
+          "start_line": 137,
+          "end_line": 155
+        }
+      ],
+      "retrieved": [
+        "sqlparse/__init__.py:L46-L60",
+        "sqlparse/formatter.py:L137-L204",
+        "tests/test_format.py:L180-L181",
+        "tests/test_format.py:L526-L536",
+        "sqlparse/engine/filter_stack.py:L1-L14"
+      ],
+      "citations": [
+        {
+          "file_path": "sqlparse/__init__.py",
+          "start_line": 46,
+          "end_line": 60,
+          "snippet": "def format(sql: str, encoding: str | None = None, **options: Any) -> str:\n    \"\"\"Format *sql* according to *options*.\n\n    Available options are documented in :ref:`formatting`.\n\n    In addition to the formatting options this function accepts the\n    keyword \"encoding\" which determines the encoding of the statement.\n\n    :returns: The formatted SQL statement as string.\n    \"\"\"\n    stack = engine.FilterStack()\n    options = formatter.validate_options(options)\n    stack = formatter.build_filter_stack(stack, options)\n    stack.postprocess.append(filters.SerializerUnicode())\n    return \"\".join(stack.run(sql, encoding))"
+        },
+        {
+          "file_path": "sqlparse/formatter.py",
+          "start_line": 137,
+          "end_line": 204,
+          "snippet": "def build_filter_stack(stack, options):\n    \"\"\"Setup and return a filter stack.\n\n    Args:\n      stack: :class:`~sqlparse.filters.FilterStack` instance\n      options: Dictionary with options validated by validate_options.\n    \"\"\"\n    # Token filter\n    if options.get('keyword_case'):\n        stack.preprocess.append(\n            filters.KeywordCaseFilter(options['keyword_case']))\n\n    if options.get('identifier_case'):\n        stack.preprocess.append(\n            filters.IdentifierCaseFilter(options['identifier_case']))\n\n    if options.get('truncate_strings'):\n        stack.preprocess.append(filters.TruncateStringFilter(\n            width=options['truncate_strings'], char=options['truncate_char']))\n\n    if options.get('use_space_around_operators', False):\n        stack.enable_grouping()\n        stack.stmtprocess.append(filters.SpacesAroundOperatorsFilter())\n\n    # After grouping\n    if options.get('strip_comments'):\n        stack.enable_grouping()\n        stack.stmtprocess.append(filters.StripCommentsFilter())\n\n    if options.get('strip_whitespace') or options.get('reindent'):\n        stack.enable_grouping()\n        stack.stmtprocess.append(filters.StripWhitespaceFilter())\n\n    if options.get('reindent'):\n        stack.enable_grouping()\n        stack.stmtprocess.append(\n            filters.ReindentFilter(\n                char=options['indent_char'],\n                width=options['indent_width'],\n                indent_after_first=options['indent_after_first'],\n                indent_columns=options['indent_columns'],\n                wrap_after=options['wrap_after'],\n                comma_first=options['comma_first'],\n                compact=options['compact'],))\n\n    if options.get('reindent_aligned', False):\n        stack.enable_grouping()\n        stack.stmtprocess.append(\n            filters.AlignedIndentFilter(char=options['indent_char']))\n\n    if options.get('right_margin'):\n        stack.enable_grouping()\n        stack.stmtprocess.append(\n            filters.RightMarginFilter(width=options['right_margin']))\n\n    # Serializer\n    if options.get('output_format'):\n        frmt = options['output_format']\n        if frmt.lower() == 'php':\n            fltr = filters.OutputPHPFilter()\n        elif frmt.lower() == 'python':\n            fltr = filters.OutputPythonFilter()\n        else:\n            fltr = None\n        if fltr is not None:\n            stack.postprocess.append(fltr)\n\n    return stack"
+        },
+        {
+          "file_path": "tests/test_format.py",
+          "start_line": 180,
+          "end_line": 181,
+          "snippet": "    def formatter(sql):\n        return sqlparse.format(sql, reindent_aligned=True)"
+        },
+        {
+          "file_path": "tests/test_format.py",
+          "start_line": 526,
+          "end_line": 536,
+          "snippet": "    def test_long_identifier_list_with_functions(self):\n        f = lambda sql: sqlparse.format(sql, reindent=True, wrap_after=30)\n        s = (\"select 'abc' as foo, json_build_object('a',  a,\"\n             \"'b', b, 'c', c, 'd', d, 'e', e) as col2\"\n             \"col3 from my_table\")\n        assert f(s) == '\\n'.join([\n            \"select 'abc' as foo,\",\n            \"       json_build_object('a',\",\n            \"         a, 'b', b, 'c', c, 'd', d,\",\n            \"         'e', e) as col2col3\",\n            \"from my_table\"])"
+        }
+      ],
+      "emitted_citations": 4,
+      "valid_citations": 4,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 136.6279130015755,
+      "run_id": "71cf4878-2090-4c7f-a199-e94a871c2919",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "setup-install",
+      "category": "setup",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "README.md",
+          "start_line": 36,
+          "end_line": 40
+        }
+      ],
+      "retrieved": [
+        "README.md:L36-L41",
+        "README.md:L1-L35",
+        "AGENTS.md:L38-L50",
+        "CONTRIBUTING.md:L1-L11",
+        "sqlparse/exceptions.py:L11-L12"
+      ],
+      "citations": [
+        {
+          "file_path": "README.md",
+          "start_line": 36,
+          "end_line": 41,
+          "snippet": "## Install\n\n```bash\npip install sqlparse\n```\n"
+        },
+        {
+          "file_path": "README.md",
+          "start_line": 1,
+          "end_line": 35,
+          "snippet": "# sqlparse\n\n[![Build Status](https://github.com/andialbrecht/sqlparse/actions/workflows/python-app.yml/badge.svg)](https://github.com/andialbrecht/sqlparse/actions/workflows/python-app.yml)\n[![Coverage](https://codecov.io/gh/andialbrecht/sqlparse/branch/master/graph/badge.svg)](https://codecov.io/gh/andialbrecht/sqlparse)\n[![Documentation](https://readthedocs.org/projects/sqlparse/badge/?version=latest)](https://sqlparse.readthedocs.io/en/latest/)\n[![PyPI](https://img.shields.io/pypi/v/sqlparse?color=%2334D058&label=pypi%20package)](https://pypi.org/project/sqlparse)\n[![Python versions](https://img.shields.io/pypi/pyversions/sqlparse)](https://pypi.org/project/sqlparse)\n[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](https://opensource.org/licenses/BSD-3-Clause)\n\n> [!IMPORTANT]\n> **Project Status: End of Maintenance**\n>\n> sqlparse is no longer actively maintained. Version 0.6.1 was its final release.\n>\n> No further bug fixes, feature updates, or security fixes are planned. The repository and published packages will remain available, but users should not expect ongoing maintenance or security support.\n>\n> Software Supply Chain Security: To minimize supply chain risks, I will retain control of the sqlparse project on PyPI and this GitHub repository. There are no plans to transfer ownership or grant publishing or commit access to third parties.\n>\n> After many years of maintaining sqlparse as a volunteer, I have decided to bring the project to a close. A more detailed explanation of this decision is available separately.\n>\n> THANKS TO ALL USERS AND CONTRIBUTORS!\n> I would like to thank everyone who has contributed to sqlparse over the years.\n\nA non-validating SQL parser for Python. Split scripts into statements, format\nthem, and walk their token tree.\n\nsqlparse tokenizes SQL text and groups the parts it recognizes into a tree of\nstatements, clauses, identifiers and expressions. It accepts any input without\nvalidating it, and makes no assumptions about a particular SQL dialect, so\nvendor extensions and templated SQL parse too. It is a building block for\nformatters, linters, editors and query analysis tools.\n\nLicensed under the\n[New BSD license](https://opensource.org/licenses/BSD-3-Clause).\n"
+        },
+        {
+          "file_path": "AGENTS.md",
+          "start_line": 38,
+          "end_line": 50,
+          "snippet": "### Core Processing Pipeline\n\nThe parsing and formatting workflow follows this sequence:\n\n1. **Lexing** (`sqlparse/lexer.py`): Tokenizes SQL text into `(token_type, value)` pairs using regex-based pattern matching\n2. **Filtering** (`sqlparse/engine/filter_stack.py`): Processes token stream through a `FilterStack` with three stages:\n   - `preprocess`: Token-level filters\n   - `stmtprocess`: Statement-level filters\n   - `postprocess`: Final output filters\n3. **Statement Splitting** (`sqlparse/engine/statement_splitter.py`): Splits token stream into individual SQL statements\n4. **Grouping** (`sqlparse/engine/grouping.py`): Groups tokens into higher-level syntactic structures (parentheses, functions, identifiers, etc.)\n5. **Formatting** (`sqlparse/formatter.py` + `sqlparse/filters/`): Applies formatting filters based on options\n"
+        },
+        {
+          "file_path": "CONTRIBUTING.md",
+          "start_line": 1,
+          "end_line": 11,
+          "snippet": "# Contributing to `sqlparse`\n\nThanks for your interest in contributing to the `sqlparse` project!\n\nAll contributors are expected to follow the \n[Python Community Code of Conduct](https://www.python.org/psf/codeofconduct/).\n\nHead over to the \n[Discussions Page](https://github.com/andialbrecht/sqlparse/discussions) if\nyou have any questions. We're still working on a more elaborate \ndeveloper guide."
+        },
+        {
+          "file_path": "sqlparse/exceptions.py",
+          "start_line": 11,
+          "end_line": 12,
+          "snippet": "class SQLParseError(Exception):\n    \"\"\"Base class for exceptions in this module.\"\"\""
+        }
+      ],
+      "emitted_citations": 5,
+      "valid_citations": 5,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 126.20016699656844,
+      "run_id": "85380620-69c5-4ab2-b082-33b21af2b7cd",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "setup-cli",
+      "category": "setup",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "README.md",
+          "start_line": 99,
+          "end_line": 109
+        }
+      ],
+      "retrieved": [
+        "README.md:L99-L110",
+        "benchmarks/bench_reindent_offset.py:L40-L41",
+        "AGENTS.md:L72-L78",
+        "sqlparse/lexer.py:L88-L91",
+        "tests/test_format.py:L412-L420"
+      ],
+      "citations": [
+        {
+          "file_path": "README.md",
+          "start_line": 99,
+          "end_line": 110,
+          "snippet": "## Command line\n\nInstalling sqlparse also provides the `sqlformat` command. It reads from stdin\nwhen the filename is `-`, writes to stdout by default, and rewrites files in\nplace with `--in-place`:\n\n```bash\nsqlformat --reindent --keywords upper query.sql\n```\n\nRun `sqlformat --help` for all formatting options.\n"
+        },
+        {
+          "file_path": "benchmarks/bench_reindent_offset.py",
+          "start_line": 40,
+          "end_line": 41,
+          "snippet": "def reindent(sql):\n    return sqlparse.format(sql, reindent=True)"
+        },
+        {
+          "file_path": "AGENTS.md",
+          "start_line": 72,
+          "end_line": 78,
+          "snippet": "### Keywords and Lexer Configuration\n\n`sqlparse/keywords.py` contains:\n- `SQL_REGEX`: List of regex patterns for tokenization\n- Multiple `KEYWORDS_*` dictionaries for different SQL dialects\n- The `Lexer` class uses a singleton pattern (`Lexer.get_default_instance()`) that can be configured with different keyword sets\n"
+        },
+        {
+          "file_path": "sqlparse/lexer.py",
+          "start_line": 88,
+          "end_line": 91,
+          "snippet": "    def add_keywords(self, keywords):\n        \"\"\"Add keyword dictionaries. Keywords are looked up in the same order\n        that dictionaries were added.\"\"\"\n        self._keywords.append(keywords)"
+        },
+        {
+          "file_path": "tests/test_format.py",
+          "start_line": 412,
+          "end_line": 420,
+          "snippet": "    def test_keywords_between(self):\n        # issue 14\n        # don't break AND after BETWEEN\n        f = lambda sql: sqlparse.format(sql, reindent=True)\n        s = 'and foo between 1 and 2 and bar = 3'\n        assert f(s) == '\\n'.join([\n            '',\n            'and foo between 1 and 2',\n            'and bar = 3'])"
+        }
+      ],
+      "emitted_citations": 5,
+      "valid_citations": 5,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 134.81185300042853,
+      "run_id": "f620387a-91f9-4640-98ae-ca288abe948f",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "setup-conventions",
+      "category": "setup",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "CONTRIBUTING.md",
+          "start_line": 1,
+          "end_line": 11
+        }
+      ],
+      "retrieved": [
+        "CONTRIBUTING.md:L1-L11",
+        "sqlparse/utils.py:L1-L124",
+        "sqlparse/utils.py:L118-L121"
+      ],
+      "citations": [
+        {
+          "file_path": "CONTRIBUTING.md",
+          "start_line": 1,
+          "end_line": 11,
+          "snippet": "# Contributing to `sqlparse`\n\nThanks for your interest in contributing to the `sqlparse` project!\n\nAll contributors are expected to follow the \n[Python Community Code of Conduct](https://www.python.org/psf/codeofconduct/).\n\nHead over to the \n[Discussions Page](https://github.com/andialbrecht/sqlparse/discussions) if\nyou have any questions. We're still working on a more elaborate \ndeveloper guide."
+        },
+        {
+          "file_path": "sqlparse/utils.py",
+          "start_line": 1,
+          "end_line": 124,
+          "snippet": "#\n# Copyright (C) 2009-2020 the sqlparse authors and contributors\n# <see AUTHORS file>\n#\n# This module is part of python-sqlparse and is released under\n# the BSD License: https://opensource.org/licenses/BSD-3-Clause\n\nimport itertools\nimport re\nfrom collections import deque\nfrom contextlib import contextmanager\n\n_UNQUOTED_TEXT = re.compile(r'[^\\r\\n\\'\"]+')\n# Content of a quoted string. A backslash escapes the next character,\n# except for a newline.\n_STRING_CONTENT = {\n    '\"': re.compile(r'(?:[^\"\\\\]|\\\\.)*'),\n    \"'\": re.compile(r\"(?:[^'\\\\]|\\\\.)*\"),\n}\n\n\ndef split_unquoted_newlines(stmt):\n    \"\"\"Split a string on all unquoted newlines.\n\n    Unlike str.splitlines(), this will ignore CR/LF/CR+LF if the requisite\n    character is inside of a string. A quote that is never closed is\n    treated as plain text.\"\"\"\n    text = str(stmt)\n    length = len(text)\n    lines = []\n    line_start = pos = 0\n    # Searching the end of a string that is never closed scans up to some\n    # position. Every later quote of the same kind before that position\n    # can't be closed either, so remember it instead of scanning again.\n    # Otherwise many unclosed quotes take quadratic time\n    # (GHSA-3r5h-5jcg-gmgg).\n    unclosed_before = {'\"': 0, \"'\": 0}\n    while pos < length:\n        char = text[pos]\n        if char in '\\r\\n':\n            lines.append(text[line_start:pos])\n            pos += 2 if text.startswith('\\r\\n', pos) else 1\n            line_start = pos\n        elif char in unclosed_before:\n            if pos >= unclosed_before[char]:\n                end = _STRING_CONTENT[char].match(text, pos + 1).end()\n                if end < length and text[end] == char:\n                    pos = end + 1\n                    continue\n                unclosed_before[char] = end\n            pos += 1\n        else:\n            pos = _UNQUOTED_TEXT.match(text, pos).end()\n    lines.append(text[line_start:])\n    return lines\n\n\ndef remove_quotes(val):\n    \"\"\"Helper that removes surrounding quotes from strings.\"\"\"\n    if val is None:\n        return\n    if val[0] in ('\"', \"'\", '`') and val[0] == val[-1]:\n        val = val[1:-1]\n    return val\n\n\ndef recurse(*cls):\n    \"\"\"Function decorator to help with recursion\n\n    :param cls: Classes to not recurse over\n    :return: function\n    \"\"\"\n    def wrap(f):\n        def wrapped_f(tlist):\n            for sgroup in tlist.get_sublists():\n                if not isinstance(sgroup, cls):\n                    wrapped_f(sgroup)\n            f(tlist)\n\n        return wrapped_f\n\n    return wrap\n\n\ndef imt(token, i=None, m=None, t=None):\n    \"\"\"Helper function to simplify comparisons Instance, Match and TokenType\n    :param token:\n    :param i: Class or Tuple/List of Classes\n    :param m: Tuple of TokenType & Value. Can be list of Tuple for multiple\n    :param t: TokenType or Tuple/List of TokenTypes\n    :return:  bool\n    \"\"\"\n    if token is None:\n        return False\n    if i and isinstance(token, i):\n        return True\n    if m:\n        if isinstance(m, list):\n            if any(token.match(*pattern) for pattern in m):\n                return True\n        elif token.match(*m):\n            return True\n    if t:\n        if isinstance(t, list):\n            if any(token.ttype in ttype for ttype in t):\n                return True\n        elif token.ttype in t:\n            return True\n    return False\n\n\ndef consume(iterator, n):\n    \"\"\"Advance the iterator n-steps ahead. If n is none, consume entirely.\"\"\"\n    deque(itertools.islice(iterator, n), maxlen=0)\n\n\n@contextmanager\ndef offset(filter_, n=0):\n    filter_.offset += n\n    yield\n    filter_.offset -= n\n\n\n@contextmanager"
+        },
+        {
+          "file_path": "sqlparse/utils.py",
+          "start_line": 118,
+          "end_line": 121,
+          "snippet": "def offset(filter_, n=0):\n    filter_.offset += n\n    yield\n    filter_.offset -= n"
+        }
+      ],
+      "emitted_citations": 3,
+      "valid_citations": 3,
+      "indexed_paths": null,
+      "insufficient_evidence": false,
+      "latency_ms": 113.76807799751987,
+      "run_id": "3568ff87-417c-490d-acf0-de20767e4a4d",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "missing-wallet",
+      "category": "absent",
+      "status": "passed",
+      "recall_at_5": null,
+      "expected": [],
+      "retrieved": [],
+      "citations": [],
+      "emitted_citations": 0,
+      "valid_citations": 0,
+      "indexed_paths": null,
+      "insufficient_evidence": true,
+      "latency_ms": 134.81733400112716,
+      "run_id": "dba2b192-21b5-45f1-99da-1a5747107dc3",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "missing-kubernetes",
+      "category": "absent",
+      "status": "passed",
+      "recall_at_5": null,
+      "expected": [],
+      "retrieved": [],
+      "citations": [],
+      "emitted_citations": 0,
+      "valid_citations": 0,
+      "indexed_paths": null,
+      "insufficient_evidence": true,
+      "latency_ms": 104.60615000192774,
+      "run_id": "d535ed69-3a4e-479e-82ec-43166761eb0d",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "after-edit",
+      "category": "incremental",
+      "status": "passed",
+      "recall_at_5": 1.0,
+      "expected": [
+        {
+          "path": "sqlparse/__init__.py",
+          "start_line": 78,
+          "end_line": 79
+        }
+      ],
+      "retrieved": [
+        "sqlparse/__init__.py:L78-L79",
+        "tests/test_grouping.py:L449-L452",
+        "sqlparse/sql.py:L557-L562",
+        "sqlparse/filters/tokens.py:L40-L42",
+        "sqlparse/filters/tokens.py:L44-L59"
+      ],
+      "citations": [
+        {
+          "file_path": "sqlparse/__init__.py",
+          "start_line": 78,
+          "end_line": 79,
+          "snippet": "def khoi_refresh_marker():\n    return \"KHOI_REFRESH_SENTINEL\""
+        },
+        {
+          "file_path": "tests/test_grouping.py",
+          "start_line": 449,
+          "end_line": 452,
+          "snippet": "def test_identifier_with_string_literals():\n    p = sqlparse.parse(\"foo + 'bar'\")[0]\n    assert len(p.tokens) == 1\n    assert isinstance(p.tokens[0], sql.Operation)"
+        },
+        {
+          "file_path": "sqlparse/sql.py",
+          "start_line": 557,
+          "end_line": 562,
+          "snippet": "class Where(TokenList):\n    \"\"\"A WHERE clause.\"\"\"\n    M_OPEN = T.Keyword, 'WHERE'\n    M_CLOSE = T.Keyword, (\n        'ORDER BY', 'GROUP BY', 'LIMIT', 'UNION', 'UNION ALL', 'EXCEPT',\n        'INTERSECT', 'HAVING', 'RETURNING', 'INTO')"
+        },
+        {
+          "file_path": "sqlparse/filters/tokens.py",
+          "start_line": 40,
+          "end_line": 42,
+          "snippet": "    def __init__(self, width, char):\n        self.width = width\n        self.char = char"
+        },
+        {
+          "file_path": "sqlparse/filters/tokens.py",
+          "start_line": 44,
+          "end_line": 59,
+          "snippet": "    def process(self, stream):\n        for ttype, value in stream:\n            if ttype != T.Literal.String.Single:\n                yield ttype, value\n                continue\n\n            if value[:2] == \"''\":\n                inner = value[2:-2]\n                quote = \"''\"\n            else:\n                inner = value[1:-1]\n                quote = \"'\"\n\n            if len(inner) > self.width:\n                value = ''.join((quote, inner[:self.width], self.char, quote))\n            yield ttype, value"
+        }
+      ],
+      "emitted_citations": 5,
+      "valid_citations": 5,
+      "indexed_paths": [
+        "sqlparse/__init__.py"
+      ],
+      "insufficient_evidence": false,
+      "latency_ms": 866.3520519985468,
+      "run_id": "2db86ba4-a93d-4ae5-8b73-07c934f0c780",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "missing-auth-vn",
+      "category": "absent",
+      "status": "passed",
+      "recall_at_5": null,
+      "expected": [],
+      "retrieved": [],
+      "citations": [],
+      "emitted_citations": 0,
+      "valid_citations": 0,
+      "indexed_paths": null,
+      "insufficient_evidence": true,
+      "latency_ms": 70.69887000034214,
+      "run_id": "c6c9cdda-2a8f-453c-a5bd-a36803964f0c",
+      "tokens": null,
+      "cost_usd": null
+    },
+    {
+      "id": "missing-function-nearby",
+      "category": "absent",
+      "status": "passed",
+      "recall_at_5": null,
+      "expected": [],
+      "retrieved": [],
+      "citations": [],
+      "emitted_citations": 0,
+      "valid_citations": 0,
+      "indexed_paths": null,
+      "insufficient_evidence": true,
+      "latency_ms": 71.9446559996868,
+      "run_id": "d612556b-8ab4-4d04-9aaf-3e027a800c30",
+      "tokens": null,
+      "cost_usd": null
+    }
+  ],
+  "passed": 14,
+  "total": 14,
+  "recall_at_5": 1.0,
+  "citation_valid_rate": 1.0,
+  "avg_latency_ms": 221.9164719998454,
+  "embedder": "hash",
+  "device": "cpu",
+  "llm_provider": "fake",
+  "model": null
+}

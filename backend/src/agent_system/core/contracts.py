@@ -82,6 +82,9 @@ class IssueResult(BaseModel):
         default_factory=list, description="Pending tool approvals; resume the same IssueAgent run"
     )
     bugfix_report: dict[str, Any] | None = Field(default=None, description="Sandbox repair report; not an applied patch")
+    specialist_report: dict[str, Any] | None = Field(
+        default=None, description="Complete specialist report, including verification and pending decisions"
+    )
 
 
 class ToolInput(BaseModel):

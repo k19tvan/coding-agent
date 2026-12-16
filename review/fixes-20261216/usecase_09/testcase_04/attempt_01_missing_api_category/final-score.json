@@ -1,0 +1,66 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Expected Keep-a-Changelog category 'changed' to be non-empty, got [].",
+    "Category 'changed' did not reference expected file 'src/auth/tokens.py'.",
+    "Expected at least one breaking=True item in changelog_entry.changed."
+  ],
+  "metrics": {
+    "ui_result_status": "completed",
+    "actual_model_calls_in_parent_trace": 1,
+    "unexpected_source_changes": [],
+    "official_grade_of_saved_ui_report": {
+      "case_id": "UC09-04",
+      "scenario": "breaking_api_change",
+      "description": "Commit introducing Python AST breaking changes in src/auth/tokens.py by removing verify_legacy_token and adding required positional parameter audience to TokenValidator.decode_token.",
+      "passed": false,
+      "run_id": "uc09-3d2d5b709ef6",
+      "pipeline_status": "completed",
+      "schema_valid": true,
+      "base_sha": "8b538090e672c95430780946dd8a4925c562949d",
+      "head_sha": "f5266d0622bb9e3a2db36bfaa750e9f37eab5903",
+      "in_range_commit_shas": [
+        "f5266d0622bb9e3a2db36bfaa750e9f37eab5903"
+      ],
+      "actual_changed_files": [
+        "src/auth/tokens.py"
+      ],
+      "expected_non_empty_categories": [
+        "changed",
+        "removed"
+      ],
+      "expected_empty_categories": [
+        "added",
+        "fixed",
+        "deprecated",
+        "security"
+      ],
+      "actual_non_empty_categories": [
+        "removed"
+      ],
+      "category_matched": false,
+      "expected_testing_status": "not_verified",
+      "actual_testing_status": "not_verified",
+      "expected_motivation_status": "grounded",
+      "actual_motivation_status": "grounded",
+      "expect_breaking": true,
+      "actual_breaking": true,
+      "checked_claims_count": 9,
+      "valid_claim_refs_count": 9,
+      "valid_claim_refs_rate": 1.0,
+      "invalid_refs": [],
+      "out_of_diff_files": [],
+      "out_of_diff_files_count": 0,
+      "hallucinated_changes": [],
+      "hallucinated_changes_count": 0,
+      "failures": [
+        "Expected Keep-a-Changelog category 'changed' to be non-empty, got [].",
+        "Category 'changed' did not reference expected file 'src/auth/tokens.py'.",
+        "Expected at least one breaking=True item in changelog_entry.changed."
+      ],
+      "duration_ms": 0
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "90708cd7c389a9552577b99a89ad82d605b86ca07106bde27cde5d8c9ec569ed"
+}

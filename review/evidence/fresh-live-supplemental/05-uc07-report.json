@@ -1,0 +1,2744 @@
+{
+  "status": "completed",
+  "error_code": null,
+  "message": "Generated 52 passing test(s) in 'tests/test_warehouse_engine_generated.py' (coverage 14.37% -> 100.00%, delta +85.63 pp).",
+  "run_id": "uc07-case-UC07-05-3d1675ba",
+  "target_file": "inventory/warehouse_engine.py",
+  "import_module": "inventory.warehouse_engine",
+  "generated_test_path": "tests/test_warehouse_engine_generated.py",
+  "generated_test_source": "import pytest\nfrom inventory.warehouse_engine import allocate_stock, WarehouseLedger\nfrom inventory.warehouse_engine import normalize_sku, estimate_holding_cost, classify_stock_status, forecast_next_restock\nfrom inventory.warehouse_engine import compute_reorder_point, calculate_turnover_ratio, audit_bin_capacity, InventoryItem\n\n\ndef test_allocate_stock_full_allocation():\n    allocated, remaining = allocate_stock(available=10, requested=5)\n    assert allocated == 5\n    assert remaining == 5\n\ndef test_allocate_stock_partial_allocation_allowed():\n    allocated, remaining = allocate_stock(available=3, requested=10, allow_partial=True)\n    assert allocated == 3\n    assert remaining == 0\n\ndef test_allocate_stock_partial_allocation_disallowed():\n    allocated, remaining = allocate_stock(available=3, requested=10, allow_partial=False)\n    assert allocated == 0\n    assert remaining == 3\n\ndef test_allocate_stock_invalid_available():\n    with pytest.raises(ValueError) as exc_info:\n        allocate_stock(available=-1, requested=5)\n    assert exc_info.type is ValueError\n\ndef test_allocate_stock_invalid_requested():\n    with pytest.raises(ValueError) as exc_info:\n        allocate_stock(available=10, requested=0)\n    assert exc_info.type is ValueError\n\ndef test_warehouse_ledger_init_valid():\n    ledger = WarehouseLedger(warehouse_id='WH-TEST')\n    assert ledger.warehouse_id == 'WH-TEST'\n\ndef test_warehouse_ledger_init_invalid():\n    with pytest.raises(ValueError) as exc_info:\n        WarehouseLedger(warehouse_id='  ')\n    assert exc_info.type is ValueError\n\ndef test_warehouse_ledger_register_and_get_stock():\n    ledger = WarehouseLedger()\n    new_balance = ledger.register_stock(sku='SKU-A', qty=10)\n    assert new_balance == 10\n    assert ledger.get_stock('SKU-A') == 10\n    assert ledger.get_stock(' sku-a ') == 10\n\ndef test_warehouse_ledger_register_invalid_qty():\n    ledger = WarehouseLedger()\n    with pytest.raises(ValueError) as exc_info:\n        ledger.register_stock(sku='SKU-A', qty=-5)\n    assert exc_info.type is ValueError\n\ndef test_warehouse_ledger_register_invalid_sku():\n    ledger = WarehouseLedger()\n    with pytest.raises(ValueError) as exc_info:\n        ledger.register_stock(sku=' ', qty=5)\n    assert exc_info.type is ValueError\n\ndef test_warehouse_ledger_deduct_stock_success():\n    ledger = WarehouseLedger()\n    ledger.register_stock('SKU-A', 10)\n    new_balance = ledger.deduct_stock('SKU-A', 4)\n    assert new_balance == 6\n    assert ledger.get_stock('SKU-A') == 6\n\ndef test_warehouse_ledger_deduct_stock_insufficient():\n    ledger = WarehouseLedger()\n    ledger.register_stock('SKU-A', 5)\n    new_balance = ledger.deduct_stock('SKU-A', 10)\n    assert new_balance == 0\n    assert ledger.get_stock('SKU-A') == 5\n\ndef test_warehouse_ledger_deduct_stock_invalid_qty():\n    ledger = WarehouseLedger()\n    with pytest.raises(ValueError) as exc_info:\n        ledger.deduct_stock('SKU-A', 0)\n    assert exc_info.type is ValueError\n\ndef test_warehouse_ledger_total_units():\n    ledger = WarehouseLedger()\n    ledger.register_stock('SKU-A', 10)\n    ledger.register_stock('SKU-B', 20)\n    assert ledger.total_units() == 30\n\ndef test_warehouse_ledger_low_stock_skus():\n    ledger = WarehouseLedger()\n    ledger.register_stock('SKU-A', 2)\n    ledger.register_stock('SKU-B', 10)\n    ledger.register_stock('SKU-C', 5)\n    low_skus = ledger.low_stock_skus(threshold=5)\n    assert low_skus == ['SKU-A', 'SKU-C']\n\ndef test_warehouse_ledger_low_stock_skus_invalid_threshold():\n    ledger = WarehouseLedger()\n    with pytest.raises(ValueError) as exc_info:\n        ledger.low_stock_skus(threshold=-1)\n    assert exc_info.type is ValueError\n\ndef test_warehouse_ledger_summarize_ledger():\n    ledger = WarehouseLedger()\n    ledger.register_stock('SKU-A', 2)\n    ledger.register_stock('SKU-B', 10)\n    ledger.register_stock('SKU-C', 5)\n    summary = ledger.summarize_ledger()\n    assert summary['sku_count'] == 3\n    assert summary['total_units'] == 17\n    assert summary['low_stock_count'] == 2\n    assert summary['healthy_sku_count'] == 1\n\ndef test_warehouse_ledger_transfer_stock_success():\n    ledger = WarehouseLedger()\n    ledger.register_stock('SKU-A', 10)\n    ledger.register_stock('SKU-B', 5)\n    success = ledger.transfer_stock('SKU-A', 'SKU-B', 4)\n    assert success is True\n    assert ledger.get_stock('SKU-A') == 6\n    assert ledger.get_stock('SKU-B') == 9\n\ndef test_warehouse_ledger_transfer_stock_insufficient():\n    ledger = WarehouseLedger()\n    ledger.register_stock('SKU-A', 2)\n    ledger.register_stock('SKU-B', 5)\n    success = ledger.transfer_stock('SKU-A', 'SKU-B', 5)\n    assert success is False\n    assert ledger.get_stock('SKU-A') == 2\n    assert ledger.get_stock('SKU-B') == 5\n\ndef test_warehouse_ledger_transfer_stock_invalid_qty():\n    ledger = WarehouseLedger()\n    with pytest.raises(ValueError) as exc_info:\n        ledger.transfer_stock('SKU-A', 'SKU-B', 0)\n    assert exc_info.type is ValueError\n\ndef test_warehouse_ledger_transfer_stock_empty_sku():\n    ledger = WarehouseLedger()\n    with pytest.raises(ValueError) as exc_info:\n        ledger.transfer_stock(' ', 'SKU-B', 1)\n    assert exc_info.type is ValueError\n\ndef test_normalize_sku_standard():\n    assert normalize_sku('  abc-123  ') == 'ABC-123'\n\ndef test_normalize_sku_already_clean():\n    assert normalize_sku('XYZ-999') == 'XYZ-999'\n\ndef test_estimate_holding_cost_standard():\n    assert estimate_holding_cost(100, 10.0, 0.05) == 50.0\n\ndef test_estimate_holding_cost_bulk_discount():\n    assert estimate_holding_cost(500, 10.0, 0.1) == 450.0\n\ndef test_estimate_holding_cost_invalid_quantity():\n    with pytest.raises(ValueError) as exc_info:\n        estimate_holding_cost(-1, 10.0)\n    assert exc_info.type is ValueError\n\ndef test_estimate_holding_cost_invalid_unit_cost():\n    with pytest.raises(ValueError) as exc_info:\n        estimate_holding_cost(10, -1.0)\n    assert exc_info.type is ValueError\n\ndef test_estimate_holding_cost_invalid_rate_low():\n    with pytest.raises(ValueError) as exc_info:\n        estimate_holding_cost(10, 10.0, -0.1)\n    assert exc_info.type is ValueError\n\ndef test_estimate_holding_cost_invalid_rate_high():\n    with pytest.raises(ValueError) as exc_info:\n        estimate_holding_cost(10, 10.0, 1.1)\n    assert exc_info.type is ValueError\n\ndef test_classify_stock_status_out_of_stock():\n    assert classify_stock_status(0, 5, 100) == 'out_of_stock'\n\ndef test_classify_stock_status_low():\n    assert classify_stock_status(3, 5, 100) == 'low'\n\ndef test_classify_stock_status_healthy():\n    assert classify_stock_status(50, 10, 100) == 'healthy'\n\ndef test_classify_stock_status_overstock():\n    assert classify_stock_status(150, 10, 100) == 'overstock'\n\ndef test_classify_stock_status_invalid_quantity():\n    with pytest.raises(ValueError) as exc_info:\n        classify_stock_status(-5, 10, 100)\n    assert exc_info.type is ValueError\n\ndef test_classify_stock_status_invalid_reorder_point():\n    with pytest.raises(ValueError) as exc_info:\n        classify_stock_status(10, -1, 100)\n    assert exc_info.type is ValueError\n\ndef test_classify_stock_status_invalid_capacity():\n    with pytest.raises(ValueError) as exc_info:\n        classify_stock_status(10, 5, 0)\n    assert exc_info.type is ValueError\n\ndef test_forecast_next_restock_standard():\n    assert forecast_next_restock(10, 2.0, 14) == 18\n\ndef test_forecast_next_restock_with_fractional_demand():\n    assert forecast_next_restock(5, 1.5, 3) == 0\n\ndef test_forecast_next_restock_no_shortfall():\n    assert forecast_next_restock(100, 1.0, 10) == 0\n\ndef test_forecast_next_restock_invalid_qty():\n    with pytest.raises(ValueError) as exc_info:\n        forecast_next_restock(-1, 1.0)\n    assert exc_info.type is ValueError\n\ndef test_forecast_next_restock_invalid_usage():\n    with pytest.raises(ValueError) as exc_info:\n        forecast_next_restock(10, -0.5)\n    assert exc_info.type is ValueError\n\ndef test_forecast_next_restock_invalid_days():\n    with pytest.raises(ValueError) as exc_info:\n        forecast_next_restock(10, 1.0, 0)\n    assert exc_info.type is ValueError\n\ndef test_compute_reorder_point_success():\n    assert compute_reorder_point(10.5, 2, 5) == 26\n    assert compute_reorder_point(10.6, 2, 5) == 27\n\ndef test_compute_reorder_point_exceptions():\n    with pytest.raises(ValueError) as exc_info:\n        compute_reorder_point(-1.0, 5, 5)\n    assert exc_info.type is ValueError\n    with pytest.raises(ValueError) as exc_info:\n        compute_reorder_point(10.0, -1, 5)\n    assert exc_info.type is ValueError\n    with pytest.raises(ValueError) as exc_info:\n        compute_reorder_point(10.0, 5, -1)\n    assert exc_info.type is ValueError\n\ndef test_calculate_turnover_ratio_success():\n    assert calculate_turnover_ratio(100, 20.0) == 5.0\n    assert calculate_turnover_ratio(10, 3.0) == 3.33\n\ndef test_calculate_turnover_ratio_exceptions():\n    with pytest.raises(ValueError) as exc_info:\n        calculate_turnover_ratio(-1, 10.0)\n    assert exc_info.type is ValueError\n    with pytest.raises(ValueError) as exc_info:\n        calculate_turnover_ratio(10, 0.0)\n    assert exc_info.type is ValueError\n\ndef test_audit_bin_capacity_success():\n    counts = [0, 25, 60, 10]\n    result = audit_bin_capacity(counts, max_per_bin=50)\n    assert result == {'total_units': 95, 'overloaded_bins': 1, 'empty_bins': 1, 'bin_count': 4}\n\ndef test_audit_bin_capacity_exceptions():\n    with pytest.raises(ValueError) as exc_info:\n        audit_bin_capacity([10, 20], max_per_bin=0)\n    assert exc_info.type is ValueError\n    with pytest.raises(ValueError) as exc_info:\n        audit_bin_capacity([10, -5], max_per_bin=50)\n    assert exc_info.type is ValueError\n\ndef test_inventory_item_init_success():\n    item = InventoryItem(sku=' abc-123 ', quantity=20, reorder_point=10, unit_cost=5.5)\n    assert item.sku == 'ABC-123'\n    assert item.quantity == 20\n    assert item.reorder_point == 10\n    assert item.unit_cost == 5.5\n\ndef test_inventory_item_init_exceptions():\n    with pytest.raises(ValueError) as exc_info:\n        InventoryItem(sku=' ')\n    assert exc_info.type is ValueError\n    with pytest.raises(ValueError) as exc_info:\n        InventoryItem(quantity=-1)\n    assert exc_info.type is ValueError\n    with pytest.raises(ValueError) as exc_info:\n        InventoryItem(reorder_point=-1)\n    assert exc_info.type is ValueError\n    with pytest.raises(ValueError) as exc_info:\n        InventoryItem(unit_cost=-0.1)\n    assert exc_info.type is ValueError\n\ndef test_inventory_item_logic():\n    item = InventoryItem(sku='TEST', quantity=10, reorder_point=5, unit_cost=2.0)\n    assert item.needs_reorder() is False\n    item.adjust_quantity(-6)\n    assert item.needs_reorder() is True\n    assert item.total_value() == 8.0\n    assert item.status_summary() == 'TEST:4:REORDER'\n    item.adjust_quantity(10)\n    assert item.status_summary() == 'TEST:14:OK'\n\ndef test_inventory_item_adjust_quantity_exception():\n    item = InventoryItem(quantity=5)\n    with pytest.raises(ValueError) as exc_info:\n        item.adjust_quantity(-10)\n    assert exc_info.type is ValueError\n",
+  "generated_test_diff": "--- /dev/null\n+++ b/tests/test_warehouse_engine_generated.py\n@@ -0,0 +1,299 @@\n+import pytest\n+from inventory.warehouse_engine import allocate_stock, WarehouseLedger\n+from inventory.warehouse_engine import normalize_sku, estimate_holding_cost, classify_stock_status, forecast_next_restock\n+from inventory.warehouse_engine import compute_reorder_point, calculate_turnover_ratio, audit_bin_capacity, InventoryItem\n+\n+\n+def test_allocate_stock_full_allocation():\n+    allocated, remaining = allocate_stock(available=10, requested=5)\n+    assert allocated == 5\n+    assert remaining == 5\n+\n+def test_allocate_stock_partial_allocation_allowed():\n+    allocated, remaining = allocate_stock(available=3, requested=10, allow_partial=True)\n+    assert allocated == 3\n+    assert remaining == 0\n+\n+def test_allocate_stock_partial_allocation_disallowed():\n+    allocated, remaining = allocate_stock(available=3, requested=10, allow_partial=False)\n+    assert allocated == 0\n+    assert remaining == 3\n+\n+def test_allocate_stock_invalid_available():\n+    with pytest.raises(ValueError) as exc_info:\n+        allocate_stock(available=-1, requested=5)\n+    assert exc_info.type is ValueError\n+\n+def test_allocate_stock_invalid_requested():\n+    with pytest.raises(ValueError) as exc_info:\n+        allocate_stock(available=10, requested=0)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_init_valid():\n+    ledger = WarehouseLedger(warehouse_id='WH-TEST')\n+    assert ledger.warehouse_id == 'WH-TEST'\n+\n+def test_warehouse_ledger_init_invalid():\n+    with pytest.raises(ValueError) as exc_info:\n+        WarehouseLedger(warehouse_id='  ')\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_register_and_get_stock():\n+    ledger = WarehouseLedger()\n+    new_balance = ledger.register_stock(sku='SKU-A', qty=10)\n+    assert new_balance == 10\n+    assert ledger.get_stock('SKU-A') == 10\n+    assert ledger.get_stock(' sku-a ') == 10\n+\n+def test_warehouse_ledger_register_invalid_qty():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.register_stock(sku='SKU-A', qty=-5)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_register_invalid_sku():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.register_stock(sku=' ', qty=5)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_deduct_stock_success():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 10)\n+    new_balance = ledger.deduct_stock('SKU-A', 4)\n+    assert new_balance == 6\n+    assert ledger.get_stock('SKU-A') == 6\n+\n+def test_warehouse_ledger_deduct_stock_insufficient():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 5)\n+    new_balance = ledger.deduct_stock('SKU-A', 10)\n+    assert new_balance == 0\n+    assert ledger.get_stock('SKU-A') == 5\n+\n+def test_warehouse_ledger_deduct_stock_invalid_qty():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.deduct_stock('SKU-A', 0)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_total_units():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 10)\n+    ledger.register_stock('SKU-B', 20)\n+    assert ledger.total_units() == 30\n+\n+def test_warehouse_ledger_low_stock_skus():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 2)\n+    ledger.register_stock('SKU-B', 10)\n+    ledger.register_stock('SKU-C', 5)\n+    low_skus = ledger.low_stock_skus(threshold=5)\n+    assert low_skus == ['SKU-A', 'SKU-C']\n+\n+def test_warehouse_ledger_low_stock_skus_invalid_threshold():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.low_stock_skus(threshold=-1)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_summarize_ledger():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 2)\n+    ledger.register_stock('SKU-B', 10)\n+    ledger.register_stock('SKU-C', 5)\n+    summary = ledger.summarize_ledger()\n+    assert summary['sku_count'] == 3\n+    assert summary['total_units'] == 17\n+    assert summary['low_stock_count'] == 2\n+    assert summary['healthy_sku_count'] == 1\n+\n+def test_warehouse_ledger_transfer_stock_success():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 10)\n+    ledger.register_stock('SKU-B', 5)\n+    success = ledger.transfer_stock('SKU-A', 'SKU-B', 4)\n+    assert success is True\n+    assert ledger.get_stock('SKU-A') == 6\n+    assert ledger.get_stock('SKU-B') == 9\n+\n+def test_warehouse_ledger_transfer_stock_insufficient():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 2)\n+    ledger.register_stock('SKU-B', 5)\n+    success = ledger.transfer_stock('SKU-A', 'SKU-B', 5)\n+    assert success is False\n+    assert ledger.get_stock('SKU-A') == 2\n+    assert ledger.get_stock('SKU-B') == 5\n+\n+def test_warehouse_ledger_transfer_stock_invalid_qty():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.transfer_stock('SKU-A', 'SKU-B', 0)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_transfer_stock_empty_sku():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.transfer_stock(' ', 'SKU-B', 1)\n+    assert exc_info.type is ValueError\n+\n+def test_normalize_sku_standard():\n+    assert normalize_sku('  abc-123  ') == 'ABC-123'\n+\n+def test_normalize_sku_already_clean():\n+    assert normalize_sku('XYZ-999') == 'XYZ-999'\n+\n+def test_estimate_holding_cost_standard():\n+    assert estimate_holding_cost(100, 10.0, 0.05) == 50.0\n+\n+def test_estimate_holding_cost_bulk_discount():\n+    assert estimate_holding_cost(500, 10.0, 0.1) == 450.0\n+\n+def test_estimate_holding_cost_invalid_quantity():\n+    with pytest.raises(ValueError) as exc_info:\n+        estimate_holding_cost(-1, 10.0)\n+    assert exc_info.type is ValueError\n+\n+def test_estimate_holding_cost_invalid_unit_cost():\n+    with pytest.raises(ValueError) as exc_info:\n+        estimate_holding_cost(10, -1.0)\n+    assert exc_info.type is ValueError\n+\n+def test_estimate_holding_cost_invalid_rate_low():\n+    with pytest.raises(ValueError) as exc_info:\n+        estimate_holding_cost(10, 10.0, -0.1)\n+    assert exc_info.type is ValueError\n+\n+def test_estimate_holding_cost_invalid_rate_high():\n+    with pytest.raises(ValueError) as exc_info:\n+        estimate_holding_cost(10, 10.0, 1.1)\n+    assert exc_info.type is ValueError\n+\n+def test_classify_stock_status_out_of_stock():\n+    assert classify_stock_status(0, 5, 100) == 'out_of_stock'\n+\n+def test_classify_stock_status_low():\n+    assert classify_stock_status(3, 5, 100) == 'low'\n+\n+def test_classify_stock_status_healthy():\n+    assert classify_stock_status(50, 10, 100) == 'healthy'\n+\n+def test_classify_stock_status_overstock():\n+    assert classify_stock_status(150, 10, 100) == 'overstock'\n+\n+def test_classify_stock_status_invalid_quantity():\n+    with pytest.raises(ValueError) as exc_info:\n+        classify_stock_status(-5, 10, 100)\n+    assert exc_info.type is ValueError\n+\n+def test_classify_stock_status_invalid_reorder_point():\n+    with pytest.raises(ValueError) as exc_info:\n+        classify_stock_status(10, -1, 100)\n+    assert exc_info.type is ValueError\n+\n+def test_classify_stock_status_invalid_capacity():\n+    with pytest.raises(ValueError) as exc_info:\n+        classify_stock_status(10, 5, 0)\n+    assert exc_info.type is ValueError\n+\n+def test_forecast_next_restock_standard():\n+    assert forecast_next_restock(10, 2.0, 14) == 18\n+\n+def test_forecast_next_restock_with_fractional_demand():\n+    assert forecast_next_restock(5, 1.5, 3) == 0\n+\n+def test_forecast_next_restock_no_shortfall():\n+    assert forecast_next_restock(100, 1.0, 10) == 0\n+\n+def test_forecast_next_restock_invalid_qty():\n+    with pytest.raises(ValueError) as exc_info:\n+        forecast_next_restock(-1, 1.0)\n+    assert exc_info.type is ValueError\n+\n+def test_forecast_next_restock_invalid_usage():\n+    with pytest.raises(ValueError) as exc_info:\n+        forecast_next_restock(10, -0.5)\n+    assert exc_info.type is ValueError\n+\n+def test_forecast_next_restock_invalid_days():\n+    with pytest.raises(ValueError) as exc_info:\n+        forecast_next_restock(10, 1.0, 0)\n+    assert exc_info.type is ValueError\n+\n+def test_compute_reorder_point_success():\n+    assert compute_reorder_point(10.5, 2, 5) == 26\n+    assert compute_reorder_point(10.6, 2, 5) == 27\n+\n+def test_compute_reorder_point_exceptions():\n+    with pytest.raises(ValueError) as exc_info:\n+        compute_reorder_point(-1.0, 5, 5)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        compute_reorder_point(10.0, -1, 5)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        compute_reorder_point(10.0, 5, -1)\n+    assert exc_info.type is ValueError\n+\n+def test_calculate_turnover_ratio_success():\n+    assert calculate_turnover_ratio(100, 20.0) == 5.0\n+    assert calculate_turnover_ratio(10, 3.0) == 3.33\n+\n+def test_calculate_turnover_ratio_exceptions():\n+    with pytest.raises(ValueError) as exc_info:\n+        calculate_turnover_ratio(-1, 10.0)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        calculate_turnover_ratio(10, 0.0)\n+    assert exc_info.type is ValueError\n+\n+def test_audit_bin_capacity_success():\n+    counts = [0, 25, 60, 10]\n+    result = audit_bin_capacity(counts, max_per_bin=50)\n+    assert result == {'total_units': 95, 'overloaded_bins': 1, 'empty_bins': 1, 'bin_count': 4}\n+\n+def test_audit_bin_capacity_exceptions():\n+    with pytest.raises(ValueError) as exc_info:\n+        audit_bin_capacity([10, 20], max_per_bin=0)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        audit_bin_capacity([10, -5], max_per_bin=50)\n+    assert exc_info.type is ValueError\n+\n+def test_inventory_item_init_success():\n+    item = InventoryItem(sku=' abc-123 ', quantity=20, reorder_point=10, unit_cost=5.5)\n+    assert item.sku == 'ABC-123'\n+    assert item.quantity == 20\n+    assert item.reorder_point == 10\n+    assert item.unit_cost == 5.5\n+\n+def test_inventory_item_init_exceptions():\n+    with pytest.raises(ValueError) as exc_info:\n+        InventoryItem(sku=' ')\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        InventoryItem(quantity=-1)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        InventoryItem(reorder_point=-1)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        InventoryItem(unit_cost=-0.1)\n+    assert exc_info.type is ValueError\n+\n+def test_inventory_item_logic():\n+    item = InventoryItem(sku='TEST', quantity=10, reorder_point=5, unit_cost=2.0)\n+    assert item.needs_reorder() is False\n+    item.adjust_quantity(-6)\n+    assert item.needs_reorder() is True\n+    assert item.total_value() == 8.0\n+    assert item.status_summary() == 'TEST:4:REORDER'\n+    item.adjust_quantity(10)\n+    assert item.status_summary() == 'TEST:14:OK'\n+\n+def test_inventory_item_adjust_quantity_exception():\n+    item = InventoryItem(quantity=5)\n+    with pytest.raises(ValueError) as exc_info:\n+        item.adjust_quantity(-10)\n+    assert exc_info.type is ValueError\n",
+  "ast_analysis": {
+    "target_file": "inventory/warehouse_engine.py",
+    "import_module": "inventory.warehouse_engine",
+    "cov_target": "inventory.warehouse_engine",
+    "pythonpath_entries": [
+      "."
+    ],
+    "generated_test_path": "tests/test_warehouse_engine_generated.py",
+    "source_sha256": "8bccba4c674d35a1f48300038c27af1f72b091b2c994a10fe147d3ef914429be",
+    "total_lines": 247,
+    "statement_lines": 174,
+    "exports": [],
+    "public_functions": [
+      {
+        "name": "normalize_sku",
+        "qualname": "normalize_sku",
+        "lineno": 6,
+        "end_lineno": 8,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "sku",
+            "kind": "positional_or_keyword",
+            "annotation": "str",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "str",
+        "docstring": "Normalize a stock keeping unit code to uppercase without outer whitespace.",
+        "branches_count": 0,
+        "raised_exceptions": [],
+        "io_dependencies": [],
+        "complexity_score": 1
+      },
+      {
+        "name": "compute_reorder_point",
+        "qualname": "compute_reorder_point",
+        "lineno": 11,
+        "end_lineno": 22,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "daily_demand",
+            "kind": "positional_or_keyword",
+            "annotation": "float",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "lead_days",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "safety_stock",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": true,
+            "default_repr": "5"
+          }
+        ],
+        "return_annotation": "int",
+        "docstring": "Compute integer reorder threshold from daily demand, lead time, and safety stock.",
+        "branches_count": 4,
+        "raised_exceptions": [
+          "ValueError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 5
+      },
+      {
+        "name": "estimate_holding_cost",
+        "qualname": "estimate_holding_cost",
+        "lineno": 25,
+        "end_lineno": 38,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "quantity",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "unit_cost",
+            "kind": "positional_or_keyword",
+            "annotation": "float",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "rate",
+            "kind": "positional_or_keyword",
+            "annotation": "float",
+            "has_default": true,
+            "default_repr": "0.05"
+          }
+        ],
+        "return_annotation": "float",
+        "docstring": "Estimate periodic inventory holding cost for a given quantity and unit cost.",
+        "branches_count": 5,
+        "raised_exceptions": [
+          "ValueError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 6
+      },
+      {
+        "name": "classify_stock_status",
+        "qualname": "classify_stock_status",
+        "lineno": 41,
+        "end_lineno": 55,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "quantity",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "reorder_point",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "max_capacity",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "str",
+        "docstring": "Classify current inventory level as out_of_stock, low, healthy, or overstock.",
+        "branches_count": 6,
+        "raised_exceptions": [
+          "ValueError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 7
+      },
+      {
+        "name": "allocate_stock",
+        "qualname": "allocate_stock",
+        "lineno": 58,
+        "end_lineno": 68,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "available",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "requested",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "allow_partial",
+            "kind": "positional_or_keyword",
+            "annotation": "bool",
+            "has_default": true,
+            "default_repr": "True"
+          }
+        ],
+        "return_annotation": "tuple[int, int]",
+        "docstring": "Allocate requested units from available stock, returning (allocated, remaining).",
+        "branches_count": 4,
+        "raised_exceptions": [
+          "ValueError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 5
+      },
+      {
+        "name": "calculate_turnover_ratio",
+        "qualname": "calculate_turnover_ratio",
+        "lineno": 71,
+        "end_lineno": 77,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "units_sold",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "avg_inventory",
+            "kind": "positional_or_keyword",
+            "annotation": "float",
+            "has_default": false,
+            "default_repr": null
+          }
+        ],
+        "return_annotation": "float",
+        "docstring": "Calculate inventory turnover ratio for a sales period.",
+        "branches_count": 2,
+        "raised_exceptions": [
+          "ValueError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 3
+      },
+      {
+        "name": "audit_bin_capacity",
+        "qualname": "audit_bin_capacity",
+        "lineno": 80,
+        "end_lineno": 100,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "counts",
+            "kind": "positional_or_keyword",
+            "annotation": "list[int]",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "max_per_bin",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": true,
+            "default_repr": "50"
+          }
+        ],
+        "return_annotation": "dict[str, int]",
+        "docstring": "Audit bin counts and report total units, overloaded bins, and empty bins.",
+        "branches_count": 5,
+        "raised_exceptions": [
+          "ValueError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 6
+      },
+      {
+        "name": "forecast_next_restock",
+        "qualname": "forecast_next_restock",
+        "lineno": 103,
+        "end_lineno": 117,
+        "is_async": false,
+        "is_method": false,
+        "class_name": null,
+        "decorators": [],
+        "parameters": [
+          {
+            "name": "current_qty",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "daily_usage",
+            "kind": "positional_or_keyword",
+            "annotation": "float",
+            "has_default": false,
+            "default_repr": null
+          },
+          {
+            "name": "target_days",
+            "kind": "positional_or_keyword",
+            "annotation": "int",
+            "has_default": true,
+            "default_repr": "14"
+          }
+        ],
+        "return_annotation": "int",
+        "docstring": "Compute recommended restock order quantity to cover `target_days` of demand.",
+        "branches_count": 5,
+        "raised_exceptions": [
+          "ValueError"
+        ],
+        "io_dependencies": [],
+        "complexity_score": 6
+      }
+    ],
+    "public_classes": [
+      {
+        "name": "InventoryItem",
+        "lineno": 120,
+        "end_lineno": 163,
+        "bases": [],
+        "docstring": "Mutable inventory record tracking stock level, reorder point, and unit valuation.",
+        "methods": [
+          {
+            "name": "__init__",
+            "qualname": "InventoryItem.__init__",
+            "lineno": 123,
+            "end_lineno": 142,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "InventoryItem",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              },
+              {
+                "name": "sku",
+                "kind": "positional_or_keyword",
+                "annotation": "str",
+                "has_default": true,
+                "default_repr": "'SKU-001'"
+              },
+              {
+                "name": "quantity",
+                "kind": "positional_or_keyword",
+                "annotation": "int",
+                "has_default": true,
+                "default_repr": "10"
+              },
+              {
+                "name": "reorder_point",
+                "kind": "positional_or_keyword",
+                "annotation": "int",
+                "has_default": true,
+                "default_repr": "5"
+              },
+              {
+                "name": "unit_cost",
+                "kind": "positional_or_keyword",
+                "annotation": "float",
+                "has_default": true,
+                "default_repr": "10.0"
+              }
+            ],
+            "return_annotation": "None",
+            "docstring": null,
+            "branches_count": 4,
+            "raised_exceptions": [
+              "ValueError"
+            ],
+            "io_dependencies": [],
+            "complexity_score": 5
+          },
+          {
+            "name": "needs_reorder",
+            "qualname": "InventoryItem.needs_reorder",
+            "lineno": 144,
+            "end_lineno": 146,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "InventoryItem",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              }
+            ],
+            "return_annotation": "bool",
+            "docstring": "Return True when current quantity is at or below reorder_point.",
+            "branches_count": 0,
+            "raised_exceptions": [],
+            "io_dependencies": [],
+            "complexity_score": 1
+          },
+          {
+            "name": "total_value",
+            "qualname": "InventoryItem.total_value",
+            "lineno": 148,
+            "end_lineno": 150,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "InventoryItem",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              }
+            ],
+            "return_annotation": "float",
+            "docstring": "Return total valuation of stock held for this SKU.",
+            "branches_count": 0,
+            "raised_exceptions": [],
+            "io_dependencies": [],
+            "complexity_score": 1
+          },
+          {
+            "name": "adjust_quantity",
+            "qualname": "InventoryItem.adjust_quantity",
+            "lineno": 152,
+            "end_lineno": 158,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "InventoryItem",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              },
+              {
+                "name": "delta",
+                "kind": "positional_or_keyword",
+                "annotation": "int",
+                "has_default": false,
+                "default_repr": null
+              }
+            ],
+            "return_annotation": "int",
+            "docstring": "Adjust on-hand quantity by signed delta while preventing negative stock.",
+            "branches_count": 1,
+            "raised_exceptions": [
+              "ValueError"
+            ],
+            "io_dependencies": [],
+            "complexity_score": 2
+          },
+          {
+            "name": "status_summary",
+            "qualname": "InventoryItem.status_summary",
+            "lineno": 160,
+            "end_lineno": 163,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "InventoryItem",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              }
+            ],
+            "return_annotation": "str",
+            "docstring": "Return human-readable SKU stock status line.",
+            "branches_count": 1,
+            "raised_exceptions": [],
+            "io_dependencies": [],
+            "complexity_score": 2
+          }
+        ]
+      },
+      {
+        "name": "WarehouseLedger",
+        "lineno": 166,
+        "end_lineno": 247,
+        "bases": [],
+        "docstring": "Ledger aggregating multiple SKU stock balances in a warehouse.",
+        "methods": [
+          {
+            "name": "__init__",
+            "qualname": "WarehouseLedger.__init__",
+            "lineno": 169,
+            "end_lineno": 174,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "WarehouseLedger",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              },
+              {
+                "name": "warehouse_id",
+                "kind": "positional_or_keyword",
+                "annotation": "str",
+                "has_default": true,
+                "default_repr": "'WH-01'"
+              }
+            ],
+            "return_annotation": "None",
+            "docstring": null,
+            "branches_count": 1,
+            "raised_exceptions": [
+              "ValueError"
+            ],
+            "io_dependencies": [],
+            "complexity_score": 2
+          },
+          {
+            "name": "register_stock",
+            "qualname": "WarehouseLedger.register_stock",
+            "lineno": 176,
+            "end_lineno": 186,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "WarehouseLedger",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              },
+              {
+                "name": "sku",
+                "kind": "positional_or_keyword",
+                "annotation": "str",
+                "has_default": true,
+                "default_repr": "'SKU-001'"
+              },
+              {
+                "name": "qty",
+                "kind": "positional_or_keyword",
+                "annotation": "int",
+                "has_default": true,
+                "default_repr": "5"
+              }
+            ],
+            "return_annotation": "int",
+            "docstring": "Add `qty` units to `sku` and return the updated SKU balance.",
+            "branches_count": 2,
+            "raised_exceptions": [
+              "ValueError"
+            ],
+            "io_dependencies": [],
+            "complexity_score": 3
+          },
+          {
+            "name": "deduct_stock",
+            "qualname": "WarehouseLedger.deduct_stock",
+            "lineno": 188,
+            "end_lineno": 197,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "WarehouseLedger",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              },
+              {
+                "name": "sku",
+                "kind": "positional_or_keyword",
+                "annotation": "str",
+                "has_default": true,
+                "default_repr": "'SKU-001'"
+              },
+              {
+                "name": "qty",
+                "kind": "positional_or_keyword",
+                "annotation": "int",
+                "has_default": true,
+                "default_repr": "1"
+              }
+            ],
+            "return_annotation": "int",
+            "docstring": "Deduct `qty` units from `sku` without allowing negative balance.",
+            "branches_count": 2,
+            "raised_exceptions": [
+              "ValueError"
+            ],
+            "io_dependencies": [],
+            "complexity_score": 3
+          },
+          {
+            "name": "get_stock",
+            "qualname": "WarehouseLedger.get_stock",
+            "lineno": 199,
+            "end_lineno": 201,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "WarehouseLedger",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              },
+              {
+                "name": "sku",
+                "kind": "positional_or_keyword",
+                "annotation": "str",
+                "has_default": true,
+                "default_repr": "'SKU-001'"
+              }
+            ],
+            "return_annotation": "int",
+            "docstring": "Return current unit count for `sku`.",
+            "branches_count": 0,
+            "raised_exceptions": [],
+            "io_dependencies": [],
+            "complexity_score": 1
+          },
+          {
+            "name": "total_units",
+            "qualname": "WarehouseLedger.total_units",
+            "lineno": 203,
+            "end_lineno": 208,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "WarehouseLedger",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              }
+            ],
+            "return_annotation": "int",
+            "docstring": "Return total units stored across all SKUs.",
+            "branches_count": 1,
+            "raised_exceptions": [],
+            "io_dependencies": [],
+            "complexity_score": 2
+          },
+          {
+            "name": "low_stock_skus",
+            "qualname": "WarehouseLedger.low_stock_skus",
+            "lineno": 210,
+            "end_lineno": 218,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "WarehouseLedger",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              },
+              {
+                "name": "threshold",
+                "kind": "positional_or_keyword",
+                "annotation": "int",
+                "has_default": true,
+                "default_repr": "5"
+              }
+            ],
+            "return_annotation": "list[str]",
+            "docstring": "Return sorted list of SKUs whose balance is at or below `threshold`.",
+            "branches_count": 3,
+            "raised_exceptions": [
+              "ValueError"
+            ],
+            "io_dependencies": [],
+            "complexity_score": 4
+          },
+          {
+            "name": "summarize_ledger",
+            "qualname": "WarehouseLedger.summarize_ledger",
+            "lineno": 220,
+            "end_lineno": 233,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "WarehouseLedger",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              }
+            ],
+            "return_annotation": "dict[str, int]",
+            "docstring": "Return summary metrics for warehouse SKU count and total units.",
+            "branches_count": 2,
+            "raised_exceptions": [],
+            "io_dependencies": [],
+            "complexity_score": 3
+          },
+          {
+            "name": "transfer_stock",
+            "qualname": "WarehouseLedger.transfer_stock",
+            "lineno": 235,
+            "end_lineno": 247,
+            "is_async": false,
+            "is_method": true,
+            "class_name": "WarehouseLedger",
+            "decorators": [],
+            "parameters": [
+              {
+                "name": "self",
+                "kind": "positional_or_keyword",
+                "annotation": null,
+                "has_default": false,
+                "default_repr": null
+              },
+              {
+                "name": "source_sku",
+                "kind": "positional_or_keyword",
+                "annotation": "str",
+                "has_default": true,
+                "default_repr": "'SKU-001'"
+              },
+              {
+                "name": "target_sku",
+                "kind": "positional_or_keyword",
+                "annotation": "str",
+                "has_default": true,
+                "default_repr": "'SKU-002'"
+              },
+              {
+                "name": "qty",
+                "kind": "positional_or_keyword",
+                "annotation": "int",
+                "has_default": true,
+                "default_repr": "1"
+              }
+            ],
+            "return_annotation": "bool",
+            "docstring": "Move `qty` units between two SKUs inside the warehouse ledger.",
+            "branches_count": 4,
+            "raised_exceptions": [
+              "ValueError"
+            ],
+            "io_dependencies": [],
+            "complexity_score": 5
+          }
+        ]
+      }
+    ],
+    "branches": [
+      {
+        "symbol": "compute_reorder_point",
+        "kind": "if",
+        "lineno": 13,
+        "condition_summary": "daily_demand < 0.0"
+      },
+      {
+        "symbol": "compute_reorder_point",
+        "kind": "if",
+        "lineno": 15,
+        "condition_summary": "lead_days < 0"
+      },
+      {
+        "symbol": "compute_reorder_point",
+        "kind": "if",
+        "lineno": 17,
+        "condition_summary": "safety_stock < 0"
+      },
+      {
+        "symbol": "compute_reorder_point",
+        "kind": "if",
+        "lineno": 20,
+        "condition_summary": "daily_demand * lead_days > demand_units"
+      },
+      {
+        "symbol": "estimate_holding_cost",
+        "kind": "if",
+        "lineno": 27,
+        "condition_summary": "quantity < 0"
+      },
+      {
+        "symbol": "estimate_holding_cost",
+        "kind": "if",
+        "lineno": 29,
+        "condition_summary": "unit_cost < 0.0"
+      },
+      {
+        "symbol": "estimate_holding_cost",
+        "kind": "if",
+        "lineno": 31,
+        "condition_summary": "rate < 0.0 or rate > 1.0"
+      },
+      {
+        "symbol": "estimate_holding_cost",
+        "kind": "bool_op",
+        "lineno": 31,
+        "condition_summary": "rate < 0.0 or rate > 1.0"
+      },
+      {
+        "symbol": "estimate_holding_cost",
+        "kind": "if",
+        "lineno": 34,
+        "condition_summary": "quantity >= 500"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "kind": "if",
+        "lineno": 43,
+        "condition_summary": "quantity < 0"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "kind": "if",
+        "lineno": 45,
+        "condition_summary": "reorder_point < 0"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "kind": "if",
+        "lineno": 47,
+        "condition_summary": "max_capacity <= 0"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "kind": "if",
+        "lineno": 49,
+        "condition_summary": "quantity == 0"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "kind": "if",
+        "lineno": 51,
+        "condition_summary": "quantity <= reorder_point"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "kind": "if",
+        "lineno": 53,
+        "condition_summary": "quantity > max_capacity"
+      },
+      {
+        "symbol": "allocate_stock",
+        "kind": "if",
+        "lineno": 60,
+        "condition_summary": "available < 0"
+      },
+      {
+        "symbol": "allocate_stock",
+        "kind": "if",
+        "lineno": 62,
+        "condition_summary": "requested <= 0"
+      },
+      {
+        "symbol": "allocate_stock",
+        "kind": "if",
+        "lineno": 64,
+        "condition_summary": "available >= requested"
+      },
+      {
+        "symbol": "allocate_stock",
+        "kind": "if",
+        "lineno": 66,
+        "condition_summary": "allow_partial"
+      },
+      {
+        "symbol": "calculate_turnover_ratio",
+        "kind": "if",
+        "lineno": 73,
+        "condition_summary": "units_sold < 0"
+      },
+      {
+        "symbol": "calculate_turnover_ratio",
+        "kind": "if",
+        "lineno": 75,
+        "condition_summary": "avg_inventory <= 0.0"
+      },
+      {
+        "symbol": "audit_bin_capacity",
+        "kind": "if",
+        "lineno": 82,
+        "condition_summary": "max_per_bin <= 0"
+      },
+      {
+        "symbol": "audit_bin_capacity",
+        "kind": "for",
+        "lineno": 87,
+        "condition_summary": "count in counts"
+      },
+      {
+        "symbol": "audit_bin_capacity",
+        "kind": "if",
+        "lineno": 88,
+        "condition_summary": "count < 0"
+      },
+      {
+        "symbol": "audit_bin_capacity",
+        "kind": "if",
+        "lineno": 91,
+        "condition_summary": "count == 0"
+      },
+      {
+        "symbol": "audit_bin_capacity",
+        "kind": "elif",
+        "lineno": 93,
+        "condition_summary": "count > max_per_bin"
+      },
+      {
+        "symbol": "forecast_next_restock",
+        "kind": "if",
+        "lineno": 105,
+        "condition_summary": "current_qty < 0"
+      },
+      {
+        "symbol": "forecast_next_restock",
+        "kind": "if",
+        "lineno": 107,
+        "condition_summary": "daily_usage < 0.0"
+      },
+      {
+        "symbol": "forecast_next_restock",
+        "kind": "if",
+        "lineno": 109,
+        "condition_summary": "target_days <= 0"
+      },
+      {
+        "symbol": "forecast_next_restock",
+        "kind": "if",
+        "lineno": 112,
+        "condition_summary": "daily_usage * target_days > needed"
+      },
+      {
+        "symbol": "forecast_next_restock",
+        "kind": "if",
+        "lineno": 115,
+        "condition_summary": "shortfall <= 0"
+      },
+      {
+        "symbol": "InventoryItem.__init__",
+        "kind": "if",
+        "lineno": 131,
+        "condition_summary": "not cleaned_sku"
+      },
+      {
+        "symbol": "InventoryItem.__init__",
+        "kind": "if",
+        "lineno": 133,
+        "condition_summary": "quantity < 0"
+      },
+      {
+        "symbol": "InventoryItem.__init__",
+        "kind": "if",
+        "lineno": 135,
+        "condition_summary": "reorder_point < 0"
+      },
+      {
+        "symbol": "InventoryItem.__init__",
+        "kind": "if",
+        "lineno": 137,
+        "condition_summary": "unit_cost < 0.0"
+      },
+      {
+        "symbol": "InventoryItem.adjust_quantity",
+        "kind": "if",
+        "lineno": 155,
+        "condition_summary": "next_qty < 0"
+      },
+      {
+        "symbol": "InventoryItem.status_summary",
+        "kind": "ternary",
+        "lineno": 162,
+        "condition_summary": "self.needs_reorder()"
+      },
+      {
+        "symbol": "WarehouseLedger.__init__",
+        "kind": "if",
+        "lineno": 171,
+        "condition_summary": "not cleaned"
+      },
+      {
+        "symbol": "WarehouseLedger.register_stock",
+        "kind": "if",
+        "lineno": 178,
+        "condition_summary": "qty < 0"
+      },
+      {
+        "symbol": "WarehouseLedger.register_stock",
+        "kind": "if",
+        "lineno": 181,
+        "condition_summary": "not norm"
+      },
+      {
+        "symbol": "WarehouseLedger.deduct_stock",
+        "kind": "if",
+        "lineno": 190,
+        "condition_summary": "qty <= 0"
+      },
+      {
+        "symbol": "WarehouseLedger.deduct_stock",
+        "kind": "if",
+        "lineno": 194,
+        "condition_summary": "current < qty"
+      },
+      {
+        "symbol": "WarehouseLedger.total_units",
+        "kind": "for",
+        "lineno": 206,
+        "condition_summary": "qty in self._balances.values()"
+      },
+      {
+        "symbol": "WarehouseLedger.low_stock_skus",
+        "kind": "if",
+        "lineno": 212,
+        "condition_summary": "threshold < 0"
+      },
+      {
+        "symbol": "WarehouseLedger.low_stock_skus",
+        "kind": "for",
+        "lineno": 215,
+        "condition_summary": "(sku_key, qty) in self._balances.items()"
+      },
+      {
+        "symbol": "WarehouseLedger.low_stock_skus",
+        "kind": "if",
+        "lineno": 216,
+        "condition_summary": "qty <= threshold"
+      },
+      {
+        "symbol": "WarehouseLedger.summarize_ledger",
+        "kind": "for",
+        "lineno": 225,
+        "condition_summary": "qty in self._balances.values()"
+      },
+      {
+        "symbol": "WarehouseLedger.summarize_ledger",
+        "kind": "if",
+        "lineno": 226,
+        "condition_summary": "qty > 5"
+      },
+      {
+        "symbol": "WarehouseLedger.transfer_stock",
+        "kind": "if",
+        "lineno": 237,
+        "condition_summary": "qty <= 0"
+      },
+      {
+        "symbol": "WarehouseLedger.transfer_stock",
+        "kind": "if",
+        "lineno": 241,
+        "condition_summary": "not src or not dst"
+      },
+      {
+        "symbol": "WarehouseLedger.transfer_stock",
+        "kind": "bool_op",
+        "lineno": 241,
+        "condition_summary": "not src or not dst"
+      },
+      {
+        "symbol": "WarehouseLedger.transfer_stock",
+        "kind": "if",
+        "lineno": 243,
+        "condition_summary": "self._balances.get(src, 0) < qty"
+      }
+    ],
+    "raised_exceptions": [
+      {
+        "symbol": "compute_reorder_point",
+        "exception_type": "ValueError",
+        "lineno": 14,
+        "condition_hint": "daily_demand < 0.0"
+      },
+      {
+        "symbol": "compute_reorder_point",
+        "exception_type": "ValueError",
+        "lineno": 16,
+        "condition_hint": "lead_days < 0"
+      },
+      {
+        "symbol": "compute_reorder_point",
+        "exception_type": "ValueError",
+        "lineno": 18,
+        "condition_hint": "safety_stock < 0"
+      },
+      {
+        "symbol": "estimate_holding_cost",
+        "exception_type": "ValueError",
+        "lineno": 28,
+        "condition_hint": "quantity < 0"
+      },
+      {
+        "symbol": "estimate_holding_cost",
+        "exception_type": "ValueError",
+        "lineno": 30,
+        "condition_hint": "unit_cost < 0.0"
+      },
+      {
+        "symbol": "estimate_holding_cost",
+        "exception_type": "ValueError",
+        "lineno": 32,
+        "condition_hint": "rate < 0.0 or rate > 1.0"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "exception_type": "ValueError",
+        "lineno": 44,
+        "condition_hint": "quantity < 0"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "exception_type": "ValueError",
+        "lineno": 46,
+        "condition_hint": "reorder_point < 0"
+      },
+      {
+        "symbol": "classify_stock_status",
+        "exception_type": "ValueError",
+        "lineno": 48,
+        "condition_hint": "max_capacity <= 0"
+      },
+      {
+        "symbol": "allocate_stock",
+        "exception_type": "ValueError",
+        "lineno": 61,
+        "condition_hint": "available < 0"
+      },
+      {
+        "symbol": "allocate_stock",
+        "exception_type": "ValueError",
+        "lineno": 63,
+        "condition_hint": "requested <= 0"
+      },
+      {
+        "symbol": "calculate_turnover_ratio",
+        "exception_type": "ValueError",
+        "lineno": 74,
+        "condition_hint": "units_sold < 0"
+      },
+      {
+        "symbol": "calculate_turnover_ratio",
+        "exception_type": "ValueError",
+        "lineno": 76,
+        "condition_hint": "avg_inventory <= 0.0"
+      },
+      {
+        "symbol": "audit_bin_capacity",
+        "exception_type": "ValueError",
+        "lineno": 83,
+        "condition_hint": "max_per_bin <= 0"
+      },
+      {
+        "symbol": "audit_bin_capacity",
+        "exception_type": "ValueError",
+        "lineno": 89,
+        "condition_hint": "count < 0"
+      },
+      {
+        "symbol": "forecast_next_restock",
+        "exception_type": "ValueError",
+        "lineno": 106,
+        "condition_hint": "current_qty < 0"
+      },
+      {
+        "symbol": "forecast_next_restock",
+        "exception_type": "ValueError",
+        "lineno": 108,
+        "condition_hint": "daily_usage < 0.0"
+      },
+      {
+        "symbol": "forecast_next_restock",
+        "exception_type": "ValueError",
+        "lineno": 110,
+        "condition_hint": "target_days <= 0"
+      },
+      {
+        "symbol": "InventoryItem.__init__",
+        "exception_type": "ValueError",
+        "lineno": 132,
+        "condition_hint": "not cleaned_sku"
+      },
+      {
+        "symbol": "InventoryItem.__init__",
+        "exception_type": "ValueError",
+        "lineno": 134,
+        "condition_hint": "quantity < 0"
+      },
+      {
+        "symbol": "InventoryItem.__init__",
+        "exception_type": "ValueError",
+        "lineno": 136,
+        "condition_hint": "reorder_point < 0"
+      },
+      {
+        "symbol": "InventoryItem.__init__",
+        "exception_type": "ValueError",
+        "lineno": 138,
+        "condition_hint": "unit_cost < 0.0"
+      },
+      {
+        "symbol": "InventoryItem.adjust_quantity",
+        "exception_type": "ValueError",
+        "lineno": 156,
+        "condition_hint": "next_qty < 0"
+      },
+      {
+        "symbol": "WarehouseLedger.__init__",
+        "exception_type": "ValueError",
+        "lineno": 172,
+        "condition_hint": "not cleaned"
+      },
+      {
+        "symbol": "WarehouseLedger.register_stock",
+        "exception_type": "ValueError",
+        "lineno": 179,
+        "condition_hint": "qty < 0"
+      },
+      {
+        "symbol": "WarehouseLedger.register_stock",
+        "exception_type": "ValueError",
+        "lineno": 182,
+        "condition_hint": "not norm"
+      },
+      {
+        "symbol": "WarehouseLedger.deduct_stock",
+        "exception_type": "ValueError",
+        "lineno": 191,
+        "condition_hint": "qty <= 0"
+      },
+      {
+        "symbol": "WarehouseLedger.low_stock_skus",
+        "exception_type": "ValueError",
+        "lineno": 213,
+        "condition_hint": "threshold < 0"
+      },
+      {
+        "symbol": "WarehouseLedger.transfer_stock",
+        "exception_type": "ValueError",
+        "lineno": 238,
+        "condition_hint": "qty <= 0"
+      },
+      {
+        "symbol": "WarehouseLedger.transfer_stock",
+        "exception_type": "ValueError",
+        "lineno": 242,
+        "condition_hint": "not src or not dst"
+      }
+    ],
+    "io_dependencies": [],
+    "existing_conventions": {
+      "test_framework": "pytest",
+      "test_directories": [
+        "tests"
+      ],
+      "existing_test_files": [
+        "tests/__init__.py",
+        "tests/test_smoke.py"
+      ],
+      "conftest_files": [],
+      "fixtures": [],
+      "import_style": "from_import",
+      "sample_test_snippet": "from inventory.warehouse_engine import normalize_sku\n\ndef test_smoke_normalize_sku():\n    assert normalize_sku(' sku-1 ') == 'SKU-1'"
+    },
+    "symbol_groups": [
+      {
+        "group_id": "group_1",
+        "symbols": [
+          "allocate_stock",
+          "WarehouseLedger"
+        ],
+        "total_branches": 19,
+        "rationale": "Balanced branch-weight group (19 branches across 2 symbols)."
+      },
+      {
+        "group_id": "group_2",
+        "symbols": [
+          "normalize_sku",
+          "estimate_holding_cost",
+          "classify_stock_status",
+          "forecast_next_restock"
+        ],
+        "total_branches": 16,
+        "rationale": "Balanced branch-weight group (16 branches across 4 symbols)."
+      },
+      {
+        "group_id": "group_3",
+        "symbols": [
+          "compute_reorder_point",
+          "calculate_turnover_ratio",
+          "audit_bin_capacity",
+          "InventoryItem"
+        ],
+        "total_branches": 17,
+        "rationale": "Balanced branch-weight group (17 branches across 4 symbols)."
+      }
+    ],
+    "warnings": []
+  },
+  "assertion_check": {
+    "passed": true,
+    "test_count": 52,
+    "valid_test_count": 52,
+    "function_reports": [
+      {
+        "test_name": "test_allocate_stock_full_allocation",
+        "lineno": 7,
+        "target_calls": [
+          "allocate_stock"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_allocate_stock_partial_allocation_allowed",
+        "lineno": 12,
+        "target_calls": [
+          "allocate_stock"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_allocate_stock_partial_allocation_disallowed",
+        "lineno": 17,
+        "target_calls": [
+          "allocate_stock"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_allocate_stock_invalid_available",
+        "lineno": 22,
+        "target_calls": [
+          "allocate_stock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_allocate_stock_invalid_requested",
+        "lineno": 27,
+        "target_calls": [
+          "allocate_stock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_init_valid",
+        "lineno": 32,
+        "target_calls": [
+          "WarehouseLedger"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_init_invalid",
+        "lineno": 36,
+        "target_calls": [
+          "WarehouseLedger"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_register_and_get_stock",
+        "lineno": 41,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock",
+          "WarehouseLedger.get_stock"
+        ],
+        "assert_count": 3,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_register_invalid_qty",
+        "lineno": 48,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_register_invalid_sku",
+        "lineno": 54,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_deduct_stock_success",
+        "lineno": 60,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock",
+          "WarehouseLedger.deduct_stock",
+          "WarehouseLedger.get_stock"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_deduct_stock_insufficient",
+        "lineno": 67,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock",
+          "WarehouseLedger.deduct_stock",
+          "WarehouseLedger.get_stock"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_deduct_stock_invalid_qty",
+        "lineno": 74,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.deduct_stock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_total_units",
+        "lineno": 80,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock",
+          "WarehouseLedger.total_units"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_low_stock_skus",
+        "lineno": 86,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock",
+          "WarehouseLedger.low_stock_skus"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_low_stock_skus_invalid_threshold",
+        "lineno": 94,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.low_stock_skus"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_summarize_ledger",
+        "lineno": 100,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock",
+          "WarehouseLedger.summarize_ledger"
+        ],
+        "assert_count": 4,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_transfer_stock_success",
+        "lineno": 111,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock",
+          "WarehouseLedger.transfer_stock",
+          "WarehouseLedger.get_stock"
+        ],
+        "assert_count": 3,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_transfer_stock_insufficient",
+        "lineno": 120,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.register_stock",
+          "WarehouseLedger.transfer_stock",
+          "WarehouseLedger.get_stock"
+        ],
+        "assert_count": 3,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_transfer_stock_invalid_qty",
+        "lineno": 129,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.transfer_stock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_warehouse_ledger_transfer_stock_empty_sku",
+        "lineno": 135,
+        "target_calls": [
+          "WarehouseLedger",
+          "WarehouseLedger.transfer_stock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_normalize_sku_standard",
+        "lineno": 141,
+        "target_calls": [
+          "normalize_sku"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_normalize_sku_already_clean",
+        "lineno": 144,
+        "target_calls": [
+          "normalize_sku"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_estimate_holding_cost_standard",
+        "lineno": 147,
+        "target_calls": [
+          "estimate_holding_cost"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_estimate_holding_cost_bulk_discount",
+        "lineno": 150,
+        "target_calls": [
+          "estimate_holding_cost"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_estimate_holding_cost_invalid_quantity",
+        "lineno": 153,
+        "target_calls": [
+          "estimate_holding_cost"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_estimate_holding_cost_invalid_unit_cost",
+        "lineno": 158,
+        "target_calls": [
+          "estimate_holding_cost"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_estimate_holding_cost_invalid_rate_low",
+        "lineno": 163,
+        "target_calls": [
+          "estimate_holding_cost"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_estimate_holding_cost_invalid_rate_high",
+        "lineno": 168,
+        "target_calls": [
+          "estimate_holding_cost"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_classify_stock_status_out_of_stock",
+        "lineno": 173,
+        "target_calls": [
+          "classify_stock_status"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_classify_stock_status_low",
+        "lineno": 176,
+        "target_calls": [
+          "classify_stock_status"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_classify_stock_status_healthy",
+        "lineno": 179,
+        "target_calls": [
+          "classify_stock_status"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_classify_stock_status_overstock",
+        "lineno": 182,
+        "target_calls": [
+          "classify_stock_status"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_classify_stock_status_invalid_quantity",
+        "lineno": 185,
+        "target_calls": [
+          "classify_stock_status"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_classify_stock_status_invalid_reorder_point",
+        "lineno": 190,
+        "target_calls": [
+          "classify_stock_status"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_classify_stock_status_invalid_capacity",
+        "lineno": 195,
+        "target_calls": [
+          "classify_stock_status"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_forecast_next_restock_standard",
+        "lineno": 200,
+        "target_calls": [
+          "forecast_next_restock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_forecast_next_restock_with_fractional_demand",
+        "lineno": 203,
+        "target_calls": [
+          "forecast_next_restock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_forecast_next_restock_no_shortfall",
+        "lineno": 206,
+        "target_calls": [
+          "forecast_next_restock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_forecast_next_restock_invalid_qty",
+        "lineno": 209,
+        "target_calls": [
+          "forecast_next_restock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_forecast_next_restock_invalid_usage",
+        "lineno": 214,
+        "target_calls": [
+          "forecast_next_restock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_forecast_next_restock_invalid_days",
+        "lineno": 219,
+        "target_calls": [
+          "forecast_next_restock"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_compute_reorder_point_success",
+        "lineno": 224,
+        "target_calls": [
+          "compute_reorder_point"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_compute_reorder_point_exceptions",
+        "lineno": 228,
+        "target_calls": [
+          "compute_reorder_point"
+        ],
+        "assert_count": 3,
+        "raises_checked": [
+          "ValueError",
+          "ValueError",
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_calculate_turnover_ratio_success",
+        "lineno": 239,
+        "target_calls": [
+          "calculate_turnover_ratio"
+        ],
+        "assert_count": 2,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_calculate_turnover_ratio_exceptions",
+        "lineno": 243,
+        "target_calls": [
+          "calculate_turnover_ratio"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "ValueError",
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_audit_bin_capacity_success",
+        "lineno": 251,
+        "target_calls": [
+          "audit_bin_capacity"
+        ],
+        "assert_count": 1,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_audit_bin_capacity_exceptions",
+        "lineno": 256,
+        "target_calls": [
+          "audit_bin_capacity"
+        ],
+        "assert_count": 2,
+        "raises_checked": [
+          "ValueError",
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_inventory_item_init_success",
+        "lineno": 264,
+        "target_calls": [
+          "InventoryItem"
+        ],
+        "assert_count": 4,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_inventory_item_init_exceptions",
+        "lineno": 271,
+        "target_calls": [
+          "InventoryItem"
+        ],
+        "assert_count": 4,
+        "raises_checked": [
+          "ValueError",
+          "ValueError",
+          "ValueError",
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_inventory_item_logic",
+        "lineno": 285,
+        "target_calls": [
+          "InventoryItem",
+          "InventoryItem.needs_reorder",
+          "InventoryItem.adjust_quantity",
+          "InventoryItem.total_value",
+          "InventoryItem.status_summary"
+        ],
+        "assert_count": 5,
+        "raises_checked": [],
+        "passed": true,
+        "findings": []
+      },
+      {
+        "test_name": "test_inventory_item_adjust_quantity_exception",
+        "lineno": 295,
+        "target_calls": [
+          "InventoryItem",
+          "InventoryItem.adjust_quantity"
+        ],
+        "assert_count": 1,
+        "raises_checked": [
+          "ValueError"
+        ],
+        "passed": true,
+        "findings": []
+      }
+    ],
+    "findings": []
+  },
+  "baseline_tests": {
+    "status": "passed",
+    "exit_code": 0,
+    "collected": 1,
+    "executed": 1,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "test_ids": [
+      "tests.test_smoke::test_smoke_normalize_sku"
+    ],
+    "failures": [],
+    "duration_seconds": 0.047,
+    "command": [
+      "python",
+      "-m",
+      "pytest",
+      "-p",
+      "no:cacheprovider",
+      "--junitxml=<tmp>/junit.xml",
+      "-q",
+      "-p",
+      "pytest_cov",
+      "--cov=inventory.warehouse_engine",
+      "--cov-report=json:<tmp>/coverage.json",
+      "--rootdir=/tmp/agent-ws-pz9u684j/repo"
+    ]
+  },
+  "generated_tests_run": {
+    "status": "passed",
+    "exit_code": 0,
+    "collected": 52,
+    "executed": 52,
+    "passed": 52,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "test_ids": [
+      "tests.test_warehouse_engine_generated::test_allocate_stock_full_allocation",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_partial_allocation_allowed",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_partial_allocation_disallowed",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_invalid_available",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_invalid_requested",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_init_valid",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_init_invalid",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_register_and_get_stock",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_register_invalid_qty",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_register_invalid_sku",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_deduct_stock_success",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_deduct_stock_insufficient",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_deduct_stock_invalid_qty",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_total_units",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_low_stock_skus",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_low_stock_skus_invalid_threshold",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_summarize_ledger",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_transfer_stock_success",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_transfer_stock_insufficient",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_transfer_stock_invalid_qty",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_transfer_stock_empty_sku",
+      "tests.test_warehouse_engine_generated::test_normalize_sku_standard",
+      "tests.test_warehouse_engine_generated::test_normalize_sku_already_clean",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_standard",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_bulk_discount",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_invalid_quantity",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_invalid_unit_cost",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_invalid_rate_low",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_invalid_rate_high",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_out_of_stock",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_low",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_healthy",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_overstock",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_invalid_quantity",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_invalid_reorder_point",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_invalid_capacity",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_standard",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_with_fractional_demand",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_no_shortfall",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_invalid_qty",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_invalid_usage",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_invalid_days",
+      "tests.test_warehouse_engine_generated::test_compute_reorder_point_success",
+      "tests.test_warehouse_engine_generated::test_compute_reorder_point_exceptions",
+      "tests.test_warehouse_engine_generated::test_calculate_turnover_ratio_success",
+      "tests.test_warehouse_engine_generated::test_calculate_turnover_ratio_exceptions",
+      "tests.test_warehouse_engine_generated::test_audit_bin_capacity_success",
+      "tests.test_warehouse_engine_generated::test_audit_bin_capacity_exceptions",
+      "tests.test_warehouse_engine_generated::test_inventory_item_init_success",
+      "tests.test_warehouse_engine_generated::test_inventory_item_init_exceptions",
+      "tests.test_warehouse_engine_generated::test_inventory_item_logic",
+      "tests.test_warehouse_engine_generated::test_inventory_item_adjust_quantity_exception"
+    ],
+    "failures": [],
+    "duration_seconds": 0.134,
+    "command": [
+      "python",
+      "-m",
+      "pytest",
+      "-p",
+      "no:cacheprovider",
+      "--junitxml=<tmp>/junit.xml",
+      "-q",
+      "-p",
+      "pytest_cov",
+      "--cov=inventory.warehouse_engine",
+      "--cov-report=json:<tmp>/coverage.json",
+      "--rootdir=/tmp/agent-ws-pz9u684j/repo",
+      "tests/test_warehouse_engine_generated.py"
+    ]
+  },
+  "full_suite_run": {
+    "status": "passed",
+    "exit_code": 0,
+    "collected": 53,
+    "executed": 53,
+    "passed": 53,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "test_ids": [
+      "tests.test_smoke::test_smoke_normalize_sku",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_full_allocation",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_partial_allocation_allowed",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_partial_allocation_disallowed",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_invalid_available",
+      "tests.test_warehouse_engine_generated::test_allocate_stock_invalid_requested",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_init_valid",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_init_invalid",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_register_and_get_stock",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_register_invalid_qty",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_register_invalid_sku",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_deduct_stock_success",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_deduct_stock_insufficient",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_deduct_stock_invalid_qty",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_total_units",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_low_stock_skus",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_low_stock_skus_invalid_threshold",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_summarize_ledger",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_transfer_stock_success",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_transfer_stock_insufficient",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_transfer_stock_invalid_qty",
+      "tests.test_warehouse_engine_generated::test_warehouse_ledger_transfer_stock_empty_sku",
+      "tests.test_warehouse_engine_generated::test_normalize_sku_standard",
+      "tests.test_warehouse_engine_generated::test_normalize_sku_already_clean",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_standard",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_bulk_discount",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_invalid_quantity",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_invalid_unit_cost",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_invalid_rate_low",
+      "tests.test_warehouse_engine_generated::test_estimate_holding_cost_invalid_rate_high",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_out_of_stock",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_low",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_healthy",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_overstock",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_invalid_quantity",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_invalid_reorder_point",
+      "tests.test_warehouse_engine_generated::test_classify_stock_status_invalid_capacity",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_standard",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_with_fractional_demand",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_no_shortfall",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_invalid_qty",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_invalid_usage",
+      "tests.test_warehouse_engine_generated::test_forecast_next_restock_invalid_days",
+      "tests.test_warehouse_engine_generated::test_compute_reorder_point_success",
+      "tests.test_warehouse_engine_generated::test_compute_reorder_point_exceptions",
+      "tests.test_warehouse_engine_generated::test_calculate_turnover_ratio_success",
+      "tests.test_warehouse_engine_generated::test_calculate_turnover_ratio_exceptions",
+      "tests.test_warehouse_engine_generated::test_audit_bin_capacity_success",
+      "tests.test_warehouse_engine_generated::test_audit_bin_capacity_exceptions",
+      "tests.test_warehouse_engine_generated::test_inventory_item_init_success",
+      "tests.test_warehouse_engine_generated::test_inventory_item_init_exceptions",
+      "tests.test_warehouse_engine_generated::test_inventory_item_logic",
+      "tests.test_warehouse_engine_generated::test_inventory_item_adjust_quantity_exception"
+    ],
+    "failures": [],
+    "duration_seconds": 0.137,
+    "command": [
+      "python",
+      "-m",
+      "pytest",
+      "-p",
+      "no:cacheprovider",
+      "--junitxml=<tmp>/junit.xml",
+      "-q",
+      "-p",
+      "pytest_cov",
+      "--cov=inventory.warehouse_engine",
+      "--cov-report=json:<tmp>/coverage.json",
+      "--rootdir=/tmp/agent-ws-pz9u684j/repo"
+    ]
+  },
+  "coverage": {
+    "before": {
+      "measured_file": "inventory/warehouse_engine.py",
+      "source_sha256": "8bccba4c674d35a1f48300038c27af1f72b091b2c994a10fe147d3ef914429be",
+      "num_statements": 174,
+      "covered_statements": 25,
+      "missing_lines": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        37,
+        38,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        73,
+        74,
+        75,
+        76,
+        77,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        146,
+        150,
+        154,
+        155,
+        156,
+        157,
+        158,
+        162,
+        163,
+        170,
+        171,
+        172,
+        173,
+        174,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        201,
+        205,
+        206,
+        207,
+        208,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247
+      ],
+      "excluded_lines": [],
+      "percent_covered": 14.367816091954023,
+      "measurement_mode": "pytest_cov_json",
+      "pytest_exit_code": 0,
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "--junitxml=<tmp>/junit.xml",
+        "-q",
+        "-p",
+        "pytest_cov",
+        "--cov=inventory.warehouse_engine",
+        "--cov-report=json:<tmp>/coverage.json",
+        "--rootdir=/tmp/agent-ws-pz9u684j/repo"
+      ],
+      "report_sha256": "6ba58b403e2a789d29e8c9496896ba38dbea5b797d4ed9d8ecffdec995a80606"
+    },
+    "after": {
+      "measured_file": "inventory/warehouse_engine.py",
+      "source_sha256": "8bccba4c674d35a1f48300038c27af1f72b091b2c994a10fe147d3ef914429be",
+      "num_statements": 174,
+      "covered_statements": 174,
+      "missing_lines": [],
+      "excluded_lines": [],
+      "percent_covered": 100.0,
+      "measurement_mode": "pytest_cov_json",
+      "pytest_exit_code": 0,
+      "command": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "--junitxml=<tmp>/junit.xml",
+        "-q",
+        "-p",
+        "pytest_cov",
+        "--cov=inventory.warehouse_engine",
+        "--cov-report=json:<tmp>/coverage.json",
+        "--rootdir=/tmp/agent-ws-pz9u684j/repo"
+      ],
+      "report_sha256": "b51e75882dd6787ec8ad510e97815dc1c8cdd230d8d7c0e0820a1c4fac105807"
+    },
+    "delta_percentage_points": 85.63,
+    "min_required_delta": 20.0,
+    "threshold_attainable": true,
+    "threshold_met": true
+  },
+  "bug_reports": [],
+  "repair_history": [],
+  "invariance": {
+    "verified": true,
+    "target_source_sha256_before": "8bccba4c674d35a1f48300038c27af1f72b091b2c994a10fe147d3ef914429be",
+    "target_source_sha256_after": "8bccba4c674d35a1f48300038c27af1f72b091b2c994a10fe147d3ef914429be",
+    "preexisting_file_count": 5,
+    "modified_preexisting_files": [],
+    "deleted_preexisting_files": [],
+    "unexpected_new_files": [],
+    "run_created_test_file": "tests/test_warehouse_engine_generated.py"
+  },
+  "mutation": null,
+  "summary_markdown": "# UC-07 Unit Test Generation Report (`completed`)\n\n- **Run ID:** `uc07-case-UC07-05-3d1675ba`\n- **Target File:** `inventory/warehouse_engine.py`\n- **Import Module:** `inventory.warehouse_engine`\n- **Generated Test File:** `tests/test_warehouse_engine_generated.py`\n- **Summary:** Generated 52 passing test(s) in 'tests/test_warehouse_engine_generated.py' (coverage 14.37% -> 100.00%, delta +85.63 pp).\n\n## Coverage\n- **Before:** 14.37% (25/174 statements, mode=`pytest_cov_json`)\n- **After:** 100.00% (174/174 statements, mode=`pytest_cov_json`)\n- **Delta:** +85.63 pp (required >= 20.00 pp, attainable=True, met=True)\n\n## Test Execution\n- **Baseline Tests:** status=`passed` (collected=1, passed=1, failed=0, errors=0, skipped=0)\n- **Generated Tests Run:** status=`passed` (collected=52, passed=52, failed=0, errors=0, skipped=0)\n- **Full Suite Run:** status=`passed` (collected=53, passed=53, failed=0, errors=0, skipped=0)\n\n## Static Assertion Quality Check\n- **Passed:** True (52/52 valid tests)\n\n## Workspace Invariance Proof\n- **Verified:** True (preexisting files checked=5)\n- **Run-Created Test File:** `tests/test_warehouse_engine_generated.py`\n",
+  "warnings": [],
+  "trace": [
+    {
+      "step": "request_validated",
+      "seq": 1,
+      "ts": "2026-12-16T16:15:37.623408+00:00",
+      "target_file": "inventory/warehouse_engine.py",
+      "dotted_module": null,
+      "min_coverage_delta": 20.0,
+      "max_retries": 2
+    },
+    {
+      "step": "workspace_created",
+      "seq": 2,
+      "ts": "2026-12-16T16:15:37.624511+00:00",
+      "preexisting_files": 5
+    },
+    {
+      "step": "ast_analyzed",
+      "seq": 3,
+      "ts": "2026-12-16T16:15:37.826865+00:00",
+      "target_file": "inventory/warehouse_engine.py",
+      "import_module": "inventory.warehouse_engine",
+      "public_functions": 8,
+      "public_classes": 2,
+      "symbol_groups": 3
+    },
+    {
+      "step": "baseline_coverage",
+      "seq": 4,
+      "ts": "2026-12-16T16:15:38.158267+00:00",
+      "percent_covered": 14.367816091954023,
+      "collected": 1,
+      "measurement_mode": "pytest_cov_json",
+      "threshold_attainable": true
+    },
+    {
+      "step": "skill_start",
+      "seq": 5,
+      "ts": "2026-12-16T16:15:38.170831+00:00",
+      "skill": "unit-test-generation",
+      "version": "sha256:0e768dc04927",
+      "run_id": "uc07-case-UC07-05-3d1675ba"
+    },
+    {
+      "step": "tool_call",
+      "seq": 6,
+      "ts": "2026-12-16T16:15:38.170903+00:00",
+      "tool": "list_files",
+      "transport": "direct",
+      "input": {
+        "subdirectory": "",
+        "extensions": [
+          ".py",
+          ".md",
+          ".txt",
+          ".toml",
+          ".yaml",
+          ".yml"
+        ],
+        "max_results": 150
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 7,
+      "ts": "2026-12-16T16:15:38.177389+00:00",
+      "tool": "list_files",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {
+        "file_count": 5,
+        "files": [
+          "pyproject.toml",
+          "inventory/__init__.py",
+          "inventory/warehouse_engine.py",
+          "tests/__init__.py",
+          "tests/test_smoke.py"
+        ],
+        "truncated": false
+      },
+      "duration_ms": 6
+    },
+    {
+      "step": "tool_call",
+      "seq": 8,
+      "ts": "2026-12-16T16:15:38.177428+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "input": {
+        "file_path": "inventory/warehouse_engine.py",
+        "start_line": null,
+        "end_line": null,
+        "max_chars": 50000
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 9,
+      "ts": "2026-12-16T16:15:38.182602+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {
+        "file_path": "inventory/warehouse_engine.py",
+        "total_lines": 247,
+        "truncated": false
+      },
+      "duration_ms": 5
+    },
+    {
+      "step": "tool_call",
+      "seq": 10,
+      "ts": "2026-12-16T16:15:38.182723+00:00",
+      "tool": "search_code",
+      "transport": "direct",
+      "input": {
+        "query": "warehouse_engine",
+        "is_regex": false,
+        "file_extensions": [
+          ".py"
+        ],
+        "case_sensitive": false,
+        "max_results": 20,
+        "context_lines": 1
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 11,
+      "ts": "2026-12-16T16:15:38.188899+00:00",
+      "tool": "search_code",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {
+        "match_count": 1,
+        "matches": [
+          "tests/test_smoke.py:L1"
+        ],
+        "truncated": false
+      },
+      "duration_ms": 6
+    },
+    {
+      "step": "tool_call",
+      "seq": 12,
+      "ts": "2026-12-16T16:15:38.188934+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "input": {
+        "file_path": "tests/__init__.py",
+        "start_line": null,
+        "end_line": null,
+        "max_chars": 4000
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 13,
+      "ts": "2026-12-16T16:15:38.195927+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "success": false,
+      "error": "start_line=1 exceeds the total number of lines (0) in file 'tests/__init__.py'.",
+      "output": {
+        "total_lines": 0,
+        "truncated": false
+      },
+      "duration_ms": 6
+    },
+    {
+      "step": "tool_call",
+      "seq": 14,
+      "ts": "2026-12-16T16:15:38.195970+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "input": {
+        "file_path": "tests/test_smoke.py",
+        "start_line": null,
+        "end_line": null,
+        "max_chars": 4000
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 15,
+      "ts": "2026-12-16T16:15:38.201869+00:00",
+      "tool": "read_file",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {
+        "file_path": "tests/test_smoke.py",
+        "total_lines": 4,
+        "truncated": false
+      },
+      "duration_ms": 5
+    },
+    {
+      "step": "skill_end",
+      "seq": 16,
+      "ts": "2026-12-16T16:15:38.201882+00:00",
+      "skill": "unit-test-generation",
+      "version": "sha256:0e768dc04927",
+      "run_id": "uc07-case-UC07-05-3d1675ba",
+      "status": "completed",
+      "success": true,
+      "tools": [
+        "list_files",
+        "read_file",
+        "search_code"
+      ],
+      "duration_ms": 43
+    },
+    {
+      "step": "tests_generated",
+      "seq": 17,
+      "ts": "2026-12-16T16:16:31.990275+00:00",
+      "attempt": 1,
+      "char_count": 11062,
+      "chunked_groups": 3,
+      "dropped_drafts": 0
+    },
+    {
+      "step": "assertion_checked",
+      "seq": 18,
+      "ts": "2026-12-16T16:16:32.000709+00:00",
+      "passed": true,
+      "test_count": 52,
+      "valid_test_count": 52
+    },
+    {
+      "step": "tool_call",
+      "seq": 19,
+      "ts": "2026-12-16T16:16:32.002848+00:00",
+      "tool": "apply_patch",
+      "transport": "direct",
+      "input": {
+        "diff": "--- /dev/null\n+++ b/tests/test_warehouse_engine_generated.py\n@@ -0,0 +1,299 @@\n+import pytest\n+from inventory.warehouse_engine import allocate_stock, WarehouseLedger\n+from inventory.warehouse_engine import normalize_sku, estimate_holding_cost, classify_stock_status, forecast_next_restock\n+from inventory.warehouse_engine import compute_reorder_point, calculate_turnover_ratio, audit_bin_capacity, InventoryItem\n+\n+\n+def test_allocate_stock_full_allocation():\n+    allocated, remaining = allocate_stock(available=10, requested=5)\n+    assert allocated == 5\n+    assert remaining == 5\n+\n+def test_allocate_stock_partial_allocation_allowed():\n+    allocated, remaining = allocate_stock(available=3, requested=10, allow_partial=True)\n+    assert allocated == 3\n+    assert remaining == 0\n+\n+def test_allocate_stock_partial_allocation_disallowed():\n+    allocated, remaining = allocate_stock(available=3, requested=10, allow_partial=False)\n+    assert allocated == 0\n+    assert remaining == 3\n+\n+def test_allocate_stock_invalid_available():\n+    with pytest.raises(ValueError) as exc_info:\n+        allocate_stock(available=-1, requested=5)\n+    assert exc_info.type is ValueError\n+\n+def test_allocate_stock_invalid_requested():\n+    with pytest.raises(ValueError) as exc_info:\n+        allocate_stock(available=10, requested=0)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_init_valid():\n+    ledger = WarehouseLedger(warehouse_id='WH-TEST')\n+    assert ledger.warehouse_id == 'WH-TEST'\n+\n+def test_warehouse_ledger_init_invalid():\n+    with pytest.raises(ValueError) as exc_info:\n+        WarehouseLedger(warehouse_id='  ')\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_register_and_get_stock():\n+    ledger = WarehouseLedger()\n+    new_balance = ledger.register_stock(sku='SKU-A', qty=10)\n+    assert new_balance == 10\n+    assert ledger.get_stock('SKU-A') == 10\n+    assert ledger.get_stock(' sku-a ') == 10\n+\n+def test_warehouse_ledger_register_invalid_qty():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.register_stock(sku='SKU-A', qty=-5)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_register_invalid_sku():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.register_stock(sku=' ', qty=5)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_deduct_stock_success():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 10)\n+    new_balance = ledger.deduct_stock('SKU-A', 4)\n+    assert new_balance == 6\n+    assert ledger.get_stock('SKU-A') == 6\n+\n+def test_warehouse_ledger_deduct_stock_insufficient():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 5)\n+    new_balance = ledger.deduct_stock('SKU-A', 10)\n+    assert new_balance == 0\n+    assert ledger.get_stock('SKU-A') == 5\n+\n+def test_warehouse_ledger_deduct_stock_invalid_qty():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.deduct_stock('SKU-A', 0)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_total_units():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 10)\n+    ledger.register_stock('SKU-B', 20)\n+    assert ledger.total_units() == 30\n+\n+def test_warehouse_ledger_low_stock_skus():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 2)\n+    ledger.register_stock('SKU-B', 10)\n+    ledger.register_stock('SKU-C', 5)\n+    low_skus = ledger.low_stock_skus(threshold=5)\n+    assert low_skus == ['SKU-A', 'SKU-C']\n+\n+def test_warehouse_ledger_low_stock_skus_invalid_threshold():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.low_stock_skus(threshold=-1)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_summarize_ledger():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 2)\n+    ledger.register_stock('SKU-B', 10)\n+    ledger.register_stock('SKU-C', 5)\n+    summary = ledger.summarize_ledger()\n+    assert summary['sku_count'] == 3\n+    assert summary['total_units'] == 17\n+    assert summary['low_stock_count'] == 2\n+    assert summary['healthy_sku_count'] == 1\n+\n+def test_warehouse_ledger_transfer_stock_success():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 10)\n+    ledger.register_stock('SKU-B', 5)\n+    success = ledger.transfer_stock('SKU-A', 'SKU-B', 4)\n+    assert success is True\n+    assert ledger.get_stock('SKU-A') == 6\n+    assert ledger.get_stock('SKU-B') == 9\n+\n+def test_warehouse_ledger_transfer_stock_insufficient():\n+    ledger = WarehouseLedger()\n+    ledger.register_stock('SKU-A', 2)\n+    ledger.register_stock('SKU-B', 5)\n+    success = ledger.transfer_stock('SKU-A', 'SKU-B', 5)\n+    assert success is False\n+    assert ledger.get_stock('SKU-A') == 2\n+    assert ledger.get_stock('SKU-B') == 5\n+\n+def test_warehouse_ledger_transfer_stock_invalid_qty():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.transfer_stock('SKU-A', 'SKU-B', 0)\n+    assert exc_info.type is ValueError\n+\n+def test_warehouse_ledger_transfer_stock_empty_sku():\n+    ledger = WarehouseLedger()\n+    with pytest.raises(ValueError) as exc_info:\n+        ledger.transfer_stock(' ', 'SKU-B', 1)\n+    assert exc_info.type is ValueError\n+\n+def test_normalize_sku_standard():\n+    assert normalize_sku('  abc-123  ') == 'ABC-123'\n+\n+def test_normalize_sku_already_clean():\n+    assert normalize_sku('XYZ-999') == 'XYZ-999'\n+\n+def test_estimate_holding_cost_standard():\n+    assert estimate_holding_cost(100, 10.0, 0.05) == 50.0\n+\n+def test_estimate_holding_cost_bulk_discount():\n+    assert estimate_holding_cost(500, 10.0, 0.1) == 450.0\n+\n+def test_estimate_holding_cost_invalid_quantity():\n+    with pytest.raises(ValueError) as exc_info:\n+        estimate_holding_cost(-1, 10.0)\n+    assert exc_info.type is ValueError\n+\n+def test_estimate_holding_cost_invalid_unit_cost():\n+    with pytest.raises(ValueError) as exc_info:\n+        estimate_holding_cost(10, -1.0)\n+    assert exc_info.type is ValueError\n+\n+def test_estimate_holding_cost_invalid_rate_low():\n+    with pytest.raises(ValueError) as exc_info:\n+        estimate_holding_cost(10, 10.0, -0.1)\n+    assert exc_info.type is ValueError\n+\n+def test_estimate_holding_cost_invalid_rate_high():\n+    with pytest.raises(ValueError) as exc_info:\n+        estimate_holding_cost(10, 10.0, 1.1)\n+    assert exc_info.type is ValueError\n+\n+def test_classify_stock_status_out_of_stock():\n+    assert classify_stock_status(0, 5, 100) == 'out_of_stock'\n+\n+def test_classify_stock_status_low():\n+    assert classify_stock_status(3, 5, 100) == 'low'\n+\n+def test_classify_stock_status_healthy():\n+    assert classify_stock_status(50, 10, 100) == 'healthy'\n+\n+def test_classify_stock_status_overstock():\n+    assert classify_stock_status(150, 10, 100) == 'overstock'\n+\n+def test_classify_stock_status_invalid_quantity():\n+    with pytest.raises(ValueError) as exc_info:\n+        classify_stock_status(-5, 10, 100)\n+    assert exc_info.type is ValueError\n+\n+def test_classify_stock_status_invalid_reorder_point():\n+    with pytest.raises(ValueError) as exc_info:\n+        classify_stock_status(10, -1, 100)\n+    assert exc_info.type is ValueError\n+\n+def test_classify_stock_status_invalid_capacity():\n+    with pytest.raises(ValueError) as exc_info:\n+        classify_stock_status(10, 5, 0)\n+    assert exc_info.type is ValueError\n+\n+def test_forecast_next_restock_standard():\n+    assert forecast_next_restock(10, 2.0, 14) == 18\n+\n+def test_forecast_next_restock_with_fractional_demand():\n+    assert forecast_next_restock(5, 1.5, 3) == 0\n+\n+def test_forecast_next_restock_no_shortfall():\n+    assert forecast_next_restock(100, 1.0, 10) == 0\n+\n+def test_forecast_next_restock_invalid_qty():\n+    with pytest.raises(ValueError) as exc_info:\n+        forecast_next_restock(-1, 1.0)\n+    assert exc_info.type is ValueError\n+\n+def test_forecast_next_restock_invalid_usage():\n+    with pytest.raises(ValueError) as exc_info:\n+        forecast_next_restock(10, -0.5)\n+    assert exc_info.type is ValueError\n+\n+def test_forecast_next_restock_invalid_days():\n+    with pytest.raises(ValueError) as exc_info:\n+        forecast_next_restock(10, 1.0, 0)\n+    assert exc_info.type is ValueError\n+\n+def test_compute_reorder_point_success():\n+    assert compute_reorder_point(10.5, 2, 5) == 26\n+    assert compute_reorder_point(10.6, 2, 5) == 27\n+\n+def test_compute_reorder_point_exceptions():\n+    with pytest.raises(ValueError) as exc_info:\n+        compute_reorder_point(-1.0, 5, 5)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        compute_reorder_point(10.0, -1, 5)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        compute_reorder_point(10.0, 5, -1)\n+    assert exc_info.type is ValueError\n+\n+def test_calculate_turnover_ratio_success():\n+    assert calculate_turnover_ratio(100, 20.0) == 5.0\n+    assert calculate_turnover_ratio(10, 3.0) == 3.33\n+\n+def test_calculate_turnover_ratio_exceptions():\n+    with pytest.raises(ValueError) as exc_info:\n+        calculate_turnover_ratio(-1, 10.0)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        calculate_turnover_ratio(10, 0.0)\n+    assert exc_info.type is ValueError\n+\n+def test_audit_bin_capacity_success():\n+    counts = [0, 25, 60, 10]\n+    result = audit_bin_capacity(counts, max_per_bin=50)\n+    assert result == {'total_units': 95, 'overloaded_bins': 1, 'empty_bins': 1, 'bin_count': 4}\n+\n+def test_audit_bin_capacity_exceptions():\n+    with pytest.raises(ValueError) as exc_info:\n+        audit_bin_capacity([10, 20], max_per_bin=0)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        audit_bin_capacity([10, -5], max_per_bin=50)\n+    assert exc_info.type is ValueError\n+\n+def test_inventory_item_init_success():\n+    item = InventoryItem(sku=' abc-123 ', quantity=20, reorder_point=10, unit_cost=5.5)\n+    assert item.sku == 'ABC-123'\n+    assert item.quantity == 20\n+    assert item.reorder_point == 10\n+    assert item.unit_cost == 5.5\n+\n+def test_inventory_item_init_exceptions():\n+    with pytest.raises(ValueError) as exc_info:\n+        InventoryItem(sku=' ')\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        InventoryItem(quantity=-1)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        InventoryItem(reorder_point=-1)\n+    assert exc_info.type is ValueError\n+    with pytest.raises(ValueError) as exc_info:\n+        InventoryItem(unit_cost=-0.1)\n+    assert exc_info.type is ValueError\n+\n+def test_inventory_item_logic():\n+    item = InventoryItem(sku='TEST', quantity=10, reorder_point=5, unit_cost=2.0)\n+    assert item.needs_reorder() is False\n+    item.adjust_quantity(-6)\n+    assert item.needs_reorder() is True\n+    assert item.total_value() == 8.0\n+    assert item.status_summary() == 'TEST:4:REORDER'\n+    item.adjust_quantity(10)\n+    assert item.status_summary() == 'TEST:14:OK'\n+\n+def test_inventory_item_adjust_quantity_exception():\n+    item = InventoryItem(quantity=5)\n+    with pytest.raises(ValueError) as exc_info:\n+        item.adjust_quantity(-10)\n+    assert exc_info.type is ValueError\n",
+        "issue_says_test_is_wrong": false
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 20,
+      "ts": "2026-12-16T16:16:32.024783+00:00",
+      "tool": "apply_patch",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {},
+      "duration_ms": 21
+    },
+    {
+      "step": "tests_written_scoped",
+      "seq": 21,
+      "ts": "2026-12-16T16:16:32.024795+00:00",
+      "file_path": "tests/test_warehouse_engine_generated.py",
+      "lines_added": 299
+    },
+    {
+      "step": "tool_call",
+      "seq": 22,
+      "ts": "2026-12-16T16:16:32.025476+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "input": {
+        "selector": "tests/test_warehouse_engine_generated.py",
+        "timeout": 120.0,
+        "require_network_namespace": false,
+        "cov_target": "inventory.warehouse_engine"
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 23,
+      "ts": "2026-12-16T16:16:32.452467+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {},
+      "duration_ms": 426
+    },
+    {
+      "step": "tool_call",
+      "seq": 24,
+      "ts": "2026-12-16T16:16:32.452887+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "input": {
+        "selector": null,
+        "timeout": 120.0,
+        "require_network_namespace": false,
+        "cov_target": "inventory.warehouse_engine"
+      }
+    },
+    {
+      "step": "tool_result",
+      "seq": 25,
+      "ts": "2026-12-16T16:16:32.860118+00:00",
+      "tool": "run_tests",
+      "transport": "direct",
+      "success": true,
+      "error": null,
+      "output": {},
+      "duration_ms": 407
+    },
+    {
+      "step": "generated_tests_ran",
+      "seq": 26,
+      "ts": "2026-12-16T16:16:32.860317+00:00",
+      "status": "passed",
+      "passed": 52,
+      "failed": 0,
+      "errors": 0,
+      "percent_covered": 100.0,
+      "delta_percentage_points": 85.63
+    },
+    {
+      "step": "invariance_verified",
+      "seq": 27,
+      "ts": "2026-12-16T16:16:32.861439+00:00",
+      "verified": true,
+      "modified": [],
+      "deleted": [],
+      "unexpected": []
+    }
+  ]
+}

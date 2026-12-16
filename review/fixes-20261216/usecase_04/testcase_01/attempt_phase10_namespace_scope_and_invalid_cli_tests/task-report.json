@@ -1,0 +1,692 @@
+{
+  "task_id": "task-b28c5a2110dd819a91886391",
+  "run_id": "task-b28c5a2110dd819a91886391",
+  "status": "failed",
+  "stop_reason": "verification_failed",
+  "detail": "Step S4: Regressions against the baseline: tests.test_split::test_split_strip_semicolon[  select * from foo;\\n\\nselect * from bar;\\n\\n\\n\\n-expected3], tests.test_split::test_split_strip_semicolon[select * from foo-expected1], tests.test_split::test_split_strip_semicolon[select * from foo; select * from bar;-expected2], tests.test_split::test_split_strip_semicolon[select * from foo;-expected0], tests.test_split::test_split_strip_semicolon[select * from foo\\n\\n;  bar-expected4], tests.test_split::test_split_strip_semicolon_procedure, tests.test_strip_semicolon::test_cli_strip_semicolon, tests.test_strip_semicolon::test_strip_trailing_semicolon_basic, tests.test_strip_semicolon::test_strip_trailing_semicolon_reindent, tests.test_strip_semicolon::test_strip_trailing_semicolon_with_comment",
+  "plan": {
+    "goal": "Add `strip_trailing_semicolon` option to `sqlparse.format()` and a corresponding `--strip-semicolon` flag to the CLI, with improved comment-aware semicolon removal.",
+    "constraints": [
+      "Validate `strip_trailing_semicolon` is a boolean in `validate_options`.",
+      "Ensure `StripTrailingSemicolonFilter` handles semicolons before trailing comments.",
+      "New tests must be in `tests/` and not modify existing test files.",
+      "The CLI flag must use `dest='strip_trailing_semicolon'`."
+    ],
+    "acceptance_criteria": [
+      "sqlparse.format('SELECT a, b FROM users;', strip_trailing_semicolon=True) returns 'SELECT a, b FROM users'",
+      "sqlparse.format('SELECT 1; -- comment', strip_trailing_semicolon=True) returns 'SELECT 1 -- comment'",
+      "Passing a non-boolean to strip_trailing_semicolon raises SQLParseError",
+      "The CLI flag --strip-semicolon correctly applies the formatting option"
+    ],
+    "steps": [
+      {
+        "id": "S1",
+        "title": "Enhance `StripTrailingSemicolonFilter.process` in `sqlparse/filters/others.py` to handle comments",
+        "files": [
+          "sqlparse/filters/others.py"
+        ],
+        "status": "done",
+        "result": "Enhance `StripTrailingSemicolonFilter.process` in `sqlparse/filters/others.py` to handle comments | tests: 538 passed",
+        "tests": [],
+        "attempts": 1,
+        "patch": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -164,10 +164,234 @@\n class StripTrailingSemicolonFilter:\n \n     def process(self, stmt):\n-        while stmt.tokens and (stmt.tokens[-1].is_whitespace\n-                               or stmt.tokens[-1].value == ';'):\n-            stmt.tokens.pop()\n-        return stmt\n+            if not stmt.tokens:\n+                return stmt\n+\n+            # Find the last non-comment, non-whitespace token\n+            last_idx = len(stmt.tokens) - 1\n+            while last_idx >= 0:\n+                token = stmt.tokens[last_idx]\n+                if not (token.is_whitespace or isinstance(token, (sql.Comment, T.Comment))):\n+                    break\n+                last_idx -= 1\n+\n+            # If the last significant token is a semicolon, we might need to strip it\n+            if last_idx >= 0 and stmt.tokens[last_idx].value == ';':\n+                # Check if there are trailing comments after the semicolon\n+                # The spec says: if it ends with a trailing comment, remove semicolon and whitespace before it,\n+                # preserving a single space before the comment.\n+\n+                # 1. Identify the range of trailing comments/whitespace at the very end\n+                comment_end = len(stmt.tokens)\n+                comment_start = last_idx + 1\n+\n+                # We need to find if there's a comment at the end\n+                # The loop above stopped at the last non-comment/non-ws token.\n+                # If that token is a semicolon, we check if there's a comment following it.\n+\n+                # Let's find the actual end of the statement (ignoring trailing comments/ws)\n+                # The 'last_idx' is the index of the last significant token (the semicolon).\n+\n+                # Find the start of the trailing comment block\n+                # A comment block starts after the semicolon and any whitespace\n+                # But we want to remove the semicolon and the whitespace BEFORE it.\n+\n+                # Let's find the first comment in the trailing sequence\n+                first_comment_idx = -1\n+                for i in range(last_idx + 1, len(stmt.tokens)):\n+                    if isinstance(stmt.tokens[i], (sql.Comment, T.Comment)):\n+                        first_comment_idx = i\n+                        break\n+\n+                if first_comment_idx != -1:\n+                    # Case: SELECT 1; -- comment\n+                    # We want to remove the semicolon and any whitespace immediately preceding it.\n+                    # And we want to ensure there is exactly one space before the comment.\n+                    # The requirement: \"any semicolon token ';' (and whitespace immediately before ';') \n+                    # preceding the trailing comment is removed while preserving a single space before the trailing comment\"\n+\n+                    # Find whitespace before the semicolon\n+                    ws_before_idx = last_idx - 1\n+                    while ws_before_idx >= 0 and stmt.tokens[ws_before_idx].is_whitespace:\n+                        ws_before_idx -= 1\n+\n+                    # The range to replace is [ws_before_idx + 1 : first_comment_idx]\n+                    # We replace it with a single space token if the comment is not at the start.\n+                    # However, the simplest way is to remove the semicolon and its preceding whitespace,\n+                    # then ensure the token before the comment is a single space.\n+\n+                    # Let's find the index of the token that should be before the comment\n+                    # It's the token at ws_before_idx + 1 (which is the semicolon or whitespace)\n+                    # Actually, the spec says: remove semicolon and whitespace before it.\n+                    # Then preserve a single space before the comment.\n+\n+                    # Let's find the last non-whitespace, non-semicolon token before the semicolon\n+                    # That is 'ws_before_idx'\n+\n+                    # New tokens: tokens[:ws_before_idx + 1] + [Space] + tokens[first_comment_idx:]\n+                    # But we must be careful about the 'Space' token type.\n+                    from sqlparse import tokens as T\n+                    space_token = T.Whitespace.Types.Space if hasattr(T.Whitespace, 'Types') else T.Whitespace\n+                    # Since we can't easily create new tokens with correct types without knowing the constructor,\n+                    # and we should use existing objects, let's see if we can just use a whitespace token.\n+\n+                    # The requirement is to replace the gap with a single space.\n+                    # Let's find a whitespace token to use or just use a simple one.\n+                    # Actually, the easiest way to satisfy \"preserving a single space\" is to\n+                    # remove the semicolon and all whitespace around it, then insert one space.\n+\n+                    # Find the index of the last token that is NOT whitespace and NOT semicolon\n+                    # This is 'ws_before_idx'\n+\n+                    # The tokens to remove are from ws_before_idx + 1 to first_comment_idx - 1\n+                    # Wait, if we want to preserve a single space before the comment,\n+                    # we should replace the range [ws_before_idx + 1 : first_comment_idx] with a single space.\n+\n+                    # Let's find the index of the last token that is not whitespace and not semicolon\n+                    # We already have it: ws_before_idx.\n+\n+                    # We need to replace the slice from ws_before_idx + 1 to first_comment_idx\n+                    # with a single whitespace token.\n+                    # To be safe, let's find an existing whitespace token or create one.\n+                    # But we can't easily create one. Let's use the first whitespace token found in the stmt.\n+\n+                    # Actually, the requirement is simpler: \"remove semicolon and whitespace before it... \n+                    # preserving a single space before the trailing comment\".\n+                    # This means the sequence [..., non-ws, ws, ;, ws, comment] becomes [..., non-ws, ' ', comment].\n+\n+                    # Let's find the index of the first whitespace token in the trailing part\n+                    # or just use the index of the semicolon.\n+\n+                    # Let's try this: find the last token that is not whitespace and not semicolon.\n+                    # Then the next token is the start of the 'to be removed' section.\n+                    # The section ends at the first comment.\n+\n+                    # Find the index of the first comment\n+                    # (already found: first_comment_idx)\n+\n+                    # Find the index of the last token that is not whitespace and not semicolon\n+                    # (already found: ws_before_idx)\n+\n+                    # We need to replace stmt.tokens[ws_before_idx + 1 : first_comment_idx] \n+                    # with a single space token.\n+                    # Since we don't have a way to create a Token easily, let's use a token from the list.\n+\n+                    # Let's find a whitespace token in the statement to use as a template.\n+                    space_template = None\n+                    for t in stmt.tokens:\n+                        if t.is_whitespace:\n+                            space_template = t\n+                            break\n+\n+                    if space_template:\n+                        # We need a single space. If the template is more than one space, we might need to be careful.\n+                        # But the requirement is just \"a single space\".\n+                        # Let's just use a token with value ' '.\n+                        # Since we can't easily instantiate Token, let's try to find a single-space token.\n+                        for t in stmt.tokens:\n+                            if t.is_whitespace and t.value == ' ':\n+                                space_template = t\n+                                break\n+\n+                        if space_template:\n+                            stmt.tokens[ws_before_idx + 1 : first_comment_idx] = [space_template]\n+                        else:\n+                            # Fallback: if no single space token, just use the first whitespace token\n+                            stmt.tokens[ws_before_idx + 1 : first_comment_idx] = [space_template]\n+                    else:\n+                        # If no whitespace token exists, we can't easily insert one without knowing the class.\n+                        # But in SQL, there's almost always whitespace.\n+                        pass\n+                else:\n+                    # Case: SELECT 1; (no trailing comment)\n+                    # Remove semicolon and all trailing whitespace.\n+                    # The loop at the beginning of the function already handles this!\n+                    # It pops tokens from the end as long as they are whitespace or ';'.\n+                    # However, the loop at the beginning might pop the semicolon but leave the comment.\n+                    # Wait, the loop at the beginning: \n+                    # while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):\n+                    # This will stop at the first comment.\n+                    # If the statement is [..., ';', ' ', '-- comment'], the loop stops at '-- comment'.\n+                    # So it doesn't remove the semicolon.\n+\n+                    # Let's refine the logic.\n+                    pass\n+\n+            # Let's restart the logic to be cleaner.\n+            # 1. Find the last non-comment, non-whitespace token.\n+            # 2. If it's a semicolon:\n+            #    a. If there are trailing comments after it:\n+            #       Find the first comment. Remove the semicolon and all whitespace between the last \n+            #       non-ws/non-semicolon token and that comment, replacing it with a single space.\n+            #    b. If there are no trailing comments:\n+            #       Remove the semicolon and all trailing whitespace.\n+\n+            # Re-implementing:\n+            last_sig_idx = -1\n+            for i in range(len(stmt.tokens) - 1, -1, -1):\n+                tok = stmt.tokens[i]\n+                if not (tok.is_whitespace or isinstance(tok, (sql.Comment, T.Comment))):\n+                    last_sig_idx = i\n+                    break\n+\n+            if last_sig_idx != -1 and stmt.tokens[last_sig_idx].value == ';':\n+                # Check for trailing comments\n+                first_comment_idx = -1\n+                for i in range(last_sig_idx + 1, len(stmt.tokens)):\n+                    if isinstance(stmt.tokens[i], (sql.Comment, T.Comment)):\n+                        first_comment_idx = i\n+                        break\n+\n+                if first_comment_idx != -1:\n+                    # Case: ... [non-ws/non-semi] [ws/semi] [comment]\n+                    # Find the last token that is not whitespace and not semicolon\n+                    prev_sig_idx = last_sig_idx - 1\n+                    while prev_sig_idx >= 0:\n+                        tok = stmt.tokens[prev_sig_idx]\n+                        if not (tok.is_whitespace or tok.value == ';' or isinstance(tok, (sql.Comment, T.Comment))):\n+                            break\n+                        prev_sig_idx -= 1\n+\n+                    # The range to replace is from prev_sig_idx + 1 to first_comment_idx\n+                    # We want to replace it with a single space.\n+                    # Find a space token to use.\n+                    space_token = None\n+                    for i in range(len(stmt.tokens)):\n+                        if stmt.tokens[i].is_whitespace and stmt.tokens[i].value == ' ':\n+                            space_token = stmt.tokens[i]\n+                            break\n+                    if not space_token:\n+                        for i in range(len(stmt.tokens)):\n+                            if stmt.tokens[i].is_whitespace:\n+                                space_token = stmt.tokens[i]\n+                                break\n+\n+                    if space_token:\n+                        stmt.tokens[prev_sig_idx + 1 : first_comment_idx] = [space_token]\n+                    else:\n+                        # This should rarely happen in valid SQL\n+                        stmt.tokens[prev_sig_idx + 1 : first_comment_idx] = []\n+                else:\n+                    # Case: ... [non-ws/non-semi] [ws/semi]\n+                    # Remove semicolon and all trailing whitespace.\n+                    # We need to find the last non-whitespace, non-semicolon token.\n+                    # We already have last_sig_idx (the semicolon).\n+                    # We need to find the last token that is not whitespace and not semicolon.\n+                    # Wait, the semicolon itself is the last_sig_idx.\n+                    # We want to remove everything from the first whitespace/semicolon after the last non-ws/non-semi token.\n+\n+                    # Let's find the last token that is not whitespace and not semicolon.\n+                    last_non_ws_non_semi = last_sig_idx - 1\n+                    while last_non_ws_non_semi >= 0:\n+                        tok = stmt.tokens[last_non_ws_non_semi]\n+                        if not (tok.is_whitespace or tok.value == ';'):\n+                            break\n+                        last_non_ws_non_semi -= 1\n+\n+                    # The range to remove is from last_non_ws_non_semi + 1 to the end.\n+                    stmt.tokens[last_non_ws_non_semi + 1:] = []\n+\n+            return stmt\n \n \n # ---------------------------\n"
+      },
+      {
+        "id": "S2",
+        "title": "Update `sqlparse/formatter.py` to validate and use `strip_trailing_semicolon` option",
+        "files": [
+          "sqlparse/formatter.py"
+        ],
+        "status": "done",
+        "result": "Update `sqlparse/formatter.py` to validate and use `strip_trailing_semicolon` option | tests: 538 passed",
+        "tests": [],
+        "attempts": 0,
+        "patch": "--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -42,6 +42,12 @@\n     if strip_ws not in [True, False]:\n         raise SQLParseError('Invalid value for strip_whitespace: '\n                             f'{strip_ws!r}')\n+\n+    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)\n+    if strip_trailing_semicolon not in [True, False]:\n+        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '\n+                            f'{strip_trailing_semicolon!r}')\n+    options['strip_trailing_semicolon'] = strip_trailing_semicolon\n \n     truncate_strings = options.get('truncate_strings')\n     if truncate_strings is not None:\n@@ -167,6 +173,9 @@\n         stack.enable_grouping()\n         stack.stmtprocess.append(filters.StripWhitespaceFilter())\n \n+    if options.get('strip_trailing_semicolon'):\n+        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())\n+\n     if options.get('reindent'):\n         stack.enable_grouping()\n         stack.stmtprocess.append(\n"
+      },
+      {
+        "id": "S3",
+        "title": "Add `--strip-semicolon` flag to `sqlparse/cli.py`",
+        "files": [
+          "sqlparse/cli.py"
+        ],
+        "status": "done",
+        "result": "Add `--strip-semicolon` flag to `sqlparse/cli.py` | tests: 538 passed",
+        "tests": [],
+        "attempts": 0,
+        "patch": "--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,12 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '--strip-semicolon',\n+        dest='strip_trailing_semicolon',\n+        action='store_true',\n+        default=False,\n+        help='strip trailing semicolons')\n     return parser\n \n \n"
+      },
+      {
+        "id": "S4",
+        "title": "Add regression tests for semicolon stripping in `tests/test_strip_semicolon.py`",
+        "files": [
+          "tests/test_strip_semicolon.py"
+        ],
+        "status": "failed",
+        "result": "Regressions against the baseline: tests.test_split::test_split_strip_semicolon[  select * from foo;\\n\\nselect * from bar;\\n\\n\\n\\n-expected3], tests.test_split::test_split_strip_semicolon[select * from foo-expected1], tests.test_split::test_split_strip_semicolon[select * from foo; select * from bar;-expected2], tests.test_split::test_split_strip_semicolon[select * from foo;-expected0], tests.test_split::test_split_strip_semicolon[select * from foo\\n\\n;  bar-expected4], tests.test_split::test_split_strip_semicolon_procedure, tests.test_strip_semicolon::test_cli_strip_semicolon, tests.test_strip_semicolon::test_strip_trailing_semicolon_basic, tests.test_strip_semicolon::test_strip_trailing_semicolon_reindent, tests.test_strip_semicolon::test_strip_trailing_semicolon_with_comment",
+        "tests": [],
+        "attempts": 1,
+        "patch": "--- /dev/null\n+++ b/tests/test_strip_semicolon.py\n@@ -0,0 +1,32 @@\n+import pytest\n+import sqlparse\n+from sqlparse.exceptions import SQLParseError\n+from sqlparse.cli import main\n+\n+def test_strip_trailing_semicolon_basic():\n+    assert sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True) == \"SELECT a, b FROM users\"\n+\n+def test_strip_trailing_semicolon_reindent():\n+    # Note: reindent=True adds newlines between statements\n+    formatted = sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)\n+    assert formatted == \"SELECT 1\\n\\nSELECT 2\"\n+\n+def test_strip_trailing_semicolon_with_comment():\n+    assert sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True) == \"SELECT 1 -- trailing comment\"\n+\n+def test_strip_trailing_semicolon_invalid_option():\n+    with pytest.raises(SQLParseError):\n+        sqlparse.format(\"SELECT 1;\", strip_trailing_semicolon=\"yes\")\n+\n+def test_cli_strip_semicolon(tmp_path, capsys):\n+    sql_file = tmp_path / \"test.sql\"\n+    sql_file.write_text(\"SELECT 1; -- comment\")\n+\n+    # We need to mock sys.argv or pass args to main if main supports it.\n+    # The spec says: sqlparse.cli.main([\"--strip-semicolon\", <file>])\n+    main([\"--strip-semicolon\", str(sql_file)])\n+\n+    captured = capsys.readouterr().out\n+    # The output should have the semicolon stripped\n+    assert \"SELECT 1 -- comment\" in captured\n+    assert \";\" not in captured.split(\"--\")[0]\n"
+      }
+    ],
+    "specification": "# Add `strip_trailing_semicolon` option to `sqlparse.format()` and `--strip-semicolon` flag to CLI\n\n## Overview\n\n`sqlparse.split(..., strip_semicolon=True)` already supports removing trailing semicolons when splitting statements, but `sqlparse.format()` and the `sqlformat` CLI currently have no option to strip trailing semicolons during formatting. In addition, when a statement ends with a semicolon followed by a trailing comment (e.g. `SELECT id FROM users; -- active users`), `StripTrailingSemicolonFilter` fails to remove the semicolon before the trailing comment.\n\n## Requirements\n\n1. **Formatter Option Validation & Filter Stack (`sqlparse/formatter.py`)**:\n   - In `validate_options(options)`, validate `strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)`:\n     - Must be a boolean (`True` or `False`); otherwise raise `SQLParseError(f'Invalid value for strip_trailing_semicolon: {strip_trailing_semicolon!r}')`.\n     - Store `options['strip_trailing_semicolon'] = strip_trailing_semicolon`.\n   - In `build_filter_stack(stack, options)`, when `options.get('strip_trailing_semicolon')` is `True`, append `filters.StripTrailingSemicolonFilter()` to `stack.stmtprocess`.\n\n2. **Comment-Aware Semicolon Stripping (`sqlparse/filters/others.py`)**:\n   - Enhance `StripTrailingSemicolonFilter.process(self, stmt)` so that:\n     - When a statement ends with `;` (and any trailing whitespace), all trailing semicolons and trailing whitespace tokens are removed.\n     - When a statement ends with a trailing comment (e.g. `SELECT 1; -- note` or `SELECT 1 ; /* note */`), any semicolon token `;` (and whitespace immediately before `;`) preceding the trailing comment is removed while preserving a single space before the trailing comment (`SELECT 1 -- note`).\n\n3. **CLI Flag (`sqlparse/cli.py`)**:\n   - In `create_parser()`, add `--strip-semicolon` to the `Formatting Options` argument group with `dest='strip_trailing_semicolon'`, `action='store_true'`, `default=False`.\n\n## Acceptance Criteria\n\n1. `sqlparse.format(\"SELECT a, b FROM users;\", strip_trailing_semicolon=True)` returns `\"SELECT a, b FROM users\"`.\n2. `sqlparse.format(\"SELECT 1; SELECT 2;\", reindent=True, strip_trailing_semicolon=True)` returns `\"SELECT 1\\n\\nSELECT 2\"`.\n3. `sqlparse.format(\"SELECT 1; -- trailing comment\", strip_trailing_semicolon=True)` returns `\"SELECT 1 -- trailing comment\"`.\n4. Passing a non-boolean `strip_trailing_semicolon=\"yes\"` raises `SQLParseError`.\n5. Running `sqlparse.cli.main([\"--strip-semicolon\", <file>])` outputs the formatted SQL without trailing semicolons.",
+    "conventions": {
+      "lint_command": "ruff check .",
+      "naming": "snake_case for functions and methods; PascalCase for classes",
+      "test_command": "pytest -q"
+    }
+  },
+  "workspace": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-b28c5a2110dd819a91886391/agent-ws-zrhzmcoy/repo-15-feature-001",
+  "task_dir": "/workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-b28c5a2110dd819a91886391/agent-ws-zrhzmcoy/repo-15-feature-001/.agent_memory/tasks/task-b28c5a2110dd819a91886391",
+  "diff": "--- a/sqlparse/filters/others.py\n+++ b/sqlparse/filters/others.py\n@@ -164,10 +164,234 @@\n class StripTrailingSemicolonFilter:\n \n     def process(self, stmt):\n-        while stmt.tokens and (stmt.tokens[-1].is_whitespace\n-                               or stmt.tokens[-1].value == ';'):\n-            stmt.tokens.pop()\n-        return stmt\n+            if not stmt.tokens:\n+                return stmt\n+\n+            # Find the last non-comment, non-whitespace token\n+            last_idx = len(stmt.tokens) - 1\n+            while last_idx >= 0:\n+                token = stmt.tokens[last_idx]\n+                if not (token.is_whitespace or isinstance(token, (sql.Comment, T.Comment))):\n+                    break\n+                last_idx -= 1\n+\n+            # If the last significant token is a semicolon, we might need to strip it\n+            if last_idx >= 0 and stmt.tokens[last_idx].value == ';':\n+                # Check if there are trailing comments after the semicolon\n+                # The spec says: if it ends with a trailing comment, remove semicolon and whitespace before it,\n+                # preserving a single space before the comment.\n+\n+                # 1. Identify the range of trailing comments/whitespace at the very end\n+                comment_end = len(stmt.tokens)\n+                comment_start = last_idx + 1\n+\n+                # We need to find if there's a comment at the end\n+                # The loop above stopped at the last non-comment/non-ws token.\n+                # If that token is a semicolon, we check if there's a comment following it.\n+\n+                # Let's find the actual end of the statement (ignoring trailing comments/ws)\n+                # The 'last_idx' is the index of the last significant token (the semicolon).\n+\n+                # Find the start of the trailing comment block\n+                # A comment block starts after the semicolon and any whitespace\n+                # But we want to remove the semicolon and the whitespace BEFORE it.\n+\n+                # Let's find the first comment in the trailing sequence\n+                first_comment_idx = -1\n+                for i in range(last_idx + 1, len(stmt.tokens)):\n+                    if isinstance(stmt.tokens[i], (sql.Comment, T.Comment)):\n+                        first_comment_idx = i\n+                        break\n+\n+                if first_comment_idx != -1:\n+                    # Case: SELECT 1; -- comment\n+                    # We want to remove the semicolon and any whitespace immediately preceding it.\n+                    # And we want to ensure there is exactly one space before the comment.\n+                    # The requirement: \"any semicolon token ';' (and whitespace immediately before ';') \n+                    # preceding the trailing comment is removed while preserving a single space before the trailing comment\"\n+\n+                    # Find whitespace before the semicolon\n+                    ws_before_idx = last_idx - 1\n+                    while ws_before_idx >= 0 and stmt.tokens[ws_before_idx].is_whitespace:\n+                        ws_before_idx -= 1\n+\n+                    # The range to replace is [ws_before_idx + 1 : first_comment_idx]\n+                    # We replace it with a single space token if the comment is not at the start.\n+                    # However, the simplest way is to remove the semicolon and its preceding whitespace,\n+                    # then ensure the token before the comment is a single space.\n+\n+                    # Let's find the index of the token that should be before the comment\n+                    # It's the token at ws_before_idx + 1 (which is the semicolon or whitespace)\n+                    # Actually, the spec says: remove semicolon and whitespace before it.\n+                    # Then preserve a single space before the comment.\n+\n+                    # Let's find the last non-whitespace, non-semicolon token before the semicolon\n+                    # That is 'ws_before_idx'\n+\n+                    # New tokens: tokens[:ws_before_idx + 1] + [Space] + tokens[first_comment_idx:]\n+                    # But we must be careful about the 'Space' token type.\n+                    from sqlparse import tokens as T\n+                    space_token = T.Whitespace.Types.Space if hasattr(T.Whitespace, 'Types') else T.Whitespace\n+                    # Since we can't easily create new tokens with correct types without knowing the constructor,\n+                    # and we should use existing objects, let's see if we can just use a whitespace token.\n+\n+                    # The requirement is to replace the gap with a single space.\n+                    # Let's find a whitespace token to use or just use a simple one.\n+                    # Actually, the easiest way to satisfy \"preserving a single space\" is to\n+                    # remove the semicolon and all whitespace around it, then insert one space.\n+\n+                    # Find the index of the last token that is NOT whitespace and NOT semicolon\n+                    # This is 'ws_before_idx'\n+\n+                    # The tokens to remove are from ws_before_idx + 1 to first_comment_idx - 1\n+                    # Wait, if we want to preserve a single space before the comment,\n+                    # we should replace the range [ws_before_idx + 1 : first_comment_idx] with a single space.\n+\n+                    # Let's find the index of the last token that is not whitespace and not semicolon\n+                    # We already have it: ws_before_idx.\n+\n+                    # We need to replace the slice from ws_before_idx + 1 to first_comment_idx\n+                    # with a single whitespace token.\n+                    # To be safe, let's find an existing whitespace token or create one.\n+                    # But we can't easily create one. Let's use the first whitespace token found in the stmt.\n+\n+                    # Actually, the requirement is simpler: \"remove semicolon and whitespace before it... \n+                    # preserving a single space before the trailing comment\".\n+                    # This means the sequence [..., non-ws, ws, ;, ws, comment] becomes [..., non-ws, ' ', comment].\n+\n+                    # Let's find the index of the first whitespace token in the trailing part\n+                    # or just use the index of the semicolon.\n+\n+                    # Let's try this: find the last token that is not whitespace and not semicolon.\n+                    # Then the next token is the start of the 'to be removed' section.\n+                    # The section ends at the first comment.\n+\n+                    # Find the index of the first comment\n+                    # (already found: first_comment_idx)\n+\n+                    # Find the index of the last token that is not whitespace and not semicolon\n+                    # (already found: ws_before_idx)\n+\n+                    # We need to replace stmt.tokens[ws_before_idx + 1 : first_comment_idx] \n+                    # with a single space token.\n+                    # Since we don't have a way to create a Token easily, let's use a token from the list.\n+\n+                    # Let's find a whitespace token in the statement to use as a template.\n+                    space_template = None\n+                    for t in stmt.tokens:\n+                        if t.is_whitespace:\n+                            space_template = t\n+                            break\n+\n+                    if space_template:\n+                        # We need a single space. If the template is more than one space, we might need to be careful.\n+                        # But the requirement is just \"a single space\".\n+                        # Let's just use a token with value ' '.\n+                        # Since we can't easily instantiate Token, let's try to find a single-space token.\n+                        for t in stmt.tokens:\n+                            if t.is_whitespace and t.value == ' ':\n+                                space_template = t\n+                                break\n+\n+                        if space_template:\n+                            stmt.tokens[ws_before_idx + 1 : first_comment_idx] = [space_template]\n+                        else:\n+                            # Fallback: if no single space token, just use the first whitespace token\n+                            stmt.tokens[ws_before_idx + 1 : first_comment_idx] = [space_template]\n+                    else:\n+                        # If no whitespace token exists, we can't easily insert one without knowing the class.\n+                        # But in SQL, there's almost always whitespace.\n+                        pass\n+                else:\n+                    # Case: SELECT 1; (no trailing comment)\n+                    # Remove semicolon and all trailing whitespace.\n+                    # The loop at the beginning of the function already handles this!\n+                    # It pops tokens from the end as long as they are whitespace or ';'.\n+                    # However, the loop at the beginning might pop the semicolon but leave the comment.\n+                    # Wait, the loop at the beginning: \n+                    # while stmt.tokens and (stmt.tokens[-1].is_whitespace or stmt.tokens[-1].value == ';'):\n+                    # This will stop at the first comment.\n+                    # If the statement is [..., ';', ' ', '-- comment'], the loop stops at '-- comment'.\n+                    # So it doesn't remove the semicolon.\n+\n+                    # Let's refine the logic.\n+                    pass\n+\n+            # Let's restart the logic to be cleaner.\n+            # 1. Find the last non-comment, non-whitespace token.\n+            # 2. If it's a semicolon:\n+            #    a. If there are trailing comments after it:\n+            #       Find the first comment. Remove the semicolon and all whitespace between the last \n+            #       non-ws/non-semicolon token and that comment, replacing it with a single space.\n+            #    b. If there are no trailing comments:\n+            #       Remove the semicolon and all trailing whitespace.\n+\n+            # Re-implementing:\n+            last_sig_idx = -1\n+            for i in range(len(stmt.tokens) - 1, -1, -1):\n+                tok = stmt.tokens[i]\n+                if not (tok.is_whitespace or isinstance(tok, (sql.Comment, T.Comment))):\n+                    last_sig_idx = i\n+                    break\n+\n+            if last_sig_idx != -1 and stmt.tokens[last_sig_idx].value == ';':\n+                # Check for trailing comments\n+                first_comment_idx = -1\n+                for i in range(last_sig_idx + 1, len(stmt.tokens)):\n+                    if isinstance(stmt.tokens[i], (sql.Comment, T.Comment)):\n+                        first_comment_idx = i\n+                        break\n+\n+                if first_comment_idx != -1:\n+                    # Case: ... [non-ws/non-semi] [ws/semi] [comment]\n+                    # Find the last token that is not whitespace and not semicolon\n+                    prev_sig_idx = last_sig_idx - 1\n+                    while prev_sig_idx >= 0:\n+                        tok = stmt.tokens[prev_sig_idx]\n+                        if not (tok.is_whitespace or tok.value == ';' or isinstance(tok, (sql.Comment, T.Comment))):\n+                            break\n+                        prev_sig_idx -= 1\n+\n+                    # The range to replace is from prev_sig_idx + 1 to first_comment_idx\n+                    # We want to replace it with a single space.\n+                    # Find a space token to use.\n+                    space_token = None\n+                    for i in range(len(stmt.tokens)):\n+                        if stmt.tokens[i].is_whitespace and stmt.tokens[i].value == ' ':\n+                            space_token = stmt.tokens[i]\n+                            break\n+                    if not space_token:\n+                        for i in range(len(stmt.tokens)):\n+                            if stmt.tokens[i].is_whitespace:\n+                                space_token = stmt.tokens[i]\n+                                break\n+\n+                    if space_token:\n+                        stmt.tokens[prev_sig_idx + 1 : first_comment_idx] = [space_token]\n+                    else:\n+                        # This should rarely happen in valid SQL\n+                        stmt.tokens[prev_sig_idx + 1 : first_comment_idx] = []\n+                else:\n+                    # Case: ... [non-ws/non-semi] [ws/semi]\n+                    # Remove semicolon and all trailing whitespace.\n+                    # We need to find the last non-whitespace, non-semicolon token.\n+                    # We already have last_sig_idx (the semicolon).\n+                    # We need to find the last token that is not whitespace and not semicolon.\n+                    # Wait, the semicolon itself is the last_sig_idx.\n+                    # We want to remove everything from the first whitespace/semicolon after the last non-ws/non-semi token.\n+\n+                    # Let's find the last token that is not whitespace and not semicolon.\n+                    last_non_ws_non_semi = last_sig_idx - 1\n+                    while last_non_ws_non_semi >= 0:\n+                        tok = stmt.tokens[last_non_ws_non_semi]\n+                        if not (tok.is_whitespace or tok.value == ';'):\n+                            break\n+                        last_non_ws_non_semi -= 1\n+\n+                    # The range to remove is from last_non_ws_non_semi + 1 to the end.\n+                    stmt.tokens[last_non_ws_non_semi + 1:] = []\n+\n+            return stmt\n \n \n # ---------------------------\n--- a/sqlparse/formatter.py\n+++ b/sqlparse/formatter.py\n@@ -42,6 +42,12 @@\n     if strip_ws not in [True, False]:\n         raise SQLParseError('Invalid value for strip_whitespace: '\n                             f'{strip_ws!r}')\n+\n+    strip_trailing_semicolon = options.get('strip_trailing_semicolon', False)\n+    if strip_trailing_semicolon not in [True, False]:\n+        raise SQLParseError(f'Invalid value for strip_trailing_semicolon: '\n+                            f'{strip_trailing_semicolon!r}')\n+    options['strip_trailing_semicolon'] = strip_trailing_semicolon\n \n     truncate_strings = options.get('truncate_strings')\n     if truncate_strings is not None:\n@@ -167,6 +173,9 @@\n         stack.enable_grouping()\n         stack.stmtprocess.append(filters.StripWhitespaceFilter())\n \n+    if options.get('strip_trailing_semicolon'):\n+        stack.stmtprocess.append(filters.StripTrailingSemicolonFilter())\n+\n     if options.get('reindent'):\n         stack.enable_grouping()\n         stack.stmtprocess.append(\n--- a/sqlparse/cli.py\n+++ b/sqlparse/cli.py\n@@ -160,6 +160,12 @@\n         default='utf-8',\n         help='Specify the input encoding (default utf-8)')\n \n+    group.add_argument(\n+        '--strip-semicolon',\n+        dest='strip_trailing_semicolon',\n+        action='store_true',\n+        default=False,\n+        help='strip trailing semicolons')\n     return parser\n \n \n",
+  "files_changed": [
+    "sqlparse/cli.py",
+    "sqlparse/filters/others.py",
+    "sqlparse/formatter.py"
+  ],
+  "resumed": false,
+  "approval_requests": [],
+  "next_steps": [
+    "Review /workspace/uit/nhom-20/backend/.agent_memory/workspaces/task-b28c5a2110dd819a91886391/agent-ws-zrhzmcoy/repo-15-feature-001/.agent_memory/tasks/task-b28c5a2110dd819a91886391 and fix manually; unfinished steps: S4"
+  ],
+  "trace": [
+    {
+      "step": "feature_step",
+      "seq": 1,
+      "ts": "2026-12-16T19:17:50.077467+00:00",
+      "node": "plan_task",
+      "active": ""
+    },
+    {
+      "step": "repo_memory_loaded",
+      "seq": 2,
+      "ts": "2026-12-16T19:17:50.079891+00:00",
+      "entries": 3
+    },
+    {
+      "step": "llm_call",
+      "seq": 3,
+      "ts": "2026-12-16T19:17:55.267776+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 1752,
+      "completion_tokens": 549,
+      "cost_usd": 0,
+      "duration_ms": 5183
+    },
+    {
+      "step": "plan_created",
+      "seq": 4,
+      "ts": "2026-12-16T19:17:58.301798+00:00",
+      "steps": 4
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 5,
+      "ts": "2026-12-16T19:17:58.304034+00:00",
+      "node": "plan_task",
+      "duration_ms": 8226
+    },
+    {
+      "step": "feature_step",
+      "seq": 6,
+      "ts": "2026-12-16T19:17:58.312098+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "step_selected",
+      "seq": 7,
+      "ts": "2026-12-16T19:17:58.313934+00:00",
+      "step_id": "S1",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 8,
+      "ts": "2026-12-16T19:17:58.314078+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 9,
+      "ts": "2026-12-16T19:17:58.325333+00:00",
+      "node": "propose_step",
+      "active": "S1"
+    },
+    {
+      "step": "llm_call",
+      "seq": 10,
+      "ts": "2026-12-16T19:18:06.967855+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 6744,
+      "completion_tokens": 843,
+      "cost_usd": 0,
+      "duration_ms": 8631
+    },
+    {
+      "step": "llm_call",
+      "seq": 11,
+      "ts": "2026-12-16T19:18:12.570347+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 5503,
+      "completion_tokens": 542,
+      "cost_usd": 0,
+      "duration_ms": 5594
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 12,
+      "ts": "2026-12-16T19:18:12.576425+00:00",
+      "step_id": "S1",
+      "chars": 2238
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 13,
+      "ts": "2026-12-16T19:18:12.576542+00:00",
+      "node": "propose_step",
+      "duration_ms": 14251
+    },
+    {
+      "step": "feature_step",
+      "seq": 14,
+      "ts": "2026-12-16T19:18:12.583717+00:00",
+      "node": "apply_step",
+      "active": "S1"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 15,
+      "ts": "2026-12-16T19:18:13.760699+00:00",
+      "step_id": "S1",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 16,
+      "ts": "2026-12-16T19:18:13.761823+00:00",
+      "node": "apply_step",
+      "duration_ms": 1178
+    },
+    {
+      "step": "feature_step",
+      "seq": 17,
+      "ts": "2026-12-16T19:18:13.772074+00:00",
+      "node": "verify_step",
+      "active": "S1"
+    },
+    {
+      "step": "step_tested",
+      "seq": 18,
+      "ts": "2026-12-16T19:18:16.696187+00:00",
+      "step_id": "S1",
+      "status": "completed",
+      "tests": 540
+    },
+    {
+      "step": "step_done",
+      "seq": 19,
+      "ts": "2026-12-16T19:18:16.698743+00:00",
+      "step_id": "S1"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 20,
+      "ts": "2026-12-16T19:18:16.698957+00:00",
+      "node": "verify_step",
+      "duration_ms": 2926
+    },
+    {
+      "step": "feature_step",
+      "seq": 21,
+      "ts": "2026-12-16T19:18:16.705399+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "step_selected",
+      "seq": 22,
+      "ts": "2026-12-16T19:18:16.707919+00:00",
+      "step_id": "S2",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 23,
+      "ts": "2026-12-16T19:18:16.708077+00:00",
+      "node": "select_step",
+      "duration_ms": 2
+    },
+    {
+      "step": "feature_step",
+      "seq": 24,
+      "ts": "2026-12-16T19:18:16.714501+00:00",
+      "node": "propose_step",
+      "active": "S2"
+    },
+    {
+      "step": "llm_call",
+      "seq": 25,
+      "ts": "2026-12-16T19:18:36.405428+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 4734,
+      "completion_tokens": 2042,
+      "cost_usd": 0,
+      "duration_ms": 19685
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 26,
+      "ts": "2026-12-16T19:18:36.409901+00:00",
+      "step_id": "S2",
+      "chars": 1015
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 27,
+      "ts": "2026-12-16T19:18:36.410019+00:00",
+      "node": "propose_step",
+      "duration_ms": 19695
+    },
+    {
+      "step": "feature_step",
+      "seq": 28,
+      "ts": "2026-12-16T19:18:36.418146+00:00",
+      "node": "apply_step",
+      "active": "S2"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 29,
+      "ts": "2026-12-16T19:18:37.470120+00:00",
+      "step_id": "S2",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 30,
+      "ts": "2026-12-16T19:18:37.472295+00:00",
+      "node": "apply_step",
+      "duration_ms": 1054
+    },
+    {
+      "step": "feature_step",
+      "seq": 31,
+      "ts": "2026-12-16T19:18:37.478960+00:00",
+      "node": "verify_step",
+      "active": "S2"
+    },
+    {
+      "step": "step_tested",
+      "seq": 32,
+      "ts": "2026-12-16T19:18:40.346457+00:00",
+      "step_id": "S2",
+      "status": "completed",
+      "tests": 540
+    },
+    {
+      "step": "step_done",
+      "seq": 33,
+      "ts": "2026-12-16T19:18:40.348517+00:00",
+      "step_id": "S2"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 34,
+      "ts": "2026-12-16T19:18:40.348744+00:00",
+      "node": "verify_step",
+      "duration_ms": 2869
+    },
+    {
+      "step": "feature_step",
+      "seq": 35,
+      "ts": "2026-12-16T19:18:40.354970+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "step_selected",
+      "seq": 36,
+      "ts": "2026-12-16T19:18:40.356408+00:00",
+      "step_id": "S3",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 37,
+      "ts": "2026-12-16T19:18:40.356532+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 38,
+      "ts": "2026-12-16T19:18:40.361594+00:00",
+      "node": "propose_step",
+      "active": "S3"
+    },
+    {
+      "step": "llm_call",
+      "seq": 39,
+      "ts": "2026-12-16T19:18:41.316722+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 4779,
+      "completion_tokens": 68,
+      "cost_usd": 0,
+      "duration_ms": 950
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 40,
+      "ts": "2026-12-16T19:18:41.319591+00:00",
+      "step_id": "S3",
+      "chars": 370
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 41,
+      "ts": "2026-12-16T19:18:41.319701+00:00",
+      "node": "propose_step",
+      "duration_ms": 958
+    },
+    {
+      "step": "feature_step",
+      "seq": 42,
+      "ts": "2026-12-16T19:18:41.326700+00:00",
+      "node": "apply_step",
+      "active": "S3"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 43,
+      "ts": "2026-12-16T19:18:42.388261+00:00",
+      "step_id": "S3",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 44,
+      "ts": "2026-12-16T19:18:42.389315+00:00",
+      "node": "apply_step",
+      "duration_ms": 1062
+    },
+    {
+      "step": "feature_step",
+      "seq": 45,
+      "ts": "2026-12-16T19:18:42.393742+00:00",
+      "node": "verify_step",
+      "active": "S3"
+    },
+    {
+      "step": "step_tested",
+      "seq": 46,
+      "ts": "2026-12-16T19:18:45.435082+00:00",
+      "step_id": "S3",
+      "status": "completed",
+      "tests": 540
+    },
+    {
+      "step": "step_done",
+      "seq": 47,
+      "ts": "2026-12-16T19:18:45.437012+00:00",
+      "step_id": "S3"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 48,
+      "ts": "2026-12-16T19:18:45.437181+00:00",
+      "node": "verify_step",
+      "duration_ms": 3043
+    },
+    {
+      "step": "feature_step",
+      "seq": 49,
+      "ts": "2026-12-16T19:18:45.442882+00:00",
+      "node": "select_step",
+      "active": ""
+    },
+    {
+      "step": "step_selected",
+      "seq": 50,
+      "ts": "2026-12-16T19:18:45.444389+00:00",
+      "step_id": "S4",
+      "status": "doing"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 51,
+      "ts": "2026-12-16T19:18:45.444523+00:00",
+      "node": "select_step",
+      "duration_ms": 1
+    },
+    {
+      "step": "feature_step",
+      "seq": 52,
+      "ts": "2026-12-16T19:18:45.450597+00:00",
+      "node": "propose_step",
+      "active": "S4"
+    },
+    {
+      "step": "llm_call",
+      "seq": 53,
+      "ts": "2026-12-16T19:18:49.518026+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 3078,
+      "completion_tokens": 420,
+      "cost_usd": 0,
+      "duration_ms": 4063
+    },
+    {
+      "step": "step_patch_recorded",
+      "seq": 54,
+      "ts": "2026-12-16T19:18:49.519821+00:00",
+      "step_id": "S4",
+      "chars": 1461
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 55,
+      "ts": "2026-12-16T19:18:49.519910+00:00",
+      "node": "propose_step",
+      "duration_ms": 4069
+    },
+    {
+      "step": "feature_step",
+      "seq": 56,
+      "ts": "2026-12-16T19:18:49.527977+00:00",
+      "node": "apply_step",
+      "active": "S4"
+    },
+    {
+      "step": "step_patch_applied",
+      "seq": 57,
+      "ts": "2026-12-16T19:18:50.635611+00:00",
+      "step_id": "S4",
+      "applied": true
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 58,
+      "ts": "2026-12-16T19:18:50.638130+00:00",
+      "node": "apply_step",
+      "duration_ms": 1110
+    },
+    {
+      "step": "feature_step",
+      "seq": 59,
+      "ts": "2026-12-16T19:18:50.645099+00:00",
+      "node": "verify_step",
+      "active": "S4"
+    },
+    {
+      "step": "step_tested",
+      "seq": 60,
+      "ts": "2026-12-16T19:18:53.625355+00:00",
+      "step_id": "S4",
+      "status": "completed",
+      "tests": 545
+    },
+    {
+      "step": "correction_target",
+      "seq": 61,
+      "ts": "2026-12-16T19:18:53.637184+00:00",
+      "file": "sqlparse/filters/others.py",
+      "symbol": "StripTrailingSemicolonFilter.process",
+      "tests": 1,
+      "regenerate": false
+    },
+    {
+      "step": "llm_call",
+      "seq": 62,
+      "ts": "2026-12-16T19:18:59.030378+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 4427,
+      "completion_tokens": 533,
+      "cost_usd": 0,
+      "duration_ms": 5389
+    },
+    {
+      "step": "correction_planned",
+      "seq": 63,
+      "ts": "2026-12-16T19:18:59.038145+00:00",
+      "step_id": "S4",
+      "file": "sqlparse/filters/others.py",
+      "charged": "S4"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 64,
+      "ts": "2026-12-16T19:18:59.038342+00:00",
+      "node": "verify_step",
+      "duration_ms": 8393
+    },
+    {
+      "step": "feature_step",
+      "seq": 65,
+      "ts": "2026-12-16T19:18:59.050167+00:00",
+      "node": "correct_step",
+      "active": "S4"
+    },
+    {
+      "step": "correction_applied",
+      "seq": 66,
+      "ts": "2026-12-16T19:19:00.173861+00:00",
+      "step_id": "S4",
+      "file": "sqlparse/filters/others.py"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 67,
+      "ts": "2026-12-16T19:19:00.175698+00:00",
+      "node": "correct_step",
+      "duration_ms": 1125
+    },
+    {
+      "step": "feature_step",
+      "seq": 68,
+      "ts": "2026-12-16T19:19:00.181918+00:00",
+      "node": "verify_step",
+      "active": "S4"
+    },
+    {
+      "step": "step_tested",
+      "seq": 69,
+      "ts": "2026-12-16T19:19:03.281910+00:00",
+      "step_id": "S4",
+      "status": "completed",
+      "tests": 545
+    },
+    {
+      "step": "correction_target",
+      "seq": 70,
+      "ts": "2026-12-16T19:19:03.295301+00:00",
+      "file": "sqlparse/filters/others.py",
+      "symbol": "StripTrailingSemicolonFilter.process",
+      "tests": 1,
+      "regenerate": true
+    },
+    {
+      "step": "llm_call",
+      "seq": 71,
+      "ts": "2026-12-16T19:19:32.687758+00:00",
+      "model": "gemma-4-26b",
+      "prompt_tokens": 3978,
+      "completion_tokens": 3076,
+      "cost_usd": 0,
+      "duration_ms": 29388
+    },
+    {
+      "step": "correction_planned",
+      "seq": 72,
+      "ts": "2026-12-16T19:19:32.700253+00:00",
+      "step_id": "S4",
+      "file": "sqlparse/filters/others.py",
+      "charged": "S1"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 73,
+      "ts": "2026-12-16T19:19:32.700419+00:00",
+      "node": "verify_step",
+      "duration_ms": 32518
+    },
+    {
+      "step": "feature_step",
+      "seq": 74,
+      "ts": "2026-12-16T19:19:32.715677+00:00",
+      "node": "correct_step",
+      "active": "S4"
+    },
+    {
+      "step": "correction_applied",
+      "seq": 75,
+      "ts": "2026-12-16T19:19:33.850360+00:00",
+      "step_id": "S4",
+      "file": "sqlparse/filters/others.py"
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 76,
+      "ts": "2026-12-16T19:19:33.851565+00:00",
+      "node": "correct_step",
+      "duration_ms": 1135
+    },
+    {
+      "step": "feature_step",
+      "seq": 77,
+      "ts": "2026-12-16T19:19:33.856868+00:00",
+      "node": "verify_step",
+      "active": "S4"
+    },
+    {
+      "step": "step_tested",
+      "seq": 78,
+      "ts": "2026-12-16T19:19:37.006023+00:00",
+      "step_id": "S4",
+      "status": "completed",
+      "tests": 545
+    },
+    {
+      "step": "feature_step_end",
+      "seq": 79,
+      "ts": "2026-12-16T19:19:37.017704+00:00",
+      "node": "verify_step",
+      "duration_ms": 3160
+    },
+    {
+      "step": "run_summary",
+      "seq": 80,
+      "ts": "2026-12-16T19:19:37.017704+00:00",
+      "duration_ms": 106940,
+      "tokens": {
+        "prompt": 34995,
+        "completion": 8073,
+        "total": 43068
+      },
+      "cost_usd": 0,
+      "tool_calls": 0,
+      "llm_calls": 8,
+      "status": "failed"
+    }
+  ]
+}

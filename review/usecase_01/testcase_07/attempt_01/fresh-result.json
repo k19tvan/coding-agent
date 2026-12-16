@@ -1,0 +1,50 @@
+{
+  "case": {
+    "uc": 1,
+    "id": "uc01-case-01",
+    "repo": "/workspace/uit/nhom-20/backend/tests/fixtures/sample_repo",
+    "message": "/issue ZeroDivisionError in Calculator.divide when b is zero\nCalling divide(10, 0) raises ZeroDivisionError in calculator.py:25. Stacktrace:\nTraceback (most recent call last):\n  File 'calculator.py', line 25, in divide\n    raise ZeroDivisionError('Cannot divide by zero')\nZeroDivisionError: Cannot divide by zero",
+    "case_dir": "/workspace/uit/nhom-20/review/usecase_01/testcase_uc01-case-01",
+    "expected": {
+      "type": "bug",
+      "route": "fix",
+      "priority": [
+        "P0",
+        "P1"
+      ],
+      "affected_files": [
+        "calculator.py"
+      ],
+      "missing_info_empty": true,
+      "has_acceptance_criteria": true,
+      "max_affected_files": 5,
+      "affected_files_exist": true
+    },
+    "source": "backend/evals/cases.jsonl"
+  },
+  "started_at": "2026-12-16T15:36:42.393Z",
+  "actions": [],
+  "operations": [],
+  "messages": [],
+  "job_ids": [],
+  "jobs": [],
+  "agent_responses": [],
+  "displayed": [],
+  "browser_errors": [],
+  "model": {
+    "llm": {
+      "provider": "openai_compatible",
+      "model": "gemma-4-26b",
+      "is_offline": false
+    },
+    "default_repo_path": "/workspace/uit/nhom-20"
+  },
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Open Folder', exact: true })\u001b[22m\n",
+  "finished_at": "2026-12-16T15:37:42.458Z",
+  "verdict": {
+    "status": "Bị chặn",
+    "reasons": [
+      "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Open Folder', exact: true })\u001b[22m\n"
+    ]
+  }
+}

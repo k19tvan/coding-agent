@@ -1,0 +1,20 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0
+rootdir: /workspace/uit/nhom-20/backend
+configfile: pyproject.toml
+plugins: anyio-4.15.1, cov-7.1.0, platformdirs-4.14.9, langsmith-0.14.16
+collected 202 items
+
+tests/unit/test_bugfix_agent.py ........................................ [ 19%]
+......................................                                   [ 38%]
+tests/unit/test_feature_agent.py .....................                   [ 49%]
+tests/unit/test_feature_correction.py ......................             [ 59%]
+tests/unit/test_feature_edits.py .....................                   [ 70%]
+tests/unit/test_feature_interfaces.py ........                           [ 74%]
+tests/unit/test_feature_plan.py .............                            [ 80%]
+tests/integration/test_bugfix_integration.py .................           [ 89%]
+tests/integration/test_bugfix_t03.py .................                   [ 97%]
+tests/integration/test_review_handoff.py .....                           [100%]
+
+- generated xml file: /workspace/uit/nhom-20/review/fixes-20261216/evidence/phase6-function-fallback.xml -
+============================= 202 passed in 17.34s =============================

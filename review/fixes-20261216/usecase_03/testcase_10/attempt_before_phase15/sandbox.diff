@@ -1,0 +1,36 @@
+--- a/sqlparse/lexer.py
++++ b/sqlparse/lexer.py
+@@ -66,6 +66,8 @@
+         self.add_keywords(keywords.KEYWORDS_HQL)
+         self.add_keywords(keywords.KEYWORDS_MSACCESS)
+         self.add_keywords(keywords.KEYWORDS)
++        self.add_keywords(keywords.KEYWORDS_SNOWFLAKE)
++        self.add_keywords(keywords.KEYWORDS_BIGQUERY)
+ 
+     def clear(self):
+         """Clear all syntax configurations.
+--- /dev/null
++++ b/tests/test_repro.py
+@@ -0,0 +1,22 @@
++from sqlparse import keywords, tokens
++from sqlparse.lexer import Lexer
++
++def test_lexer_snowflake_bigquery_keywords_registration():
++    """
++    Reproduces the issue where KEYWORDS_SNOWFLAKE and KEYWORDS_BIGQUERY 
++    are not registered during Lexer.default_initialization().
++    """
++    lex = Lexer()
++    lex.default_initialization()
++
++    # Check if Snowflake keyword 'QUALIFY' is correctly identified
++    # Expected: (Token.Keyword, 'QUALIFY')
++    assert lex.is_keyword("QUALIFY") == (tokens.Token.Keyword, 'QUALIFY')
++
++    # Check if BigQuery keyword 'BIGNUMERIC' is correctly identified
++    # Expected: (Token.Name.Builtin, 'BIGNUMERIC')
++    assert lex.is_keyword("BIGNUMERIC") == (tokens.Token.Name.Builtin, 'BIGNUMERIC')
++
++    # Check if the keyword dictionaries are present in lex._keywords
++    assert keywords.KEYWORDS_SNOWFLAKE in lex._keywords
++    assert keywords.KEYWORDS_BIGQUERY in lex._keywords

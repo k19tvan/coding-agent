@@ -1,0 +1,29 @@
+{
+  "case": "http-put-on-patch",
+  "run_id": "http-put-on-patch",
+  "events": [
+    {
+      "step": "review_request",
+      "seq": 1,
+      "ts": "2026-12-16T14:08:34.855086+00:00",
+      "round": 1,
+      "skill": "code-review"
+    },
+    {
+      "step": "llm_call",
+      "seq": 2,
+      "ts": "2026-12-16T14:08:35.027904+00:00",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "duration_ms": 1
+    },
+    {
+      "step": "review_report",
+      "seq": 3,
+      "ts": "2026-12-16T14:08:35.027955+00:00",
+      "verdict": "approve",
+      "round": 1,
+      "skill": "code-review"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "status": "Chưa đạt",
+  "reasons": [
+    "Oracle chưa qua; regression=0.",
+    "Agent failed, stop=patch_retry_limit."
+  ],
+  "metrics": {
+    "ui_result_status": "failed",
+    "actual_model_calls_in_parent_trace": 3,
+    "unexpected_source_changes": [],
+    "agent_status": "failed",
+    "stop_reason": "patch_retry_limit",
+    "changed_files": [
+      "tests/test_repro.py"
+    ],
+    "hidden_grading": {
+      "resolved": false,
+      "regressions": [],
+      "tests_passed": 538,
+      "tests_failed": 2,
+      "issue_id": "bug-009",
+      "type": "bug",
+      "status": "failed",
+      "errors": 0,
+      "skipped": 0,
+      "xfailed": 2,
+      "timed_out": false,
+      "duration_seconds": 6.546,
+      "integrity_violations": [],
+      "candidate_import_verified": true,
+      "pytest_exit_code": 1,
+      "baseline_suite": {
+        "total": 540,
+        "passed": 538,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 2,
+        "missing_count": 0
+      },
+      "hidden_suite": {
+        "total": 2,
+        "passed": 0,
+        "failed": 2,
+        "errors": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "expected_count": 2,
+        "missing_count": 0,
+        "missing_tests": [],
+        "unexpected_skipped": [],
+        "failures": [
+          {
+            "test_id": "hidden_tests.test_bug_009::test_reindent_aligned_union_does_not_hang",
+            "kind": "failure",
+            "message": "Failed: sqlparse.format(..., reindent_aligned=True) hung and timed out after 2.0s on SQL: 'select a from t1 union select a from t2'"
+          },
+          {
+            "test_id": "hidden_tests.test_bug_009::test_reindent_aligned_except_does_not_hang",
+            "kind": "failure",
+            "message": "Failed: sqlparse.format(..., reindent_aligned=True) hung and timed out after 2.0s on SQL: 'select a from t1 except select a from t2'"
+          }
+        ]
+      }
+    }
+  },
+  "mode": "Actual UI outputs + independent acceptance/oracle checks",
+  "raw_sha256": "c1e84e59794ea2c15952f7fea94ed019433ac5083fd5e9530b1ae4ae62f12542"
+}
