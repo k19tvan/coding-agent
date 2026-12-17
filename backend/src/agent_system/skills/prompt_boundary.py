@@ -94,6 +94,7 @@ def render_skill_prompt_block(
     loaded_skill: LoadedSkill | SkillContract,
     *,
     include_body: bool = True,
+    compact: bool = False,
     max_body_chars: int = MAX_SKILL_BODY_CHARS,
     extra_tags: Sequence[str] = (),
 ) -> str:
@@ -133,9 +134,10 @@ def render_skill_prompt_block(
         "allowed_tools": contract.allowed_tools,
     }
     sanitized_payload = _sanitize_value(contract_payload, extra_tags=extra_tags)
-    json_section = json.dumps(sanitized_payload, ensure_ascii=False, indent=2).replace(
-        "</", "<\\/"
-    )
+    json_section = json.dumps(
+        sanitized_payload, ensure_ascii=False, indent=None if compact else 2,
+        separators=(",", ":") if compact else None,
+    ).replace("</", "<\\/")
 
     inner_parts = [json_section]
     if include_body and body and body.strip():

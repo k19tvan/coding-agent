@@ -23,7 +23,7 @@ from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 
 from .candidates import collection_sites, function_site, materialize_extensions, materialize_function, missing_group
-from .context import RepositoryContext, lookup_sources, numbered_excerpts
+from .context import RepositoryContext, focused_test_files, lookup_sources, numbered_excerpts
 from .contracts import (
     BugFixConfig, BugFixReport, BugFixRequest, CollectionEdits, FunctionEdit, Hypothesis, Iteration, LineReplacement, LocatedContext,
     NewTestFile, PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
@@ -251,6 +251,21 @@ class _Run:
         if schema is RepairEdit and state.get("hypothesis"):
             suspects = state["hypothesis"].files
             sources = [s for s in sources if s.file_path in suspects] or sources
+            # Keep the complete cited function for a localized first repair.
+            # Ambiguous, multi-file and retry cases retain wider context.
+            if len(suspects) == 1 and not previous and len(sources) > 1:
+                site = function_site(context, suspects, state["hypothesis"].evidence)
+                if site:
+                    path, start, end, original = site
+                    matches = [s for s in sources if s.file_path == path and s.line_number == start
+                               and s.content.splitlines() == original.splitlines()]
+                    if matches:
+                        try:
+                            self.validate_evidence(state["hypothesis"], context.model_copy(update={"sources": matches}))
+                        except ValueError:
+                            pass  # Other citations need surrounding code.
+                        else:
+                            sources = matches[:1]
         limit = 10500
         if schema is ReproductionPlan:
             # A self-contained snippet already supplies imports and calls.
@@ -258,6 +273,7 @@ class _Run:
             example = has_python_example(self.request.issue.description)
             limit = 1800 if example and not state.get("detail") else 4500
         source_text, visible = numbered_excerpts(sources, min(limit, self.config.max_context_chars))
+        primary = visible
         if schema is not ReproductionPlan:
             extra_sources = list(context.option_sources)
             observation = state.get("target") or state.get("reproduction")
@@ -346,6 +362,10 @@ class _Run:
                 payload = {"issue": payload.pop("issue"), "function_target": {
                     "path": path, "start_line": start, "end_line": end, "original": original,
                 }, **payload}
+                remaining = [s for s in primary if not (
+                    s.file_path == path and s.line_number == start and s.content == original
+                )]
+                payload["context"] = numbered_excerpts(remaining, min(limit, self.config.max_context_chars))[0]
                 self.visible_context = self.visible_context.model_copy(update={"sources": [
                     *self.visible_context.sources,
                     ContextSource(tool_name="read_file", file_path=path, line_number=start, content=original),
@@ -720,7 +740,12 @@ class _Run:
         if state.get("proposal") is None:
             return {}
         iteration = state["iterations"][-1]
-        target = self.test(state["selector"])
+        # Pytest without a selector runs the whole suite. Prefer the observed
+        # failing modules for the first pass, then independently run all tests.
+        selector = state["selector"] or focused_test_files(
+            state["reproduction"].failed_ids, state["context"],
+        )
+        target = self.test(selector)
         iteration.target_test = target
         try:
             suite = self.test([])

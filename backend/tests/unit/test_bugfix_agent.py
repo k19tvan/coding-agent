@@ -10,6 +10,7 @@ from agent_system.core.contracts import ContextSource, IssueRequest
 from agent_system.core.llm.client import FakeLLM, LLMResponse
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.subagents.bugfix_agent import BugFixAgent, BugFixConfig, BugFixReport, BugFixRequest
+from agent_system.subagents.bugfix_agent.context import focused_test_files
 from agent_system.subagents.bugfix_agent.contracts import (
     LocatedContext, PatchResult, TestRun, regression_ids,
 )
@@ -922,3 +923,52 @@ def test_large_function_repair_counts_changed_lines_and_preserves_anchors(tmp_pa
     assert _apply_hunks(original, PatchSet(diff)[0]) == original.replace("return x", "return x + 2")
     large = edit.model_copy(update={"after": ["    x -= 1"] * 67})
     assert inspect_diff(replacement_diff(large, [source]), tmp_path).lines == 134
+
+
+def test_detected_target_runs_before_independent_full_suite(request_data):
+    agent, backend, context = make_agent(request_data)
+    snapshot = context.locate(request_data, None)
+    snapshot.public_tests = [ContextSource(
+        tool_name="read_file", file_path="tests/test_calc.py", line_number=1, content="def test_add(): pass",
+    )]
+    context.locate = lambda request, trace: snapshot
+    assert agent.run(request_data).status == "success"
+    assert [cmd.selector for name, cmd in backend.calls if name == "run_tests"] == [
+        [], ["tests/test_calc.py"], [],
+    ]
+
+
+def test_target_requires_all_failures_to_resolve_to_unique_test_files(request_data):
+    snapshot = ContextDouble().locate(request_data, None)
+    source = ContextSource(tool_name="read_file", file_path="tests/test_calc.py",
+                           line_number=1, content="def test_add(): pass")
+    snapshot.public_tests = [source]
+    nodes = {"tests.test_calc.Case::test_add[1]", "tests/test_calc.py::test_other"}
+    assert focused_test_files(nodes, snapshot) == ["tests/test_calc.py"]
+    for unknown in ["tests.test_calc2::test_other", "../outside.py::test_other", "no_node"]:
+        assert focused_test_files(nodes | {unknown}, snapshot) == []
+    snapshot.public_tests.append(source.model_copy(update={"file_path": "tests/test_calc/Case.py"}))
+    assert focused_test_files(nodes, snapshot) == []
+
+
+def test_disappearing_failure_in_target_invalidates_green_suite(request_data):
+    agent, _, _ = make_agent(
+        request_data, outcomes=[FAIL, {"tests/test_calc.py::test_ok": "passed"}, PASS],
+        config=BugFixConfig(max_iterations=1),
+    )
+    assert agent.run(request_data).status != "success"
+
+
+@pytest.mark.parametrize("external_reference", [False, True])
+def test_first_patch_keeps_all_cited_code(request_data, external_reference):
+    refs = ["calc.py:L1"] + (["calc.py:L4"] if external_reference else [])
+    agent, _, context = make_agent(request_data, replies=[dict(HYPOTHESIS, evidence=refs), {"diff": DIFF}])
+    snapshot = context.locate(request_data, None)
+    extra = "def other(): return 42"
+    snapshot.sources.append(snapshot.sources[0].model_copy(update={"line_number": 4, "content": extra}))
+    snapshot.indexed_files = {"calc.py": snapshot.sources[0].content + "\n" + extra}
+    context.locate = lambda request, trace: snapshot
+    assert agent.run(request_data).status == "success"
+    prompt = agent.llm.calls[-1][-1].content
+    assert "def add(" in prompt
+    assert (extra in prompt) == external_reference

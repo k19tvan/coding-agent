@@ -18,7 +18,7 @@ def function_site(context: LocatedContext, suspects: list[str], evidence):
         text = context.indexed_files.get(path, "")
         try:
             tree = ast.parse(text)
-        except SyntaxError:
+        except (SyntaxError, ValueError, RecursionError):
             continue
         functions = [node for node in ast.walk(tree)
                      if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))

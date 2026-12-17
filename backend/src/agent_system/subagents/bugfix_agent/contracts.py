@@ -77,7 +77,8 @@ def verified_reproduction(reproduction: TestRun, target: TestRun, suite: TestRun
             for test_id, result in target.outcomes.items()
         )
     return (reproduction.status == "completed" and bool(reproduction.failed_ids)
-            and all(suite.outcomes.get(t) == "passed" for t in reproduction.failed_ids))
+            and all(target.outcomes.get(t) == suite.outcomes.get(t) == "passed"
+                    for t in reproduction.failed_ids))
 
 
 class PatchCommand(Contract):

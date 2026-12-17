@@ -159,6 +159,24 @@ def option_references(query: str, indexed_files: dict[str, str]) -> list[Context
             (item[0], item[1].file_path, item[1].line_number))[:16]]
 
 
+def focused_test_files(failed_ids: set[str], context: LocatedContext) -> list[str]:
+    """Use only observed test files. Fall back to the suite for ambiguous IDs."""
+    paths = {s.file_path for s in context.public_tests if s.file_path and is_test_path(s.file_path)}
+    selected = set()
+    for node in failed_ids:
+        module, sep, name = node.partition("::")
+        if not sep or not name:
+            return []
+        matches = [p for p in paths if p.endswith(".py") and (
+            module == p or module == p[:-3].replace("/", ".")
+            or module.startswith(p[:-3].replace("/", ".") + ".")
+        )]
+        if len(matches) != 1:
+            return []
+        selected.add(matches[0])
+    return sorted(selected)
+
+
 def public_test_symbols(failed_tests, files) -> dict[str, set[str]]:
     """Match pytest or JUnit node ids to exact symbols in the public inventory."""
     requests = {}
@@ -352,7 +370,7 @@ class RepositoryContext:
                 line_number=c.start_line, content=c.content,
                 relevance_note=c.citation,
             ) for c in selected], files=gathered.files_found,
-            skill_prompt=render_skill_prompt_block(skill), indexed_files=indexed_files,
+            skill_prompt=render_skill_prompt_block(skill, compact=True), indexed_files=indexed_files,
             truncated_files=truncated_files, public_tests=test_sources,
             option_sources=option_references(query, indexed_files),
         )
