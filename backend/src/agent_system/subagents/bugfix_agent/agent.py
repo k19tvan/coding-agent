@@ -34,7 +34,7 @@ from .patches import (
     validate_python_edits, validate_selector, validated_repair_diff,
 )
 from .ports import ContextProvider, MissingDependency, RepairBackend
-from .prompts import messages_for, sanitize_data
+from .prompts import has_python_example, messages_for, sanitize_data
 
 
 class RepairEdit(RootModel[RangeReplacement | RangeEditSet | LineReplacement | PatchProposal]):
@@ -208,9 +208,12 @@ class _Run:
     def model(self, task: str, schema: type[BaseModel], state: RepairState):
         self.check_budget()
         context = state.get("context", LocatedContext())
+        # The active iteration has no test result yet. Its diagnosis is already
+        # sent in hypothesis, and should not displace evidence from past attempts.
+        previous = state.get("iterations", [])[:-1]
         # Keep current observations before source material so retries see the latest failure.
         payload = {
-            "issue": self.request.issue.model_dump(exclude={"repo_path", "request_id"}),
+            "issue": self.request.issue.model_dump(exclude={"repo_path", "request_id"}, exclude_none=True),
             "recent_iterations": [
                 {
                     "number": item.number, "reasoning": item.reasoning[:1000],
@@ -218,16 +221,19 @@ class _Run:
                     "target_test": self.test_observation(item.target_test),
                     "regressions": item.regressions[:20],
                 }
-                for item in state.get("iterations", [])[-3:]
+                for item in previous[-3:]
             ],
             "hypothesis": state["hypothesis"].model_dump() if state.get("hypothesis") else None,
             "reproduction": self.test_observation(state.get("reproduction")),
             "reproduction_selectors": state.get("selector", []),
-            "known_files": list(context.indexed_files) or context.files[:100],
             "available_citations": [],
             "context": context.summary,
             "skill": context.skill_prompt if schema is ReproductionPlan else "",
         }
+        # Only Diagnosis can request a follow-up file lookup. Patches use
+        # the diagnosed paths and the actual excerpts, never a path inventory.
+        if schema is Diagnosis:
+            payload["known_files"] = list(context.indexed_files) or context.files[:100]
         if schema is not ReproductionPlan:
             candidates = [f"{s.file_path}:L{s.line_number} | {s.content}\n{s.relevance_note}"
                           for s in context.option_sources if s.relevance_note.startswith("Check option wiring.")]
@@ -245,7 +251,12 @@ class _Run:
         if schema is RepairEdit and state.get("hypothesis"):
             suspects = state["hypothesis"].files
             sources = [s for s in sources if s.file_path in suspects] or sources
-        limit = 4500 if schema is ReproductionPlan else 10500
+        limit = 10500
+        if schema is ReproductionPlan:
+            # A self-contained snippet already supplies imports and calls.
+            # Restore the full allowance if the draft fails validation.
+            example = has_python_example(self.request.issue.description)
+            limit = 1800 if example and not state.get("detail") else 4500
         source_text, visible = numbered_excerpts(sources, min(limit, self.config.max_context_chars))
         if schema is not ReproductionPlan:
             extra_sources = list(context.option_sources)
@@ -267,7 +278,8 @@ class _Run:
         self.visible_context = context.model_copy(update={"sources": visible})
         if sources:
             payload["context"] = source_text
-            payload["available_citations"] = self.citations(self.visible_context)
+            if schema in (Diagnosis, Hypothesis):
+                payload["available_citations"] = self.citations(self.visible_context)
         if self.frozen_files:
             payload["forbidden_edit_files"] = sorted(self.frozen_files)
         # Give the model one unambiguous wire format per repair. The parser still
@@ -595,11 +607,13 @@ class _Run:
         ))
         state["iterations"] = [*state["iterations"], iteration]
         try:
-            task = ("Identify the implementation causing the failure and the specific correction. "
-                    "Cite only source shown in context, using exact entries from available_citations. "
-                    "When a helper or implementation is missing, request inspect_files and search_terms "
-                    "from known_files first. A failing test name alone is not source evidence.")
             ctx = state["context"]
+            task = ("Identify the implementation causing the failure and the specific correction. "
+                    "Cite only source shown in context, using exact entries from available_citations. ")
+            if ctx.indexed_files:
+                task += ("When a helper or implementation is missing, request inspect_files and search_terms "
+                         "from known_files first. ")
+            task += "A failing test name alone is not source evidence."
             if ctx.indexed_files:
                 diagnosis = self.model(task, Diagnosis, state).root
                 if isinstance(diagnosis, SourceLookup):

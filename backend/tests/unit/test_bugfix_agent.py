@@ -708,7 +708,8 @@ def test_observed_empty_group_reuses_only_unambiguous_literal():
     assert missing_group(context, run, ["group.py"]) is None
 
 
-def test_restore_only_surrounding_punctuation_for_exact_observed_option():
+@pytest.mark.parametrize("padding", ["        ", "         ", ""])
+def test_restore_only_surrounding_punctuation_for_exact_observed_option(padding):
     from agent_system.subagents.bugfix_agent.context import option_references
     from agent_system.subagents.bugfix_agent.contracts import RangeReplacement
     from agent_system.subagents.bugfix_agent.patches import replacement_diff, validated_repair_diff
@@ -718,11 +719,11 @@ def test_restore_only_surrounding_punctuation_for_exact_observed_option():
     files = {"build.py": src}
     options = option_references("build(verbose=True)", files)
     ctx = LocatedContext(indexed_files=files, option_sources=options)
-    change = RangeReplacement(path="build.py", start_line=4, after=["        verbose=opts.get('verbose', False),"])
+    change = RangeReplacement(path="build.py", start_line=4, after=[padding + "verbose=opts.get('verbose', False),"])
     diff = replacement_diff(change, options)
     assert "+        verbose=opts.get('verbose', False),))" in validated_repair_diff(diff, ctx)
     with pytest.raises(ValueError):
-        validated_repair_diff(diff.replace("+        verbose=opts.get", "+        verbose=other.get"), ctx)
+        validated_repair_diff(diff.replace("verbose=opts.get", "verbose=other.get"), ctx)
 
 
 def test_expression_member_edits_preserve_existing_members_and_use_cited_sites():
@@ -864,3 +865,60 @@ def test_function_repair_rejects_ambiguous_diagnosis_and_truncated_modules():
     assert function_site(context, ["calc.py"], ["calc.py:L1"]) is None
     context.indexed_files["calc.py"] = "def masked():\n    password = '[REDACTED]'\n"
     assert function_site(context, ["calc.py"], ["calc.py:L1"]) is None
+
+
+def test_only_diagnosis_sees_inventory_and_patch_sees_cause_once(request_data):
+    agent, _, ctx = make_agent(request_data)
+    snapshot = ctx.locate(request_data, None)
+    snapshot.indexed_files = {"calc.py": snapshot.sources[0].content, "other.py": "unused"}
+    ctx.locate = lambda request, trace: snapshot
+    assert agent.run(request_data).status == "success"
+    diagnosis, patch = [call[-1].content for call in agent.llm.calls]
+    assert "known_files" in diagnosis and "other.py" in diagnosis
+    assert "available_citations" in diagnosis and "calc.py:L1" in diagnosis
+    assert "other.py" not in patch and "available_citations" not in patch
+    assert patch.count(HYPOTHESIS["root_cause"]) == 1
+    assert "2 |     return a - b" in patch and "test_add" in patch
+
+
+@pytest.mark.parametrize("snippet,compact", [
+    ("```py\nfrom calc import add\nadd(1, 2)\n```", True),
+    ("```python\nadd(1, 2)\n```", False),
+    ("```py\nimport calc\n# calc.add(1, 2)\n```", False),
+    ("```py\nimport calc\ncalc.add(1, 2)", False),
+])
+def test_reproduction_draft_expands_context_on_retry(request_data, snippet, compact):
+    request_data.issue.description += "\n" + snippet
+    bad = {"path": "tests/test_add.py", "content": "def test_add(:"}
+    agent, backend, ctx = make_agent(
+        request_data, replies=[bad, bad], outcomes=[PASS], config=BugFixConfig(max_patch_retries=1),
+    )
+    snapshot = ctx.locate(request_data, None)
+    snapshot.sources[0].content += "# available evidence\n" * 90 + "last_marker = True\n"
+    ctx.locate = lambda request, trace: snapshot
+    assert agent.run(request_data).stop_reason == "invalid_reproduction"
+    first, retry = [call[-1].content for call in agent.llm.calls]
+    assert ("last_marker" not in first) == compact
+    assert "last_marker" in retry and "previous_error" in retry
+    assert backend.applied == 0
+
+
+def test_large_function_repair_counts_changed_lines_and_preserves_anchors(tmp_path):
+    from unidiff import PatchSet
+
+    from agent_system.subagents.bugfix_agent.contracts import RangeReplacement
+    from agent_system.subagents.bugfix_agent.patches import replacement_diff
+    from agent_system.subagents.issue_agent.tools.apply_patch import _apply_hunks
+
+    before = ["def compute(x):"] + ["    x += 1"] * 65 + ["    return x"]
+    original = "# header\n" + "\n".join(before) + "\n# footer\n"
+    (tmp_path / "calc.py").write_text(original)
+    source = ContextSource(tool_name="read_file", file_path="calc.py", line_number=2,
+                           content="\n".join(before))
+    after = [*before[:-1], "    return x + 2"]
+    edit = RangeReplacement(path="calc.py", start_line=2, end_line=68, after=after)
+    diff = replacement_diff(edit, [source])
+    assert inspect_diff(diff, tmp_path).lines == 2
+    assert _apply_hunks(original, PatchSet(diff)[0]) == original.replace("return x", "return x + 2")
+    large = edit.model_copy(update={"after": ["    x -= 1"] * 67})
+    assert inspect_diff(replacement_diff(large, [source]), tmp_path).lines == 134

@@ -18,6 +18,24 @@ Never claim a fix succeeded without host-provided test results.
 """
 
 
+def has_python_example(description: str) -> bool:
+    """Use a smaller first draft only for closed snippets with imports and a call."""
+    in_python = has_import = has_call = False
+    for line in description.splitlines():
+        line = line.strip()
+        if line.startswith("```"):
+            if in_python and line == "```" and has_import and has_call:
+                return True
+            in_python = line.casefold() in {"```python", "```py"}
+            has_import = has_call = False
+        elif in_python and not line.startswith("#"):
+            if line.startswith(("import ", "from ")):
+                has_import = True
+            elif "(" in line and ")" in line:
+                has_call = True
+    return False
+
+
 def sanitize_data(value):
     """Sanitize strings structurally so escaping never corrupts JSON artifacts."""
     if isinstance(value, BaseModel):
@@ -39,7 +57,9 @@ def messages_for(task: str, format_example: str, payload: dict,
     for key, value in payload.items():
         if value is None or value == "" or value == []:
             continue
-        raw = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+        raw = value if isinstance(value, str) else json.dumps(
+            value, ensure_ascii=False, default=str, separators=(",", ":"),
+        )
         parts.append(neutralize_skill_delimiters(f"{key}\n{raw}", extra_tags=("repair_data",)))
     text = "\n\n".join(parts)[:max_context_chars]
     return [

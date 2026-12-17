@@ -145,9 +145,17 @@ def replacement_diff(edit: LineReplacement | RangeReplacement, sources: Sequence
         raise UnchangedReplacement("The replacement does not change the source")
     header = (f"--- a/{edit.path}\n+++ b/{edit.path}\n"
               f"@@ -{start},{len(before)} +{start if edit.after else start - 1},{len(edit.after)} @@\n")
-    return header + "".join("-" + line + "\n" for line in before) + "".join(
-        "+" + line + "\n" for line in edit.after
-    )
+    # Keep the complete observed range as the application anchor, but count
+    # identical lines as context, especially on whole-function repair retries.
+    body = []
+    matcher = difflib.SequenceMatcher(None, before, edit.after, autojunk=False)
+    for tag, left, right, new_left, new_right in matcher.get_opcodes():
+        if tag == "equal":
+            body.extend(" " + line + "\n" for line in before[left:right])
+        else:
+            body.extend("-" + line + "\n" for line in before[left:right])
+            body.extend("+" + line + "\n" for line in edit.after[new_left:new_right])
+    return header + "".join(body)
 
 
 def multi_replacement_diff(batch: RangeEditSet, sources: Sequence[ContextSource]) -> str:
@@ -238,7 +246,9 @@ def validated_repair_diff(diff: str, context: LocatedContext) -> str:
                     or source.content != removed.value.rstrip("\r\n") or not source.relevance_note.startswith(prefix)):
                 continue
             candidate = source.relevance_note.removeprefix(prefix)
-            if candidate.rstrip(",)]} ") != added.value.rstrip("\r\n,)]} "):
+            # Recover indentation and closing delimiters from the guarded
+            # candidate only. The model must still select the same expression.
+            if candidate.strip().rstrip(",)]} ") != added.value.strip().rstrip(",)]} "):
                 continue
             added.value = candidate + "\n"
             corrected = str(sections)
