@@ -323,3 +323,31 @@ def test_reviewer_receives_reconstructed_source_to_check_guards_and_types(tmp_pa
         [" ", 1, "def last(values):"], [" ", 2, "    if not values:"],
         [" ", 3, "        return None"], [" ", 4, "    return values[-1]"],
     ]
+
+
+def test_static_evidence_keeps_full_local_suggestion_without_resending_it(tmp_path):
+    llm = FakeLLM([APPROVE])
+    report = ReviewerAgent(tmp_path, llm=llm).review(BUG)
+    payload = json.loads(llm.calls[0][-1].content.splitlines()[-1])
+    assert report.verdict == "request_changes" and len(report.findings) == 1
+    issue = report.findings[0]
+    assert issue.rule == "zero-division" and issue.suggestion
+    assert payload["verified_findings"] == [issue.model_dump(exclude={"severity", "suggestion"})]
+
+
+@pytest.mark.parametrize("retain", [True, False])
+def test_invalid_coordinate_cannot_bypass_confirmation_or_duplicate_it(tmp_path, retain):
+    proposed = {"verdict": "request_changes", "findings": [finding(line=900), finding(), finding()]}
+    confirmed = {"verdict": "request_changes", "findings": [finding()]} if retain else APPROVE
+    scripted = FakeLLM([proposed, confirmed])
+
+    class Client(OpenAICompatibleClient):
+        def complete(self, messages, *, response_schema=None):
+            return scripted.complete(messages, response_schema=response_schema)
+
+    reviewer = ReviewerAgent(tmp_path, llm=Client("offline", base_url="http://localhost"))
+    result = reviewer.review(CLEAN)
+    assert scripted.call_count == 2
+    assert json.loads(scripted.calls[1][-1].content)["provisional_findings"] == [finding()]
+    assert result.verdict == confirmed["verdict"]
+    assert len(result.findings) == int(retain)
