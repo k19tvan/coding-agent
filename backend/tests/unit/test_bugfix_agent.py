@@ -972,3 +972,26 @@ def test_first_patch_keeps_all_cited_code(request_data, external_reference):
     prompt = agent.llm.calls[-1][-1].content
     assert "def add(" in prompt
     assert (extra in prompt) == external_reference
+
+
+def test_rejected_patch_retry_preserves_line_anchors_and_neighboring_code(request_data):
+    from agent_system.core.trace import TraceRecorder
+    from agent_system.subagents.bugfix_agent.agent import RepairEdit, _Run
+    from agent_system.subagents.bugfix_agent.contracts import Hypothesis, Iteration
+
+    context = ContextDouble().locate(request_data, None)
+    context.sources.append(context.sources[0].model_copy(update={
+        "line_number": 4, "content": "def other(): return 42",
+    }))
+    context.indexed_files = {"calc.py": context.sources[0].content + "\n" + context.sources[1].content}
+    llm = FakeLLM([{"code": "def add(a, b):\n    return a + b"}])
+    runtime = _Run(BugFixAgent(llm), request_data, TraceRecorder("retry-context"))
+    runtime.model("Fix the failure", RepairEdit, {
+        "context": context, "reproduction": TestRun(status="completed", outcomes=FAIL),
+        "iterations": [Iteration(number=1, error="ambiguous edit"), Iteration(number=2)],
+        "hypothesis": Hypothesis(**HYPOTHESIS),
+    })
+    prompt = llm.calls[0][-1].content
+    assert "function_target" in prompt
+    assert "def other(): return 42" in prompt
+    assert "calc.py:L1\ndef add(a, b):\n    return a - b" in prompt

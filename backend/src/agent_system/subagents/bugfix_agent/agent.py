@@ -273,7 +273,6 @@ class _Run:
             example = has_python_example(self.request.issue.description)
             limit = 1800 if example and not state.get("detail") else 4500
         source_text, visible = numbered_excerpts(sources, min(limit, self.config.max_context_chars))
-        primary = visible
         if schema is not ReproductionPlan:
             extra_sources = list(context.option_sources)
             observation = state.get("target") or state.get("reproduction")
@@ -362,10 +361,8 @@ class _Run:
                 payload = {"issue": payload.pop("issue"), "function_target": {
                     "path": path, "start_line": start, "end_line": end, "original": original,
                 }, **payload}
-                remaining = [s for s in primary if not (
-                    s.file_path == path and s.line_number == start and s.content == original
-                )]
-                payload["context"] = numbered_excerpts(remaining, min(limit, self.config.max_context_chars))[0]
+                # Keep anchored excerpts on retries so the model can check
+                # the function against the earlier diagnosis and its neighbors.
                 self.visible_context = self.visible_context.model_copy(update={"sources": [
                     *self.visible_context.sources,
                     ContextSource(tool_name="read_file", file_path=path, line_number=start, content=original),
