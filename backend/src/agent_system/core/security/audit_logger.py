@@ -14,6 +14,7 @@ import re
 import stat
 import threading
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -90,8 +91,19 @@ def _digest(record: dict[str, Any]) -> str:
     return hashlib.sha256(_json(record).encode("utf-8")).hexdigest()
 
 
+@dataclass
+class _VerifiedIndex:
+    """Indices for one fully verified journal. Never hold action payloads."""
+
+    digest: bytes
+    tail: str
+    event_ids: set[str]
+    rejected_runs: set[str]
+
+
 class AuditLogger:
     def __init__(self, path: str | Path | None = None) -> None:
+        self._index: _VerifiedIndex | None = None
         self.path = Path(path if path is not None else (os.environ.get("AGENT_AUDIT_LOG") or "audit_log.jsonl")).absolute()
 
     @contextmanager
@@ -127,7 +139,7 @@ class AuditLogger:
                 raise AuditLogError("Cannot persist the audit log; execution is blocked") from exc
 
     @staticmethod
-    def _read(stream: Any) -> list[dict[str, Any]]:
+    def _read(stream: Any, *, fingerprint=None) -> list[dict[str, Any]]:
         stream.seek(0)
         records = []
         previous = "0" * 64
@@ -136,6 +148,8 @@ class AuditLogger:
             for line in stream:
                 if not line.endswith("\n"):
                     raise ValueError("Incomplete audit record")
+                if fingerprint is not None:
+                    fingerprint.update(line.encode("utf-8"))
                 record = json.loads(line)
                 checksum = record.pop("hash")
                 if record["previous_hash"] != previous or _digest(record) != checksum:
@@ -150,20 +164,48 @@ class AuditLogger:
             raise AuditLogError("Audit log integrity check failed; execution is blocked") from exc
         return records
 
+    def _verified_index(self, stream: Any):
+        # Always check every byte under the same lock as append. Size, mtime
+        # and the last event alone cannot establish integrity of older entries.
+        if self._index is not None:
+            fingerprint = hashlib.sha256()
+            stream.seek(0)
+            while chunk := stream.buffer.read(128 * 1024):
+                fingerprint.update(chunk)
+            if fingerprint.digest() == self._index.digest:
+                return self._index, fingerprint
+
+        # Another process may have written events. Only reuse a fingerprint
+        # computed over the exact lines validated by _read (newline="\n").
+        fingerprint = hashlib.sha256()
+        records = self._read(stream, fingerprint=fingerprint)
+        self._index = _VerifiedIndex(
+            digest=fingerprint.digest(),
+            tail=records[-1]["hash"] if records else "0" * 64,
+            event_ids={r["event_id"] for r in records},
+            rejected_runs={r["run_id"] for r in records if r["user_decision"] in {"reject", "invalid"}},
+        )
+        return self._index, fingerprint
+
     def records(self) -> list[dict[str, Any]]:
         with self._locked_file() as stream:
             return self._read(stream)
 
     def has_rejection(self, run_id: str) -> bool:
-        return any(r["run_id"] == run_id and r["user_decision"] in {"reject", "invalid"}
-                   for r in self.records())
+        with self._locked_file() as stream:
+            index, _ = self._verified_index(stream)
+            return run_id in index.rejected_runs
 
     def get_rejected_records(self, run_id: str | None = None) -> list[dict[str, Any]]:
-        return [
-            r for r in self.records()
-            if (run_id is None or r.get("run_id") == run_id)
-            and r.get("user_decision") in {"reject", "invalid"}
-        ]
+        with self._locked_file() as stream:
+            index, _ = self._verified_index(stream)
+            if not index.rejected_runs or (run_id is not None and run_id not in index.rejected_runs):
+                return []
+            return [
+                r for r in self._read(stream)
+                if (run_id is None or r.get("run_id") == run_id)
+                and r.get("user_decision") in {"reject", "invalid"}
+            ]
 
     def append(
         self, *, run_id: str, action_type: str, payload: dict[str, Any],
@@ -188,16 +230,25 @@ class AuditLogger:
             "thread_id": thread_id,
         }
         with self._locked_file() as stream:
-            records = self._read(stream)
-            for existing in records:
-                if existing["event_id"] == record["event_id"]:
-                    if any(existing.get(k) != v for k, v in record.items()):
-                        raise AuditLogError("An existing audit event cannot be modified")
-                    return existing  # an interrupt replay, not a second event
+            index, fingerprint = self._verified_index(stream)
+            if record["event_id"] in index.event_ids:
+                existing = next(r for r in self._read(stream) if r["event_id"] == record["event_id"])
+                if any(existing.get(k) != v for k, v in record.items()):
+                    raise AuditLogError("An existing audit event cannot be modified")
+                return existing  # an interrupt replay, not a second event
             record["timestamp"] = datetime.now(timezone.utc).isoformat()
-            record["previous_hash"] = records[-1]["hash"] if records else "0" * 64
+            record["previous_hash"] = index.tail
             record["hash"] = _digest(record)
-            stream.write(_json(record) + "\n")
+            line = _json(record) + "\n"
+            stream.seek(0, os.SEEK_END)
+            stream.write(line)
             stream.flush()
             os.fsync(stream.fileno())
+            # Publish the new fingerprint last, only after durable storage.
+            fingerprint.update(line.encode("utf-8"))
+            index.event_ids.add(record["event_id"])
+            if user_decision in {"reject", "invalid"}:
+                index.rejected_runs.add(run_id)
+            index.tail = record["hash"]
+            index.digest = fingerprint.digest()
         return record

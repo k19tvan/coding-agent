@@ -79,3 +79,70 @@ def test_authorization_headers_flags_and_key_material_are_redacted(tmp_path):
     for sanitized in [redact_payload(payload), _summarize_tool_input(payload)]:
         assert "fixture" not in json.dumps(sanitized)
         assert "[REDACTED]" in json.dumps(sanitized)
+
+
+def test_hot_index_checks_old_bytes_even_with_unchanged_size_and_mtime(tmp_path):
+    import os
+
+    logger = AuditLogger(tmp_path / "audit.jsonl")
+    event(logger)
+    event(logger)
+    stat = logger.path.stat()
+    original = logger.path.read_bytes()
+    logger.path.write_bytes(original.replace(b"hello", b"other", 1))
+    os.utime(logger.path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    assert logger.path.stat().st_size == len(original)
+    for operation in (lambda: logger.has_rejection("test-run"),
+                      lambda: logger.get_rejected_records("test-run"),
+                      lambda: event(logger)):
+        with pytest.raises(AuditLogError, match="integrity"):
+            operation()
+    assert logger.path.stat().st_size == len(original)
+
+
+@pytest.mark.parametrize("decision", ["reject", "invalid"])
+def test_another_writer_invalidates_verified_index_and_preserves_replays(tmp_path, decision):
+    first = AuditLogger(tmp_path / "audit.jsonl")
+    other = AuditLogger(first.path)
+    event(first, event_id="start")
+    assert not first.has_rejection("run")
+    rejected = other.append(run_id="run", action_type="write", payload={"name": "mã nguồn"},
+                            user_decision=decision, executed_status="skipped", event_id="deny")
+    assert first.has_rejection("run") and not first.has_rejection("other")
+    assert first.get_rejected_records("run") == [rejected]
+    assert first.get_rejected_records() == [rejected]
+    assert first.get_rejected_records("other") == []
+    event(first, event_id="next")
+    event(other, event_id="next")
+    assert [r["event_id"] for r in first.records()] == ["start", "deny", "next"]
+
+
+def test_unchanged_journal_does_not_reparse_trusted_history(tmp_path, monkeypatch):
+    logger = AuditLogger(tmp_path / "audit.jsonl")
+    event(logger)
+    with monkeypatch.context() as patch:
+        patch.setattr(logger, "_read", lambda *a, **kw: pytest.fail("reparsed identical journal"))
+        assert not logger.has_rejection("test-run")
+        assert logger.get_rejected_records("test-run") == []
+        event(logger)
+    assert len(logger.records()) == 2
+
+
+def test_failed_flush_never_publishes_a_verified_event(tmp_path, monkeypatch):
+    import os
+
+    logger = AuditLogger(tmp_path / "audit.jsonl")
+    event(logger)
+    original = logger.path.read_bytes()
+
+    def fail_sync(fd):
+        raise OSError("disk unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", fail_sync)
+        with pytest.raises(AuditLogError):
+            event(logger, event_id="pending")
+    # Simulate losing an unsynced write. Replay must actually persist the event.
+    logger.path.write_bytes(original)
+    event(logger, event_id="pending")
+    assert [r["event_id"] for r in logger.records()][-1] == "pending"
