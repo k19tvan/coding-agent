@@ -78,7 +78,8 @@ def run_specialist(
         if route == RAG:
             outcome = runner(user_text, repo, llm, trace, history=history)
         else:
-            outcome = runner(user_text, repo, llm, trace)
+            with trace.collect_child_usage():
+                outcome = runner(user_text, repo, llm, trace)
     except Exception as exc:
         logger.exception("Specialist %s failed (run=%s)", route, trace.run_id)
         trace.add("specialist_error", agent=route, error_type=type(exc).__name__, error=str(exc)[:300])

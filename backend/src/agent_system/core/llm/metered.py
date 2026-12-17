@@ -22,7 +22,7 @@ def complete_traced(
     """`llm.complete(...)` plus an `llm_call` step (token usage, cost) in `trace`."""
     started = time.perf_counter()
     try:
-        response = llm.complete(messages, response_schema)
+        response = llm.complete(messages, response_schema=response_schema)
     except LLMError as exc:
         if trace is not None:
             trace.add("llm_call_failed", model=getattr(llm, "model", ""), error_type=exc.kind,

@@ -90,3 +90,19 @@ def test_review_after_subagent_summary_keeps_unique_sequence_numbers():
     assert [e["step"] for e in trace.steps] == [
         "bugfix_finish", "review_report", "specialist_end", "run_summary"
     ]
+
+
+def test_child_usage_is_counted_once_without_republishing():
+    from agent_system.core.trace import subscribe_trace
+
+    events = []
+    parent, child = TraceRecorder("p"), TraceRecorder("c")
+    with subscribe_trace(events.append), parent.collect_child_usage():
+        parent.add_llm_call("model", {"input_tokens": 3, "output_tokens": 2}, 7)
+        child.add("llm_call", usage={"prompt_tokens": 17, "completion_tokens": 1}, duration_ms=5)
+    summary = parent.summary("completed")
+    assert len(events) == summary["llm_calls"] == 2
+    assert summary["tokens"]["total"] == 23 and summary["llm_duration_ms"] == 12
+    assert summary["usage_complete"]
+    parent.add_llm_call("model", {}, 2)
+    assert not parent.summary("completed")["usage_complete"]

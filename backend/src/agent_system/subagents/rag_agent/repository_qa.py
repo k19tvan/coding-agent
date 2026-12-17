@@ -20,7 +20,8 @@ from agent_system.core.llm.metered import complete_traced
 from agent_system.core.trace import TraceRecorder
 from agent_system.core.security.audit_logger import redact_payload
 
-from .adaptive import candidates, direct_hits, needs_full_scan, needs_more_evidence
+from .overview import is_project_overview
+from .adaptive import candidates, direct_hits, focused_hits, needs_full_scan, needs_more_evidence, targeted_lines
 from .citations import extract_source_ranges, normalize_citation_brackets, without_citation_labels
 from .indexer import IncrementalIndexer, read_indexable_text
 from .live_dense import Priority, rank_sources
@@ -213,6 +214,13 @@ def _covers_passages(evidence: Sequence[Evidence], indexes: list[int], refs: Seq
     )
 
 
+class _BudgetExhausted(Exception):
+    """Stop the current query without claiming that an implementation is absent."""
+
+
+INSUFFICIENT = "Chưa đủ bằng chứng trong các đoạn mã đã đọc. Hãy chỉ rõ tên tệp hoặc hàm cần tìm."
+
+
 class RepositoryReader:
     def __init__(
         self, llm: LLMClient, trace: TraceRecorder, query: str,
@@ -231,12 +239,37 @@ class RepositoryReader:
             for m in history[-6:] if m.get("role") in {"user", "assistant"} and isinstance(m.get("content"), str)
         ]
         self.question = json.dumps(redact_payload({"question": query, "history": recent}), ensure_ascii=False)
-        self.adaptive = os.getenv("RAG_STRATEGY", "full") == "adaptive"
+        strategy = os.getenv("RAG_STRATEGY", "full")
+        self.bounded = strategy == "bounded"
+        self.adaptive = strategy in {"adaptive", "bounded"}
+        self.remaining = max(0, int(os.getenv("RAG_TOKEN_BUDGET", "8000"))) if self.bounded else 0
+        self.calls_left = 2
+        self.focus: list[Range] = []
         self.partial = False
         previous = next((m["content"] for m in reversed(recent) if m["role"] == "user"), "")
         self.search_query = query + ("\n" + previous if previous and self.adaptive else "")
         self.files_read = 0
         self.batches = 0
+
+    def _named(self, evidence: list[Evidence]) -> list[int]:
+        names = _named_definitions(self.search_query, evidence)
+        if not self.bounded:
+            return names
+        # Natural-language verbs such as "run" are not requests to explain
+        # an unrelated run() when the best exact hit is a command line.
+        if self.focus and self.focus[0][0].lower().endswith((".md", ".mdx")):
+            return []
+        # In "How does A call B.run to ...?" the infinitive describes
+        # intent, not additional symbols. Still require both ends of the call.
+        relation = re.search(
+            r"\b([\w.]+)\s+(?:calls?|invokes?|delegates? to)\s+([\w.]+)",
+            self.query, re.I,
+        )
+        if relation:
+            pair = _named_definitions(" ".join(relation.groups()), evidence)
+            if pair:
+                return pair
+        return names
 
     def _ask(self, evidence: list[Evidence], *, notes: bool, retry: bool = False) -> str:
         instructions = _INSTRUCTIONS + "\n" + (_NOTES if notes else _ANSWER)
@@ -256,7 +289,7 @@ class RepositoryReader:
         if all(item.source for item in evidence):
             references = {f"[S{i}]": _label(item.ranges[0]) for i, item in enumerate(evidence, 1)}
             data = "\n\n".join(f"{key} {item.text}" for key, item in zip(references, evidence))
-            named = _named_definitions(self.search_query, evidence)
+            named = self._named(evidence)
             if named:
                 instructions += (
                     "\nThe question names functions defined in "
@@ -298,17 +331,32 @@ class RepositoryReader:
             LLMMessage(role="user", content=f"<evidence>\n{data}\n</evidence>\nRequest JSON:\n{self.question}"),
         ]
         client = self.llm
+        output_limit = 640 if notes else 1600
+        if self.bounded:
+            # Provider tokenization is unknown before the response. Debit actual
+            # usage afterwards, reserving an estimate when usage is unavailable.
+            estimate = 64 + sum(len(m.content.encode()) for m in messages) // 3
+            output_limit = min(900, self.remaining - estimate)
+            if output_limit < 128 or not self.calls_left:
+                raise _BudgetExhausted
         if isinstance(client, OpenAICompatibleClient):
-            client = client.with_timeout(100, max_output_tokens=640 if notes else 1600)
+            client = client.with_timeout(100, max_output_tokens=output_limit)
         started = time.perf_counter()
         self.trace.add("llm_request", provider=client.name, model=getattr(client, "model", ""),
                        phase="evidence" if notes else "answer")
         for attempt in range(3):
             try:
+                if self.bounded:
+                    self.calls_left -= 1
+                    self.remaining -= estimate + output_limit
                 response = complete_traced(client, self.trace, messages, _NOTES_SCHEMA if notes else None)
+                if self.bounded:
+                    call = self.trace.steps[-1]
+                    if call.get("usage_complete"):
+                        self.remaining += estimate + output_limit - call["prompt_tokens"] - call["completion_tokens"]
                 break
             except LLMAPIError as exc:
-                if exc.status_code not in {429, 502, 503, 504} or attempt == 2:
+                if self.bounded or exc.status_code not in {429, 502, 503, 504} or attempt == 2:
                     raise
                 time.sleep(2 ** (attempt + 1))
         self.trace.add("llm_response", usage=response.usage, duration_ms=round((time.perf_counter() - started)*1000))
@@ -345,12 +393,21 @@ class RepositoryReader:
         if text is None or hashlib.sha256(text.encode()).hexdigest() != meta.sha256:
             raise ValueError("Source changed during indexing")
         # Do not split a short named definition just after its signature.
-        starts = (lo for lo, hi in self.priority.get(path, ()) if lo < hi)
+        starts = sorted({lo for lo, hi in self.priority.get(path, ()) if lo < hi})
+        if self.bounded:
+            # Adjacent short definitions can share one citable 24-line passage.
+            kept = []
+            for start in starts:
+                if not kept or start - kept[-1] >= 24:
+                    kept.append(start)
+            starts = kept
         yield from source_blocks(path, text, self.budget, starts=starts)
 
     def _selected(self, indexer: IncrementalIndexer, root: Path) -> list[Evidence]:
         limit = min(20, max(5, 2 * self.top_k))
         ranked = candidates(indexer, self.search_query, self.priority, limit)
+        if self.bounded:
+            ranked = list(dict.fromkeys(self.focus + ranked))[:limit]
         # Give each hit one passage before spending more space on long definitions.
         by_file = {}
         groups = []
@@ -370,6 +427,85 @@ class RepositoryReader:
                         return selected
         return selected
 
+    def _targeted(self, indexer: IncrementalIndexer, root: Path, previous: list[Evidence]) -> list[Evidence]:
+        """Scan screened text locally and send only high overlap windows for a second opinion."""
+        words = set(re.findall(r"\w{3,}", self.search_query.casefold()))
+        words -= {"what", "where", "how", "the", "does", "for", "and", "with", "from", "this", "repo"}
+        ranked = []
+        for path, meta in indexer.files.items():
+            text = read_indexable_text(root, root / path)
+            if text is None or hashlib.sha256(text.encode()).hexdigest() != meta.sha256:
+                raise ValueError("Source changed during targeted search")
+            matches = targeted_lines(text, words)
+            if matches:
+                score, number = max(matches, key=lambda hit: hit[0])
+                ranked.append((-score, path, number))
+        self.trace.add("rag_local_search", files=len(indexer.files), matching_files=len(ranked))
+        extra = []
+        for _, path, number in sorted(ranked)[:12]:
+            for block in self._verified_blocks(indexer, root, path):
+                _, lo, hi = block.ranges[0]
+                if lo <= number <= hi and block not in previous:
+                    extra.append(block)
+                    break
+        return extra
+
+    def _bounded_answer(self, indexer: IncrementalIndexer, root: Path) -> str:
+        self.partial = True
+        selected = self._selected(indexer, root)
+        if is_project_overview(self.query, root):
+            readme = next((p for p in indexer.files if p.lower() == "readme.md"), None)
+            if readme:
+                selected = list(self._verified_blocks(indexer, root, readme))[:3] + selected
+        batch: list[Evidence] = []
+        answer = INSUFFICIENT
+        refs = ()
+        seen_files = set()
+        try:
+            for attempt in range(2):
+                if attempt:
+                    extra = self._targeted(indexer, root, batch)
+                    if not extra and all(block in batch for block in selected) and _no_evidence(text):
+                        break
+                    selected = batch[:3] + extra + selected[len(batch):] + batch[3:]
+                batch = []
+                available = min(self.budget, 8500 if not attempt else 11000, self.remaining * 2)
+                for block in selected:
+                    if block not in batch and block.size <= available:
+                        batch.append(block)
+                        available -= block.size
+                    if len(batch) == (6 if not attempt else 10):
+                        break
+                if not batch:
+                    if not attempt:
+                        # Empty lexical ranking still deserves a verified local search.
+                        selected = self._targeted(indexer, root, [])
+                        if selected:
+                            batch = [selected[0]]
+                        else:
+                            break
+                    else:
+                        break
+                seen_files.update(b.ranges[0][0] for b in batch)
+                self.trace.add("rag_context", passages=len(batch), source_bytes=sum(b.size for b in batch))
+                text = normalize_citation_brackets(self._ask(batch, notes=False, retry=bool(attempt)))
+                self.batches += 1
+                spans = _ranges(text, batch)
+                if _no_evidence(text) or needs_more_evidence(text) or not spans:
+                    continue
+                named = self._named(batch)
+                if not _covers_passages(batch, named, spans):
+                    self.trace.add("rag_citation_fallback", reason="partial symbol coverage")
+                    continue
+                answer, refs = text, spans
+                break
+        except _BudgetExhausted:
+            self.trace.add("rag_budget_exhausted", remaining=max(0, self.remaining))
+        self.trace.add("rag_retrieval", fusion="bounded", files_read=len(seen_files),
+                       source_batches=self.batches, retrieved_count=len(refs),
+                       top_citations=[_label(span) for span in refs[:self.top_k]])
+        return answer
+
     def _try_selected(self, indexer: IncrementalIndexer, root: Path) -> str | None:
         selected = self._selected(indexer, root)
         self.partial = True
@@ -383,7 +519,7 @@ class RepositoryReader:
                 text = normalize_citation_brackets(self._ask(batch, notes=False))
                 refs = _ranges(text, batch)
                 if refs and not _no_evidence(text) and not needs_more_evidence(text):
-                    named = _named_definitions(self.search_query, batch)
+                    named = self._named(batch)
                     if len(named) <= self.top_k and not _covers_passages(batch, named, refs):
                         # Validate a second answer instead of inserting citations the
                         # model never used. Expand the context if it still lacks a link.
@@ -411,8 +547,11 @@ class RepositoryReader:
 
     def answer(self, indexer: IncrementalIndexer, root: Path) -> str:
         self.priority = rank_sources(indexer, self.search_query, self.top_k, self.trace)
-        for path, start, end in direct_hits(indexer, self.search_query)[:self.top_k]:
+        self.focus = (focused_hits if self.bounded else direct_hits)(indexer, self.search_query)
+        for path, start, end in self.focus[:self.top_k]:
             self.priority.setdefault(path, []).append((start, end))
+        if self.bounded:
+            return self._bounded_answer(indexer, root)
         try:
             if self.adaptive and not needs_full_scan(self.query, root):
                 answer = self._try_selected(indexer, root)

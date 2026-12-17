@@ -184,3 +184,41 @@ def test_multi_symbol_question_rechecks_incomplete_answer(project):
     assert model.call_count == 2
     assert "total.py:L1-L2" in result.message and "run.py:L1-L2" in result.message
     assert steps(result, "rag_citation_fallback")
+
+
+def test_bounded_search_never_promotes_unverified_absence(project, monkeypatch):
+    monkeypatch.setenv("RAG_STRATEGY", "bounded")
+    result, model = ask(project, "NO_EVIDENCE", query="Where is invoice_total defined?")
+    assert 1 <= model.call_count <= 2
+    assert "Chưa đủ bằng chứng" in result.message
+    assert steps(result, "rag_local_search")
+    assert not steps(result, "rag_expand_full")
+
+
+def test_bounded_budget_stops_before_provider_call(project, monkeypatch):
+    monkeypatch.setenv("RAG_STRATEGY", "bounded")
+    monkeypatch.setenv("RAG_TOKEN_BUDGET", "32")
+    result, model = ask(project, "Unexpected [S1]")
+    assert model.call_count == 0
+    assert steps(result, "rag_budget_exhausted")
+    assert result.message != NOT_FOUND_MESSAGE
+
+
+def test_bounded_search_rechecks_changed_citation(project, monkeypatch):
+    monkeypatch.setenv("RAG_STRATEGY", "bounded")
+
+    def edit(_):
+        (project / "total.py").write_text("deleted = True")
+        return "42 [S1]"
+
+    result, _ = ask(project, edit)
+    assert result.status == "failed" and "42" not in result.message
+
+
+def test_bounded_command_prefers_documentation(project, monkeypatch):
+    monkeypatch.setenv("RAG_STRATEGY", "bounded")
+    (project / "cli.py").write_text("def run():\n    pass\ndef invoice():\n    pass\n")
+    (project / "README.md").write_text("# Usage\ninvoice --round --currency EUR\n")
+    result, model = ask(project, "Use invoice --round --currency EUR [S1]",
+                        query="How do I run invoice with round and currency EUR?")
+    assert "README.md" in result.message and model.call_count == 1

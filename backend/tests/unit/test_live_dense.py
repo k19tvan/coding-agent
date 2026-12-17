@@ -178,3 +178,40 @@ def test_live_index_reuses_unchanged_files_and_isolates_repositories(tmp_path, m
         assert set(indexed(repo)) == {"calc.py", "other.py"}
     (tmp_path / "a/calc.py").write_text("def add(): return 3")
     assert indexed(tmp_path / "a") == ["calc.py"]
+
+
+def test_preindex_reuses_vectors_after_memory_cache_clear(configured):
+    from agent_system.subagents.rag_agent.service import clear_rag_cache, preindex_repository
+
+    root, requests = configured
+    assert preindex_repository(root)["embedded_chunks"] == 2
+    assert "private_value" not in repr(requests)
+    clear_rag_cache()
+    assert preindex_repository(root)["embedded_chunks"] == 0
+    (root / "z.py").write_text("receivable = 43\n")
+    assert preindex_repository(root)["embedded_chunks"] == 1
+    assert not any(text.startswith("Instruct:") for batch in requests for text in batch)
+
+
+def test_preindex_upload_is_opt_in_and_bounded(tmp_path, monkeypatch):
+    import threading
+    from agent_system.subagents.rag_agent import service
+
+    started = threading.Event()
+    finish = threading.Event()
+
+    def warm(root):
+        started.set()
+        finish.wait(3)
+        return {}
+
+    monkeypatch.setattr(service, "preindex_repository", warm)
+    monkeypatch.delenv("RAG_PREINDEX_ON_UPLOAD", raising=False)
+    assert not service.schedule_preindex(tmp_path)
+    monkeypatch.setenv("RAG_PREINDEX_ON_UPLOAD", "1")
+    try:
+        assert service.schedule_preindex(tmp_path)
+        assert started.wait(2)
+        assert not service.schedule_preindex(tmp_path)
+    finally:
+        finish.set()

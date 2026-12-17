@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from agent_system.core.llm.metered import complete_traced
 from agent_system.core.contracts import FailedTest
 from agent_system.core.llm.client import LLMClient, LLMError, parse_json_object
 from agent_system.core.trace import TraceRecorder
@@ -357,7 +358,7 @@ def classify_test_failure(
         skill_prompt_block=skill_prompt_block,
     )
     try:
-        response = llm.complete(triage_messages, response_schema=triage_response_schema())
+        response = complete_traced(llm, trace, triage_messages, response_schema=triage_response_schema())
     except LLMError:
         raise
 

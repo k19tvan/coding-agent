@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+import logging
+import time
+from contextlib import contextmanager
 import os
 import threading
 import uuid
@@ -41,6 +44,60 @@ def clear_rag_cache() -> None:
         _embedders.clear()
 
 
+@contextmanager
+def _borrow_index(root: Path):
+    metadata = root.stat()
+    identity = (str(root), metadata.st_dev, metadata.st_ino)
+    with _live_lock:
+        generation = _live_generation
+        index = _live_indexes.pop(identity, None)
+    index = index or IncrementalIndexer(root)
+    yield index
+    size = sum(len(chunk.content) for chunk in index.vector_index.chunks.values())
+    with _live_lock:
+        if size <= _LIVE_CACHE_CHARS and generation == _live_generation and identity not in _live_indexes:
+            _live_indexes[identity] = index
+            while len(_live_indexes) > 2:
+                _live_indexes.popitem(last=False)
+
+
+def preindex_repository(root: Path) -> dict[str, int]:
+    """Build a screened snapshot. Every subsequent query still checks file hashes."""
+    from .live_dense import preindex_vectors
+
+    started = time.perf_counter()
+    with _borrow_index(root.resolve(strict=True)) as index:
+        index.index_repo(root.resolve())
+        count = preindex_vectors(index) if os.getenv("RAG_LIVE_DENSE") == "1" else 0
+        return {"files": len(index.files), "embedded_chunks": count,
+                "duration_ms": round((time.perf_counter() - started) * 1000)}
+
+
+# Do not queue arbitrary uploads in memory. Busy workers fall back to lazy indexing.
+_preindex_slot = threading.BoundedSemaphore(1)
+
+
+def schedule_preindex(root: Path) -> bool:
+    if os.getenv("RAG_PREINDEX_ON_UPLOAD") != "1" or not _preindex_slot.acquire(blocking=False):
+        return False
+
+    def warm() -> None:
+        try:
+            stats = preindex_repository(root)
+            logging.getLogger(__name__).info("rag_preindex %s", stats)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("rag_preindex_failed %s", type(exc).__name__)
+        finally:
+            _preindex_slot.release()
+
+    try:
+        threading.Thread(target=warm, name="rag-preindex", daemon=True).start()
+    except RuntimeError:
+        _preindex_slot.release()
+        return False
+    return True
+
+
 def query_codebase(
     query: str, repo_path: str, top_k: int = 5, *, trace: TraceRecorder | None = None,
     llm=None, history: Sequence[dict[str, str]] = (),
@@ -57,22 +114,8 @@ def query_codebase(
     trace = trace or TraceRecorder(str(uuid.uuid4()))
     request = IssueRequest(title=query.strip().splitlines()[0][:200], description=query, repo_path=str(root))
     if uses_live_model(client):
-        # Live QA reads the source tree on each turn. No optional local embedding
-        # model or process-wide cache lock should gate calls to the LLM.
-        metadata = root.stat()
-        identity = (str(root), metadata.st_dev, metadata.st_ino)
-        with _live_lock:
-            generation = _live_generation
-            index = _live_indexes.pop(identity, None)
-        index = index or IncrementalIndexer(root)
-        # index_repo still revalidates the paths and hashes every file on each turn.
-        result = QAAgent(llm=client, indexer=index, top_k=top_k).run(request, trace, history=history)
-        size = sum(len(chunk.content) for chunk in index.vector_index.chunks.values())
-        with _live_lock:
-            if size <= _LIVE_CACHE_CHARS and generation == _live_generation and identity not in _live_indexes:
-                _live_indexes[identity] = index
-                while len(_live_indexes) > 2:
-                    _live_indexes.popitem(last=False)
+        with _borrow_index(root) as index:
+            result = QAAgent(llm=client, indexer=index, top_k=top_k).run(request, trace, history=history)
     else:
         result = _offline_query(request, trace, client, top_k)
     trace.finish_run(result.status)

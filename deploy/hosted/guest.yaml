@@ -41,6 +41,9 @@ services:
       LLM_BASE_URL: http://gateway:8081/v1
       RAG_EMBEDDER: api
       RAG_LIVE_DENSE: "1"
+      RAG_STRATEGY: bounded
+      RAG_TOKEN_BUDGET: "8000"
+      RAG_PREINDEX_ON_UPLOAD: "1"
       RAG_EMBEDDING_MODEL: Qwen/Qwen3-Embedding-0.6B
       RAG_EMBEDDING_REVISION: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
       RAG_EMBEDDING_DIMENSIONS: "1024"

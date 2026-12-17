@@ -803,6 +803,8 @@ def test_compute():
     )
 
     assert report.status == "completed", report.reason
+    assert report.llm_calls == 0
+    assert any(e.get("source") == "ast_private_rename" for e in report.trace)
     assert len(report.remaining_references) == 1
     assert report.remaining_references[0].zero_old_symbol_references is True
     assert "_double_value" in report.final_diff

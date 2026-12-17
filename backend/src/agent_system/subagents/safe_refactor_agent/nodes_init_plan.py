@@ -1,7 +1,40 @@
 """UC-10 init_plan node builders; graph wiring lives in agent.py."""
 from __future__ import annotations
 
+import ast
+import keyword
+
+from agent_system.core.llm.metered import complete_traced
 from . import agent as _facade
+
+
+def _private_rename_plan(req, workspace, all_files):
+    """Skip generative planning only for an explicit, unambiguous private rename."""
+    old, new = req.target_symbol, req.new_symbol_name
+    if not old or not new or old == new or len(req.scope_paths) != 1:
+        return None
+    if not all(name.isidentifier() and name.startswith("_") and not name.startswith("__")
+               and not keyword.iskeyword(name) for name in (old, new)):
+        return None
+    path = req.scope_paths[0]
+    if path not in all_files or not path.endswith(".py") or _facade.SecurityPolicy(workspace.root).check_path(path):
+        return None
+    source = _facade._read_repo_files_for_prompt(workspace.root, [path]).get(path)
+    if not source or new in source:
+        return None
+    try:
+        module = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    definitions = [node for node in ast.walk(module)
+                   if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == old]
+    if len(definitions) != 1 or definitions[0] not in module.body:
+        return None
+    return _facade.RefactorPlan(summary=f"Rename {old} to {new}", steps=[
+        _facade.RefactorStepPlan(step_id="step-1", title=f"Rename {old} to {new}",
+            objective=req.goal, operation_kind="semantic_rename", target_files=[path],
+            target_symbol=old, new_symbol_name=new)
+    ])
 
 
 def build_init_plan_nodes(self):
@@ -175,6 +208,14 @@ def build_init_plan_nodes(self):
 
         req = _facade.RefactorRequest.model_validate(state["request"])
         all_files = list(state.get("all_files") or [])
+        if session.get("step_proposer") is None:
+            rename = _private_rename_plan(req, workspace, all_files)
+            if rename is not None:
+                trace.add("plan_steps", status="completed", source="ast_private_rename",
+                          step_count=1, step_ids=["step-1"], duration_ms=_facade.ms_since(t0))
+                return {"plan": rename.model_dump(mode="json"), "current_step_index": 0,
+                        "step_records": [], "trace_steps": list(trace.steps),
+                        "llm_calls": int(state.get("llm_calls") or 0)}
         py_files = [f for f in all_files if f.endswith(".py")]
         file_contents = _facade._read_repo_files_for_prompt(workspace.root, py_files[:20])
 
@@ -199,7 +240,7 @@ def build_init_plan_nodes(self):
         last_errors: list[str] = []
         for attempt in range(1, max_attempts + 1):
             try:
-                resp = llm_client.complete(messages, response_schema=schema)
+                resp = complete_traced(llm_client, trace, messages, response_schema=schema)
                 llm_calls += 1
             except _facade.GraphBubbleUp:
                 raise

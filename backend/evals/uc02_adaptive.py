@@ -14,6 +14,8 @@ from agent_system.core.llm.client import FakeLLM
 from agent_system.subagents.rag_agent import query_codebase
 from agent_system.subagents.rag_agent.citations import extract_source_ranges
 from agent_system.subagents.rag_agent.prompts import NOT_FOUND_MESSAGE
+from agent_system.subagents.rag_agent.repository_qa import INSUFFICIENT
+from agent_system.subagents.rag_agent.service import preindex_repository
 from scripts.fetch_target import get_default_target_dir, verify_target_checkout
 
 DATA = Path(__file__).parent / "datasets"
@@ -61,10 +63,34 @@ def measure(case, root, strategy, live):
     hits = sum(any(overlaps(ref, item) for ref in refs[:5]) for item in expected)
     reader = next((e for e in trace if e["step"] == "rag_retrieval"), {})
     valid = len(result["citations"])
-    passed = (result["grounded"] and hits == len(expected) and valid == len(refs)
-              if expected else result["answer"] == NOT_FOUND_MESSAGE and reader.get("fusion") == "whole_repository")
+    ranking = next((e for e in trace if e["step"] == "rag_dense_ranking"), None)
+    ranked = []
+    if ranking:
+        for label in ranking["top_citations"][:5]:
+            path, lo, hi = re.fullmatch(r"(.+):L(\d+)-L(\d+)", label).groups()
+            ranked.append((path, int(lo), int(hi)))
+    ranked_hits = sum(any(overlaps(ref, item) for ref in ranked) for item in expected)
+    if expected:
+        passed = result["grounded"] and hits == len(expected) and valid == len(refs)
+        if live and case["category"] == "incremental":
+            stats = next(e for e in trace if e["step"] == "rag_index_stats")
+            passed = (passed and "KHOI_REFRESH_SENTINEL" in result["answer"]
+                      and stats["indexed_paths"] == ["sqlparse/__init__.py"])
+    elif strategy == "bounded":
+        # Bounded mode must abstain, never infer nonexistence from a partial scan.
+        passed = (result["answer"] == INSUFFICIENT and result["insufficient_evidence"]
+                  and reader.get("fusion") == "bounded" and (bool(calls) or any(
+                      e["step"] == "rag_local_search" and not e["matching_files"] for e in trace))
+                  and not any(e["step"] == "rag_budget_exhausted" for e in trace))
+    else:
+        passed = result["answer"] == NOT_FOUND_MESSAGE and reader.get("fusion") == "whole_repository"
+    if live and not calls and expected:
+        passed = False
     return dict(id=case["id"], mode=strategy, live=live, seconds=round(time.monotonic() - started, 3),
-                prompt=sum(call.get("prompt_tokens", 0) for call in calls) if live else None,
+                prompt=trace[-1]["tokens"]["prompt"] if live else None,
+                completion=trace[-1]["tokens"]["completion"] if live else None,
+                usage_complete=trace[-1]["usage_complete"] if live else None,
+                ranked_recall=ranked_hits / len(expected) if ranking and expected else None,
                 calls=len(calls), fusion=reader.get("fusion"), refs=len(refs), valid=valid,
                 dense=any(e["step"] == "rag_dense_ranking" for e in trace),
                 recall=hits / len(expected) if expected else None, passed=passed,
@@ -78,6 +104,9 @@ def main():
     parser.add_argument("--live", action="store_true", help="Send selected repository sources to the configured LLM")
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--ids", nargs="+")
+    parser.add_argument("--modes", choices=("full", "adaptive", "bounded"), nargs="+",
+                        default=["full", "adaptive"])
+    parser.add_argument("--preindex", action="store_true", help="Warm the target before measuring queries")
     args = parser.parse_args()
     selected = {c["id"]: c for c in cases()}
     ids = args.ids or list(selected)
@@ -90,6 +119,8 @@ def main():
     if os.getenv("RAG_LIVE_DENSE") == "1" and os.getenv("RAG_EMBEDDER") == "local":
         from agent_system.subagents.rag_agent.live_dense import _live_embedder
         _live_embedder().embed(["warmup"], is_query=True)
+    if args.preindex:
+        print("preindex", preindex_repository(args.target))
     errors = 0
     with tempfile.TemporaryDirectory() as tmp, args.out.open("x", encoding="utf-8") as report:
         edited = Path(tmp) / "copy"
@@ -97,17 +128,19 @@ def main():
             for position, name in enumerate(ids):
                 case = selected[name]
                 repo = args.target
-                if case["category"] == "incremental":
-                    if not edited.exists():
-                        shutil.copytree(repo, edited, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-                        path = edited / "sqlparse/__init__.py"
-                        text = path.read_text()
-                        path.write_text(text + '\n\ndef khoi_refresh_marker():\n    return "KHOI_REFRESH_SENTINEL"\n')
-                        line = len(text.splitlines()) + 3
-                        case["evidence"] = [dict(path="sqlparse/__init__.py", start_line=line, end_line=line+1)]
-                    repo = edited
-                modes = ("full", "adaptive")
+                modes = args.modes
                 for strategy in modes[::-1] if (position + iteration) % 2 else modes:
+                    if case["category"] == "incremental":
+                        if not edited.exists():
+                            shutil.copytree(repo, edited, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+                        repo = edited
+                        path = edited / "sqlparse/__init__.py"
+                        original = (args.target / "sqlparse/__init__.py").read_text()
+                        path.write_text(original)
+                        preindex_repository(repo)
+                        path.write_text(original + '\n\ndef khoi_refresh_marker():\n    return "KHOI_REFRESH_SENTINEL"\n')
+                        line = len(original.splitlines()) + 3
+                        case["evidence"] = [dict(path="sqlparse/__init__.py", start_line=line, end_line=line+1)]
                     row = measure(case, repo, strategy, args.live)
                     errors += not row["passed"]
                     print(json.dumps(dict(rep=iteration, **row), ensure_ascii=False), file=report, flush=True)

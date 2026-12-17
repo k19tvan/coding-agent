@@ -15,6 +15,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, RootModel, model_validator
 
+from agent_system.core.llm.metered import complete_traced
 from agent_system.core.contracts import ContextSource
 from agent_system.core.llm.client import (
     LLMAPIError, LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object,
@@ -421,7 +422,7 @@ class _Run:
             self.llm_calls += 1
             self.event("llm_request", purpose=task, attempt=attempt + 1)
             try:
-                response = client.complete(messages, response_schema=wire_schema.model_json_schema())
+                response = complete_traced(client, self.trace, messages, response_schema=wire_schema.model_json_schema())
                 break
             except LLMTimeoutError:
                 if attempt > 0 or self.remaining() <= 1:

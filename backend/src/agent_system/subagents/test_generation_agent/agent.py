@@ -13,6 +13,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
+from agent_system.core.llm.metered import complete_traced
 from agent_system.core.config import config
 from agent_system.core.contracts import ApplyPatchInput
 from agent_system.core.llm.client import (
@@ -537,7 +538,7 @@ class TestGenerationAgent:
                             skill_prompt_block=skill_block,
                             coverage_before=state.get("baseline_cov"),
                         )
-                        resp = rt.llm.complete(msgs, response_schema=generation_response_schema())
+                        resp = complete_traced(rt.llm, rt.trace, msgs, response_schema=generation_response_schema())
                         draft = GeneratedTestFileDraft.model_validate(parse_json_object(resp.text))
                         draft_sources.append(draft.test_file_content)
                     merged_source = _merge_generated_test_modules(
@@ -557,7 +558,7 @@ class TestGenerationAgent:
                         skill_prompt_block=skill_block,
                         coverage_before=state.get("baseline_cov"),
                     )
-                    resp = rt.llm.complete(msgs, response_schema=generation_response_schema())
+                    resp = complete_traced(rt.llm, rt.trace, msgs, response_schema=generation_response_schema())
                     draft = GeneratedTestFileDraft.model_validate(parse_json_object(resp.text))
                     merged_source = draft.test_file_content
             else:
@@ -577,7 +578,7 @@ class TestGenerationAgent:
                     attempt=retries_used,
                     max_attempts=req.max_retries,
                 )
-                resp = rt.llm.complete(msgs, response_schema=generation_response_schema())
+                resp = complete_traced(rt.llm, rt.trace, msgs, response_schema=generation_response_schema())
                 draft = GeneratedTestFileDraft.model_validate(parse_json_object(resp.text))
                 merged_source = draft.test_file_content
         except LLMError as exc:

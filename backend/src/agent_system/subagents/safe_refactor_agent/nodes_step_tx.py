@@ -1,6 +1,7 @@
 """UC-10 step_tx node builders; graph wiring lives in agent.py."""
 from __future__ import annotations
 
+from agent_system.core.llm.metered import complete_traced
 from . import agent as _facade
 from .module_edit import ModuleEdit, module_messages, render_module_diff, single_module
 
@@ -147,7 +148,7 @@ def build_step_tx_nodes(self):
 
                 for attempt in range(1, max_attempts + 1):
                     try:
-                        resp = llm_client.complete(messages, response_schema=schema)
+                        resp = complete_traced(llm_client, trace, messages, response_schema=schema)
                         llm_calls += 1
                     except _facade.GraphBubbleUp:
                         raise

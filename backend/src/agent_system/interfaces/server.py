@@ -2823,7 +2823,11 @@ class Handler(BaseHTTPRequestHandler):
         if length > repo_upload.MAX_REQUEST_BYTES:
             raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Tối đa 32 MB mã nguồn mỗi lần tải.")
         try:
-            return repo_upload.import_repo(self.rfile, length, self.headers.get("Content-Type", ""))
+            uploaded = repo_upload.import_repo(self.rfile, length, self.headers.get("Content-Type", ""))
+            from agent_system.subagents.rag_agent.service import schedule_preindex
+
+            schedule_preindex(Path(uploaded["repo_path"]))
+            return uploaded
         except OSError as exc:
             raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "Máy chủ không thể lưu dự án.") from exc
 

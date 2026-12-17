@@ -8,6 +8,7 @@ validates citations, and guarantees 'Not found in repository' fallback.
 from __future__ import annotations
 
 import hashlib
+import time
 import re
 from pathlib import Path
 from typing import Any, Sequence
@@ -93,8 +94,9 @@ class QAAgent:
 
         # 1. Incremental Indexing
         trace.add("rag_index_start")
+        started = time.perf_counter()
         index_stats = self.indexer.index_repo(repo_p, on_file_indexed=lambda path, count: trace.add("rag_index_file", path=path, chunks=count))
-        trace.add("rag_index_stats", **index_stats.to_dict())
+        trace.add("rag_index_stats", duration_ms=round((time.perf_counter()-started)*1000), **index_stats.to_dict())
 
         # 2. Formulate Query
         # The web and chat adapters derive the title from the first 200/80

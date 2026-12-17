@@ -97,6 +97,18 @@ class TraceRecorder:
             "ts": datetime.now(tz=timezone.utc).isoformat(),
             **data,
         }
+        if step == LLM_CALL:
+            usage = data.get("usage") or data
+            incoming = usage.get("prompt_tokens", usage.get("input_tokens"))
+            outgoing = usage.get("completion_tokens", usage.get("output_tokens"))
+            def valid(value: Any) -> bool:
+                return type(value) is int and value >= 0
+
+            prompt = incoming if valid(incoming) else 0
+            completion = outgoing if valid(outgoing) else 0
+            entry.update(prompt_tokens=prompt, completion_tokens=completion,
+                         usage_complete=valid(incoming) and valid(outgoing))
+            entry.setdefault("cost_usd", estimate_cost_usd(data.get("model") or "", prompt, completion))
         self.steps.append(entry)
         logger.info(
             "run=%s step=%s", self.run_id, step, extra={"run_id": self.run_id, "trace": entry}
@@ -111,12 +123,31 @@ class TraceRecorder:
 
     def add_llm_call(self, model: str, usage: dict[str, int], duration_ms: int) -> dict[str, Any]:
         """Record one LLM call with the provider's own token counts."""
-        prompt = int(usage.get("prompt_tokens", 0))
-        completion = int(usage.get("completion_tokens", 0))
         return self.add(
-            LLM_CALL, model=model, prompt_tokens=prompt, completion_tokens=completion,
-            cost_usd=estimate_cost_usd(model, prompt, completion), duration_ms=duration_ms,
+            LLM_CALL, model=model, duration_ms=duration_ms,
+            prompt_tokens=usage.get("prompt_tokens", usage.get("input_tokens")),
+            completion_tokens=usage.get("completion_tokens", usage.get("output_tokens")),
         )
+
+    @contextlib.contextmanager
+    def collect_child_usage(self) -> Iterator[None]:
+        """Include calls by nested recorders in the parent without streaming them twice."""
+        outer = _trace_listener.get()
+
+        def collect(event: dict[str, Any]) -> None:
+            if event["step"] in (LLM_CALL, "llm_call_failed") and (
+                not self.steps or self.steps[-1] is not event
+            ):
+                # Keep metrics only. The child's messages/errors belong to its own trace.
+                fields = ("step", "ts", "model", "duration_ms", "prompt_tokens", "completion_tokens",
+                          "usage_complete", "cost_usd", "status", "error_type")
+                self.steps.append({"seq": len(self.steps) + 1,
+                                   **{k: event[k] for k in fields if k in event}})
+            if outer:
+                outer(event)
+
+        with subscribe_trace(collect):
+            yield
 
     def summary(self, status: str) -> dict[str, Any]:
         """Totals computed from the steps, so they stay correct after a checkpoint resume."""
@@ -132,6 +163,13 @@ class TraceRecorder:
             "cost_usd": round(sum(s.get("cost_usd", 0.0) for s in llm_calls), 6),
             "tool_calls": sum(1 for s in self.steps if s["step"] == "tool_call"),
             "llm_calls": len(llm_calls),
+            "llm_duration_ms": sum(s.get("duration_ms", 0) for s in self.steps
+                                   if s["step"] in (LLM_CALL, "llm_call_failed")),
+            "llm_failures": sum(s["step"] == "llm_call_failed" or
+                                (s["step"] == LLM_CALL and s.get("status") == "failed")
+                                for s in self.steps),
+            "usage_complete": all(s.get("usage_complete", False) for s in llm_calls)
+                              and not any(s["step"] == "llm_call_failed" for s in self.steps),
             "status": status,
         }
 

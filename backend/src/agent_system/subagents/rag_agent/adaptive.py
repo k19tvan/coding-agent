@@ -76,3 +76,31 @@ def candidates(indexer: IncrementalIndexer, query: str, priority: Priority, limi
         ranked.extend(dense[i:i + 1])
         ranked.extend(lexical[i:i + 1])
     return list(dict.fromkeys(ranked))[:limit]
+
+
+def focused_hits(indexer: IncrementalIndexer, query: str) -> list[Span]:
+    """Prioritize command examples and qualified methods over homonyms."""
+    direct = direct_hits(indexer, query)
+    examples = [span for span in direct if span[1] == span[2] and span[0].lower().endswith((".md", ".mdx"))]
+    if examples and re.search(r"\b(run|command|cli|shell|chạy|lệnh)\b|--\w", query, re.I):
+        return examples
+    words = set(re.findall(r"\w+(?:\.\w+)*", query.casefold()))
+    qualified = {w for w in words if "." in w}
+    methods = []
+    for chunk in indexer.all_chunks():
+        if chunk.chunk_type != "function":
+            continue
+        name = chunk.symbol_name.casefold()
+        if "." in name and any(w == name or w.endswith("." + name) for w in qualified):
+            methods.append((chunk.file_path, chunk.start_line, chunk.end_line))
+    return list(dict.fromkeys(methods + direct))
+
+
+def targeted_lines(text: str, query_terms: set[str]) -> list[tuple[int, int]]:
+    """Rank matching lines locally. Never turn a missing word into proof of absence."""
+    hits = []
+    for number, line in enumerate(text.splitlines(), 1):
+        matches = query_terms.intersection(re.findall(r"\w+", line.casefold()))
+        if matches:
+            hits.append((len(matches), number))
+    return hits
