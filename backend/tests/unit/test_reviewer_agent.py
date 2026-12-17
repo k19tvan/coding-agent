@@ -1,10 +1,11 @@
+import difflib
 import json
 import subprocess
 
 import pytest
 
 from agent_system.core.llm.client import FakeLLM, OpenAICompatibleClient
-from agent_system.skills import SkillPermissionError, extract_registry_tools
+from agent_system.skills import SkillPermissionError, extract_registry_tools, render_skill_prompt_block
 from agent_system.subagents.reviewer_agent import ReviewerAgent, ReviewError, coordinate_review
 from agent_system.subagents.reviewer_agent import agent
 from agent_system.subagents.reviewer_agent.diff import parse_diff
@@ -351,3 +352,47 @@ def test_invalid_coordinate_cannot_bypass_confirmation_or_duplicate_it(tmp_path,
     assert json.loads(scripted.calls[1][-1].content)["provisional_findings"] == [finding()]
     assert result.verdict == confirmed["verdict"]
     assert len(result.findings) == int(retain)
+
+
+def test_compact_skill_keeps_all_fields_and_untrusted_notes(tmp_path):
+    llm = FakeLLM([APPROVE])
+    reviewer = ReviewerAgent(tmp_path, llm=llm)
+    reviewer.review(CLEAN)
+    default = render_skill_prompt_block(reviewer.skill)
+    compact = render_skill_prompt_block(reviewer.skill, compact=True)
+    assert llm.calls[0][1].content.startswith(compact + "\n")
+    assert len(compact) < len(default)
+
+    def unpack(block):
+        tag, raw = block.split("\n", 1)
+        data, end = json.JSONDecoder().raw_decode(raw)
+        return tag, data, raw[end:]
+
+    assert unpack(compact) == unpack(default)
+
+
+def review_source(tmp_path, before, after):
+    (tmp_path / "source.py").write_text(before)
+    diff = "".join(difflib.unified_diff(
+        before.splitlines(True), after.splitlines(True), fromfile="a/source.py", tofile="b/source.py",
+    ))
+    return ReviewerAgent(tmp_path, llm=FakeLLM([APPROVE])).review(diff)
+
+
+@pytest.mark.parametrize("exit_stmt", ["return value", "raise ValueError()", "break", "continue"])
+def test_new_unreachable_statement_cited_even_if_model_approves(tmp_path, exit_stmt):
+    before = f"def process(values):\n    for value in values:\n        {exit_stmt}\n"
+    result = review_source(tmp_path, before, before + "        save(value)\n")
+    assert result.verdict == "request_changes"
+    assert [(f.rule, f.line) for f in result.findings] == [("unreachable-code", 4)]
+
+
+@pytest.mark.parametrize("body, addition", [
+    ("    if ready:\n        return 1\n", "    return 0\n"),
+    ("    try:\n        return 1\n    finally:\n", "        cleanup()\n"),
+    ("    return\n", "    yield 1\n"),
+    ("    return 1\n    save(ready)\n", "\nstatus = 1\n"),
+])
+def test_unreachable_rule_respects_scope_and_existing_code(tmp_path, body, addition):
+    before = "def process(ready):\n" + body
+    assert review_source(tmp_path, before, before + addition).verdict == "approve"

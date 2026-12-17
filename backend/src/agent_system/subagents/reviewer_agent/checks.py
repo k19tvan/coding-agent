@@ -81,6 +81,34 @@ def _is_test(path: str) -> bool:
     return name.startswith("test_") or name.endswith("_test.py") or "tests" in path.split("/")[:-1]
 
 
+def unreachable_findings(change: FileChange, source: str) -> list[Finding]:
+    """Only flag new statements after a direct exit in the same Python block."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return []
+    findings = []
+    for node in ast.walk(tree):
+        for _, body in ast.iter_fields(node):
+            if not isinstance(body, list) or len(body) < 2 or not isinstance(body[0], ast.stmt):
+                continue
+            for previous, stmt in zip(body, body[1:]):
+                if not isinstance(previous, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                    continue
+                if stmt.lineno not in change.added or isinstance(stmt, ast.Pass):
+                    continue
+                # An unreachable yield can deliberately mark a generator function.
+                if any(isinstance(child, (ast.Yield, ast.YieldFrom)) for child in ast.walk(stmt)):
+                    continue
+                exit_kind = type(previous).__name__.lower()
+                findings.append(Finding(
+                    file=change.path, line=stmt.lineno, rule="unreachable-code", severity="medium",
+                    message=f"The {exit_kind} on line {previous.lineno} exits this block before the added statement.",
+                    suggestion="Move the statement before the exit if required, or remove it.",
+                ))
+    return findings
+
+
 def static_findings(changes: dict[str, FileChange], conventions: str) -> list[Finding]:
     findings = []
     tested_functions = set()
