@@ -16,6 +16,7 @@ interface Props {
   inspectedLogId?: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
+  onNewInFolder: (repoPath: string) => void;
   onDelete: (id: string) => void;
   onRename?: (id: string, title: string) => void;
   onFocusMessage?: (messageId: string) => void;
@@ -94,6 +95,7 @@ export function Sidebar({
   inspectedLogId = null,
   onSelect,
   onNew,
+  onNewInFolder,
   onDelete,
   onRename,
   onFocusMessage: _onFocusMessage,
@@ -491,23 +493,39 @@ export function Sidebar({
           {folders.length > 0 && <div className="section-label">Workspaces</div>}
           {folders.map((group) => (
             <div key={group.path} className="session-group">
-              <button
-                type="button"
-                className="chat-folder"
-                aria-expanded={!collapsed.has(group.path)}
-                title={group.path || group.name}
-                onClick={() => toggleFolder(group.path)}
-              >
-                <svg className="chat-folder-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                </svg>
-                <span className="chat-folder-name">{group.name}</span>
-                {group.hint && <span className="chat-folder-hint">{group.hint}</span>}
-                <span className="chat-folder-count">{group.items.length}</span>
-                <svg className="chat-folder-chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                  <path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
+              <div className="chat-folder-row">
+                <button
+                  type="button"
+                  className="chat-folder"
+                  aria-expanded={!collapsed.has(group.path)}
+                  title={group.path || group.name}
+                  onClick={() => toggleFolder(group.path)}
+                >
+                  <svg className="chat-folder-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  </svg>
+                  <span className="chat-folder-name">{group.name}</span>
+                  {group.hint && <span className="chat-folder-hint">{group.hint}</span>}
+                  <span className="chat-folder-count">{group.items.length}</span>
+                  <svg className="chat-folder-chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                    <path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+                {group.repoPath && (
+                  <button
+                    type="button"
+                    className="chat-folder-new"
+                    title={`New chat in ${group.repoPath}`}
+                    aria-label={`New chat in ${group.name}${group.hint ? ` (${group.hint})` : ""}`}
+                    disabled={locked}
+                    onClick={() => onNewInFolder(group.repoPath)}
+                  >
+                    <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                      <path d="M10 3.5v13M3.5 10h13" />
+                    </svg>
+                  </button>
+                )}
+              </div>
               <div className="chat-folder-items" hidden={collapsed.has(group.path)}>
                 {group.items.map((s) => {
                   const isActive = s.id === activeId;

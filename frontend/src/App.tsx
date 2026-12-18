@@ -130,6 +130,8 @@ export default function App() {
   const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
   const [highlightRange, setHighlightRange] = useState<LineRange | null>(null);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
+  const [openingFolderChat, setOpeningFolderChat] = useState(false);
+  const browserDirectory = useRef<FileSystemDirectoryHandle | null>(null);
   const browserBridgeStopRef = useRef<(() => void) | null>(null);
   const [, setBridgeConnected] = useState(false);
 
@@ -194,6 +196,7 @@ export default function App() {
         return;
       }
       setActive(targetSession);
+      browserDirectory.current = dirHandle;
       browserBridgeStopRef.current?.();
       browserBridgeStopRef.current = startBrowserBridge(
         targetSession.id,
@@ -231,11 +234,23 @@ export default function App() {
   }, [active, repoPath, refreshSessions, discardFolderSelection]);
 
   const handleOpenFolderSelect = useCallback(
-    async (newRepo: string, openInNewChat = true, signal?: AbortSignal) => {
+    async (newRepo: string, openInNewChat = true, signal?: AbortSignal, source: "picker" | "history" = "picker") => {
       if (pendingText !== null) throw new Error("Hãy đợi tác vụ trong chat hoàn tất rồi mở thư mục.");
       const path = newRepo.trim();
       if (!path) return;
       const version = ++navigationVersion.current;
+      // Bridge tokens belong to a single chat. Reuse only the directory handle
+      // granted in this tab, and start a fresh bridge for the new session.
+      let directory: FileSystemDirectoryHandle | null = null;
+      if (source === "history" && path.startsWith("bridge://")) {
+        directory = browserDirectory.current;
+        if (!directory || path !== `bridge://${directory.name}`) {
+          if (!supportsBrowserDirectoryPicker()) throw new Error("Mở lại thư mục bằng Local Bridge để kết nối.");
+          directory = await pickBrowserDirectory();
+          if (signal?.aborted || version !== navigationVersion.current) return;
+          if (path !== `bridge://${directory.name}`) throw new Error("Thư mục đã chọn không khớp với lịch sử chat.");
+        }
+      }
       const previous = openInNewChat ? undefined : active ?? undefined;
       const next = previous
         ? await api.updateSession(previous.id, { repo_path: path })
@@ -245,7 +260,8 @@ export default function App() {
         return;
       }
       browserBridgeStopRef.current?.();
-      browserBridgeStopRef.current = null;
+      browserDirectory.current = directory;
+      browserBridgeStopRef.current = directory ? startBrowserBridge(next.id, directory, setBridgeConnected) : null;
       setBridgeConnected(false);
       setError(null);
       setActiveApproval(null);
@@ -259,14 +275,35 @@ export default function App() {
       setPendingDiff(null);
       setActive(next);
       setRepoPath(next.repo_path ?? path);
-      saveRecentRepo(next.repo_path ?? path);
-      setShowWorkspace(true);
+      if (!directory) saveRecentRepo(next.repo_path ?? path);
+      if (source === "history") {
+        setInspectedLog(null);
+        setLiveEvents([]);
+        setWorkspaceFullscreen(false);
+        if (!window.matchMedia("(min-width: 921px)").matches) setShowWorkspace(false);
+      } else {
+        setShowWorkspace(true);
+      }
       void refreshSessions().catch(err => setError(errorText(err)));
     },
     [pendingText, active, refreshSessions, discardFolderSelection],
   );
 
+  const newChatInFolder = async (path: string) => {
+    if (openingFolderChat || pendingText !== null) return;
+    cancelInitialRestore();
+    setOpeningFolderChat(true);
+    try {
+      await handleOpenFolderSelect(path, true, workspaceSignal.current ?? undefined, "history");
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === "AbortError")) setError(errorText(err));
+    } finally {
+      setOpeningFolderChat(false);
+    }
+  };
+
   const handleClearFolder = useCallback(async () => {
+    browserDirectory.current = null;
     ++navigationVersion.current;
     browserBridgeStopRef.current?.();
     browserBridgeStopRef.current = null;
@@ -391,6 +428,7 @@ export default function App() {
 
     return () => {
       controller.abort();
+      browserDirectory.current = null;
       browserBridgeStopRef.current?.();
     };
   }, [accountId, emptyWorkspace, pendingRunKey, refreshSessions, syncSessionApprovals]);
@@ -1052,10 +1090,11 @@ export default function App() {
         activeSession={active}
         info={info}
         connectError={connectError}
-        locked={pendingText !== null}
+        locked={pendingText !== null || openingFolderChat}
         inspectedLogId={inspectedLog?.uid ?? null}
         onSelect={openSession}
         onNew={newChat}
+        onNewInFolder={newChatInFolder}
         onDelete={removeSession}
         onRename={renameSession}
         onFocusMessage={focusMessage}

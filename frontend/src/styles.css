@@ -2036,11 +2036,34 @@ dialog.approval-dialog[open] {
 
 .session-list .section-label { margin: 12px 10px 5px; color: var(--muted); }
 .session-group + .session-group { margin-top: 5px; }
+.chat-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.chat-folder-new {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--text-2);
+  background: transparent;
+}
+.chat-folder-new:is(:hover, :focus-visible):enabled {
+  color: var(--brand-a);
+  background: var(--surface-hover);
+}
+[data-theme="dark"] .chat-folder-new:is(:hover, :focus-visible):enabled { color: #a5b4fc; }
 .chat-folder {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
   padding: 7px 8px;
   background: transparent;
   border: 0;

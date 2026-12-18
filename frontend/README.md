@@ -42,6 +42,8 @@ If local port 8000 is occupied, map local port 18012 instead and start Vite with
 2. Select **Tải lên và mở chat**. The app creates a separate copy and starts a new chat. Ask a project question in chat, use `/ask` to select codebase QA explicitly, or describe a reproducible bug and the expected result. For a repair, approve the sandbox run, review the diff, then approve the patch if it is correct.
 3. Use **ZIP** in Code Workspace to download the current source files. Copy the changes you want back into your working tree. The original local folder is untouched. The download omits filtered files and Git history.
 
+To start another conversation in the same workspace, click **+** beside its name in **Chats**. Each conversation has its own messages and approvals. They share the same files, so an approved change is visible from the other conversations in that workspace. The browser may ask you to reconnect a Browser Folder after a reload.
+
 ### What the model reads
 
 A live project question sends eligible source, configuration and documentation text to the configured model on each turn. The reader checks the current file contents, divides large repositories into batches and combines the model's observations. Each source identifier refers to a specific range of lines in the current batch. The answer includes file and line references checked against the repository. These checks establish where a passage came from. They cannot establish that every inference is correct.
