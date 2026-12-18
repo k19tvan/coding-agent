@@ -20,6 +20,7 @@ Endpoints:
     POST   /api/sessions                       {repo_path?} -> new chat session
     GET    /api/sessions/<id>                  Session detail with messages
     DELETE /api/sessions/<id>                  Delete a session -> {ok}
+    POST   /api/sessions/<id>/save-file        Save a confirmed manual edit against a file revision
     POST   /api/sessions/<id>/messages         {content, repo_path?} -> {user_message, assistant_message, session}
     POST   /api/sessions/<id>/resume           {decision, payload?, approval_id?} -> resume paused HITL run
     POST   /api/runs                    Start an asynchronous chat, Q&A, or issue job
@@ -77,7 +78,7 @@ from pydantic import ValidationError
 
 from agent_system.core.contracts import IssueRequest, IssueResult, IssueTicket
 from agent_system.core.trace import read_trace_file, subscribe_trace
-from agent_system.interfaces import repo_upload
+from agent_system.interfaces import manual_edit, repo_upload
 from agent_system.interfaces.adapter import (
     BackendExecutionError,
     BackendMissingError,
@@ -796,12 +797,16 @@ def handle_repo_file(
     if target.suffix.lower() in _BINARY_EXTENSIONS:
         raise ApiError(HTTPStatus.BAD_REQUEST, f"Cannot view binary file: {target.name}", "binary_file")
 
+    try:
+        raw = target.read_bytes()
+    except OSError as exc:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Cannot read this file", "read_error") from exc
     content: str | None = None
     for enc in _ENCODINGS_TO_TRY:
         try:
-            content = target.read_text(encoding=enc)
+            content = raw.decode(enc).replace("\r\n", "\n").replace("\r", "\n")
             break
-        except (UnicodeDecodeError, OSError):
+        except UnicodeDecodeError:
             continue
 
     if content is None:
@@ -823,7 +828,20 @@ def handle_repo_file(
         "size": len(content.encode("utf-8")),
         "lines": lines_count,
         "language": language,
+        "edit_version": manual_edit.edit_version(resolved_repo, file_path_str, raw),
     }
+
+
+def handle_save_file(session_id: str, body: dict[str, Any], store: SessionStore) -> dict[str, Any]:
+    # Never accept a client-supplied repository override or an agent action here.
+    with _patch_lock, store._lock:
+        session = _get_session_locked(session_id, store)
+        if session.busy:
+            raise ApiError(HTTPStatus.CONFLICT, "Hãy chờ tác vụ hiện tại kết thúc trước khi lưu.", "session_busy")
+        if not session.repo_path or is_bridge_repo_path(session.repo_path):
+            raise InvalidInputError("Chọn thư mục trên máy chủ hoặc tải dự án lên trước khi lưu.")
+        root = Path(resolve_repo_path(session.repo_path))
+        return manual_edit.save_text(root, session_id, body)
 
 
 def _ask_directory_native(initial_dir: str | None = None) -> str | None:
@@ -2459,6 +2477,7 @@ class Handler(BaseHTTPRequestHandler):
         is_message_route = path.startswith(SESSION_PREFIX) and path.endswith("/messages")
         is_fix_stream_route = path.startswith(SESSION_PREFIX) and path.endswith("/fix/stream")
         is_fix_route = path.startswith(SESSION_PREFIX) and path.endswith("/fix")
+        is_save_file_route = path.startswith(SESSION_PREFIX) and path.endswith("/save-file")
         is_apply_patch_route = path.startswith(SESSION_PREFIX) and path.endswith("/apply-patch")
         is_revert_patch_route = path.startswith(SESSION_PREFIX) and path.endswith("/revert-patch")
         is_resume_route = path.startswith(SESSION_PREFIX) and path.endswith("/resume")
@@ -2488,6 +2507,7 @@ class Handler(BaseHTTPRequestHandler):
             and not is_message_route
             and not is_fix_stream_route
             and not is_fix_route
+            and not is_save_file_route
             and not is_apply_patch_route
             and not is_revert_patch_route
             and not is_resume_route
@@ -2547,6 +2567,13 @@ class Handler(BaseHTTPRequestHandler):
         elif is_fix_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/fix")])
             self._run(lambda: handle_run_fix(session_id, body, self.store))
+        elif is_save_file_route:
+            if (self.headers.get_content_type() != "application/json"
+                    or self.headers.get("Sec-Fetch-Site") in {"cross-site", "same-site"}):
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Only same-origin JSON edits are allowed."})
+                return
+            session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/save-file")])
+            self._run(lambda: handle_save_file(session_id, body, self.store))
         elif is_apply_patch_route:
             session_id = urllib.parse.unquote(path[len(SESSION_PREFIX):-len("/apply-patch")])
             self._run(lambda: handle_apply_patch(session_id, body, self.store))

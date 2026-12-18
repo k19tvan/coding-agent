@@ -97,6 +97,24 @@ class WorkspaceIsolationTests(unittest.TestCase):
         )
         return self.api(credentials, "repo/upload", body)["repo_path"]
 
+    def test_manual_edit_is_scoped_to_the_account_and_project(self):
+        first = self.gateway.authenticate(broker.DUY)
+        second = self.gateway.authenticate(broker.AN)
+        self.connect(*first)
+        self.connect(*second)
+        # Matching names and bytes must not make revisions interchangeable.
+        paths = [self.upload(user, b"original") for user in (first, second)]
+        sessions = [self.api(user, "sessions", {"repo_path": path})["id"]
+                    for user, path in zip((first, second), paths)]
+        files = ["repo/file?" + urlencode({"repo_path": path, "path": "main.py"}) for path in paths]
+        revision = self.api(first, files[0])["edit_version"]
+        body = {"path": "main.py", "confirmed": True, "version": revision, "content": "edited"}
+        self.api(second, f"sessions/{sessions[0]}/save-file", body, status=404)
+        self.api(second, f"sessions/{sessions[1]}/save-file", body, status=409)
+        self.api(first, f"sessions/{sessions[0]}/save-file", body)
+        self.assertEqual(self.api(first, files[0])["content"], "edited")
+        self.assertEqual(self.api(second, files[1])["content"], "original")
+
     def test_account_bound_sessions_source_traces_and_approvals(self):
         first = self.gateway.authenticate(broker.DUY)
         second = self.gateway.authenticate(broker.AN)
