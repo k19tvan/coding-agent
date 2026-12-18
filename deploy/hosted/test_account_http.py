@@ -107,6 +107,32 @@ class AccountHTTPTests(unittest.TestCase):
         self.assertTrue(headers.get("X-Desk"))
         return headers["X-Desk"]
 
+    def test_starter_path_only_for_authenticated_account_at_start(self):
+        first, a = self.authenticate(DUY)
+        second, b = self.authenticate(AN)
+        key = "X-Workspace-Starter"
+        with patch.object(ws, "ROOT", self.root):
+            self.assertNotIn(key, self.request("/start", 204, cookie=a, account=first["id"])[1])
+            seed = self.root / "demo2-seed"
+            seed.mkdir()
+            (seed / "manifest.json").write_text("{}")
+            self.assertNotIn(key, self.request("/start", 401, cookie=a, account=second["id"])[1])
+            self.assertNotIn(key, self.request("/identity", 204, cookie=a, account=first["id"])[1])
+            self.compose.assert_not_called()
+            paths = []
+            for user, cookie in [(first, a), (second, b), (first, a)]:
+                _, headers = self.request("/start", 204, cookie=cookie, account=user["id"])
+                self.assertNotIn("X-Workspace-Empty", headers)
+                self.assertNotIn("X-Desk", headers)
+                _, check = self.request("/check", 204, cookie=cookie, account=user["id"])
+                self.assertNotIn(key, check)
+                folder = ws.digest("sim2real-demo-2:" + check["X-Desk"])[:32]
+                self.assertEqual(headers[key], f"/app/backend/data/uploads/{folder}/demo-2")
+                paths.append(headers[key])
+            self.assertNotEqual(paths[0], paths[1])
+            self.assertEqual(paths[0], paths[2])
+            self.assertEqual(self.compose.call_count, 2)
+
     def test_restart_second_browser_and_signout(self):
         me, _ = self.request("/auth/me")
         self.assertEqual(me, {"user": None, "canImport": False})

@@ -8,7 +8,9 @@ from typing import Any, Sequence
 
 from agent_system.core.llm.client import LLMClient, LLMMessage, LLMResponse, OpenAICompatibleClient
 from agent_system.core.security.audit_logger import redact_payload
-from agent_system.orchestrator.compaction import ChatMessage, CompactionPolicy, compact_history, render_summary
+from agent_system.orchestrator.compaction import (
+    ChatMessage, CompactionFormatError, CompactionPolicy, compact_history, extract_summary, render_summary,
+)
 from agent_system.core.trace import TraceRecorder
 from agent_system.orchestrator.router import (
     BUGFIX, CI, CONVERSATION, FEATURE, ISSUE, RAG, RELEASE_NOTES, REVIEWER, SAFE_REFACTOR, TEST_GENERATION,
@@ -91,7 +93,11 @@ def prepare_history(
     if len(history) < consumed:
         consumed, previous = 0, {}
     remaining = history[consumed:]
-    summary = compact_history(llm, remaining, previous, state["user_text"], policy, trace)
+    try:
+        summary = compact_history(llm, remaining, previous, state["user_text"], policy, trace)
+    except CompactionFormatError:
+        trace.add("context_compaction_fallback", reason="invalid_summary_format")
+        summary = extract_summary(safe_payload(remaining), safe_payload(previous), state["user_text"], policy)
     if summary is not None:
         trace.add("context_compacted", message_count=len(remaining))
         consumed, remaining = len(history), []

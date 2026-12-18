@@ -253,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
         # Never log request paths, credentials or cookies.
         pass
 
-    def reply(self, status, payload=None, *, target=None, token=None, imported=False, empty=False):
+    def reply(self, status, payload=None, *, target=None, token=None, imported=False, empty=False, starter_path=None):
         body = json.dumps(payload).encode() if payload is not None else b""
         self.send_response(status)
         if status != 204:
@@ -263,6 +263,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "private, no-store")
         if empty:
             self.send_header("X-Workspace-Empty", "1")
+        if starter_path:
+            self.send_header("X-Workspace-Starter", starter_path)
         if target:
             self.send_header("X-Desk", target)
         flags = "Path=/; Secure; HttpOnly; SameSite=Strict"
@@ -317,15 +319,24 @@ class Handler(BaseHTTPRequestHandler):
                 # Only nginx's exact, fixed /api/info GET may use this route.
                 return self.reply(204, target=OWNER_CONTAINER)
             pool = self.server.pool
-            if boot and not pool.assigned(user["visitor"]):
+            # A deployment can provide a starter project for first-time sign-ins.
+            # Identity checks still only validate the signed-in account.
+            starter = boot and (ROOT / "demo2-seed" / "manifest.json").is_file()
+            if boot and not starter and not pool.assigned(user["visitor"]):
                 return self.reply(204, empty=True)
-            name = pool.allocate(user["visitor"], create=not boot)
+            name = pool.allocate(user["visitor"], create=not boot or starter)
             if not name:
                 return self.reply(403)
             # A concurrent login/logout can invalidate a slow Docker startup.
             if self.server.accounts.resolve(self.cookie(SESSION_COOKIE)) != user:
                 return self.reply(401)
-            self.reply(204, target=None if boot else name)
+            # Match the seed launcher's per-worker directory. Only the authenticated
+            # start response can advertise it. /identity uses a shared info worker.
+            starter_path = None
+            if starter:
+                key = digest("sim2real-demo-2:" + name)[:32]
+                starter_path = f"/app/backend/data/uploads/{key}/demo-2"
+            self.reply(204, target=None if boot else name, starter_path=starter_path)
         except Exception as exc:
             print("Workspace lookup:", type(exc).__name__, flush=True)
             self.reply(503, {"code": "unavailable"})

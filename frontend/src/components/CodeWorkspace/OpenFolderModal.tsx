@@ -75,6 +75,7 @@ export function OpenFolderModal({
   onClose,
 }: OpenFolderModalProps) {
   const account = useAccount();
+  const starterPath = account?.starterPath;
   const [folderPath, setFolderPath] = useState(currentRepoPath);
   const [targetMode, setTargetMode] = useState<"current" | "new">(hasActiveChat ? "new" : "current");
   const [isBrowsing, setIsBrowsing] = useState(false);
@@ -329,6 +330,37 @@ export function OpenFolderModal({
             </section>
           ) : !status && (
             <>
+              {/* Quick Presets */}
+              <div className="open-folder-presets">
+                <span className="presets-label">Mở nhanh</span>
+                {isLocalHost && <button
+                  type="button"
+                  className="preset-chip"
+                  disabled={isBrowsing}
+                  onClick={() => handleSelectRecent(".")}
+                >
+                  Current Root (.)
+                </button>}
+                {starterPath && (
+                  <button
+                    type="button"
+                    className="preset-chip starter-folder"
+                    disabled={isBrowsing}
+                    onClick={() => handleSelectRecent(starterPath)}
+                  >
+                    demo-2 · Sim2Real
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="preset-chip"
+                  disabled={isBrowsing}
+                  onClick={() => handleSelectRecent("tests/fixtures/sample_repo")}
+                >
+                  Sample Repo
+                </button>
+              </div>
+
               <div className={`open-folder-dropzone ${isDropActive ? "drag-over" : ""}`}>
                 <input
                   type="file"
@@ -420,32 +452,6 @@ export function OpenFolderModal({
                     </button>
                   )}
                 </div>
-              </div>
-
-              {/* Quick Presets */}
-              <div className="open-folder-presets">
-                <span className="presets-label">Mở nhanh</span>
-                {isLocalHost && <button
-                  type="button"
-                  className="preset-chip"
-                  onClick={() => {
-                    setFolderPath(".");
-                    handleSelectRecent(".");
-                  }}
-                >
-                  Current Root (.)
-                </button>}
-                <button
-                  type="button"
-                  className="preset-chip"
-                  onClick={() => {
-                    const sample = "tests/fixtures/sample_repo";
-                    setFolderPath(sample);
-                    handleSelectRecent(sample);
-                  }}
-                >
-                  Sample Repo
-                </button>
               </div>
 
               {/* Recent Repositories */}

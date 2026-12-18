@@ -10228,6 +10228,21 @@ body.is-resizing * {
   .approval-queue-item { align-items: start; flex-direction: column; }
 }
 
+[data-theme] .open-folder-modal-card .preset-chip.starter-folder {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+  color: var(--brand-a);
+  border-color: currentColor;
+}
+[data-theme="dark"] .open-folder-modal-card .preset-chip.starter-folder {
+  color: #c7d2fe;
+  border-color: #818cf8;
+}
+[data-theme] .open-folder-modal-card .preset-chip.starter-folder:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
 /* Folder import review and workspace export */
 .open-folder-modal-card {
   max-height: calc(100dvh - 32px);
