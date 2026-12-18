@@ -70,6 +70,8 @@ def inspect_diff(diff: str, workspace: Path, *, reproduction: bool = False,
         raise ValueError("No file changes in unified diff")
     paths: list[str] = []
     lines = 0
+    if reproduction and len(patch) != 1:
+        raise ValueError("Reproduction requires exactly one new test module")
     for file in patch:
         if file.is_binary_file or not len(file) or file.added + file.removed == 0:
             raise ValueError("Only textual unified diff hunks are supported")
@@ -141,6 +143,17 @@ def replacement_diff(edit: LineReplacement | RangeReplacement, sources: Sequence
         start = starts.pop()
     if any("\n" in line or "\r" in line for line in [*before, *edit.after]):
         raise ValueError("Use exactly one source line per array element")
+    # Providers sometimes echo an adjacent import as part of an insertion.
+    # Only deduplicate simple module imports confirmed by our guarded AST scan.
+    if len(before) == 1 and before[0] in edit.after and all(
+        re.fullmatch(r"import [a-zA-Z_]\w*", line) for line in edit.after
+    ):
+        adjacent = {s.content for s in sources if s.file_path == edit.path
+                    and s.relevance_note == "module import" and s.line_number in {start - 1, start + 1}}
+        adjacent.discard(before[0])
+        edit = edit.model_copy(update={"after": list(dict.fromkeys(
+            line for line in edit.after if line not in adjacent
+        ))})
     if before == edit.after:
         raise UnchangedReplacement("The replacement does not change the source")
     header = (f"--- a/{edit.path}\n+++ b/{edit.path}\n"
@@ -188,7 +201,17 @@ def python_source(code: str) -> str:
 
 
 def new_test_plan(test: NewTestFile, workspace: Path) -> ReproductionPlan:
-    safe_path(workspace, test.path)
+    target = safe_path(workspace, test.path)
+    if (target.exists() and target.is_file() and test.path.startswith("tests/")
+            and target.name.startswith("test_") and target.suffix == ".py"):
+        # Never overwrite an existing test, even if the model reuses its filename.
+        for i in range(1, 101):
+            candidate = f"tests/test_repro_{i}.py"
+            if not safe_path(workspace, candidate).exists():
+                test = test.model_copy(update={"path": candidate})
+                break
+        else:
+            raise ValueError("No unused reproduction filename available")
     if any(ord(c) < 32 or ord(c) == 127 for c in test.path):
         raise ValueError("Control characters in test paths are unsupported")
     content = python_source(test.content).rstrip("\r\n") + "\n"
@@ -197,7 +220,32 @@ def new_test_plan(test: NewTestFile, workspace: Path) -> ReproductionPlan:
     return ReproductionPlan(diff=diff, selector=[test.path], size_justification=test.size_justification)
 
 
-def validate_python_edits(diff: str, context: LocatedContext) -> None:
+def validate_test_module(tree: ast.Module) -> None:
+    """Reject clearly uncollectable drafts before creating a file in the sandbox."""
+    functions = []
+    for node in tree.body:
+        candidates = node.body if isinstance(node, ast.ClassDef) and node.name.startswith("Test") else [node]
+        functions.extend(n for n in candidates if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                         and n.name.startswith("test_"))
+    if not functions:
+        raise ValueError("Include a pytest function named test_* in the new module")
+    for fn in functions:
+        parameters = {arg.arg for arg in [*fn.args.args, *fn.args.kwonlyargs]}
+        for decorator in fn.decorator_list:
+            if not (isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Attribute)
+                    and decorator.func.attr == "parametrize" and decorator.args):
+                continue
+            names = decorator.args[0]
+            if not isinstance(names, ast.Constant) or not isinstance(names.value, str):
+                continue
+            if any(kw.arg == "indirect" for kw in decorator.keywords):
+                continue
+            for name in names.value.split(","):
+                if name.strip() and name.strip() not in parameters:
+                    raise ValueError(f"pytest parameter {name.strip()!r} missing from {fn.name} signature")
+
+
+def validate_python_edits(diff: str, context: LocatedContext, *, reproduction: bool = False) -> None:
     """Preview T03 hunks in memory before a syntax error can break test collection."""
     for section in PatchSet(diff):
         path = section.path
@@ -212,7 +260,9 @@ def validate_python_edits(diff: str, context: LocatedContext) -> None:
             continue  # The original module already failed to parse.
         preview = _apply_hunks(original, section)
         try:
-            ast.parse(preview)
+            tree = ast.parse(preview)
+            if reproduction:
+                validate_test_module(tree)
         except SyntaxError as exc:
             hint = ("Change only the header line and preserve its indented body."
                     if "expected an indented block" in exc.msg else
@@ -227,19 +277,36 @@ def validated_repair_diff(diff: str, context: LocatedContext) -> str:
         return diff
     except ValueError as exc:
         sections = PatchSet(diff)
+        if "unexpected indent" in str(exc) or "unindent does not match" in str(exc):
+            changed = False
+            for section in sections:
+                if (section.path not in context.indexed_files or section.path in context.truncated_files
+                        or not str(exc).startswith(f"Patch would cause {section.path}:L")):
+                    continue
+                for hunk in section:
+                    if hunk.added != 1 or hunk.removed != 1:
+                        continue
+                    old = next(line.value for line in hunk if line.is_removed)
+                    new = next(line for line in hunk if line.is_added)
+                    if not str(exc).startswith(f"Patch would cause {section.path}:L{new.target_line_no}:"):
+                        continue
+                    if (not old.strip() or not new.value.strip() or "\t" in old or "\t" in new.value
+                            or old.rstrip().endswith(":") or new.value.rstrip().endswith(":")):
+                        continue
+                    indent = old[:len(old) - len(old.lstrip(" "))]
+                    aligned = indent + new.value.lstrip(" ")
+                    if new.value != aligned:
+                        new.value = aligned
+                        changed = True
+            if changed:
+                corrected = str(sections)
+                validate_python_edits(corrected, context)
+                return corrected
         if len(sections) != 1 or len(sections[0]) != 1 or sections[0].added != 1 or sections[0].removed != 1:
             raise
         hunk = sections[0][0]
         removed = next(line for line in hunk if line.is_removed)
         added = next(line for line in hunk if line.is_added)
-        if "unexpected indent" in str(exc) or "unindent does not match" in str(exc):
-            old, new = removed.value, added.value
-            indent = old[:len(old) - len(old.lstrip(" "))]
-            if old.lstrip().startswith(("break", "continue", "return", "pass", "raise")):
-                added.value = indent + new.lstrip(" ")
-                corrected = str(sections)
-                validate_python_edits(corrected, context)
-                return corrected
         for source in context.option_sources:
             prefix = "Check option wiring. Possible replacement: "
             if (source.file_path != sections[0].path or source.line_number != removed.source_line_no

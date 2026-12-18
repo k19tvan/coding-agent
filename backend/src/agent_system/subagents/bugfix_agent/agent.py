@@ -18,17 +18,21 @@ from pydantic import BaseModel, RootModel, model_validator
 from agent_system.core.llm.metered import complete_traced
 from agent_system.core.contracts import ContextSource
 from agent_system.core.llm.client import (
-    LLMAPIError, LLMClient, LLMTimeoutError, OpenAICompatibleClient, parse_json_object,
+    LLMAPIError, LLMClient, LLMMessage, LLMTimeoutError, OpenAICompatibleClient, parse_json_object,
 )
 from agent_system.core.security.hitl_gate import ApprovalRequired
 from agent_system.core.trace import TraceRecorder
 
 from .candidates import collection_sites, function_site, materialize_extensions, materialize_function, missing_group
-from .context import RepositoryContext, focused_test_files, lookup_sources, numbered_excerpts
+from .context import (
+    RepositoryContext, focused_test_files, import_evidence, import_example, lookup_sources, numbered_excerpts,
+    repeated_validation_writes,
+)
 from .contracts import (
-    BugFixConfig, BugFixReport, BugFixRequest, CollectionEdits, FunctionEdit, Hypothesis, Iteration, LineReplacement, LocatedContext,
+    BugFixConfig, BugFixReport, BugFixRequest, CandidateDecision, CollectionEdits, FunctionEdit,
+    Hypothesis, Iteration, LineReplacement, LocatedContext,
     NewTestFile, PatchCommand, PatchProposal, PatchResult, ReproductionPlan, TestCommand, TestRun,
-    RangeEditSet, RangeReplacement, SourceLookup, regression_ids, verified_reproduction,
+    RangeEditSet, RangeReplacement, SourceLookup, TestExpectations, regression_ids, verified_reproduction,
 )
 from .patches import (
     inspect_diff, is_test_path, multi_replacement_diff, new_test_plan, replacement_diff, safe_path,
@@ -93,6 +97,13 @@ class RepairState(TypedDict, total=False):
     approvals: list[dict]
 
 
+def current_failure(state: RepairState) -> TestRun | None:
+    """When focused tests pass, a full-suite regression is the next failure to fix."""
+    if state.get("regressions") and state.get("suite"):
+        return state["suite"]
+    return state.get("target") or state.get("reproduction")
+
+
 class BugFixAgent:
     """Reusable configuration; each run builds independent graph/state/counters."""
 
@@ -120,6 +131,7 @@ class _Run:
         self.tool_calls = self.llm_calls = 0
         self.workspace = Path(request.issue.repo_path).resolve()
         self.frozen_files: set[str] = set()
+        self.bounded_reproducer = False
 
     def remaining(self) -> float:
         return self.config.time_limit_seconds - (time.monotonic() - self.started)
@@ -193,9 +205,12 @@ class _Run:
 
     def test(self, selector: list[str], *, capture_timeout: bool = False) -> TestRun:
         validate_selector(selector, self.workspace)
-        command = TestCommand(selector=selector, timeout=min(
-            self.config.test_timeout_seconds, max(0.001, self.remaining()),
-        ))
+        timeout = self.config.test_timeout_seconds
+        if selector and self.bounded_reproducer:
+            # T03 kills the process group. Use the same ceiling before and after
+            # a change, never a shorter timeout on the failing side alone.
+            timeout = min(timeout, 8.0)
+        command = TestCommand(selector=selector, timeout=min(timeout, max(0.001, self.remaining())))
         result = self.tool("run_tests", self.agent.backend.run_tests, command)
         result = TestRun.model_validate(result)
         if result.status == "timeout":
@@ -231,6 +246,22 @@ class _Run:
             "context": context.summary,
             "skill": context.skill_prompt if schema is ReproductionPlan else "",
         }
+        failure = current_failure(state)
+        if schema is not ReproductionPlan and failure:
+            if state.get("regressions"):
+                payload = {
+                    "issue": payload.pop("issue"),
+                    "regressions_to_fix": state["regressions"][:8],
+                    "current_suite": self.test_observation(failure),
+                    "original_failures_now_passing": sorted(
+                        state["reproduction"].failed_ids.intersection(
+                            k for k, v in failure.outcomes.items() if v == "passed"
+                        )
+                    )[:8],
+                    **payload,
+                }
+            if failure.undefined_names:
+                payload["undefined_names_in_pytest_output"] = failure.undefined_names
         # Only Diagnosis can request a follow-up file lookup. Patches use
         # the diagnosed paths and the actual excerpts, never a path inventory.
         if schema is Diagnosis:
@@ -243,7 +274,7 @@ class _Run:
                 task += (" Check the option_wiring_candidates against the public API and the failing "
                          "test. Account for both forwarding and behavior inside the receiving component.")
         if schema is ReproductionPlan and state.get("detail"):
-            payload["previous_error"] = state["detail"]
+            payload = {"previous_error": state["detail"], **payload}
         if context.public_tests:
             payload["failing_public_tests"] = numbered_excerpts(context.public_tests, 2800)[0]
         if state.get("proposal") and schema is not RepairEdit:
@@ -276,8 +307,9 @@ class _Run:
         source_text, visible = numbered_excerpts(sources, min(limit, self.config.max_context_chars))
         if schema is not ReproductionPlan:
             extra_sources = list(context.option_sources)
-            observation = state.get("target") or state.get("reproduction")
-            for ref in observation.source_locations if observation else ():
+            if failure and failure.undefined_names:
+                extra_sources.extend(import_evidence(context, failure.undefined_names))
+            for ref in failure.source_locations if failure else ():
                 path, _, line = ref.rpartition(":L")
                 if not line.isdecimal() or path not in context.indexed_files or is_test_path(path):
                     continue
@@ -312,20 +344,21 @@ class _Run:
                      "line with itself and the new lines. Copy indentation, omit number prefixes. "
                      "Omit size_justification for small patches. Return code only in after.")
             suspects = state["hypothesis"].files
-            observation = state.get("target") or state.get("reproduction")
-            timed_out = observation is not None and (
-                observation.status == "timeout" or any(
-                    "TimeoutExpired" in failure or re.search(r"\b(?:timed?\s*out|timeouts?|hangs?|hung|infinite loop)\b",
-                                                            failure, re.I)
-                    for failure in observation.failures
+            timed_out = failure is not None and (
+                failure.status == "timeout" or any(
+                    "TimeoutExpired" in message or re.search(r"\b(?:timed?\s*out|timeouts?|hangs?|hung|infinite loop)\b",
+                                                            message, re.I)
+                    for message in failure.failures
                 )
             )
-            exception_files = {ref.rpartition(":L")[0] for ref in observation.source_locations} if observation else set()
+            exception_files = {ref.rpartition(":L")[0] for ref in failure.source_locations} if failure else set()
             anchor_failed = any(
                 "before must identify exactly one observed block" in item.error
                 for item in state["iterations"][:-1]
             )
-            if not anchor_failed and len(suspects) == 1 and (len(state["iterations"]) > 1 or suspects[0] in exception_files):
+            if (not anchor_failed and len(suspects) == 1 and not state.get("regressions")
+                    and not (failure and failure.undefined_names)
+                    and (len(state["iterations"]) > 1 or suspects[0] in exception_files)):
                 wire_schema = LineReplacement
                 payload["context"] = "\n\n".join(
                     f"{s.file_path}:L{s.line_number}\n{s.content}" for s in visible
@@ -354,7 +387,8 @@ class _Run:
                         "return their text, without extra Python quote characters. For classes or token "
                         "types use the qualified names from the issue and code. Cover each affected file "
                         "when the diagnosis identifies multiple independent checks.")
-        if schema is RepairEdit and any(item.error for item in state["iterations"][:-1]):
+        if (schema is RepairEdit and not (failure and failure.undefined_names)
+                and (state.get("regressions") or any(item.error for item in previous))):
             definition_site = function_site(context, suspects, state["hypothesis"].evidence)
             if definition_site:
                 wire_schema = FunctionEdit
@@ -387,11 +421,25 @@ class _Run:
                     task += (" The reproducer timed out. Repair termination or forward progress, not just "
                              "the set of accepted values. Check that every loop path advances or terminates "
                              "while preserving the required processing.")
-            observation = state.get("target") or state.get("reproduction")
-            if observation and any("IndexError" in failure for failure in observation.failures):
+            if failure and any("IndexError" in message for message in failure.failures):
                 task += (" For an out-of-range access, trace the first input through the producer and "
                          "its caller. Preserve the data required by the expected result. A guard that "
                          "just skips that input may stop the exception but still return incorrect data.")
+            if failure and failure.undefined_names:
+                task += (" A missing name was reported at runtime, possibly inside a caught exception. "
+                         "Check that the implementation imports each required dependency once in its "
+                         "own module. Imports in tests do not bind names in the implementation.")
+            if state.get("regressions"):
+                task += (" The workspace already contains earlier changes. Fix the newly broken behavior "
+                         "in current_suite and retain the corrections that now pass. The original "
+                         "reproduction is historical. Trace failing assertions with the current values.")
+            repeated = repeated_validation_writes(visible)
+            if repeated:
+                payload["duplicate_writes"] = repeated
+                task += (" Check duplicate_writes in the current function. For all-or-nothing updates, "
+                         "remove the earlier write inside validation and keep the later commit loop. "
+                         "Address this in the same patch as any missing imports. Use an empty after "
+                         "array for a single-line deletion in a range edit.")
         # Put higher-priority observations before repository excerpts in the bounded prompt.
         source_text = payload.pop("context")
         payload["context"] = source_text
@@ -410,7 +458,36 @@ class _Run:
                 "issue", "recent_iterations", "reproduction", "hypothesis",
                 "expression_choices", "forbidden_edit_files", "context",
             ) if key in payload}
+        if schema is ReproductionPlan and state.get("detail"):
+            forms[NewTestFile] = json.dumps({"path": "tests/test_repro.py", "content": [
+                "from module import function", "", "def test_behavior():", "    assert function(1) == 2",
+            ]})
         messages = messages_for(task, forms[wire_schema], payload, self.config.max_context_chars)
+        response_schema = wire_schema.model_json_schema()
+        if schema is ReproductionPlan and state.get("detail"):
+            response_schema["properties"]["content"] = {
+                "type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 150,
+            }
+        data = self.complete_json(task, messages, response_schema)
+        if schema is ReproductionPlan:
+            # Allow an array of source lines so providers can avoid double-escaping
+            # embedded JSON, quotes and newlines. Still validate the whole module.
+            if set(data) == {"NewTestFile"} and isinstance(data["NewTestFile"], dict):
+                data = data["NewTestFile"]
+            content = data.get("content")
+            if isinstance(content, list) and all(isinstance(line, str) for line in content):
+                data["content"] = "\n".join(content)
+        if definition_site and "code" in data:
+            return RepairEdit(root=materialize_function(FunctionEdit.model_validate(data), definition_site))
+        if sites and "extensions" in data:
+            edit = materialize_extensions(CollectionEdits.model_validate(data), sites)
+            return RepairEdit(root=edit)
+        if schema is ReproductionPlan and "diff" not in data:
+            return new_test_plan(NewTestFile.model_validate(data), self.workspace)
+        return schema.model_validate(data)
+
+    def complete_json(self, task: str, messages: list[LLMMessage], response_schema: dict) -> dict:
+        """All drafts and independent checks share the same run budget and trace."""
         for attempt in range(3):
             self.check_budget()
             client = self.agent.llm
@@ -422,7 +499,7 @@ class _Run:
             self.llm_calls += 1
             self.event("llm_request", purpose=task, attempt=attempt + 1)
             try:
-                response = complete_traced(client, self.trace, messages, response_schema=wire_schema.model_json_schema())
+                response = complete_traced(client, self.trace, messages, response_schema=response_schema)
                 break
             except LLMTimeoutError:
                 if attempt > 0 or self.remaining() <= 1:
@@ -457,15 +534,36 @@ class _Run:
                    prompt_tokens=self.prompt_tokens, completion_tokens=self.completion_tokens,
                    estimated_tokens=self.estimated_tokens)
         self.check_budget()  # Never apply a response obtained after exhausting the budget.
-        data = parse_json_object(response.text)
-        if definition_site and "code" in data:
-            return RepairEdit(root=materialize_function(FunctionEdit.model_validate(data), definition_site))
-        if sites and "extensions" in data:
-            edit = materialize_extensions(CollectionEdits.model_validate(data), sites)
-            return RepairEdit(root=edit)
-        if schema is ReproductionPlan and "diff" not in data:
-            return new_test_plan(NewTestFile.model_validate(data), self.workspace)
-        return schema.model_validate(data)
+        return parse_json_object(response.text)
+
+    def check_expectations(self, plan: ReproductionPlan, repeated: list[dict]) -> None:
+        """Check multi-case or parameterized drafts before any test is written."""
+        if (not repeated and "parametrize" not in plan.diff
+                and len(re.findall(r"(?m)^\+\s*assert\b", plan.diff)) < 2):
+            return
+        task = (
+            "Audit test expectations against the reported behavior. Reject a concrete contradiction "
+            "or an assertion invented without support. "
+            "Do not infer correct behavior from the buggy code. If consistent, explain briefly. "
+            "Otherwise name the incorrect assertion and required outcome, in one sentence."
+        )
+        if repeated:
+            task += (" For a requirement to return defaults on invalid input, require a mixed case "
+                     "in insertion order: FIRST a valid change and SECOND an invalid item. Reject "
+                     "invalid-first cases alone because they cannot exercise rollback. Expect full fallback including "
+                     "the first item. Do not assume partial acceptance unless explicitly requested.")
+        payload = {
+            "issue": self.request.issue.model_dump(exclude={"repo_path", "request_id"}, exclude_none=True),
+            "test_diff": plan.diff,
+        }
+        messages = messages_for(task, '{"consistent":true,"reason":"one sentence"}',
+                                payload, self.config.max_context_chars)
+        check = TestExpectations.model_validate(self.complete_json(
+            task, messages, TestExpectations.model_json_schema(),
+        ))
+        self.event("bugfix_expectations", consistent=check.consistent)
+        if not check.consistent:
+            raise ValueError("Test contradicts issue: " + check.reason)
 
     @staticmethod
     def test_observation(result: TestRun | None) -> dict | None:
@@ -556,31 +654,48 @@ class _Run:
         task = ("Return the path and complete source of ONE new pytest module for the issue, "
                 "with one focused assertion using the issue's explicit input and expected result. "
                 "Avoid assumptions outside the report. Keep existing tests and source intact.")
+        repeated = repeated_validation_writes(state["context"].sources)
+        if repeated:
+            task += (" The implementation repeats a write during validation and after it. "
+                     "If invalid input requires fallback to defaults, include a second test: "
+                     "build the input IN ORDER with a changed VALID first entry, THEN an INVALID "
+                     "second entry in the SAME input. An invalid first entry cannot detect partial writes. "
+                     "Assert the ENTIRE result equals the defaults, including the earlier item. "
+                     "Use tmp_path for files, minimal fixtures and no explanatory comments. "
+                     "Aim for 10-25 lines total.")
         issue_text = self.request.issue.title + " " + self.request.issue.description
-        if re.search(r"\b(hangs?|timeouts?|infinite loop)\b", issue_text, re.I):
-            task += (" Use the supplied input literally and verify completion. Only assert output "
-                     "properties explicitly required by the acceptance criteria. Run the reported call "
-                     "in a subprocess with a short timeout and assert successful completion plus the "
-                     "required non-empty result. Do not turn illustrative pretty-printed examples into "
-                     "exact whitespace assertions unless an acceptance criterion requires byte-for-byte equality. "
-                     "Preserve the library's existing formatting contract.")
+        self.bounded_reproducer = bool(re.search(
+            r"\b(hangs?|timeouts?|infinite loop|treo|vòng lặp vô hạn)\b", issue_text, re.I,
+        ))
+        if self.bounded_reproducer:
+            task += (" The host already runs pytest in an isolated process with a deadline. "
+                     "Call the reported function directly in a single pytest test. Do not create a "
+                     "subprocess, shell, timer, thread or nested Python script. Use the exact input "
+                     "and assert only the required return properties, such as a non-empty result. "
+                     "Do not compare illustrative whitespace or measure elapsed time.")
         for attempt in range(self.config.max_patch_retries + 1):
             try:
                 plan = self.model(task, ReproductionPlan, state)
                 # Check a new module in memory before making the first workspace change.
                 summary = inspect_diff(plan.diff, self.workspace, reproduction=True)
                 self.check_frozen(summary.files)
-                validate_python_edits(plan.diff, state["context"])
+                validate_python_edits(plan.diff, state["context"], reproduction=True)
+                if any(selector.split("::", 1)[0] not in summary.files for selector in plan.selector):
+                    raise ValueError("Reproduction selectors must name the newly added tests")
+                if self.bounded_reproducer and re.search(r"(?m)^\+.*\bsubprocess\b", plan.diff):
+                    raise ValueError("Call the function directly. The host enforces the timeout.")
+                self.check_expectations(plan, repeated)
                 break
             except ValueError as exc:
+                error = str(exc)[:240]
                 if attempt == self.config.max_patch_retries:
-                    raise StopRun("invalid_reproduction", "Could not produce a valid reproduction module") from exc
-                self.event("bugfix_reproduction_retry", attempt=attempt + 1, error=str(exc)[:240])
-                state["detail"] = str(exc)[:240]
-                task += " Correct the previous draft. Return the exact fields and valid Python."
+                    raise StopRun("invalid_reproduction",
+                                  f"Không tạo được test tái hiện sau {attempt + 1} lần. {error}") from exc
+                self.event("bugfix_reproduction_retry", attempt=attempt + 1, error=error)
+                state["detail"] = error
+                if attempt == 0:
+                    task += " Correct the draft. Return content as an array of individual Python lines with indentation."
         self.check_size(summary, plan.size_justification)
-        if any(selector.split("::", 1)[0] not in summary.files for selector in plan.selector):
-            raise StopRun("invalid_reproduction", "Reproduction selectors must name the newly added tests")
         result = PatchResult.model_validate(self.tool(
             "apply_patch", self.agent.backend.apply_patch,
             PatchCommand(diff=plan.diff, timeout=self.remaining()),
@@ -598,15 +713,22 @@ class _Run:
             return state
         if not target.failed_ids:
             raise StopRun("not_reproduced", "New reproduction tests did not expose the reported failure")
+        if all("::" not in node and target.outcomes[node] == "error" for node in target.failed_ids):
+            detail = next(iter(target.failure_details.values()), "pytest collection error")
+            raise StopRun("invalid_reproduction", f"pytest không thu thập được test mới. {detail[:240]}")
         return state
 
     def locate(self, state: RepairState):
         provider = self.agent.context
         if isinstance(provider, RepositoryContext):
-            observed = state.get("target") or state["reproduction"]
+            observed = current_failure(state)
+            # Include regressions outside the original selector, and the original
+            # failure for verification even after the first targeted pass.
+            failed = dict.fromkeys([*state.get("regressions", []), *sorted(observed.failed_ids),
+                                    *sorted(state["reproduction"].failed_ids)])
             context = provider.locate(
                 self.request, self.trace,
-                failed_tests=sorted(observed.failed_ids),
+                failed_tests=list(failed),
                 frames=observed.source_locations,
             )
         else:
@@ -628,6 +750,8 @@ class _Run:
             ctx = state["context"]
             task = ("Identify the implementation causing the failure and the specific correction. "
                     "Cite only source shown in context, using exact entries from available_citations. ")
+            if current_failure(state).undefined_names:
+                task += ("Use at most two sentences. Do not cite test output or metadata as files. ")
             if ctx.indexed_files:
                 task += ("When a helper or implementation is missing, request inspect_files and search_terms "
                          "from known_files first. ")
@@ -682,6 +806,45 @@ class _Run:
         if (len(summary.files) > 3 or summary.lines > 100) and not justification.strip():
             raise ValueError("Diff >3 files or >100 lines requires size_justification")
 
+    def deferred_write_edit(self, hypothesis: Hypothesis, observation: TestRun) -> RangeEditSet | None:
+        """Materialize a confirmed choice only at one unambiguous, observed write."""
+        if len(hypothesis.files) != 1:
+            return None
+        path = hypothesis.files[0]
+        sources = [s for s in self.visible_context.sources if s.file_path == path]
+        matches = repeated_validation_writes(sources)
+        if len(matches) != 1 or path in self.visible_context.truncated_files:
+            return None
+        edits = [matches[0]["remove_if_atomic"]]
+        if observation.undefined_names:
+            if len(observation.undefined_names) != 1:
+                return None
+            name = observation.undefined_names[0]
+            if not re.search(r"\b" + re.escape(name) + r"\b", hypothesis.root_cause):
+                return None
+            anchor = import_example(sources, path, name)
+            if not anchor:
+                return None
+            edits.insert(0, anchor)
+        candidate = RangeEditSet.model_validate({"edits": edits})
+        # The host supplies exact ranges. Require a separate model decision
+        # instead of inferring permission to remove a write from free text.
+        task = ("Check the proposed edit against the defect and observed implementation. "
+                "Choose true if validation must finish before committing updates, the same write "
+                "is already performed after the validation loop, and any import is required. "
+                "Choose false for intentional partial updates or unrelated code.")
+        payload = {
+            "issue": self.request.issue.model_dump(exclude={"repo_path", "request_id"}, exclude_none=True),
+            "diagnosis": hypothesis.root_cause,
+            "candidate": candidate.model_dump(exclude_defaults=True),
+            "context": numbered_excerpts(sources, 6000)[0],
+        }
+        messages = messages_for(task, '{"use_candidate":true}', payload, self.config.max_context_chars)
+        decision = CandidateDecision.model_validate(self.complete_json(
+            task, messages, CandidateDecision.model_json_schema(),
+        ))
+        return candidate if decision.use_candidate else None
+
     def patch(self, state: RepairState):
         if state.get("hypothesis") is None:
             return {}
@@ -691,13 +854,18 @@ class _Run:
             hypothesis = state["hypothesis"]
             if all(p.casefold() in self.frozen_files for p in hypothesis.files):
                 self.check_frozen(hypothesis.files, hypothesis.root_cause)
-            observation = state.get("target") or state["reproduction"]
+            observation = current_failure(state)
             edit = (missing_group(self.visible_context, observation, hypothesis.files)
                     if iteration.number == 1 else None)
+            if edit is not None:
+                self.event("bugfix_candidate", kind="initialize_group", file=edit.path, line=edit.start_line)
+            elif iteration.number == 1:
+                edit = self.deferred_write_edit(hypothesis, observation)
+                if edit is not None:
+                    self.event("bugfix_candidate", kind="defer_duplicate_write", file=hypothesis.files[0],
+                               edits=len(edit.edits))
             if edit is None:
                 edit = self.model("Fix the diagnosed root cause.", RepairEdit, state).root
-            else:
-                self.event("bugfix_candidate", kind="initialize_group", file=edit.path, line=edit.start_line)
             if isinstance(edit, (RangeReplacement, LineReplacement)):
                 safe_path(self.workspace, edit.path)
                 proposal = PatchProposal(diff=replacement_diff(edit, self.visible_context.sources),
@@ -778,7 +946,18 @@ class _Run:
         self.event("bugfix_decision", iteration=current.number, success=False,
                    error=current.error, regressions=current.regressions)
         if len(state["iterations"]) >= self.config.max_iterations:
-            return {"status": "failed", "stop_reason": "iteration_limit", "rejected": rejected}
+            details = [f"Đã thử {current.number} vòng sửa trong sandbox."]
+            if current.error:
+                details.append("Vòng cuối gặp lỗi " + current.error.splitlines()[0][:200] + ".")
+            failed = state["regressions"]
+            if failed:
+                details.append("Test mới lỗi hoặc mất kết quả đạt: " + ", ".join(failed[:4])[:500])
+            elif target and target.failed_ids:
+                details.append("Test vẫn lỗi: " + ", ".join(sorted(target.failed_ids)[:4])[:500])
+            elif not current.error:
+                details.append("Chưa xác minh được các test tái hiện trong cả hai lần kiểm thử.")
+            return {"status": "failed", "stop_reason": "iteration_limit", "rejected": rejected,
+                    "detail": " ".join(details)}
         return {"rejected": rejected}
 
     def execute(self) -> BugFixReport:
@@ -862,7 +1041,7 @@ class _Run:
             state.get("detail") or state["stop_reason"],
             ("Provide the verified T03 adapter and rerun in a fresh workspace."
              if state["stop_reason"] == "missing_t03"
-             else "Inspect the recorded attempts and test failures; review/discard workspace changes."),
+             else "Xem các bước Bugfix Iteration trong Session Log. Mã nguồn gốc chưa thay đổi."),
         ]
         if state["status"] == "failed":
             for item in state["iterations"]:

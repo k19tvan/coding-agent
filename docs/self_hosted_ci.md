@@ -12,9 +12,15 @@ the app or change branch protection.
 - A pinned Gitleaks 8.30.1 binary verified by SHA-256 scans the checked-out
   tree before dependency installation. It scans the current tree only.
   The 14 reviewed [SEC-04 fixture matches](evidence/security/secret-scan.md)
-  are limited by path, rule, line digest and occurrence count in
-  `deploy/ci/fixtures.json`. Review changes to that file and the workflow
-  carefully. Never commit raw scanner output. Revoke exposed credentials.
+  and 727 matches in the committed review evidence are pinned by path,
+  rule, line digest and occurrence count in `deploy/ci/fixtures.json`.
+  Of the latter, 725 are SHA-256 records for filenames containing `api`,
+  `auth` or `token`. Their values were checked against the application
+  sources, pinned sqlparse tree (including the bug-001 seed), and UC06
+  and UC09 fixture files. The other two are copies of a redaction test
+  in the phase 2 and 3 diffs. No evidence directory is excluded.
+  Review new matches against the original files before changing the list.
+  Never commit raw scanner output. Revoke exposed credentials.
 - The backend runs frozen dependencies on Python 3.12, pytest and an
   approval/rejection simulation. Check skips in the log. The pinned
   sqlparse checkout and nested T03 isolation are not preinstalled.

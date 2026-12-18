@@ -47,6 +47,7 @@ class TestRun(Contract):
     failures: list[str] = Field(default_factory=list)
     failure_details: dict[str, str] = Field(default_factory=dict)
     source_locations: list[str] = Field(default_factory=list)
+    undefined_names: list[str] = Field(default_factory=list, max_length=5)
     duration: float = Field(default=0, ge=0, allow_inf_nan=False)
     error: str = ""
 
@@ -89,6 +90,10 @@ class PatchCommand(Contract):
 class PatchResult(Contract):
     applied: bool
     error: str = ""
+
+
+class CandidateDecision(Contract):
+    use_candidate: bool = Field(strict=True)
 
 
 class Hypothesis(Contract):
@@ -165,6 +170,12 @@ class NewTestFile(Contract):
     path: str = Field(description="Path of a new tests/test_*.py module")
     content: str = Field(min_length=1, max_length=20000, description="Complete Python module, with newlines and indentation")
     size_justification: str = Field(default="", max_length=3000)
+
+
+class TestExpectations(Contract):
+    __test__ = False
+    consistent: bool = Field(strict=True)
+    reason: str = Field(min_length=1, max_length=500)
 
 
 class ReproductionPlan(PatchProposal):
