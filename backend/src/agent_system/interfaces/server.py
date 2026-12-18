@@ -1213,7 +1213,8 @@ def handle_run_fix(
     else:
         reply_lines.append("Đã chạy kiểm tra và thử sửa lỗi trong bản sao cô lập nhưng chưa tạo được bản vá đạt yêu cầu.")
     if report.root_cause:
-        reply_lines.append(f"**Nguyên nhân:** {report.root_cause}")
+        label = "Nguyên nhân" if report.status == "success" or report.stop_reason == "review_required" else "Giả thuyết chưa xác minh"
+        reply_lines.append(f"**{label}:** {report.root_cause}")
     if report.stop_reason and report.status != "success":
         reply_lines.append(f"**Lý do dừng:** {report.stop_reason}")
     if report.next_steps:

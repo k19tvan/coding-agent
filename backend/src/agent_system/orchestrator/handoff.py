@@ -110,10 +110,14 @@ def review_delivery(root: str | Path, diff: str, trace: TraceRecorder, *,
 
 def review_repair(report: BugFixReport, root: str | Path, trace: TraceRecorder, llm: LLMClient,
                   *, task_context: str = "") -> BugFixReport:
-    if not report.diff.strip():
-        return report
+    if report.status != "success" or not report.diff.strip():
+        # Preserve a failed diff for inspection only. Review or approval language
+        # would obscure the actual reason the repair stopped.
+        trace.finish_run(report.status)
+        trace.write()
+        return report.model_copy(update={"trace": list(trace.steps)})
     handoff = review_delivery(root, report.diff, trace,
-                              coder=llm if report.status == "success" else None,
+                              coder=llm,
                               baseline=report.full_suite.outcomes if report.full_suite else None,
                               task_context=(
                                   f"{task_context}\nBug-fix hypothesis: {report.root_cause}\n"
@@ -126,7 +130,7 @@ def review_repair(report: BugFixReport, root: str | Path, trace: TraceRecorder, 
         summary = inspect_diff(handoff.diff, Path(root))
         fields.update(diff=handoff.diff, files_changed=summary.files, lines_changed=summary.lines,
                       full_suite=handoff.tests, target_test=handoff.tests)
-    if report.status == "success" and handoff.outcome.status != "approved":
+    if handoff.outcome.status != "approved":
         fields.update(status="needs_user", stop_reason="review_required")
     trace.finish_run(fields.get("status", report.status))
     fields["trace"] = list(trace.steps)
