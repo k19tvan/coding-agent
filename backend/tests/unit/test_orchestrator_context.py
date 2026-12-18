@@ -233,3 +233,73 @@ def test_empty_session_context_has_an_explicit_empty_state():
     snapshot = session.detail()["orchestrator_context"]
     assert snapshot["messages"] == [] and snapshot["execution_messages"] == []
     assert snapshot["estimated_tokens"] == 0 and not snapshot["is_processing"]
+
+
+@pytest.mark.parametrize("invalid", [
+    {"Goal": "malformed draft"},
+    dict.fromkeys(SECTIONS, []),
+    dict.fromkeys(SECTIONS, " "),
+    '{"Goal":"one","Goal":"two"}',
+    "not JSON",
+    dict.fromkeys(SECTIONS, "\ud800"),
+])
+def test_bad_compaction_uses_prior_evidence_without_replaying_the_draft(invalid):
+    from agent_system.orchestrator.compaction import estimate_tokens, render_summary
+
+    previous = dict.fromkeys(SECTIONS, "None recorded") | {"Constraints": "Read only"}
+    state = {
+        "history": [
+            {"role": "summary", "content": json.dumps(previous)},
+            {"role": "user", "content": "Kiểm tra lịch sử " * 120},
+            {"role": "assistant", "content": "token=private-value Kết quả " * 100},
+            {"role": "orchestrator", "content": "Unverified tool request"},
+        ],
+        "user_text": "Generate release notes from HEAD~1 to HEAD",
+    }
+    trace = TraceRecorder("format")
+    llm = FakeLLM([invalid])
+    policy = CompactionPolicy(context_window=400)
+    prepared = prepare_history(state, llm, policy, trace)
+    summary = prepared["context_summary"]
+    assert tuple(summary) == SECTIONS and all(value.strip() for value in summary.values())
+    assert summary["Constraints"] == "Read only"
+    assert "Kiểm tra" in summary["Goal"]
+    assert "Kết quả" in summary["Current state"]
+    text = render_summary(summary)
+    assert estimate_tokens(text) + estimate_tokens(state["user_text"]) <= policy.budget
+    assert "private-value" not in text and "malformed draft" not in text and "Unverified tool" not in text
+    assert state["user_text"] not in text and len(state["history"]) == 4
+    assert prepared["compacted_count"] == 3 and prepared["history"] == []
+    assert llm.call_count == 1
+    assert [s["step"] for s in trace.steps][-2:] == ["context_compaction_fallback", "context_compacted"]
+
+
+def test_bad_compaction_cannot_bypass_budget_or_swallow_provider_errors():
+    state = {"history": [{"role": "user", "content": "context" * 200}], "user_text": "q" * 800}
+    policy = CompactionPolicy(context_window=100)
+    with pytest.raises(CompactionError, match="exceed the context budget"):
+        prepare_history(state, FakeLLM([{}]), policy, TraceRecorder("budget"))
+    with pytest.raises(LLMTimeoutError):
+        prepare_history(state, FakeLLM([LLMTimeoutError("timeout")]), policy, TraceRecorder("timeout"))
+
+
+@pytest.mark.parametrize("route", ["ci_agent", "release_notes_agent"])
+def test_invalid_summary_does_not_block_ci_or_release_notes(monkeypatch, tmp_path, route):
+    message = ("/ci FAILED examples/repro_calibration.py::test_valid_forward_step - assert 55.0 == 21"
+               if route == "ci_agent" else "Viết release notes từ HEAD~1 đến HEAD")
+    history = [{"role": "user", "content": "Previous task " * 200}]
+
+    def specialist(agent, user_text, repo_path, llm, trace, *, history, task):
+        assert task.user_message == message and agent == route
+        return SpecialistOutcome("Release notes", IssueResult(status="completed", message="Release notes"))
+
+    monkeypatch.setattr(graph, "run_specialist", specialist)
+    outcome = run_chat_turn(
+        ChatTurn(message, history, str(tmp_path)),
+        llm=FakeLLM([{"Goal": []}, {"route": "release_notes"}]),
+        compaction=CompactionPolicy(context_window=400),
+    )
+    assert outcome.route == route and outcome.result.status == "completed"
+    assert any(s["step"] == "context_compaction_fallback" for s in outcome.trace)
+    assert outcome.context_messages[0]["role"] == "summary"
+    assert any(m["role"] == "user" and m["content"] == message for m in outcome.context_messages)
