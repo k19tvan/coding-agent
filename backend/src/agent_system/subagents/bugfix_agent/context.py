@@ -7,8 +7,10 @@ content must first pass the repository tools' boundary and redaction checks.
 import ast
 from collections import Counter
 import re
+import sys
 from difflib import SequenceMatcher
 from pathlib import Path
+from textwrap import dedent
 
 from langgraph.errors import GraphBubbleUp
 
@@ -47,6 +49,46 @@ def numbered_excerpts(sources: list[ContextSource], limit: int) -> tuple[str, li
             visible.append(source.model_copy(update={"content": "\n".join(lines)}))
             limit = remaining
     return "\n\n".join(blocks), visible
+
+
+def import_evidence(context: LocatedContext, names: list[str]) -> list[ContextSource]:
+    """Show actual import anchors only in observed modules using the missing names."""
+    if not names:
+        return []
+    evidence = []
+    for path in dict.fromkeys(s.file_path for s in context.sources):
+        if not path or not path.endswith(".py") or is_test_path(path):
+            continue
+        text = context.indexed_files.get(path, "")
+        try:
+            module = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        if not any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in names
+                   for n in ast.walk(module)):
+            continue
+        lines = text.splitlines()
+        for node in module.body:
+            if isinstance(node, (ast.Import, ast.ImportFrom)) and node.end_lineno == node.lineno:
+                evidence.append(ContextSource(
+                    tool_name="read_file", file_path=path, line_number=node.lineno,
+                    content=lines[node.lineno - 1], relevance_note="module import",
+                ))
+                if len(evidence) >= 12:
+                    return evidence
+    return evidence
+
+
+def import_example(sources: list[ContextSource], path: str, name: str) -> dict | None:
+    """Suggest an observed anchor. Only an explicit model edit can apply it."""
+    if name not in sys.stdlib_module_names or name.startswith("_"):
+        return None
+    for source in sources:
+        if (source.file_path == path and source.relevance_note == "module import"
+                and source.content.startswith("import ") and source.line_number
+                and "[REDACTED]" not in source.content):
+            return {"path": path, "start_line": source.line_number, "after": [source.content, f"import {name}"]}
+    return None
 
 
 def lookup_sources(context: LocatedContext, lookup: SourceLookup) -> list[ContextSource]:
@@ -374,3 +416,48 @@ class RepositoryContext:
             truncated_files=truncated_files, public_tests=test_sources,
             option_sources=option_references(query, indexed_files),
         )
+
+
+def repeated_validation_writes(sources: list[ContextSource]) -> list[dict]:
+    """Identify a write in a validation loop repeated by a subsequent commit loop.
+
+    Only compare adjacent loops over the same expression in one guarded excerpt.
+    The model must still relate these observations to the issue and propose edits.
+    """
+    findings = []
+    for source in sources:
+        path = source.file_path
+        if not path or not source.line_number or is_test_path(path) or not path.endswith(".py"):
+            continue
+        if "raise " not in source.content or "except" not in source.content:
+            continue
+        try:
+            tree = ast.parse(dedent(source.content))
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        for block in ast.walk(tree):
+            if not isinstance(block, ast.Try):
+                continue
+            for first, second in zip(block.body, block.body[1:]):
+                if not (isinstance(first, ast.For) and isinstance(second, ast.For)
+                        and len(first.body) > 1 and len(second.body) == 1
+                        and not first.orelse and not second.orelse
+                        and any(isinstance(n, ast.Raise) for n in ast.walk(first))):
+                    continue
+                write = first.body[-1]
+                if not (isinstance(write, ast.Expr) and isinstance(write.value, ast.Call)
+                        and isinstance(write.value.func, ast.Attribute)
+                        and write.value.func.attr in {"update", "append", "extend", "add"}):
+                    continue
+                if (ast.dump(first.target) == ast.dump(second.target)
+                        and ast.dump(first.iter) == ast.dump(second.iter)
+                        and write.lineno == write.end_lineno
+                        and ast.dump(write) == ast.dump(second.body[0])):
+                    offset = source.line_number - 1
+                    findings.append({
+                        "remove_if_atomic": {"path": path, "start_line": offset + write.lineno, "after": []},
+                        "keep_post_validation_write": f"{path}:L{offset + second.body[0].lineno}",
+                    })
+                    if len(findings) == 3:
+                        return findings
+    return findings
