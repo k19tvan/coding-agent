@@ -11,6 +11,7 @@ export interface CodeViewerProps {
   highlightRange?: LineRange | null;
   onSelectTab: (path: string) => void;
   onCloseTab: (path: string) => void;
+  onEditFile?: (file: OpenFileTab) => void;
   onOpenFilePrompt?: (path: string) => void;
   onOpenFolder?: () => void;
 }
@@ -25,6 +26,7 @@ export function CodeViewer({
   highlightRange = null,
   onSelectTab,
   onCloseTab,
+  onEditFile,
 }: CodeViewerProps) {
   const [copied, setCopied] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -239,9 +241,24 @@ export function CodeViewer({
         <div className="breadcrumb-actions">
           <button
             type="button"
+            className="copy-code-btn edit-file-btn"
+            disabled={!onEditFile || !activeTab.edit_version || activeTab.loading || Boolean(activeTab.error)}
+            title={!onEditFile ? "Mở thư mục trong một phiên chat để chỉnh sửa"
+              : !activeTab.edit_version ? "Chỉ đọc. Chọn tệp UTF-8 được phép trong dự án đã mở hoặc tải lên."
+              : "Edit file"}
+            onClick={() => onEditFile?.(activeTab)}
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+              <path d="m15 5 4 4M4 20l4-1L21 6l-4-4L4 15z" />
+            </svg>
+            <span>Edit</span>
+          </button>
+          <button
+            type="button"
             className="copy-code-btn"
             onClick={handleCopy}
             disabled={!activeTab.content || activeTab.loading}
+            aria-label="Copy file contents"
             title="Copy file contents"
           >
             {copied ? (

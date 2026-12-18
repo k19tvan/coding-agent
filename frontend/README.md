@@ -44,6 +44,19 @@ If local port 8000 is occupied, map local port 18012 instead and start Vite with
 
 To start another conversation in the same workspace, click **+** beside its name in **Chats**. Each conversation has its own messages and approvals. They share the same files, so an approved change is visible from the other conversations in that workspace. The browser may ask you to reconnect a Browser Folder after a reload.
 
+### Editing an existing file
+
+In **Code Workspace**, select a file in **Explorer** and choose **Edit** beside the filename. Use **Save** or **Ctrl+S** (**⌘S** on macOS). Editing and saving do not call the model or approve any pending agent action. **Cancel** asks before discarding a changed draft. A draft is held in memory until you save or close the editor.
+
+| How you opened the project | Where Save writes |
+| --- | --- |
+| Upload or drop a folder | The uploaded copy shared by chats in that workspace. Download **ZIP** to bring the changes back to your computer. |
+| Browser Folder | The actual file in the directory you granted to this tab. Reopen it after a reload. |
+| Server path | The actual file under the configured workspace. On an unrestricted local server, select a Git project root or configure `DEFAULT_REPO_PATH`. |
+| Local Bridge CLI | Read-only in the manual editor. Use Browser Folder or upload a copy for manual editing. |
+
+Editing supports existing UTF-8 text files up to 512 KiB. It preserves a UTF-8 BOM and consistent LF or CRLF line endings. Binary files, mixed line endings and files flagged by the sensitive-data filter stay read-only. Saving checks the opened revision. If someone else changed the file, copy your draft before choosing **Reload file**, then reconcile the changes. Refresh other open tabs to see the saved version.
+
 ### What the model reads
 
 A live project question sends eligible source, configuration and documentation text to the configured model on each turn. The reader checks the current file contents, divides large repositories into batches and combines the model's observations. Each source identifier refers to a specific range of lines in the current batch. The answer includes file and line references checked against the repository. These checks establish where a passage came from. They cannot establish that every inference is correct.

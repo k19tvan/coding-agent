@@ -247,6 +247,13 @@ export const getRepoFile = (path: string, repoPath?: string, sessionId?: string)
   return request<RepoFileResponse>(`/api/repo/file?${params.toString()}`);
 };
 
+export function saveRepoFile(sessionId: string, path: string, version: string, content: string) {
+  return request<{ edit_version: string; size: number }>(
+    `${sessionUrl(sessionId)}/save-file`,
+    jsonRequest("POST", { path, version, content, confirmed: true }),
+  );
+}
+
 export const createBridgeToken = (sessionId: string) =>
   request<{
     session_id: string;

@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../../api";
-import { getDroppedFolder, isUploadedRepo } from "../../repoUpload";
+import { buildTree, resolveFileHandle } from "../../browserBridge";
+import { readLocalText } from "../../browserEdit";
+import { canEditLocalText, getDroppedFolder, isUploadedRepo } from "../../repoUpload";
 import type { FileNode, LineRange, OpenFileTab } from "../../types";
 import { CodeViewer } from "./CodeViewer";
 import { DiffViewer } from "../DiffViewer";
 import { FileExplorer } from "./FileExplorer";
 import { OpenFolderModal } from "./OpenFolderModal";
 
+const FileEditor = lazy(() => import("./FileEditor"));
+
 export interface CodeWorkspaceProps {
   repoPath: string;
   revision: number;
   sessionId?: string | null;
+  canEdit?: boolean;
+  browserRoot?: FileSystemDirectoryHandle;
+  onOpenBrowserFolder?: (newChat: boolean, signal: AbortSignal) => Promise<void>;
   activeFilePath: string | null;
   highlightRange?: LineRange | null;
   pendingDiff?: { title: string; diff: string } | null;
@@ -31,6 +38,9 @@ export function CodeWorkspace({
   repoPath,
   revision,
   sessionId = null,
+  canEdit = false,
+  browserRoot,
+  onOpenBrowserFolder,
   activeFilePath,
   highlightRange = null,
   pendingDiff = null,
@@ -49,6 +59,7 @@ export function CodeWorkspace({
   const [download, setDownload] = useState<"ready" | "saving" | "failed">("ready");
   const [treeError, setTreeError] = useState<string | null>(null);
 
+  const [editing, setEditing] = useState<OpenFileTab | null>(null);
   const [tabs, setTabs] = useState<OpenFileTab[]>([]);
   const [activeTabPath, setActiveTabPath] = useState<string | null>(null);
   const [showExplorerSidebar, setShowExplorerSidebar] = useState(true);
@@ -77,7 +88,10 @@ export function CodeWorkspace({
     setTreeLoading(true);
     setTreeError(null);
     try {
-      const res = await api.getRepoTree(trimmed, sessionId ?? undefined);
+      // The first bridge poll may arrive later than the workspace renders.
+      const res = browserRoot
+        ? { root_name: browserRoot.name, tree: await buildTree(browserRoot) }
+        : await api.getRepoTree(trimmed, sessionId ?? undefined);
       if (request !== treeRequest.current) return;
       setTree(res.tree);
       setRootName(res.root_name);
@@ -87,7 +101,7 @@ export function CodeWorkspace({
     } finally {
       if (request === treeRequest.current) setTreeLoading(false);
     }
-  }, [repoPath, sessionId]);
+  }, [repoPath, sessionId, browserRoot]);
 
   const readFile = useCallback(
     async (path: string) => {
@@ -110,7 +124,9 @@ export function CodeWorkspace({
       });
 
       try {
-        const res = await api.getRepoFile(path, repoPath, sessionId ?? undefined);
+        const res = browserRoot
+          ? await readLocalText(await resolveFileHandle(browserRoot, path), text => canEditLocalText(path, text))
+          : await api.getRepoFile(path, repoPath, sessionId ?? undefined);
         if (fileRequests.current.get(path) !== request) return;
         setTabs((prev) =>
           prev.map((t) =>
@@ -118,6 +134,7 @@ export function CodeWorkspace({
               ? {
                   ...t,
                   content: res.content,
+                  edit_version: res.edit_version,
                   size: res.size,
                   lines: res.lines,
                   language: res.language,
@@ -142,7 +159,7 @@ export function CodeWorkspace({
         );
       }
     },
-    [repoPath, sessionId]
+    [repoPath, sessionId, browserRoot]
   );
 
   const refreshWorkspace = useCallback(() => {
@@ -425,14 +442,36 @@ export function CodeWorkspace({
               onSelectFile(path);
             }}
             onCloseTab={handleCloseTab}
+            onEditFile={sessionId && canEdit ? setEditing : undefined}
             onOpenFolder={() => setIsFolderModalOpen(true)}
           />
         )}
       </div>
 
+      {editing && sessionId && (
+        <Suspense fallback={<span role="status">Loading editor…</span>}>
+          <FileEditor
+            file={editing}
+            sessionId={sessionId}
+            uploaded={isUploaded}
+            browserRoot={browserRoot}
+            onSaved={saved => {
+              // A delayed refresh must not replace a successful save.
+              fileRequests.current.set(saved.path, Symbol(saved.path));
+              setTabs(current => current.map(tab => tab.path === saved.path ? saved : tab));
+            }}
+            onClose={reload => {
+              setEditing(null);
+              if (reload) void readFile(editing.path);
+            }}
+          />
+        </Suspense>
+      )}
+
       <OpenFolderModal
         isOpen={isFolderModalOpen}
         droppedFolder={droppedFolder}
+        onOpenBrowserFolder={onOpenBrowserFolder}
         currentRepoPath={repoPath}
         hasActiveChat={hasActiveChat}
         onSelectRepo={(newPath, openInNewChat, signal) => onRepoChange?.(newPath, openInNewChat, signal)}
