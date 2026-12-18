@@ -139,7 +139,11 @@ class T03RepairBackend:
         primary = list(dict.fromkeys(f.location for f in result.failures
                                      if f.location.rpartition(":L")[0] in self.snapshot.original))[:4]
         locations = list(dict.fromkeys([*locations[-8:], *primary]))
+        # A caught NameError may only appear in pytest's captured output. Keep
+        # bounded identifiers, never arbitrary stdout or paths as model input.
+        undefined = re.findall(r"""\bname ['"]([A-Za-z_]\w{0,79})['"] is not defined\b""", result.output_tail)
         return TestRun(
+            undefined_names=list(dict.fromkeys(undefined))[:5] if result.failures else [],
             source_locations=locations[-12:], status=status, outcomes=result.outcomes, duration=result.duration,
             failures=[f"{f.name}: {f.message}" + (f" at {f.location}" if f.location in primary else "")
                       for f in result.failures],

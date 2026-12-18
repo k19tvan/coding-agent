@@ -66,6 +66,35 @@ source. Verification reruns the same selectors and the full suite. All selected
 test IDs must pass in both runs, with no baseline regression. A baseline or
 post-patch timeout still stops the run.
 
+### Reproduction and retry behavior
+
+The baseline still runs first. If there is no failing test, the host checks the
+draft module and its selectors before any write. A collision with an existing
+test filename gets a fresh name under `tests/`. Invalid syntax, missing test
+functions, and simple mismatches between parameter names and the test signature
+are returned to the model for correction. On retry the model can supply a JSON
+array of source lines. For multiple assertions or parametrized cases, a separate
+model call checks expected behavior against the issue. This check uses the same
+token and time budgets as the rest of the run. A collection error in a newly
+generated module alone does not establish a product defect.
+
+For a reported hang, the generated test calls the function directly. T03 enforces
+the same deadline on both focused runs, capped at eight seconds or the configured
+test limit if lower. The baseline and full suite retain their configured limit.
+
+When the focused tests pass but the full suite regresses, the next diagnosis
+includes the failing suite outcomes, affected public tests and current source.
+A caught Python name error can supply up to five identifiers from pytest output.
+The host looks up import lines only in guarded source buffers. For adjacent loops
+that repeat the same write during and after validation, a model decision can
+select a candidate that removes the premature write. The host checks the diff,
+applies it in the sandbox and reruns both test stages.
+
+Only verified repairs enter automatic review. Failed drafts remain available for
+inspection. On `iteration_limit`, the report identifies the last error or affected
+tests where available. On `invalid_reproduction`, inspect the draft validation
+message or collection error. Neither status authorizes applying the diff.
+
 ## Production adapter
 
 `backend/src/agent_system/subagents/bugfix_agent/backend.py`

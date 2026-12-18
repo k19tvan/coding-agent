@@ -241,3 +241,98 @@ def test_diff_compares_logical_lines_across_eol_styles(setup):
 
     path.write_bytes(b"def add(a, b):\n    return a + b")
     assert backend.get_diff(timeout=2).endswith("+    return a + b\n\\ No newline at end of file\n")
+
+
+def test_caught_name_error_and_regression_outside_original_selector(setup):
+    root, backend = setup
+    (root / "calc.py").write_text(
+        "import json\n"
+        "def distance(values):\n"
+        "    result = []\n"
+        "    try:\n"
+        "        for value in values:\n"
+        "            result.append(math.sqrt(value))\n"
+        "    except Exception as exc:\n"
+        "        print(exc)\n"
+        "    return result\n"
+    )
+    (root / "tests/test_calc.py").write_text(
+        "from calc import distance\ndef test_valid():\n    assert distance([4]) == [2]\n"
+    )
+    (root / "tests/test_batch.py").write_text(
+        "from calc import distance\ndef test_invalid_second():\n    assert distance([4, -1]) == []\n"
+    )
+    backend.snapshot.original = backend.snapshot.read(timeout=3)
+    req = request(root)
+    req.issue.title = "Repair distance() in calc.py"
+    req.issue.description = "distance([4]) should return [2]. Invalid input should yield an empty list."
+    req.selector = ["tests/test_calc.py"]
+
+    def diagnose(messages):
+        prompt = messages[-1].content
+        assert 'undefined_names_in_pytest_output\n["math"]' in prompt
+        assert "1 | import json" in prompt
+        return {"root_cause": "Missing module binding", "files": ["calc.py"], "evidence": ["calc.py:L6"]}
+
+    def retry(messages):
+        prompt = messages[-1].content
+        assert "regressions_to_fix" in prompt and "current_suite" in prompt
+        assert "test_invalid_second" in prompt and "assert distance([4, -1]) == []" in prompt
+        assert "original_failures_now_passing" in prompt
+        return {"root_cause": "Partial results survive validation failure", "files": ["calc.py"],
+                "evidence": ["calc.py:L8"]}
+
+    llm = FakeLLM([
+        diagnose, {"edits": [{"path": "calc.py", "start_line": 1, "after": ["import json", "import math"]}]},
+        retry, {"edits": [{"path": "calc.py", "start_line": 9, "after": ["        return []"]}]},
+    ])
+    report = BugFixAgent(llm, backend).run(req)
+    assert report.status == "success", report.next_steps
+    assert report.iterations[0].target_test.passed
+    assert report.iterations[0].regressions == ["tests.test_batch::test_invalid_second"]
+    assert len(report.iterations) == 2 and report.full_suite.passed
+    assert report.regressions == []
+
+
+@pytest.mark.parametrize("accept", [True, False])
+def test_repeated_batch_mutation_requires_model_choice_and_real_tests(setup, accept):
+    root, backend = setup
+    (root / "calc.py").write_text(
+        "import json\n"
+        "def convert(records):\n"
+        "    result = []\n"
+        "    try:\n"
+        "        for x in records:\n"
+        "            if not math.isfinite(x):\n"
+        "                raise ValueError\n"
+        "            result.append(x)\n"
+        "        for x in records:\n"
+        "            result.append(x)\n"
+        "    except Exception as exc:\n"
+        "        print(exc)\n"
+        "    return result\n"
+    )
+    (root / "tests/test_calc.py").write_text(
+        "from calc import convert\ndef test_ok():\n    assert convert([3]) == [3]\n"
+        "def test_partial():\n    assert convert([3, float('inf')]) == []\n"
+    )
+    backend.snapshot.original = backend.snapshot.read(timeout=3)
+    req = request(root)
+    req.issue.title = "Fix convert() in calc.py"
+    req.issue.description = "Reject the whole list if one value is invalid. Return valid input only once."
+
+    def choose(messages):
+        assert "use_candidate" in messages[-1].content
+        assert "import math" in messages[-1].content
+        return {"use_candidate": accept}
+
+    replies = [{"root_cause": "missing math import and duplicate append",
+                "files": ["calc.py"], "evidence": ["calc.py:L6"]}, choose]
+    if not accept:
+        replies.append({"edits": [{"path": "calc.py", "start_line": 1, "after": ["import json", "import math"]}]})
+    report = BugFixAgent(FakeLLM(replies), backend, config=BugFixConfig(max_iterations=1)).run(req)
+    assert report.status == ("success" if accept else "failed"), report.next_steps
+    assert (root / "calc.py").read_text().count("result.append(x)") == (1 if accept else 2)
+    assert (root / "calc.py").read_text().count("import math") == 1
+    assert any(step["step"] == "bugfix_candidate" and step["kind"] == "defer_duplicate_write"
+               for step in report.trace) == accept

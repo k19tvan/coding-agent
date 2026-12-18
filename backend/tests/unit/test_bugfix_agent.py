@@ -995,3 +995,191 @@ def test_rejected_patch_retry_preserves_line_anchors_and_neighboring_code(reques
     assert "function_target" in prompt
     assert "def other(): return 42" in prompt
     assert "calc.py:L1\ndef add(a, b):\n    return a - b" in prompt
+
+
+def test_reproduction_retry_uses_fresh_path_and_lines(request_data):
+    root = Path(request_data.issue.repo_path)
+    original = (root / "tests/test_calc.py").read_bytes()
+    repeated = "tests/test_calc.py"
+    node = "tests/test_repro_1.py::test_sum"
+    agent, backend, _ = make_agent(
+        request_data,
+        replies=[
+            {"path": repeated, "content": "from calc import add"},
+            {"path": repeated, "content": ["from calc import add", "", "def test_sum():", "    assert add(1, 2) == 3"]},
+            HYPOTHESIS, {"diff": DIFF},
+        ],
+        outcomes=[PASS, {node: "failed"}, {node: "passed"}, {**PASS, node: "passed"}],
+    )
+    report = agent.run(request_data)
+    assert report.status == "success" and backend.applied == 2
+    assert report.reproduction_tests == ["tests/test_repro_1.py"]
+    assert "array of individual Python lines" in agent.llm.calls[1][-1].content
+    assert "test_*" in agent.llm.calls[1][-1].content
+    assert (root / repeated).read_bytes() == original
+
+
+@pytest.mark.parametrize("path", ["../tests/test_x.py", "calc.py", "tests/../calc.py", "/tmp/test_x.py"])
+def test_invalid_repro_paths_never_retarget_product_files(request_data, path):
+    bad = {"path": path, "content": "def test_x():\n    assert False"}
+    agent, backend, _ = make_agent(request_data, replies=[bad, bad, bad], outcomes=[PASS])
+    result = agent.run(request_data)
+    assert result.stop_reason == "invalid_reproduction" and backend.applied == 0
+    assert "3 lần" in result.next_steps[0]
+
+
+def test_reproduction_rejects_mismatched_selector_before_write(request_data):
+    diff = "--- /dev/null\n+++ b/tests/test_new.py\n@@ -0,0 +1,2 @@\n+def test_x():\n+    assert False\n"
+    bad = {"diff": diff, "selector": ["tests/test_calc.py"]}
+    agent, backend, _ = make_agent(request_data, replies=[bad], outcomes=[PASS], config=BugFixConfig(max_patch_retries=0))
+    result = agent.run(request_data)
+    assert result.stop_reason == "invalid_reproduction" and backend.applied == 0
+    assert "selectors" in result.next_steps[0]
+
+
+def test_iteration_limit_names_regression_and_preserves_diagnostics(request_data, monkeypatch, tmp_path):
+    from agent_system.core.trace import TraceRecorder
+    from agent_system.orchestrator import handoff
+
+    monkeypatch.setenv("TRACE_DIR", str(tmp_path / "trace"))
+    monkeypatch.setattr(handoff, "review_delivery", lambda *a, **kw: pytest.fail("unverified patch"))
+    after = {**PASS, "tests/test_calc.py::test_ok": "failed"}
+    agent, _, _ = make_agent(request_data, outcomes=[FAIL, PASS, after], config=BugFixConfig(max_iterations=1))
+    trace = TraceRecorder("failed-fix")
+    result = agent.run(request_data, trace)
+    report = handoff.review_repair(result, tmp_path, trace, agent.llm)
+    assert report.stop_reason == "iteration_limit" and report.diff
+    assert "test_ok" in report.next_steps[0] and "1 vòng" in report.next_steps[0]
+    assert "duyệt" not in " ".join(report.next_steps)
+    assert report.trace[-1]["step"] == "run_summary"
+
+
+def test_multi_case_draft_must_match_issue_before_write(request_data):
+    request_data.issue.description += ". Invalid input should fall back to zero."
+    draft = {"path": "tests/test_sum.py", "content": (
+        "from calc import add\ndef test_sum():\n    assert add(1, 2) == 3\n    assert add(None, 2) == 2"
+    )}
+    correct = {**draft, "content": draft["content"].replace("== 2", "== 0")}
+    node = "tests/test_sum.py::test_sum"
+    agent, backend, _ = make_agent(
+        request_data, replies=[
+            draft, {"consistent": False, "reason": "Invalid input requires zero"},
+            correct, {"consistent": True, "reason": "Both assertions follow the issue"},
+            HYPOTHESIS, {"diff": DIFF},
+        ], outcomes=[PASS, {node: "failed"}, {node: "passed"}, {**PASS, node: "passed"}],
+    )
+    report = agent.run(request_data)
+    assert report.status == "success" and backend.applied == 2
+    assert "Invalid input requires zero" in agent.llm.calls[2][-1].content
+    assert "add(None, 2) == 0" in backend.reproduction_diff
+    assert [s["consistent"] for s in report.trace if s["step"] == "bugfix_expectations"] == [False, True]
+    assert report.llm_calls == 6
+
+
+def test_invalid_expectation_response_fails_closed(request_data):
+    agent, backend, _ = make_agent(
+        request_data, replies=[
+            {"path": "tests/test_sum.py", "content": "def test_sum():\n    assert 1\n    assert 2"},
+            {"consistent": "true", "reason": "ok"},
+        ], outcomes=[PASS], config=BugFixConfig(max_patch_retries=0),
+    )
+    result = agent.run(request_data)
+    assert result.stop_reason == "invalid_reproduction" and backend.applied == 0
+
+
+def test_invalid_parametrize_is_retried_before_collection(request_data):
+    bad = {"path": "tests/test_sum.py", "content": (
+        "import pytest\n@pytest.mark.parametrize('x,expected|', [(1, 2)])\n"
+        "def test_case(x, expected):\n    assert x == expected"
+    )}
+    agent, backend, _ = make_agent(request_data, replies=[bad], outcomes=[PASS], config=BugFixConfig(max_patch_retries=0))
+    result = agent.run(request_data)
+    assert result.stop_reason == "invalid_reproduction" and backend.applied == 0
+    assert "expected|" in result.next_steps[0]
+
+
+def test_collection_error_in_generated_test_does_not_trigger_source_edits(request_data):
+    draft = {"path": "tests/test_sum.py", "content": "def test_case():\n    assert False"}
+    failure = TestRun(status="completed", outcomes={"tests.test_sum": "error"},
+                      failure_details={"tests.test_sum": "collection failure"})
+    agent, backend, _ = make_agent(request_data, replies=[draft], outcomes=[PASS, failure])
+    result = agent.run(request_data)
+    assert result.stop_reason == "invalid_reproduction" and backend.applied == 1
+    assert not result.iterations and "collection failure" in result.next_steps[0]
+
+
+def test_observed_import_anchor_only_deduplicates_module_imports():
+    from agent_system.subagents.bugfix_agent.context import import_evidence, import_example
+    from agent_system.subagents.bugfix_agent.contracts import RangeReplacement
+    from agent_system.subagents.bugfix_agent.patches import replacement_diff
+
+    text = "import json\nimport os\ndef floor(x):\n    return math.floor(x)\n"
+    excerpt = ContextSource(tool_name="read_file", file_path="calc.py", line_number=3, content=text.split("import os\n")[1])
+    ctx = LocatedContext(indexed_files={"calc.py": text}, sources=[excerpt])
+    sources = import_evidence(ctx, ["math"])
+    assert import_example(sources, "calc.py", "my_module") is None
+    assert import_evidence(ctx, ["unrelated"]) == []
+    assert import_example(sources, "calc.py", "math")["start_line"] == 1
+    edit = RangeReplacement(path="calc.py", start_line=1, after=["import json", "import json", "import math", "import os"])
+    diff = replacement_diff(edit, sources)
+    assert "+import math" in diff and "+import os" not in diff and "+import json" not in diff
+
+
+def test_validation_write_requires_same_loop_and_same_mutation():
+    from agent_system.subagents.bugfix_agent.context import repeated_validation_writes
+
+    text = ("try:\n    for x in values:\n        if x < 0:\n            raise ValueError\n"
+            "        dest.append(x)\n    for x in values:\n        dest.append(x)\nexcept ValueError:\n    pass\n")
+    src = ContextSource(tool_name="read_file", file_path="load.py", line_number=11, content=text)
+    assert repeated_validation_writes([src]) == [{
+        "remove_if_atomic": {"path": "load.py", "start_line": 15, "after": []},
+        "keep_post_validation_write": "load.py:L17",
+    }]
+    for old, new in [("dest.append", "other.append"), ("in values", "in other"), ("raise ValueError", "pass")]:
+        assert repeated_validation_writes([src.model_copy(update={"content": text.replace(old, new, 1)})]) == []
+
+
+def test_multi_file_indent_repair_preserves_other_hunks():
+    from agent_system.subagents.bugfix_agent.patches import validated_repair_diff
+
+    diff = (DIFF + "--- a/more.py\n+++ b/more.py\n@@ -3,1 +3,1 @@\n-    total = x - 1\n+     total = x + 1\n")
+    ctx = LocatedContext(indexed_files={
+        "calc.py": "def add(a, b):\n    return a - b\n",
+        "more.py": "def count(x):\n    x = int(x)\n    total = x - 1\n    return total\n",
+    })
+    repaired = validated_repair_diff(diff, ctx)
+    assert "+    total = x + 1" in repaired and "+    return a + b" in repaired
+
+
+def test_timeout_repro_rejects_nested_runner_before_any_write(request_data):
+    request_data.issue.description = "add(1, 2) hangs forever, expected 3."
+    draft = {"path": "tests/test_hang.py", "content": (
+        "import subprocess, sys\ndef test_hang():\n"
+        "    proc = subprocess.run([sys.executable, '-c', 'from calc import add; add(1, 2)'], "
+        "capture_output=True, timeout=1)\n    assert proc.stdout"
+    )}
+    agent, backend, _ = make_agent(
+        request_data, replies=[draft],
+        outcomes=[PASS], config=BugFixConfig(max_patch_retries=0),
+    )
+    result = agent.run(request_data)
+    assert result.stop_reason == "invalid_reproduction" and backend.applied == 0
+    assert "host enforces the timeout" in result.next_steps[0]
+    assert len(agent.llm.calls) == 1
+
+
+def test_reproduction_timeout_is_identical_before_and_after_patch(request_data):
+    request_data.issue.description = "add(1, 2) hangs forever, expected 3."
+    path = "tests/test_hang.py"
+    node = path + "::test_result"
+    draft = {"path": path, "content": "from calc import add\ndef test_result():\n    assert add(1, 2) == 3"}
+    agent, backend, _ = make_agent(
+        request_data, replies=[draft, HYPOTHESIS, {"diff": DIFF}],
+        outcomes=[PASS, TestRun(status="timeout"), {node: "passed"}, {**PASS, node: "passed"}],
+        config=BugFixConfig(test_timeout_seconds=30),
+    )
+    result = agent.run(request_data)
+    assert result.status == "success" and result.reproduction.status == "timeout"
+    commands = [command for tool, command in backend.calls if tool == "run_tests"]
+    assert [command.timeout for command in commands] == [30, 8, 8, 30]
+    assert commands[1].selector == commands[2].selector == [path]
