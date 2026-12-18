@@ -35,3 +35,18 @@ git check-ignore backend/.env frontend/.env .runtime/local .bridge-audit.jsonl
 ```
 
 Nếu xuất hiện khóa thật, thu hồi hoặc xoay khóa trước, xác định phạm vi log và artifact liên quan rồi phối hợp với nhóm để xử lý lịch sử. Không dán giá trị vào issue.
+
+## Đối chiếu bổ sung ngày 18/12/2026
+
+Đã quét cây mã `15d3d84` bằng Gitleaks 8.30.1 theo cấu hình CI. Ngoài 14 mẫu đã duyệt, luật `generic-api-key` báo 727 lần trong 229 tệp thuộc `review/`. Đã đối chiếu lại từng giá trị theo nguồn sau.
+
+| Số lần | Cách kiểm chứng |
+|---:|---|
+| 565 | SHA-256 của tệp trong sqlparse tại `09dbe1eec31ed1b3cd05366748865f11ba427d32` |
+| 3 | SHA-256 của `sqlparse/filters/tokens.py` sau khi áp dụng `backend/evals/issues/bug-001/seed.patch` trong bản sao |
+| 90 | SHA-256 của năm tệp Python và TypeScript trong 18 bản ghi mã nguồn theo giai đoạn |
+| 64 | SHA-256 của nội dung `api.py` thuộc `files` trong `backend/evals/cases_uc06_review.jsonl` |
+| 3 | SHA-256 của `src/auth/tokens.py` sau commit mẫu trong `backend/evals/cases_uc09_release_notes.jsonl` |
+| 2 | Dòng ngữ cảnh trong hai bản diff khớp từng byte với mẫu trong `backend/tests/unit/test_redaction.py` sau khi bỏ ký tự phân loại dòng của diff |
+
+[Danh sách đối chiếu](../../../deploy/ci/fixtures.json) lưu mã băm của **cả dòng** và đường dẫn cụ thể. Mỗi cặp thuộc 727 mẫu trong `review/` được tính một lần, chỉ với luật trên. CI vẫn quét toàn bộ `review/`. Quét lại checkout có 741 phát hiện thô, 741 khớp mẫu đã duyệt và 0 phát hiện ngoài danh sách. Thử thay giá trị, thêm bản sao của dòng và chép sang đường dẫn khác trong bản sao thử nghiệm tạo đúng ba lỗi. Lượt này chỉ kiểm tra cây mã hiện tại, không quét lại lịch sử Git.

@@ -1118,3 +1118,35 @@ def test_p2_2_scope_paths_enforced_for_patch_steps(tmp_path: Path) -> None:
     )
     assert res.status == "blocked"
     assert "scope_paths" in res.reason
+
+
+@pytest.mark.parametrize(("max_steps", "ids", "calls"), [
+    (1, ["step-1"], 0),
+    (2, ["step-1"], 2),
+    (2, ["step-1", "step-1"], 2),
+])
+def test_invalid_multi_step_plan_never_starts_mutation(
+    tmp_path: Path, max_steps: int, ids: list[str], calls: int,
+) -> None:
+    from agent_system.core.llm.client import FakeLLM
+
+    repo = _make_two_step_repo(tmp_path)
+    client = FakeLLM([{
+        "summary": "Invalid plan",
+        "steps": [
+            dict(step_id=step_id, title="Extract helper", objective="Refactor", target_files=[path])
+            for step_id, path in zip(ids, ["mod_a.py", "mod_b.py"])
+        ],
+    }])
+    report = run_safe_refactor(
+        RefactorRequest(
+            repo_path=str(repo), goal="Refactor mod_a and mod_b in two steps",
+            scope_paths=["mod_a.py", "mod_b.py"], max_steps=max_steps,
+            max_retries_per_step=1, audit_log_path=str(tmp_path / "audit.jsonl"),
+        ),
+        llm_client=client,
+        step_proposer=lambda *_: pytest.fail("Invalid plan reached the proposer"),
+    )
+    assert client.call_count == calls
+    assert report.status == "failed"
+    assert not report.steps and not report.final_diff
