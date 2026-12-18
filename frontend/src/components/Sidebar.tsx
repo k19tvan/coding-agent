@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as api from "../api";
 import { useAccount } from "../authContext";
 import "./AccountControls.css";
+import { ResetDemo } from "./ResetDemo";
 import { groupChatHistory, workspacePath } from "./chatHistory";
 import type { AppInfo, ChatMessage, IssueResult, SessionDetail, SessionSummary } from "../types";
 import { buildDisplaySteps, formatDuration, totalDuration, type DisplayStep, type InspectedLogEntry } from "./AgentTrace";
@@ -16,6 +17,7 @@ interface Props {
   inspectedLogId?: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
+  onDemoReset: () => void;
   onNewInFolder: (repoPath: string) => void;
   onDelete: (id: string) => void;
   onRename?: (id: string, title: string) => void;
@@ -95,6 +97,7 @@ export function Sidebar({
   inspectedLogId = null,
   onSelect,
   onNew,
+  onDemoReset,
   onNewInFolder,
   onDelete,
   onRename,
@@ -511,6 +514,9 @@ export function Sidebar({
                     <path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </button>
+                {account?.starterPath && account.starterPath === group.repoPath && (
+                  <ResetDemo locked={locked} onReset={onDemoReset} />
+                )}
                 {group.repoPath && (
                   <button
                     type="button"

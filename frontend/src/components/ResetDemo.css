@@ -1,0 +1,40 @@
+.reset-demo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  padding: 4px 7px;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-2);
+  background: var(--surface);
+}
+.reset-demo-button:hover:enabled { background: var(--surface-hover); }
+.demo-confirm {
+  margin: auto;
+  width: min(430px, calc(100vw - 32px));
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  text-align: left;
+  white-space: normal;
+  font-size: 15px;
+}
+.demo-confirm::backdrop { background: rgb(9 15 30 / 54%); }
+.demo-confirm h2 { font-size: 20px; }
+.demo-confirm p { margin-top: 12px; line-height: 1.55; color: var(--text-2); }
+.demo-confirm [role="alert"] { color: var(--bad); }
+.demo-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+.demo-actions button {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-weight: 600;
+}
+.demo-actions .demo-confirm-reset { background: #b42332; border-color: transparent; color: white; }
+.demo-actions button:hover:enabled { filter: brightness(.94); }

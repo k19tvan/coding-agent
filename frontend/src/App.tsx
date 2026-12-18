@@ -139,6 +139,7 @@ export default function App() {
   const [liveEvents, setLiveEvents] = useState<TraceStep[]>([]);
   const [pendingDiff, setPendingDiff] = useState<{ title: string; diff: string } | null>(null);
 
+  const [demoRevision, setDemoRevision] = useState(0);
   const [workspaceRevision, setWorkspaceRevision] = useState(0);
   const selectWorkspaceFile = useCallback((path: string | null) => {
     setPendingDiff(null);
@@ -1096,6 +1097,20 @@ export default function App() {
         onSelect={openSession}
         onNew={newChat}
         onNewInFolder={newChatInFolder}
+        onDemoReset={() => {
+          if ((workspaceRepoOverride ?? repoPath) === account?.starterPath) {
+            setActiveFilePath(null);
+            setHighlightRange(null);
+            setPendingDiff(null);
+            setDemoRevision(value => value + 1);
+          }
+          if (active && active.repo_path === account?.starterPath) {
+            const id = active.id;
+            void api.getSession(id).then(detail => {
+              setActive(current => current?.id === id ? detail : current);
+            }).catch(err => setError(errorText(err)));
+          }
+        }}
         onDelete={removeSession}
         onRename={renameSession}
         onFocusMessage={focusMessage}
@@ -1185,7 +1200,7 @@ export default function App() {
             }}
           />
           <CodeWorkspace
-            key={JSON.stringify([workspaceRepoOverride ?? repoPath, active?.id])}
+            key={JSON.stringify([workspaceRepoOverride ?? repoPath, active?.id, demoRevision])}
             revision={workspaceRevision}
             repoPath={workspaceRepoOverride ?? repoPath}
             canEdit={pendingText === null && !workspaceRepoOverride && active?.repo_path === repoPath}

@@ -1,5 +1,8 @@
 """Hosted worker routing and idle checks over a local, isolated HTTP server."""
+import hashlib
 import json
+import subprocess
+import sys
 import logging
 import threading
 import time
@@ -9,7 +12,7 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
-from agent_system.interfaces import bridge, jobs, server
+from agent_system.interfaces import bridge, demo_reset, jobs, server
 
 
 DESK = "se373-guest-test-one"
@@ -36,11 +39,13 @@ def app(tmp_path, monkeypatch):
             thread.join()
 
 
-def request(app, path=IDLE, *, method="GET", desks=(), body=b""):
+def request(app, path=IDLE, *, method="GET", desks=(), body=b"", content_type=None):
     conn = HTTPConnection("127.0.0.1", app.server_port, timeout=5)
     try:
         conn.putrequest(method, path)
         conn.putheader("Content-Length", str(len(body)))
+        if content_type:
+            conn.putheader("Content-Type", content_type)
         for assigned in desks:
             conn.putheader("X-Assigned-Desk", assigned)
         conn.endheaders(body)
@@ -64,7 +69,7 @@ def wait_idle(app):
 
 @pytest.mark.parametrize("method,path", [
     ("GET", "/api/sessions"), ("PATCH", "/api/sessions/one"), ("DELETE", "/api/sessions/one"),
-    ("PUT", "/api/memory"), ("POST", "/api/repo/upload"), ("GET", "/api/runs/one/events"),
+    ("PUT", "/api/memory"), ("POST", "/api/repo/upload"), ("POST", "/api/repo/reset-demo"), ("GET", "/api/runs/one/events"),
     ("POST", "/api/approvals/one/respond"), ("GET", "/api/repo/download?repo_path=private"),
 ])
 def test_pre_dispatch_guard_applies_to_all_api_routes(app, method, path):
@@ -202,3 +207,102 @@ def test_custom_title_survives_worker_recreation(tmp_path):
     session = server.handle_create_session({"title": "Private chat"}, store=first)
     restored = server.SessionStore(db_path=path)
     assert server.handle_get_session(session["id"], store=restored)["title"] == "Private chat"
+
+
+@pytest.fixture
+def starter(tmp_path, monkeypatch):
+    uploads = tmp_path / "uploads"
+    monkeypatch.setenv("AGENT_UPLOAD_ROOT", str(uploads))
+    monkeypatch.setenv("AGENT_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
+    monkeypatch.setattr(demo_reset, "SEED", tmp_path / "seed")
+    project = demo_reset.SEED / "project"
+    data = {}
+    for name in sorted(demo_reset.DEMO_FILES | {f"module{i}.py" for i in range(17)}):
+        file = project / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(b"original\n")
+        data[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+    (project.parent / "manifest.json").write_text(json.dumps(data))
+    repos = []
+    for desk in [DESK, "another-desk"]:
+        key = hashlib.sha256(("sim2real-demo-2:" + desk).encode()).hexdigest()[:32]
+        repo = uploads / key / "demo-2"
+        repo.mkdir(parents=True)
+        (repo.parent / ".initialized").touch()
+        (repo.parent / ".name").write_text("demo-2")
+        (repo / "module0.py").write_text("edited")
+        (repo / "added.py").write_text("extra")
+        repos.append(repo)
+    return repos
+
+
+def post_reset(app, **body):
+    return request(app, "/api/repo/reset-demo", method="POST", desks=(DESK,),
+                   body=json.dumps(body).encode(), content_type="application/json")
+
+
+def test_reset_requires_explicit_confirmation_and_no_target_override(app, starter):
+    for payload in [{}, {"confirmed": False}, {"confirmed": 1}, {"confirmed": "true"},
+                    {"confirmed": True, "repo_path": str(starter[1])}]:
+        assert post_reset(app, **payload)[0] == 400
+    assert request(app, "/api/repo/reset-demo", method="POST", desks=(DESK,),
+                   body=b'{"confirmed":true}')[0] == 400
+    assert all((r / "added.py").is_file() for r in starter)
+
+
+def test_reset_refuses_worker_with_jobs_or_unresolved_approval(app, starter):
+    jobs._running.add("test-job")
+    assert post_reset(app, confirmed=True)[0] == 409
+    jobs._running.clear()
+    app.RequestHandlerClass.store._approvals_map["a"] = {"status": "pending"}
+    assert post_reset(app, confirmed=True)[0] == 409
+    assert (starter[0] / "added.py").is_file()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Hosted Linux worker only")
+def test_reset_only_replaces_own_tree_and_preserves_chat_history(app, starter, tmp_path):
+    repo, other = starter
+    store = app.RequestHandlerClass.store
+    session = store.create(str(repo))
+    session.messages = [{"role": "assistant", "content": "prior reply",
+                         "result": {"applied": True, "backup_id": "old"}}]
+    session.patch_backups = {"old": {"repo_path": str(repo)}, "keep": {"repo_path": str(other)}}
+    store.save(session)
+    (repo / "link").symlink_to(other, target_is_directory=True)
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+    for _ in range(2):
+        wait_idle(app)
+        status, body = post_reset(app, confirmed=True)
+        assert status == 200 and json.loads(body) == {"reset": True, "file_count": 22}
+        assert git("rev-list", "--count", "HEAD") == "2"
+        assert len(git("ls-files").splitlines()) == 22 and not git("status", "--porcelain")
+        assert set(git("diff", "--name-only", "HEAD~1", "HEAD").splitlines()) == demo_reset.DEMO_FILES
+        assert (repo / "module0.py").read_bytes() == b"original\n"
+        assert not (repo / "added.py").exists()
+        assert (other / "added.py").read_text() == "extra"
+    restored = server.SessionStore(db_path=str(tmp_path / "sessions.db")).get(session.id)
+    assert restored.messages[0]["content"] == "prior reply"
+    assert "backup_id" not in restored.messages[0]["result"]
+    assert set(restored.patch_backups) == {"keep"} and restored.updated_at == session.updated_at
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Hosted Linux worker only")
+def test_reset_preserves_tree_on_seed_or_storage_failure(app, starter, monkeypatch):
+    repo = starter[0]
+    def fail(_):
+        raise OSError("unavailable")
+    monkeypatch.setattr(app.RequestHandlerClass.store, "invalidate_demo_undo", fail)
+    assert post_reset(app, confirmed=True)[0] == 500
+    assert (repo / "added.py").exists()
+    (demo_reset.SEED / "project/module0.py").write_bytes(b"changed")
+    assert post_reset(app, confirmed=True)[0] == 503
+    assert (repo / "module0.py").read_text() == "edited"
+    assert not list(repo.parent.glob(".reset-*"))
+
+
+def test_reset_requires_provisioned_workspace(app, starter):
+    (starter[0].parent / ".initialized").unlink()
+    assert post_reset(app, confirmed=True)[0] == 404
+    assert (starter[0] / "added.py").exists()

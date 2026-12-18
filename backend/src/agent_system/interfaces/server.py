@@ -63,7 +63,7 @@ import threading
 import urllib.parse
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -158,7 +158,7 @@ _patch_lock = threading.Lock()
 _uc10_resume_lock = threading.RLock()
 _active_feature_tasks: set[str] = set()
 _feature_tasks_lock = threading.Lock()
-_http_activity_lock = threading.Lock()
+_http_activity_lock = threading.RLock()
 _active_requests = 0
 
 
@@ -485,6 +485,11 @@ class SessionStore:
         """Persist ``session`` to SQLite when ``OPENCUBEX_DB_PATH`` is enabled."""
         if self._db_path is None:
             return
+        with self._connect_db() as conn:
+            self._write_session(conn, session)
+
+    @staticmethod
+    def _write_session(conn: sqlite3.Connection, session: ChatSession) -> None:
         payload = {
             "patch_backups": session.patch_backups,
             "id": session.id,
@@ -505,13 +510,35 @@ class SessionStore:
             "pending_approvals": list(session.pending_approvals),
         }
         raw = json.dumps(payload, ensure_ascii=False, default=str)
-        with self._connect_db() as conn:
-            conn.execute(
-                "INSERT INTO sessions (id, updated_at, payload_json) VALUES (?, ?, ?) "
-                "ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at, payload_json=excluded.payload_json",
-                (session.id, session.updated_at, raw),
-            )
-            conn.commit()
+        conn.execute(
+            "INSERT INTO sessions (id, updated_at, payload_json) VALUES (?, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at, payload_json=excluded.payload_json",
+            (session.id, session.updated_at, raw),
+        )
+
+    def invalidate_demo_undo(self, repo_path: str) -> None:
+        """Discard obsolete undo handles across chats without changing messages or their order."""
+        with self._lock:
+            updates = {}
+            for session in self._sessions_map.values():
+                stale = {k for k, v in session.patch_backups.items() if v.get("repo_path") == repo_path}
+                if not stale:
+                    continue
+                messages = []
+                for msg in session.messages:
+                    result = msg.get("result") or {}
+                    if result.get("backup_id") in stale:
+                        msg = {**msg, "result": {k: v for k, v in result.items() if k != "backup_id"}}
+                    messages.append(msg)
+                updates[session.id] = replace(
+                    session, messages=messages,
+                    patch_backups={k: v for k, v in session.patch_backups.items() if k not in stale},
+                )
+            if self._db_path and updates:
+                with self._connect_db() as conn:
+                    for updated in updates.values():
+                        self._write_session(conn, updated)
+            self._sessions_map.update(updates)
 
     @property
     def _lock(self) -> threading.RLock:
@@ -2320,6 +2347,21 @@ class Handler(BaseHTTPRequestHandler):
                     return False
             return not bridge_hub.has_activity()
 
+    def _reset_demo(self, body: dict[str, Any]) -> dict[str, Any]:
+        from . import demo_reset
+
+        if not self._desk:
+            raise NotFoundError("Demo reset requires a hosted workspace.")
+        if (self.headers.get_content_type() != "application/json"
+                or set(body) != {"confirmed"} or body["confirmed"] is not True):
+            raise InvalidInputError("Cần xác nhận trước khi khôi phục demo-2.")
+        # Keep new requests outside the workspace until the atomic exchange and undo cleanup finish.
+        with _http_activity_lock:
+            if not self._workspace_idle():
+                raise ConflictError("Hãy chờ tác vụ kết thúc và xử lý các yêu cầu duyệt trước khi reset.")
+            count = demo_reset.reset(self._desk, self.store.invalidate_demo_undo)
+        return {"reset": True, "file_count": count}
+
     def _empty_response(self, status: HTTPStatus) -> None:
         self.close_connection = True
         self.send_response(status)
@@ -2499,6 +2541,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/safe-refactor/resume",
                 "/api/repo/browse",
                 "/api/repo/resolve",
+                "/api/repo/reset-demo",
                 "/api/runs",
                 "/api/tasks",
             )
@@ -2530,6 +2573,8 @@ class Handler(BaseHTTPRequestHandler):
             self._run(lambda: self._start_job(body))
         elif path == "/api/sessions":
             self._run(lambda: handle_create_session(body, self.store))
+        elif path == "/api/repo/reset-demo":
+            self._run(lambda: self._reset_demo(body))
         elif path == "/api/repo/browse":
             self._run(lambda: handle_browse_repo(body))
         elif path == "/api/repo/resolve":

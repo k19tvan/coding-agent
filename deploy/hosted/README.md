@@ -77,3 +77,17 @@ Serve `frontend/dist` on Vercel with a same-origin rewrite for `/api/:path*` to 
 Run `uv run --project backend --frozen python -B -m unittest discover -s deploy/hosted` from the repository root to exercise the broker and two isolated local API processes without a Docker daemon. The stdlib-only test run skips the two-process integration test. Run `uv run --project backend --frozen pytest backend/tests/integration/test_hosted_workspace.py` to check routing and idle decisions. Run `deploy/browser-account-isolation.cjs` with Node, `DEMO_RUNTIME` and `DEMO_URL` against a local hosted frontend build to test account changes between tabs.
 
 Check that `GET /api/auth/me` returns a null user and `GET /api/info` returns HTTP 401 before login. After signup, provide the account ID and session cookie and check HTTP 204 from `POST /api/workspace` and HTTP 200 from `GET /api/info`. Confirm that a second account has a separate session list and cannot access the first account's uploads. Verify `rag_dense_ranking` followed by `rag_retrieval` in a live chat trace. A `rag_dense_fallback` event means the reader continued without embedding results.
+
+### Reset the optional Sim2Real starter
+
+The hosted **Reset** button appears beside the workspace advertised by the account
+broker. It requires the operator's read-only `/opt/demo2` mount, its 22-file
+manifest, and a starter provisioned by the launcher. The private template stays
+outside this repository. The Linux worker must support atomic directory exchange.
+
+After explicit confirmation, the worker rebuilds the starter and its two commits
+in a private staging directory, then exchanges the trees. This removes edits,
+added files, local Git commits and workspace-local memory in that copy. Export a
+ZIP before resetting if you need the edited source. Chat messages stay available,
+and obsolete patch undo handles for this copy expire. Start a new chat with **+**
+for a fresh conversation. Jobs and pending approvals must finish first.
