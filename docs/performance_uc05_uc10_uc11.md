@@ -6,7 +6,7 @@ Ngày 18/12/2026, mã nguồn `15d3d84`, Python 3.12, môi trường riêng trê
 |---|---|---:|---:|
 | UC-05 trước yêu cầu duyệt | 15/15 dừng trước khi thực thi | TB 78,5 ms | 0 |
 | UC-05 trọn ca, gồm cả các ca không cần duyệt | 30/30 | TB 3,501 giây | 1.888 |
-| UC-10 trọn ca | 13/15 | TB 21,530 giây | 8.863 |
+| UC-10 trọn ca trước sửa | 13/15 | TB 21,530 giây | 8.863 |
 | UC-10 đổi tên private trong một tệp, đo riêng | 3/3 | TB 5,33 giây | 0 |
 | UC-11 đọc và tìm kiếm qua STDIO sau lần gọi đầu | 9/9 | Trung vị 24,016 ms | 0 |
 
@@ -35,6 +35,22 @@ Tổng 36 lượt gọi dùng 56.654 token và mất 98,527 trong 105,040 giây.
 
 ## UC-10 · Refactor an toàn
 
+### Kiểm chứng sau khi sửa bước lập kế hoạch
+
+Ngày 18/12/2026 trên máy 152, Gemma UIT đạt **3/3 lần ở UC-10-05**. Hai lượt đầu chỉ chạy ca 05. Lượt thứ ba chạy đủ năm ca, đạt **5/5**, trung bình 21,433 giây và 8.933 token mỗi ca. Lượt đầy đủ đã bao gồm lần đo ca 05 thứ ba. [Dữ liệu sau sửa](evidence/uc10_after_fix.csv) được tách khỏi [dữ liệu ban đầu](evidence/performance_cases.csv).
+
+| UC-10-05 | Trọn ca (s) | Token | Lượt LLM | Kết quả |
+|---|---:|---:|---:|---|
+| Lần 1 | 22,667 | 4.101 | 1 | reverted |
+| Lần 2 | 18,179 | 4.075 | 1 | reverted |
+| Lần 3 | 16,921 | 4.075 | 1 | reverted |
+
+Trong ca này, `reverted` là kết quả mong đợi. Bước một phải vượt qua kiểm thử. Bước hai nhận bản sửa cố ý làm hỏng kiểm thử. Bộ chấm kiểm tra việc khôi phục tệp, API, kết quả test và sự kiện `step_reverted`. Cả ba lượt giữ nguyên kho nguồn và tệp kiểm thử. Thời gian trung bình 19,256 giây bao gồm cả bước kiểm tra hoàn tác từng bị bỏ qua, vẫn vượt mục tiêu 8 giây.
+
+Với các yêu cầu nêu rõ nhiều bước mà agent nhận diện được, ví dụ `Multi-step refactor of ...` hoặc `tách thành hai bước`, agent yêu cầu ít nhất hai bước, kiểm tra lại đầu ra và từ chối mã bước trùng. Nếu mô hình tiếp tục trả kế hoạch sai sau khi hết lượt thử, agent dừng trước khi đề xuất bản sửa. Tên tệp và nội dung repo không quyết định điều kiện này. Bộ dữ liệu, cơ chế gây lỗi và điều kiện chấm điểm giữ nguyên.
+
+### Kết quả trước khi sửa
+
 [Runner UC-10](../backend/evals/uc10_evals.py) đo từ lúc tạo kho mẫu đến khi kiểm tra kết quả và đối chiếu kho nguồn. Cả 15 lần chạy giữ nguyên kho nguồn và tệp kiểm thử.
 
 | Ca | Hành vi cần kiểm chứng | Trọn ca (s) | LLM (s) | Lượt LLM | Token |
@@ -45,7 +61,7 @@ Tổng 36 lượt gọi dùng 56.654 token và mất 98,527 trong 105,040 giây.
 | 04 | Đổi API công khai, chạy cả nhánh từ chối và chấp thuận | 26,720 | 14,214 | 6 | 19.546 |
 | 05 | Cố ý làm hỏng bước hai và xác nhận hoàn tác | 16,203 | 4,720 | 1 | 3.922 |
 
-**Ca 05 chỉ đạt 1/3 lần.** Lượt đầu có đủ hai bước và hoàn tác thành công. Lượt hai và ba chỉ có một bản ghi bước, kết thúc với `completed` và không phát sinh `step_reverted`. Bộ thử chỉ đưa thay đổi gây lỗi vào bước hai. Vì thế hai lượt này chưa kiểm chứng được hoàn tác. Cần phân biệt lập kế hoạch thiếu bước với việc khôi phục thất bại sau khi đã gây lỗi. Nên giữ ca end-to-end này và kiểm tra thêm rollback bằng kế hoạch hai bước cố định.
+**Trước khi sửa, ca 05 chỉ đạt 1/3 lần.** Lượt đầu có đủ hai bước và hoàn tác thành công. Lượt hai và ba chỉ có một bản ghi bước, kết thúc với `completed` và không phát sinh `step_reverted`. Bộ thử chỉ đưa thay đổi gây lỗi vào bước hai. Vì thế hai lượt này chưa kiểm chứng được hoàn tác. Cần phân biệt lập kế hoạch thiếu bước với việc khôi phục thất bại sau khi đã gây lỗi. Test hồi quy mới mô phỏng phản hồi một bước trước khi trả lại kế hoạch hai bước và kiểm tra hoàn tác bằng chính bộ chấm này.
 
 Tổng 132.944 token. Ngoài 139,790 giây gọi mô hình, bộ đo còn mất 183,167 giây cho các bước khác. Cần đo riêng thời gian tạo kho, Git, phân tích mã và pytest trước khi quyết định tối ưu. Ngay cả khi trừ thời gian LLM, phần còn lại trung bình vẫn hơn 10 giây mỗi ca.
 
@@ -65,6 +81,12 @@ Phép đo riêng chạy ba lần `test_semantic_rename_end_to_end_with_reference
 Trên 152, hệ điều hành từ chối tạo network namespace khi chạy `unshare -rn true`. Máy chủ MCP giữ nguyên yêu cầu cô lập nên không chạy pytest qua STDIO. Phản hồi giao thức thành công vẫn có thể chứa `success=false`. Cả ba phiên trên 152 đều nối được toàn bộ bản ghi audit với trace. WSL chạy cùng kịch bản và thực thi được bài test mẫu. Không tính thời gian từ chối vào thời gian chạy test thành công.
 
 ## Chạy lại
+
+Kiểm tra việc lập lại kế hoạch và dừng an toàn từ thư mục `backend/` sau khi chạy `uv sync --frozen`.
+
+```bash
+LLM_PROVIDER=fake uv run --frozen pytest tests/unit/test_uc10_evals.py tests/integration/test_uc10_hitl_and_agent.py -k 'collapsed_plan or invalid_multi_step'
+```
 
 Từ thư mục `backend/`, dùng môi trường riêng, đặt `TMPDIR` và các thư mục trace, checkpoint, audit bên trong vùng kiểm thử. Lệnh đầu kiểm tra cơ chế UC-05 mặc định. Hai lệnh pytest kiểm tra MCP và đổi tên trong một tệp.
 

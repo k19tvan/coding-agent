@@ -190,3 +190,29 @@ def test_uc10_cli_exit_codes(
     good_path.write_text(json.dumps(good_case) + "\n", encoding="utf-8")
     rc_ok = eval_runner.main(["--uc10", "--uc10-cases", str(good_path), "-o", str(tmp_path / "ok_out")])
     assert rc_ok == EXIT_OK
+
+
+def test_rollback_retries_a_collapsed_plan_before_executing() -> None:
+    from uuid import uuid4
+
+    from agent_system.core.llm.client import FakeLLM
+    from evals.uc10_evals import _execute_single_uc10_case
+
+    case = next(c for c in load_uc10_cases(DEFAULT_UC10_CASES_PATH) if c.id == "uc10-05")
+    steps = [
+        dict(step_id=f"step-{i}", title=f"Extract helper {name}",
+             objective="Extract private helper", target_files=[f"calc/step_{name}.py"])
+        for i, name in enumerate(("one", "two"), start=1)
+    ]
+    client = FakeLLM([
+        {"summary": "Combined", "steps": [dict(steps[0], target_files=[
+            "calc/step_one.py", "calc/step_two.py",
+        ])]},
+        {"summary": "Separate", "steps": steps},
+    ])
+    result = _execute_single_uc10_case(case, suite_run_id=uuid4().hex, llm=client)
+    assert client.call_count == 2
+    assert any("at least two separate" in msg.content for msg in client.calls[1])
+    assert result.passed, result.failures
+    assert result.rollback_correctness and result.refactor_status == "reverted"
+    assert result.source_repo_untouched and result.tests_untouched

@@ -3,9 +3,20 @@ from __future__ import annotations
 
 import ast
 import keyword
+import re
 
 from agent_system.core.llm.metered import complete_traced
 from . import agent as _facade
+
+
+def _requires_multiple_steps(goal: str) -> bool:
+    """Only enforce explicit sequencing, never infer it from the number of files."""
+    return bool(re.search(
+        r"^(?:please\s+)?(?:multi[- ]?step|two[- ]step)\s+refactor(?:ing)?\b"
+        r"|\bin\s+(?:multiple|two|2)\s+(?:separate\s+)?steps\b"
+        r"|\b(?:thành|theo|qua)\s+(?:nhiều|hai|2)\s+bước\b",
+        goal.strip(), re.IGNORECASE,
+    ))
 
 
 def _private_rename_plan(req, workspace, all_files):
@@ -208,7 +219,12 @@ def build_init_plan_nodes(self):
 
         req = _facade.RefactorRequest.model_validate(state["request"])
         all_files = list(state.get("all_files") or [])
-        if session.get("step_proposer") is None:
+        multi_step = _requires_multiple_steps(req.goal)
+        if multi_step and req.max_steps < 2:
+            reason = "Multi-step refactoring requires max_steps >= 2."
+            trace.add("plan_steps", status="failed", error=reason, duration_ms=_facade.ms_since(t0))
+            return {"terminal_status": "failed", "terminal_reason": reason}
+        if not multi_step and session.get("step_proposer") is None:
             rename = _private_rename_plan(req, workspace, all_files)
             if rename is not None:
                 trace.add("plan_steps", status="completed", source="ast_private_rename",
@@ -227,12 +243,15 @@ def build_init_plan_nodes(self):
             allow_api_change=req.allow_api_change,
             strict_api_invariance=req.strict_api_invariance,
             max_steps=req.max_steps,
+            multi_step=multi_step,
             all_files=all_files,
             file_contents=file_contents,
             repo_docs=state.get("repo_docs") or {},
             skill_prompt_block=str(state.get("skill_prompt_block") or ""),
         )
         schema = _facade.refactor_plan_json_schema()
+        if multi_step:
+            schema["properties"]["steps"]["minItems"] = 2
         max_attempts = req.max_retries_per_step + 1
         llm_calls = int(state.get("llm_calls") or 0)
 
@@ -258,6 +277,10 @@ def build_init_plan_nodes(self):
                         steps=candidate_plan.steps[: req.max_steps],
                         risks=candidate_plan.risks,
                     )
+                if multi_step and len(candidate_plan.steps) < 2:
+                    raise ValueError("Expected at least two separate code changes for this multi-step request.")
+                if len({step.step_id for step in candidate_plan.steps}) != len(candidate_plan.steps):
+                    raise ValueError("Each refactor step must have a unique step_id.")
                 # Validate every target path is safe within workspace
                 policy = _facade.SecurityPolicy(workspace.root)
                 for st in candidate_plan.steps:

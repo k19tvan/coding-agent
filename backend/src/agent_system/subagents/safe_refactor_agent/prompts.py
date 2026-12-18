@@ -239,6 +239,7 @@ def build_plan_messages(
     allow_api_change: bool,
     strict_api_invariance: bool,
     max_steps: int,
+    multi_step: bool = False,
     all_files: Sequence[str],
     file_contents: Mapping[str, str],
     repo_docs: Mapping[str, str] | None = None,
@@ -264,6 +265,13 @@ def build_plan_messages(
         "Produce a `RefactorPlan` JSON object for the untrusted repository context below.",
         untrusted_block,
     ]
+    if multi_step:
+        user_parts.insert(1, (
+            "This request requires at least two independently verifiable code changes. "
+            "Use step-1, step-2, ... in order. For independent helper extractions, "
+            "plan one step per module in the requested order. Do not merge them "
+            "or add test-only or planning steps."
+        ))
     if skill_prompt_block.strip():
         user_parts.append(skill_prompt_block.strip())
 
