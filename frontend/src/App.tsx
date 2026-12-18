@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "./api";
+import { reviewDiffFromChat, reviewInputError } from "./reviewInput";
 import { accountStorageKey, rememberRepo, useAccount, workspaceStorage } from "./authContext";
 import { useTheme } from "./useTheme";
 import { isUploadedRepo } from "./repoUpload";
@@ -883,7 +884,7 @@ export default function App() {
       const body = issueAction
         ? { content, issue_action: issueAction, ...(repoPath.trim() ? { repo_path: repoPath.trim() } : {}) }
         : isReview
-        ? { diff: content.trimStart().slice(7).trimStart(), repo_path: repoPath.trim() || session.repo_path }
+        ? { diff: reviewDiffFromChat(content), repo_path: repoPath.trim() || session.repo_path }
         : effectiveMode === "rag"
         ? { query: queryText, repo_path: repoPath.trim() || session.repo_path || null, session_id: session.id }
         : { content: isSlashIssue ? queryText : content, triage_only: isSlashIssue,
@@ -936,7 +937,7 @@ export default function App() {
       await refreshSessions();
       return true;
     } catch (e) {
-      setError(errorText(e));
+      setError(isReview ? reviewInputError(errorText(e)) : errorText(e));
       if (!workspaceSignal.current?.aborted) await refreshSessions().catch(() => undefined);
       return false;
     } finally {
