@@ -296,6 +296,16 @@ export function ChatView({
   };
 
   const [draft, setDraft] = useState("");
+  // Keep unsent text in this tab, scoped to its chat when switching folders.
+  const drafts = useRef(new Map<string | undefined, string>());
+  const draftOwner = useRef(session?.id);
+  useLayoutEffect(() => {
+    if (draftOwner.current === session?.id) return;
+    if (draft) drafts.current.set(draftOwner.current, draft);
+    draftOwner.current = session?.id;
+    setDraft(drafts.current.get(session?.id) ?? "");
+    drafts.current.delete(session?.id);
+  }, [session?.id, draft]);
   const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0);
   const [showOptionsView, setShowOptionsView] = useState(false);

@@ -28,3 +28,12 @@ test("unassigned sessions remain accessible and separate from the root folder", 
   const folders = groupChatHistory([{}, { repo_path: null }, { repo_path: "/" }]);
   assert.deepEqual(folders.map(g => [g.name, g.items.length]), [["No workspace", 2], ["/", 1]]);
 });
+
+test("new chats use the exact workspace path, never a normalized key or display name", () => {
+  const paths = ["D:\\", "/uploads/" + "a".repeat(32) + "/demo/", "/other/demo", "bridge://local", "/"];
+  const folders = groupChatHistory([...paths.map(repo_path => ({ repo_path })), { repo_path: null }]);
+  assert.deepEqual(folders.map(folder => folder.repoPath), [...paths, ""]);
+  assert.equal(folders[0].path, "D:");
+  assert.equal(folders[1].name, folders[2].name);
+  assert.notEqual(folders[1].repoPath, folders[2].repoPath);
+});

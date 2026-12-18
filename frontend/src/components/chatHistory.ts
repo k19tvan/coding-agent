@@ -2,6 +2,8 @@ import type { SessionSummary } from "../types";
 
 interface ChatFolder {
   path: string;
+  // Only the grouping key is normalized. Reopen the exact server path, including drive roots.
+  repoPath: string;
   name: string;
   hint: string;
   items: SessionSummary[];
@@ -21,7 +23,7 @@ export function groupChatHistory(sessions: SessionSummary[]): ChatFolder[] {
     let folder = folders.get(path);
     if (!folder) {
       const name = path ? path.split("/").pop() || path : "No workspace";
-      folder = { path, name, hint: "", items: [] };
+      folder = { path, repoPath: session.repo_path ?? "", name, hint: "", items: [] };
       folders.set(path, folder);
       names.set(name, (names.get(name) ?? 0) + 1);
     }
