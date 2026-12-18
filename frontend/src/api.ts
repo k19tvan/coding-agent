@@ -78,6 +78,9 @@ const sessionUrl = (id: string) => `/api/sessions/${encodeURIComponent(id)}`;
 
 export const getInfo = () => request<AppInfo>("/api/info");
 
+export const resetDemo = () =>
+  request<{ reset: true; file_count: number }>("/api/repo/reset-demo", jsonRequest("POST", { confirmed: true }));
+
 export const listSessions = () => request<{ sessions: SessionSummary[] }>("/api/sessions");
 
 export const createSession = (repoPath?: string) =>
