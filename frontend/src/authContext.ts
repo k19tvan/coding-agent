@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 
 export type AccountUser = { id: string; name: string; email: string };
-export type Account = { user: AccountUser; emptyWorkspace: boolean; signOut: () => Promise<void> };
+export type Account = { user: AccountUser; emptyWorkspace: boolean; starterPath?: string | null; signOut: () => Promise<void> };
 
 export const AccountContext = createContext<Account | null>(null);
 export const useAccount = () => useContext(AccountContext);

@@ -58,6 +58,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>("checking");
   const [user, setUser] = useState<AccountUser | null>(null);
   const [canImport, setCanImport] = useState(false);
+  const [starterPath, setStarterPath] = useState<string | null>(null);
   const [emptyWorkspace, setEmptyWorkspace] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
 
@@ -81,6 +82,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
       if (response.status === 401) return leaveWorkspace();
       if (response.status !== 204) throw new Error("unavailable");
       setCurrentAccountId(identity.user.id);
+      setStarterPath(response.headers.get("X-Workspace-Starter"));
       setEmptyWorkspace(response.headers.get("X-Workspace-Empty") === "1");
       setPhase("ready");
     } catch {
@@ -148,7 +150,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
     }} />;
   }
   if (phase === "ready" && user) {
-    return <AccountContext.Provider key={user.id} value={{ user, signOut, emptyWorkspace }}>{children}</AccountContext.Provider>;
+    return <AccountContext.Provider key={user.id} value={{ user, signOut, emptyWorkspace, starterPath }}>{children}</AccountContext.Provider>;
   }
   return (
     <main className="account-stage">
