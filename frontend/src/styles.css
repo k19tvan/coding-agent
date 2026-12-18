@@ -10317,3 +10317,16 @@ body.is-resizing * {
     grid-template-columns: 1fr;
   }
 }
+
+/* Keep Edit discoverable when the explorer leaves a narrow code pane. */
+.code-workspace .code-viewer { container: fileview / inline-size; }
+@container fileview (max-width: 420px) {
+  .code-workspace .breadcrumb-actions { gap: 4px; margin-left: 4px; }
+  .code-workspace .copy-code-btn:not(.edit-file-btn) span,
+  .code-workspace .breadcrumb-segment:not(:has(.current)),
+  .code-workspace .breadcrumb-separator { display: none; }
+}
+@container fileview (max-width: 250px) {
+  .code-workspace .breadcrumb-actions .copy-code-btn { padding: 4px; }
+  .code-workspace .breadcrumb-actions .close-file-action-btn { display: none; }
+}

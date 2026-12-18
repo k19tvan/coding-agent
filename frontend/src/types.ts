@@ -283,6 +283,7 @@ export interface RepoTreeResponse {
 }
 
 export interface RepoFileResponse {
+  edit_version?: string | null;
   repo_path: string;
   path: string;
   name: string;
@@ -306,6 +307,7 @@ export interface ResolveRepoResponse {
 }
 
 export interface OpenFileTab {
+  edit_version?: string | null;
   path: string;
   name: string;
   language: string;

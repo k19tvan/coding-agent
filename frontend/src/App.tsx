@@ -131,7 +131,7 @@ export default function App() {
   const [highlightRange, setHighlightRange] = useState<LineRange | null>(null);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [openingFolderChat, setOpeningFolderChat] = useState(false);
-  const browserDirectory = useRef<FileSystemDirectoryHandle | null>(null);
+  const browserDirectory = useRef<{ sessionId: string; handle: FileSystemDirectoryHandle } | null>(null);
   const browserBridgeStopRef = useRef<(() => void) | null>(null);
   const [, setBridgeConnected] = useState(false);
 
@@ -196,7 +196,8 @@ export default function App() {
         return;
       }
       setActive(targetSession);
-      browserDirectory.current = dirHandle;
+      setWorkspaceRepoOverride(null);
+      browserDirectory.current = { sessionId: targetSession.id, handle: dirHandle };
       browserBridgeStopRef.current?.();
       browserBridgeStopRef.current = startBrowserBridge(
         targetSession.id,
@@ -243,7 +244,7 @@ export default function App() {
       // granted in this tab, and start a fresh bridge for the new session.
       let directory: FileSystemDirectoryHandle | null = null;
       if (source === "history" && path.startsWith("bridge://")) {
-        directory = browserDirectory.current;
+        directory = browserDirectory.current?.handle ?? null;
         if (!directory || path !== `bridge://${directory.name}`) {
           if (!supportsBrowserDirectoryPicker()) throw new Error("Mở lại thư mục bằng Local Bridge để kết nối.");
           directory = await pickBrowserDirectory();
@@ -260,7 +261,7 @@ export default function App() {
         return;
       }
       browserBridgeStopRef.current?.();
-      browserDirectory.current = directory;
+      browserDirectory.current = directory ? { sessionId: next.id, handle: directory } : null;
       browserBridgeStopRef.current = directory ? startBrowserBridge(next.id, directory, setBridgeConnected) : null;
       setBridgeConnected(false);
       setError(null);
@@ -988,7 +989,7 @@ export default function App() {
   useEffect(() => {
     if (!workspaceFullscreen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
         setWorkspaceFullscreen(false);
       }
     };
@@ -1187,6 +1188,11 @@ export default function App() {
             key={JSON.stringify([workspaceRepoOverride ?? repoPath, active?.id])}
             revision={workspaceRevision}
             repoPath={workspaceRepoOverride ?? repoPath}
+            canEdit={pendingText === null && !workspaceRepoOverride && active?.repo_path === repoPath}
+            browserRoot={browserDirectory.current && browserDirectory.current.sessionId === active?.id &&
+              !workspaceRepoOverride && repoPath === `bridge://${browserDirectory.current.handle.name}`
+              ? browserDirectory.current.handle : undefined}
+            onOpenBrowserFolder={supportsBrowserDirectoryPicker() ? handleOpenBrowserFolder : undefined}
             sessionId={active?.id ?? null}
             activeFilePath={activeFilePath}
             highlightRange={highlightRange}

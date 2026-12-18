@@ -33,6 +33,10 @@ function skipPath(path: string) {
     UNSAFE_NAME.test(file) || EXCLUDED_EXT.test(file);
 }
 
+export function canEditLocalText(path: string, content: string) {
+  return !skipPath(path) && !content.includes("\0") && !SECRET.test(content);
+}
+
 export function getDroppedFolder(data: DataTransfer): FileSystemDirectoryEntry | null {
   if (data.items.length !== 1) return null;
   const entry = data.items[0].webkitGetAsEntry?.();

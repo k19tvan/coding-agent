@@ -40,7 +40,7 @@ export async function pickBrowserDirectory(): Promise<FileSystemDirectoryHandle>
   return picker({ mode: "readwrite" });
 }
 
-async function resolveFileHandle(
+export async function resolveFileHandle(
   root: FileSystemDirectoryHandle,
   relPath: string,
   create = false,
@@ -77,7 +77,7 @@ async function resolveDirHandle(
   return dir;
 }
 
-async function buildTree(
+export async function buildTree(
   dir: FileSystemDirectoryHandle,
   relDir = "",
   depth = 0,
