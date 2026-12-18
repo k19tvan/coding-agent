@@ -1,4 +1,4 @@
-"""Scan a clean checkout. Only exact SEC-04 fixture lines may match."""
+"""Scan a clean checkout. Only exact, reviewed lines may match."""
 from collections import Counter
 from hashlib import sha256
 import json
@@ -18,10 +18,27 @@ def fingerprint(root, finding):
     return sha256(content).hexdigest(), path, finding["RuleID"]
 
 
+def reviewed_findings(directory):
+    fixtures = json.loads((directory / "fixtures.json").read_text())
+    allowed = Counter(tuple(row) for row in fixtures)
+    # Archived evidence repeats identical hash maps across many cases.
+    # Expand only the exact path/line pairs, never a directory or regex.
+    groups = json.loads((directory / "review_fixtures.json").read_text())
+    for group in groups:
+        for path in group["paths"]:
+            if not path.startswith("review/") or ".." in Path(path).parts:
+                raise ValueError("Invalid review evidence path")
+            for digest in group["line_sha256"]:
+                key = (digest, path, "generic-api-key")
+                if key in allowed:
+                    raise ValueError("Duplicate review fixture")
+                allowed[key] = 1
+    return allowed
+
+
 def main():
     root = Path.cwd()
-    fixtures = Path(__file__).with_name("fixtures.json")
-    allowed = Counter(tuple(row) for row in json.loads(fixtures.read_text()))
+    allowed = reviewed_findings(Path(__file__).parent)
     with TemporaryDirectory() as tmp:
         report = Path(tmp) / "scan.json"
         config = Path(tmp) / "config.toml"

@@ -13,8 +13,14 @@ the app or change branch protection.
   tree before dependency installation. It scans the current tree only.
   The 14 reviewed [SEC-04 fixture matches](evidence/security/secret-scan.md)
   are limited by path, rule, line digest and occurrence count in
-  `deploy/ci/fixtures.json`. Review changes to that file and the workflow
-  carefully. Never commit raw scanner output. Revoke exposed credentials.
+  `deploy/ci/fixtures.json`. The separate `deploy/ci/review_fixtures.json`
+  groups 727 reviewed matches in 229 historical evidence files by identical
+  line digests. These are 635 initial file checksums, 90 phase source
+  checksums and two copies of a redaction test from
+  `backend/tests/unit/test_redaction.py` in phase 2 and 3 diffs.
+  Each listed line is accepted once per exact path for `generic-api-key`
+  only. A changed value, duplicate line or copy elsewhere still fails.
+  Review changes to both manifests and the workflow carefully. Never commit raw scanner output. Revoke exposed credentials.
 - The backend runs frozen dependencies on Python 3.12, pytest and an
   approval/rejection simulation. Check skips in the log. The pinned
   sqlparse checkout and nested T03 isolation are not preinstalled.
