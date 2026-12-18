@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as api from "../api";
 import { useAccount } from "../authContext";
 import "./AccountControls.css";
+import { groupChatHistory, workspacePath } from "./chatHistory";
 import type { AppInfo, ChatMessage, IssueResult, SessionDetail, SessionSummary } from "../types";
 import { buildDisplaySteps, formatDuration, totalDuration, type DisplayStep, type InspectedLogEntry } from "./AgentTrace";
 
@@ -46,28 +47,6 @@ const formatFullDateTime = (iso: string) => {
   });
   return `${d} ${t}`;
 };
-
-const DAY_MS = 86_400_000;
-
-function groupSessions(sessions: SessionSummary[]): { label: string; items: SessionSummary[] }[] {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const t0 = startOfToday.getTime();
-  const buckets: [string, (t: number) => boolean][] = [
-    ["Today", (t) => t >= t0],
-    ["Yesterday", (t) => t >= t0 - DAY_MS],
-    ["Previous 7 days", (t) => t >= t0 - 7 * DAY_MS],
-    ["Previous 30 days", (t) => t >= t0 - 30 * DAY_MS],
-    ["Older", () => true],
-  ];
-  const groups = buckets.map(([label]) => ({ label, items: [] as SessionSummary[] }));
-  for (const s of sessions) {
-    const t = new Date(s.updated_at).getTime();
-    const idx = buckets.findIndex(([, test]) => test(Number.isNaN(t) ? 0 : t));
-    groups[idx].items.push(s);
-  }
-  return groups.filter((g) => g.items.length > 0);
-}
 
 interface TurnLogGroup {
   messageId: string;
@@ -138,6 +117,30 @@ export function Sidebar({
   };
 
   const [sidebarTab, setSidebarTab] = useState<"chats" | "logs">("chats");
+  const folders = useMemo(() => groupChatHistory(sessions), [sessions]);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const activePath = workspacePath(activeSession?.repo_path);
+
+  // A new chat or a selection from Session Log can activate a closed folder.
+  useEffect(() => {
+    if (!activeId) return;
+    setCollapsed((current) => {
+      if (!current.has(activePath)) return current;
+      const next = new Set(current);
+      next.delete(activePath);
+      return next;
+    });
+  }, [activeId, activePath]);
+
+  const toggleFolder = (path: string) => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
+
   const [logFilter, setLogFilter] = useState<"all" | "tools" | "skills">("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -485,63 +488,93 @@ export function Sidebar({
       ) : (
         <nav className="session-list" aria-label="Chats">
           {sessions.length === 0 && <p className="empty-list">No chats yet. Start one above.</p>}
-          {groupSessions(sessions).map((group) => (
-            <div key={group.label} className="session-group">
-              <div className="section-label">{group.label}</div>
-              {group.items.map((s) => {
-                const isActive = s.id === activeId;
-                return (
-                  <div key={s.id} className={`session-item-wrap ${isActive ? "active-wrap" : ""}`}>
-                    <div className={`session-item ${isActive ? "active" : ""}`}>
-                      {editingId === s.id ? (
-                        <input
-                          type="text"
-                          className="session-rename-input"
-                          value={editingTitle}
-                          autoFocus
-                          maxLength={80}
-                          onChange={(e) => setEditingTitle(e.target.value)}
-                          onBlur={commitRename}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              commitRename();
-                            } else if (e.key === "Escape") {
-                              setEditingId(null);
-                              setEditingTitle("");
-                            }
-                          }}
-                        />
-                      ) : (
+          {folders.length > 0 && <div className="section-label">Workspaces</div>}
+          {folders.map((group) => (
+            <div key={group.path} className="session-group">
+              <button
+                type="button"
+                className="chat-folder"
+                aria-expanded={!collapsed.has(group.path)}
+                title={group.path || group.name}
+                onClick={() => toggleFolder(group.path)}
+              >
+                <svg className="chat-folder-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
+                <span className="chat-folder-name">{group.name}</span>
+                {group.hint && <span className="chat-folder-hint">{group.hint}</span>}
+                <span className="chat-folder-count">{group.items.length}</span>
+                <svg className="chat-folder-chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <div className="chat-folder-items" hidden={collapsed.has(group.path)}>
+                {group.items.map((s) => {
+                  const isActive = s.id === activeId;
+                  return (
+                    <div key={s.id} className={`session-item-wrap ${isActive ? "active-wrap" : ""}`}>
+                      <div className={`session-item ${isActive ? "active" : ""}`}>
+                        {editingId === s.id ? (
+                          <input
+                            type="text"
+                            className="session-rename-input"
+                            aria-label="Chat title"
+                            value={editingTitle}
+                            autoFocus
+                            maxLength={80}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onBlur={commitRename}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                commitRename();
+                              } else if (e.key === "Escape") {
+                                setEditingId(null);
+                                setEditingTitle("");
+                              }
+                            }}
+                          />
+                        ) : (
+                          <button
+                            className="session-open"
+                            aria-current={isActive ? "true" : undefined}
+                            onClick={() => onSelect(s.id)}
+                            onDoubleClick={() => onRename && startRename(s.id, s.title)}
+                            disabled={locked}
+                            title={`${s.title} — ${formatFullDateTime(s.updated_at)}`}
+                          >
+                            <span className="session-title">{s.title}</span>
+                            <time dateTime={s.updated_at} className="chat-updated">{formatTime(s.updated_at)}</time>
+                          </button>
+                        )}
+                        {onRename && editingId !== s.id && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            aria-label={`Rename ${s.title}`}
+                            title="Rename chat"
+                            onClick={() => startRename(s.id, s.title)}
+                          >
+                            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                              <path
+                                d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          </button>
+                        )}
                         <button
-                          className="session-open"
-                          onClick={() => onSelect(s.id)}
-                          onDoubleClick={() => onRename && startRename(s.id, s.title)}
-                          disabled={locked}
-                          title={s.repo_path ? `${s.title} (${s.repo_path})` : s.title}
-                        >
-                          <span className="session-title">{s.title}</span>
-                          <span className="session-meta">
-                            <span className="session-meta-folder">
-                              {s.repo_path
-                                ? s.repo_path.replace(/\\/g, "/").split("/").filter(Boolean).pop()
-                                : ""}
-                            </span>
-                            <span className="session-meta-time">{formatTime(s.updated_at)}</span>
-                          </span>
-                        </button>
-                      )}
-                      {onRename && editingId !== s.id && (
-                        <button
-                          type="button"
                           className="icon-btn"
-                          aria-label={`Rename ${s.title}`}
-                          title="Rename chat"
-                          onClick={() => startRename(s.id, s.title)}
+                          aria-label={`Delete ${s.title}`}
+                          onClick={() => confirmDelete(s.id, s.title)}
                         >
-                          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
                             <path
-                              d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"
+                              d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
                               fill="none"
                               stroke="currentColor"
                               strokeWidth="1.8"
@@ -550,27 +583,11 @@ export function Sidebar({
                             />
                           </svg>
                         </button>
-                      )}
-                      <button
-                        className="icon-btn"
-                        aria-label={`Delete ${s.title}`}
-                        onClick={() => confirmDelete(s.id, s.title)}
-                      >
-                        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-                          <path
-                            d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           ))}
         </nav>
