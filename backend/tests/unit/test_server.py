@@ -965,6 +965,28 @@ class TestFeatureTaskApplyRevert:
         assert not new_test.exists()
         assert "applied_backup_id" not in server.handle_task_status("task-apply-1", agent=agent)
 
+    @pytest.mark.parametrize(("path", "steps", "reason"), [
+        ("new.py", ("edit", "create"), "Patch 1: An edit must refer to an existing file"),
+        ("new.py", ("create", "create"), "Patch 2: A new-file patch cannot overwrite"),
+        ("tests/test_new.py", ("create", "edit"), "Patch 2: Existing tests cannot be edited"),
+        ("new.py", ("create", "mismatch"), "hunk context does not match"),
+    ])
+    def test_invalid_step_leaves_no_new_file_or_backup(self, tmp_path, monkeypatch, path, steps, reason):
+        monkeypatch.setattr(server, "_task_patch_backups", {})
+        edit = f"--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n-first\n+second\n"
+        patches = {
+            "create": f"--- /dev/null\n+++ b/{path}\n@@ -0,0 +1 @@\n+first\n",
+            "edit": edit,
+            "mismatch": edit.replace("-first", "-wrong"),
+        }
+        report = self._sample_report(str(tmp_path), step_patches=[patches[step] for step in steps])
+        with pytest.raises(ApiError, match=reason) as exc:
+            server.handle_apply_task("task-apply-1", {"confirmed": True}, agent=_StubFeatureAgent(report))
+        assert exc.value.status == HTTPStatus.BAD_REQUEST
+        assert exc.value.code == "patch_failed"
+        assert not (tmp_path / path).exists()
+        assert not server._task_patch_backups
+
     def test_revert_detects_conflict_after_external_edit(self, tmp_path):
         calc = tmp_path / "calculator.py"
         calc.write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")

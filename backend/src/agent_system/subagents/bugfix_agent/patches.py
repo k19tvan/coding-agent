@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from unidiff import PatchSet
 from unidiff.errors import UnidiffParseError
@@ -59,7 +59,8 @@ def is_test_path(path: str) -> bool:
 
 
 def inspect_diff(diff: str, workspace: Path, *, reproduction: bool = False,
-                 validate_edits: bool = True) -> DiffSummary:
+                 validate_edits: bool = True, prior_files: Collection[str] = ()) -> DiffSummary:
+    """Check one diff, counting files from earlier validated steps as present."""
     if not diff.strip() or len(diff) > 200_000:
         raise ValueError("Expected a nonempty, bounded unified diff")
     try:
@@ -85,9 +86,9 @@ def inspect_diff(diff: str, workspace: Path, *, reproduction: bool = False,
         paths.append(name)
         lines += file.added + file.removed
         if validate_edits:
-            if file.is_added_file and target.exists():
+            if file.is_added_file and (name in prior_files or target.exists()):
                 raise ValueError("A new-file patch cannot overwrite an existing file")
-            if not file.is_added_file and not target.is_file():
+            if not file.is_added_file and name not in prior_files and not target.is_file():
                 raise ValueError("An edit must refer to an existing file")
             if is_test_path(name) and not file.is_added_file:
                 raise ValueError("Existing tests cannot be edited by T07; add a new reproduction test")
