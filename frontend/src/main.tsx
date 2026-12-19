@@ -12,13 +12,22 @@ const params = new URLSearchParams(location.search);
 const runId = params.get("run");
 const memoryRepo = params.get("memory");
 const taskId = params.get("task");
+const sessionId = params.get("session") ?? "";
 const dashboard = params.get("workspace");
 
 // Read account-scoped navigation state only after AccountGate has opened.
 function View() {
   if (runId) return <RunMonitor id={runId} />;
   if (memoryRepo !== null) return <MemoryView initialRepo={selectedRepo(memoryRepo)} />;
-  if (taskId !== null) return <TaskView initialId={taskId} initialRepo={selectedRepo(params.get("repo") ?? "")} />;
+  if (taskId !== null) {
+    return (
+      <TaskView
+        initialId={taskId}
+        initialRepo={selectedRepo(params.get("repo") ?? "")}
+        initialSessionId={sessionId}
+      />
+    );
+  }
   if (dashboard === "evaluations" || dashboard === "approvals") return <Dashboard view={dashboard} />;
   return <App />;
 }

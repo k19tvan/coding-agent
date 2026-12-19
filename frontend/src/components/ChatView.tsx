@@ -8,9 +8,16 @@ import {
   type KeyboardEvent,
 } from "react";
 import * as api from "../api";
-import { useAccount } from "../authContext";
+import { currentAccountId, useAccount } from "../authContext";
 import { isUploadedRepo } from "../repoUpload";
-import type { ApprovalRequest, ApprovalStatus, ChatMessage, Citation, SessionDetail } from "../types";
+import type {
+  ApprovalRequest,
+  ApprovalStatus,
+  ChatMessage,
+  Citation,
+  FeatureTaskSummary,
+  SessionDetail,
+} from "../types";
 import { AgentTrace, LiveActivity, formatDuration, type InspectedLogEntry } from "./AgentTrace";
 import { Markdown } from "./Markdown";
 import { ReviewPanel } from "./ReviewPanel";
@@ -156,6 +163,7 @@ export const USECASE_SUGGESTIONS: UsecaseSuggestion[] = [
 const ROUTE_LABEL: Record<string, string> = {
   conversation_agent: "Chat",
   issue_agent: "Issue analysis",
+  feature_agent: "Feature plan",
   rag_qa: "Codebase Q&A",
   reviewer_agent: "Code review",
   ci_agent: "CI Log Diagnosis",
@@ -770,6 +778,7 @@ export function ChatView({
     !showFixPrompt &&
     !showIssuePrompt &&
     !showPatchPrompt &&
+    lastAssistant?.route !== "feature_agent" &&
     Boolean(onRevertPatch) &&
     Boolean(lastAssistant?.result?.applied && lastAssistant?.result?.backup_id) &&
     !lastAssistant?.result?.rollback_dismissed;
@@ -1050,6 +1059,7 @@ export function ChatView({
               <MessageBubble
                 key={message.id}
                 message={message}
+                sessionId={session?.id}
                 userPrompt={promptText}
                 onOpenFile={onOpenFile}
                 onOpenApprovalModal={onOpenApprovalModal}
@@ -1318,8 +1328,95 @@ function cleanAssistantReply(raw: string, hasTicket = false): string {
   return text;
 }
 
+function FeatureTaskPlaceholderCard({
+  task,
+  sessionId,
+  onOpenFile,
+  onInspectDiff,
+}: {
+  task: FeatureTaskSummary;
+  sessionId?: string;
+  onOpenFile?: (path: string, startLine?: number, endLine?: number) => void;
+  onInspectDiff?: (diff: string) => void;
+}) {
+  const params = new URLSearchParams({ task: task.task_id });
+  if (task.repo_path && !currentAccountId()) params.set("repo", task.repo_path);
+  if (sessionId) params.set("session", sessionId);
+  const href = `?${params}`;
+
+  const statusText = task.applied
+    ? "Đã áp dụng"
+    : task.reverted
+      ? "Đã hoàn tác"
+      : task.status === "completed"
+        ? "Completed (chưa áp dụng)"
+        : task.status === "needs_user"
+          ? "Needs approval"
+          : task.status === "blocked"
+            ? "Blocked"
+            : task.status === "failed"
+              ? "Failed"
+              : task.status;
+
+  const statusClass = task.applied
+    ? "is-applied"
+    : task.reverted
+      ? "is-reverted"
+      : `is-${task.status}`;
+
+  return (
+    <section className="feature-task-placeholder" aria-label={`Feature Task ${task.task_id}`}>
+      <div className="feature-task-placeholder-head">
+        <div className="feature-task-placeholder-title-group">
+          <span className="feature-task-badge">Feature Task · UC-04</span>
+          <code className="feature-task-id">{task.task_id}</code>
+        </div>
+        <span className={`feature-task-pill ${statusClass}`}>{statusText}</span>
+      </div>
+      <div className="feature-task-placeholder-goal">
+        {task.goal || task.title || task.task_id}
+      </div>
+      {typeof task.steps_total === "number" && task.steps_total > 0 && (
+        <div className="feature-task-placeholder-meta">
+          Tiến độ kế hoạch: {task.steps_done ?? 0}/{task.steps_total} bước hoàn thành
+        </div>
+      )}
+      {task.files_changed && task.files_changed.length > 0 && (
+        <div className="feature-task-files">
+          {task.files_changed.map((file) => (
+            <button
+              key={file}
+              type="button"
+              className="citation-chip"
+              onClick={() => onOpenFile?.(file, 1, 1)}
+              title={`Mở ${file} trong Code Workspace`}
+            >
+              <code>{file}</code>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="feature-task-placeholder-actions">
+        <a className="feature-task-open-btn" href={href}>
+          Mở Feature Task →
+        </a>
+        {task.diff && onInspectDiff && (
+          <button
+            type="button"
+            className="feature-task-diff-btn"
+            onClick={() => onInspectDiff(task.diff!)}
+          >
+            Xem Diff
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function MessageBubble({
   message,
+  sessionId,
   userPrompt: _userPrompt,
   onOpenFile,
   onOpenApprovalModal,
@@ -1328,6 +1425,7 @@ export function MessageBubble({
   onInspectStep,
 }: {
   message: ChatMessage;
+  sessionId?: string;
   userPrompt?: string;
   onOpenFile?: (path: string, startLine?: number, endLine?: number) => void;
   onOpenApprovalModal?: (approval: ApprovalRequest) => void;
@@ -1501,6 +1599,15 @@ export function MessageBubble({
             </details>
           )}
         </div>
+
+        {message.result?.feature_task && (
+          <FeatureTaskPlaceholderCard
+            task={message.result.feature_task}
+            sessionId={sessionId}
+            onOpenFile={onOpenFile}
+            onInspectDiff={onInspectDiff}
+          />
+        )}
 
         {message.result?.review_report && message.result.review_diff && (
           <ReviewPanel report={message.result.review_report} diff={message.result.review_diff} onOpenFile={onOpenFile} />

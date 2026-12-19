@@ -129,6 +129,22 @@ export interface ReviewReport {
   findings: ReviewFinding[];
 }
 
+export interface FeatureTaskSummary {
+  task_id: string;
+  title?: string;
+  goal?: string;
+  status: "running" | "completed" | "failed" | "blocked" | "needs_user" | string;
+  detail?: string;
+  repo_path?: string;
+  files_changed?: string[];
+  diff?: string;
+  steps_done?: number;
+  steps_total?: number;
+  applied?: boolean;
+  reverted?: boolean;
+  backup_id?: string | null;
+}
+
 export interface IssueResult {
   status: Status;
   repo_path?: string;
@@ -141,6 +157,7 @@ export interface IssueResult {
   citations?: Citation[];
   evidence?: EvidenceItem[];
   bugfix_report?: BugFixReport | null;
+  feature_task?: FeatureTaskSummary | null;
   specialist_report?: Record<string, unknown> | null;
   review_report?: ReviewReport;
   review_diff?: string;
@@ -333,6 +350,9 @@ export interface FeatureTaskReport {
   task_id: string;
   status: "running" | "completed" | "failed" | "blocked" | "needs_user";
   detail: string;
+  repo_path?: string;
+  files_changed?: string[];
+  applied_backup_id?: string | null;
   plan: {
     goal: string;
     constraints: string[];

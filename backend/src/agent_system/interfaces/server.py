@@ -40,6 +40,8 @@ Endpoints:
     POST   /api/tasks                          {title, description?, repo_path, task_id?, acceptance_criteria?} -> FeatureTaskReport
     GET    /api/tasks/<task_id>                Saved plan, step statuses and workspace of a feature task
     POST   /api/tasks/<task_id>/resume         Continue a feature task from its last checkpoint
+    POST   /api/tasks/<task_id>/apply          Apply a completed feature task's diff to its repository
+    POST   /api/tasks/<task_id>/revert         Revert an applied feature task patch using its backup_id
     GET    /api/memory?repo_path=              Conventions learned for a repository -> {repo_path, entries}
     PUT    /api/memory                         {repo_path, key, value} -> add or edit one convention
     DELETE /api/memory?repo_path=[&key=]       Delete one convention, or all when key is omitted -> {deleted}
@@ -153,6 +155,7 @@ _TEST_BROWSE_FN: Callable[..., Any] | None = None
 
 _sessions: dict[str, "ChatSession"] = {}
 _approvals: dict[str, dict[str, Any]] = {}
+_task_patch_backups: dict[str, dict[str, Any]] = {}
 _sessions_lock = threading.RLock()
 _patch_lock = threading.Lock()
 _uc10_resume_lock = threading.RLock()
@@ -539,6 +542,9 @@ class SessionStore:
                     for updated in updates.values():
                         self._write_session(conn, updated)
             self._sessions_map.update(updates)
+        with _patch_lock:
+            for key in [k for k, v in _task_patch_backups.items() if v.get("repo_path") == repo_path]:
+                del _task_patch_backups[key]
 
     @property
     def _lock(self) -> threading.RLock:
@@ -2194,14 +2200,447 @@ def handle_memory_delete(raw_repo_path: Any = None, key: str | None = None) -> d
     return call_memory_delete(_memory_repo(raw_repo_path), key)
 
 
-def handle_create_task(body: dict[str, Any], *, agent: Any | None = None) -> dict[str, Any]:
+def _task_applied_backup_id(task_id: str) -> str | None:
+    with _patch_lock:
+        for backup_id, backup in reversed(list(_task_patch_backups.items())):
+            if backup.get("task_id") == task_id and backup.get("files"):
+                return backup_id
+    return None
+
+
+def handle_task_status(task_id: str, *, agent: Any | None = None) -> dict[str, Any]:
+    """Endpoint GET /api/tasks/<task_id>: return saved status plus any active apply backup handle."""
+    report = call_task_status(task_id, agent=agent)
+    backup_id = _task_applied_backup_id(task_id)
+    if backup_id is not None:
+        report = {**report, "applied_backup_id": backup_id}
+    return report
+
+
+def _optional_session_id(body: dict[str, Any] | None) -> str | None:
+    if not isinstance(body, dict):
+        return None
+    raw = body.get("session_id")
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
+def _build_feature_task_summary(
+    report: dict[str, Any],
+    *,
+    title: str | None = None,
+    applied: bool = False,
+    reverted: bool = False,
+    backup_id: str | None = None,
+    applied_files: list[str] | None = None,
+) -> dict[str, Any]:
+    plan = report.get("plan") or {}
+    steps = plan.get("steps") or []
+    steps_done = sum(1 for s in steps if isinstance(s, dict) and s.get("status") == "done")
+    files = list(applied_files) if applied_files else list(report.get("files_changed") or [])
+    if not files:
+        seen: list[str] = []
+        for s in steps:
+            if isinstance(s, dict):
+                for f in s.get("files") or []:
+                    if f not in seen:
+                        seen.append(f)
+        files = seen
+    goal = str(plan.get("goal") or title or "").strip()
+    resolved_title = str(title or goal or report.get("task_id") or "").strip()
+    return {
+        "task_id": str(report.get("task_id") or ""),
+        "title": resolved_title,
+        "goal": goal,
+        "status": str(report.get("status") or "completed"),
+        "detail": str(report.get("detail") or ""),
+        "repo_path": str(report.get("repo_path") or ""),
+        "files_changed": files,
+        "diff": str(report.get("diff") or ""),
+        "steps_done": steps_done,
+        "steps_total": len(steps),
+        "applied": applied,
+        "reverted": reverted,
+        "backup_id": backup_id,
+    }
+
+
+def _record_feature_task_in_session(
+    session_id: str | None,
+    summary: dict[str, Any],
+    *,
+    user_prompt: str | None = None,
+    store: SessionStore | None = None,
+) -> dict[str, Any] | None:
+    """Create or update a Feature Task placeholder message in the given chat session."""
+    if not session_id:
+        return None
+    active_store = store or _default_store
+    task_id = summary.get("task_id") or ""
+    if not task_id:
+        return None
+
+    files = summary.get("files_changed") or []
+    goal_or_title = summary.get("goal") or summary.get("title") or task_id
+    if summary.get("applied"):
+        file_text = f" ({len(files)} tệp: {', '.join(f'`{f}`' for f in files)})" if files else ""
+        content = f"Đã áp dụng thay đổi từ Feature Task `{task_id}` (**{goal_or_title}**){file_text}."
+    elif summary.get("reverted"):
+        file_text = f" ({len(files)} tệp đã khôi phục về trạng thái gốc)" if files else ""
+        content = f"Đã hoàn tác thay đổi của Feature Task `{task_id}` (**{goal_or_title}**){file_text}."
+    else:
+        status_text = summary.get("status", "completed")
+        detail = summary.get("detail")
+        content = (
+            f"Feature Task `{task_id}` (**{goal_or_title}**) — trạng thái: `{status_text}`"
+            + (f". {detail}" if detail else ".")
+        )
+
+    repo_path = summary.get("repo_path") or None
+    result_payload: dict[str, Any] = {
+        "status": "completed" if summary.get("applied") else summary.get("status", "completed"),
+        "repo_path": repo_path,
+        "message": content,
+        "feature_task": dict(summary),
+    }
+
+    with active_store._lock:
+        session = active_store.get(session_id)
+        if session is None:
+            return None
+
+        existing = None
+        for msg in reversed(session.messages):
+            if msg.get("role") == "assistant" and msg.get("route") == "feature_agent":
+                ft = (msg.get("result") or {}).get("feature_task") or {}
+                if ft.get("task_id") == task_id:
+                    existing = msg
+                    break
+
+        if existing is not None:
+            prev_ft = (existing.get("result") or {}).get("feature_task") or {}
+            merged_ft = {**prev_ft, **summary}
+            if not merged_ft.get("title") and prev_ft.get("title"):
+                merged_ft["title"] = prev_ft["title"]
+            if not merged_ft.get("goal") and prev_ft.get("goal"):
+                merged_ft["goal"] = prev_ft["goal"]
+            if not merged_ft.get("diff") and prev_ft.get("diff"):
+                merged_ft["diff"] = prev_ft["diff"]
+            result_payload["feature_task"] = merged_ft
+            existing["content"] = content
+            existing["result"] = result_payload
+            if repo_path:
+                existing["repo_path"] = repo_path
+            assistant_message = existing
+            session.remember_messages([{"role": "assistant", "content": content, "repo_path": repo_path}])
+        else:
+            added: list[dict[str, Any]] = []
+            if user_prompt:
+                user_msg = _new_message("user", user_prompt, repo_path=repo_path)
+                session.messages.append(user_msg)
+                added.append(user_msg)
+                if session.title == DEFAULT_SESSION_TITLE:
+                    session.title = user_prompt.splitlines()[0][:MAX_TITLE_CHARS]
+            assistant_message = _new_message(
+                "assistant",
+                content,
+                route="feature_agent",
+                repo_path=repo_path,
+                result=result_payload,
+            )
+            session.messages.append(assistant_message)
+            added.append(assistant_message)
+            session.remember_messages(added)
+
+        session.updated_at = _now()
+        active_store.save(session)
+        return assistant_message
+
+
+def handle_create_task(
+    body: dict[str, Any],
+    *,
+    agent: Any | None = None,
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
     """Endpoint POST /api/tasks: start a UC-04 feature task in a persistent workspace copy."""
     if not isinstance(body, dict):
         raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
     repo_path = resolve_repo_path(body.get("repo_path"))
     if is_bridge_repo_path(repo_path):
         raise ApiError(HTTPStatus.BAD_REQUEST, "Feature tasks need a local repository folder", "bridge_task_unsupported")
-    return call_feature_task({**body, "repo_path": repo_path}, agent=agent)
+    report = call_feature_task({**body, "repo_path": repo_path}, agent=agent)
+    session_id = _optional_session_id(body)
+    if session_id:
+        title = str(body.get("title") or "").strip() or None
+        summary = _build_feature_task_summary(report, title=title)
+        prompt = f"/plan — {title}" if title else f"/plan {report.get('task_id', '')}".strip()
+        _record_feature_task_in_session(session_id, summary, user_prompt=prompt, store=store)
+    return report
+
+
+def handle_resume_task(
+    task_id: str,
+    body: dict[str, Any] | None = None,
+    *,
+    agent: Any | None = None,
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/tasks/<task_id>/resume: resume a checkpointed feature task."""
+    report = call_resume_task(task_id, agent=agent)
+    session_id = _optional_session_id(body)
+    if session_id:
+        summary = _build_feature_task_summary(report)
+        _record_feature_task_in_session(
+            session_id, summary, user_prompt=f"/plan {task_id}", store=store,
+        )
+    return report
+
+
+def handle_apply_task(
+    task_id: str,
+    body: dict[str, Any],
+    *,
+    agent: Any | None = None,
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/tasks/<task_id>/apply: apply a confirmed feature task diff to the repo."""
+    from agent_system.core.contracts import ApplyPatchInput
+    from agent_system.core.security.approval import audited_action
+    from agent_system.subagents.bugfix_agent.patches import inspect_diff
+    from agent_system.subagents.issue_agent.tools.registry import default_registry
+
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    if body.get("confirmed") is not True:
+        raise ApiError(
+            HTTPStatus.BAD_REQUEST,
+            "User confirmation is required before applying feature task changes",
+            "confirmation_required",
+        )
+
+    report = call_task_status(task_id, agent=agent)
+    status = report.get("status")
+    if status not in ("completed", "needs_user"):
+        raise ApiError(
+            HTTPStatus.CONFLICT,
+            f"Cannot apply task in status '{status}'. Complete or resume the task first.",
+            "task_not_ready",
+        )
+
+    plan = report.get("plan") or {}
+    step_patches = [
+        step["patch"]
+        for step in (plan.get("steps") or [])
+        if isinstance(step, dict) and step.get("status") == "done" and str(step.get("patch") or "").strip()
+    ]
+    combined_diff = str(report.get("diff") or "")
+    patches = step_patches or ([combined_diff] if combined_diff.strip() else [])
+    if not patches:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Task has no changes to apply", "empty_diff")
+
+    raw_repo = str(report.get("repo_path") or "").strip() or _optional_repo_path(body)
+    if not raw_repo:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "A repository folder is required to apply task changes", "missing_repo_path")
+    if is_bridge_repo_path(raw_repo):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Feature tasks need a local repository folder", "bridge_task_unsupported")
+
+    with _patch_lock:
+        resolved_root = Path(resolve_repo_path(raw_repo)).resolve()
+        run_id = uuid.uuid4().hex[:12]
+        ordered_files: list[str] = []
+        seen_files: set[str] = set()
+        for patch in patches:
+            summary = inspect_diff(patch, resolved_root)
+            for rel_path in summary.files:
+                if rel_path not in seen_files:
+                    seen_files.add(rel_path)
+                    ordered_files.append(rel_path)
+
+        backup_files: dict[str, bytes | None] = {}
+        for rel_path in ordered_files:
+            target_file = (resolved_root / rel_path).resolve()
+            backup_files[rel_path] = target_file.read_bytes() if target_file.is_file() else None
+
+        bound_registry = default_registry.for_workspace(resolved_root, run_id=run_id)
+        from langgraph.checkpoint.memory import InMemorySaver
+        from langgraph.types import Command
+
+        diff_digest = hashlib.sha256("".join(patches).encode()).hexdigest()
+        with audited_action(
+            "web_task_apply",
+            run_id=run_id,
+            scope=str(resolved_root),
+            requester="web-task",
+            approver=f"task:{task_id}",
+            payload={"task_id": task_id, "files": ordered_files, "diff_sha256": diff_digest},
+        ):
+            try:
+                for step_index, patch in enumerate(patches):
+                    patch_input = ApplyPatchInput(
+                        repo_path=str(resolved_root), diff=patch, issue_says_test_is_wrong=False,
+                    )
+                    action = bound_registry.action("apply_patch", patch_input)
+                    graph = bound_registry.build_tool_graph("apply_patch", checkpointer=InMemorySaver())
+                    config = {"configurable": {"thread_id": f"{run_id}-{step_index}"}}
+                    state = graph.invoke(
+                        {"action": action.model_dump(mode="json"), "run_id": run_id, "requester": "web-task"},
+                        config,
+                    )
+                    if state.get("__interrupt__"):
+                        request = state["__interrupt__"][0].value
+                        state = graph.invoke(
+                            Command(resume={
+                                "decision": "approve",
+                                "request_id": request["request_id"],
+                                "approver": f"task:{task_id}",
+                            }),
+                            config,
+                        )
+                    apply_res = state.get("result")
+                    if not getattr(apply_res, "success", False):
+                        raise ApiError(
+                            HTTPStatus.BAD_REQUEST,
+                            str(getattr(apply_res, "error", "Failed to apply patch")),
+                            "patch_failed",
+                        )
+            except Exception:
+                # Roll back any partially applied steps so the repository stays clean.
+                for rel_path, original in backup_files.items():
+                    target = (resolved_root / rel_path).resolve()
+                    if original is None:
+                        if target.is_file():
+                            target.unlink()
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(original)
+                raise
+
+        session_id = _optional_session_id(body)
+        backup_id = f"tbak-{uuid.uuid4().hex[:10]}"
+        summary = _build_feature_task_summary(
+            {**report, "repo_path": str(resolved_root)},
+            applied=True,
+            reverted=False,
+            backup_id=backup_id,
+            applied_files=ordered_files,
+        )
+        _task_patch_backups[backup_id] = {
+            "task_id": task_id,
+            "session_id": session_id,
+            "task_summary": summary,
+            "repo_path": str(resolved_root),
+            "files": {
+                path: base64.b64encode(content).decode("ascii") if content is not None else None
+                for path, content in backup_files.items()
+            },
+            "applied_sha256": {
+                name: hashlib.sha256((resolved_root / name).read_bytes()).hexdigest()
+                for name in backup_files
+            },
+        }
+        assistant_message = _record_feature_task_in_session(
+            session_id,
+            summary,
+            user_prompt=f"/plan {task_id}",
+            store=store,
+        )
+        payload: dict[str, Any] = {
+            "applied": True,
+            "task_id": task_id,
+            "backup_id": backup_id,
+            "repo_path": str(resolved_root),
+            "files": ordered_files,
+        }
+        if assistant_message is not None:
+            payload["assistant_message"] = assistant_message
+        return payload
+
+
+def handle_revert_task(
+    task_id: str,
+    body: dict[str, Any],
+    *,
+    store: SessionStore | None = None,
+) -> dict[str, Any]:
+    """Endpoint POST /api/tasks/<task_id>/revert: restore files modified by a feature task apply."""
+    from agent_system.core.security.approval import audited_action
+    from agent_system.subagents.bugfix_agent.patches import safe_path
+
+    if not isinstance(body, dict):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Request body must be a JSON object", "invalid_json_body")
+    backup_id = _required_text(body, "backup_id", 128)
+    if body.get("confirmed") is not True:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Confirm rollback before restoring files", "confirmation_required")
+
+    with _patch_lock:
+        backup = _task_patch_backups.get(backup_id)
+        if backup is None or backup.get("task_id") != task_id:
+            raise ApiError(
+                HTTPStatus.NOT_FOUND,
+                "Backup snapshot not found or already reverted",
+                "backup_not_found",
+            )
+
+        root = Path(backup["repo_path"]).resolve()
+        targets = {}
+        for rel_path in backup["files"]:
+            try:
+                target = safe_path(root, rel_path)
+                digest = hashlib.sha256(target.read_bytes()).hexdigest()
+            except (ValueError, OSError):
+                digest = None
+            if digest is None or digest != backup.get("applied_sha256", {}).get(rel_path):
+                raise ApiError(
+                    HTTPStatus.CONFLICT,
+                    f"Rollback cancelled: {rel_path} changed after Apply Changes. Review your edits before retrying.",
+                    "patch_conflict",
+                )
+            targets[rel_path] = target
+
+        restored: list[str] = []
+        with audited_action(
+            "web_task_revert",
+            scope=str(root),
+            requester="web-task",
+            approver=f"task:{task_id}",
+            payload={"task_id": task_id, "files": list(targets), "backup_id": backup_id},
+        ):
+            for rel_path, target in targets.items():
+                original = backup["files"][rel_path]
+                if original is None:
+                    if target.is_file():
+                        target.unlink()
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(base64.b64decode(original, validate=True))
+                restored.append(rel_path)
+
+        session_id = _optional_session_id(body) or backup.get("session_id")
+        prev_summary = backup.get("task_summary") or {"task_id": task_id, "repo_path": str(root)}
+        reverted_summary = {
+            **prev_summary,
+            "files_changed": restored,
+            "applied": False,
+            "reverted": True,
+            "backup_id": None,
+        }
+        del _task_patch_backups[backup_id]
+        assistant_message = _record_feature_task_in_session(
+            session_id,
+            reverted_summary,
+            store=store,
+        )
+        payload: dict[str, Any] = {
+            "reverted": True,
+            "task_id": task_id,
+            "repo_path": str(root),
+            "files": restored,
+        }
+        if assistant_message is not None:
+            payload["assistant_message"] = assistant_message
+        return payload
 
 
 def handle_safe_refactor(
@@ -2438,7 +2877,7 @@ class Handler(BaseHTTPRequestHandler):
             except ApiError as exc:
                 self._send_json(exc.status, {"error": str(exc), "code": exc.code})
                 return
-            self._run(lambda: call_task_status(task_id))
+            self._run(lambda: handle_task_status(task_id))
         elif path == "/api/memory":
             repo_param = query.get("repo_path", [None])[0]
             self._run(lambda: handle_memory_list(repo_param))
@@ -2529,6 +2968,8 @@ class Handler(BaseHTTPRequestHandler):
         is_bridge_disconnect_route = path.startswith(SESSION_PREFIX) and path.endswith("/bridge/disconnect")
         is_approval_respond_route = path.startswith(APPROVAL_PREFIX) and path.endswith("/respond")
         is_task_resume_route = path.startswith(TASK_PREFIX) and path.endswith("/resume")
+        is_task_apply_route = path.startswith(TASK_PREFIX) and path.endswith("/apply")
+        is_task_revert_route = path.startswith(TASK_PREFIX) and path.endswith("/revert")
 
         if (
             path not in (
@@ -2546,6 +2987,8 @@ class Handler(BaseHTTPRequestHandler):
                 "/api/tasks",
             )
             and not is_task_resume_route
+            and not is_task_apply_route
+            and not is_task_revert_route
             and not is_message_stream_route
             and not is_message_route
             and not is_fix_stream_route
@@ -2588,14 +3031,28 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/release-notes":
             self._run(lambda: handle_release_notes(body))
         elif path == "/api/tasks":
-            self._run(lambda: _run_feature_action(body.get("task_id"), lambda: handle_create_task(body)))
+            self._run(lambda: _run_feature_action(body.get("task_id"), lambda: handle_create_task(body, store=self.store)))
         elif is_task_resume_route:
             try:
                 task_id = _task_id_from_path(path, "/resume")
             except ApiError as exc:
                 self._send_json(exc.status, {"error": str(exc), "code": exc.code})
                 return
-            self._run(lambda: _run_feature_action(task_id, lambda: call_resume_task(task_id)))
+            self._run(lambda: _run_feature_action(task_id, lambda: handle_resume_task(task_id, body, store=self.store)))
+        elif is_task_apply_route:
+            try:
+                task_id = _task_id_from_path(path, "/apply")
+            except ApiError as exc:
+                self._send_json(exc.status, {"error": str(exc), "code": exc.code})
+                return
+            self._run(lambda: _run_feature_action(task_id, lambda: handle_apply_task(task_id, body, store=self.store)))
+        elif is_task_revert_route:
+            try:
+                task_id = _task_id_from_path(path, "/revert")
+            except ApiError as exc:
+                self._send_json(exc.status, {"error": str(exc), "code": exc.code})
+                return
+            self._run(lambda: _run_feature_action(task_id, lambda: handle_revert_task(task_id, body, store=self.store)))
         elif path == "/api/safe-refactor":
             self._run(lambda: handle_safe_refactor(body))
         elif path == "/api/safe-refactor/resume":

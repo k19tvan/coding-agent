@@ -126,6 +126,7 @@ class FeatureTaskReport(Contract):
     stop_reason: str = ""
     detail: str = ""
     plan: TaskPlan | None = None
+    repo_path: str = ""
     workspace: str = ""
     task_dir: str = ""
     diff: str = ""

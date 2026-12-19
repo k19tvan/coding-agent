@@ -402,9 +402,17 @@ export default function App() {
     }).catch(() => { if (!signal.aborted) setConnectError(true); });
 
     // An unassigned account has no sessions yet. Its first action starts the worker.
-    if (!emptyWorkspace || pending) refreshSessions().then(items => {
-      // The server returns sessions newest first. A pending run takes precedence.
-      if (!pending && accountId && items.length && canRestore()) {
+    const requestedSessionId = new URLSearchParams(window.location.search).get("session")?.trim() || "";
+    if (!emptyWorkspace || pending || requestedSessionId) refreshSessions().then(items => {
+      // The server returns sessions newest first. A pending run takes precedence,
+      // followed by an explicit ?session=<id> return link (e.g. from /plan Feature tasks).
+      if (!pending && requestedSessionId && canRestore()) {
+        void restore(requestedSessionId)
+          .then(() => {
+            if (!signal.aborted) history.replaceState(null, "", "./");
+          })
+          .catch(e => { if (canRestore()) setError(errorText(e)); });
+      } else if (!pending && accountId && items.length && canRestore()) {
         void restore(items[0].id).catch(e => { if (canRestore()) setError(errorText(e)); });
       }
     }).catch(() => { if (!signal.aborted) setConnectError(true); });
@@ -892,9 +900,20 @@ export default function App() {
     }
     const taskCommand = /^\/plan(?:\s+(\S+))?$/i.exec(trimmed);
     if (taskCommand) {
+      let targetSessionId = active?.id ?? "";
+      if (!targetSessionId) {
+        try {
+          const created = await api.createSession(repoPath);
+          setActive(created);
+          targetSessionId = created.id;
+        } catch {
+          // Continue opening /plan even if session creation fails.
+        }
+      }
       const params = new URLSearchParams({ task: taskCommand[1] ?? "" });
       if (accountId) rememberRepo(repoPath.startsWith("bridge://") ? "" : repoPath);
       else if (!repoPath.startsWith("bridge://")) params.set("repo", repoPath);
+      if (targetSessionId) params.set("session", targetSessionId);
       window.location.assign(`?${params}`);
       return true;
     }

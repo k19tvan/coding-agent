@@ -220,10 +220,14 @@ class FeatureAgent:
         elif state.get("status") == "failed" and plan:
             pending = [step.id for step in plan.steps if step.status != "done"]
             next_steps.append(f"Review {store.directory} and fix manually; unfinished steps: {', '.join(pending)}")
+        repo_path = ""
+        if state.get("request"):
+            repo_path = FeatureTaskRequest.model_validate(state["request"]).issue.repo_path
         return FeatureTaskReport(
             task_id=state["task_id"], run_id=state.get("run_id", state["task_id"]),
             status=state.get("status", "running"), stop_reason=state.get("stop_reason", ""),
-            detail=state.get("detail", ""), plan=plan, workspace=state["workspace"],
+            detail=state.get("detail", ""), plan=plan, repo_path=repo_path,
+            workspace=state["workspace"],
             task_dir=str(store.directory), diff=diff, files_changed=files, resumed=resumed,
             approval_requests=list(state.get("approvals", [])), next_steps=next_steps,
             trace=list(state.get("trace_steps", [])),

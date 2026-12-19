@@ -859,3 +859,238 @@ def test_cancelled_folder_request_cannot_undo_newer_session_change(tmp_path):
         }, store)
     assert stale_update.value.status == 409
     assert handle_get_session(created["id"], store)["repo_path"] == edited["repo_path"]
+
+
+class _StubFeatureAgent:
+    def __init__(self, report: dict):
+        self._report = report
+
+    def status(self, task_id: str) -> dict:
+        if task_id != self._report["task_id"]:
+            raise KeyError(f"Unknown task_id: {task_id}")
+        return dict(self._report)
+
+
+class TestFeatureTaskApplyRevert:
+    def _sample_report(self, repo_path: str, *, step_patches: list[str], status: str = "completed") -> dict:
+        return {
+            "task_id": "task-apply-1",
+            "status": status,
+            "detail": "Reviewer approved.",
+            "repo_path": repo_path,
+            "files_changed": ["calculator.py", "tests/test_new.py"],
+            "plan": {
+                "goal": "Add multiply helper",
+                "constraints": [],
+                "acceptance_criteria": [],
+                "conventions": {},
+                "steps": [
+                    {
+                        "id": f"step-{idx + 1}",
+                        "title": f"Step {idx + 1}",
+                        "files": [],
+                        "status": "done",
+                        "result": "ok",
+                        "patch": patch,
+                    }
+                    for idx, patch in enumerate(step_patches)
+                ],
+            },
+            "diff": "".join(step_patches),
+            "next_steps": [],
+        }
+
+    def test_apply_requires_confirmation(self, tmp_path):
+        (tmp_path / "calculator.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        patch = (
+            "--- a/calculator.py\n"
+            "+++ b/calculator.py\n"
+            "@@ -1,2 +1,5 @@\n"
+            " def add(a, b):\n"
+            "     return a + b\n"
+            "+\n"
+            "+def mul(a, b):\n"
+            "+    return a * b\n"
+        )
+        agent = _StubFeatureAgent(self._sample_report(str(tmp_path), step_patches=[patch]))
+
+        with pytest.raises(ApiError) as exc:
+            server.handle_apply_task("task-apply-1", {"confirmed": False}, agent=agent)
+        assert exc.value.status == HTTPStatus.BAD_REQUEST
+        assert exc.value.code == "confirmation_required"
+
+    def test_apply_and_revert_multi_step_task_changes(self, tmp_path):
+        calc = tmp_path / "calculator.py"
+        original = "def add(a, b):\n    return a + b\n"
+        calc.write_text(original, encoding="utf-8")
+
+        step1_patch = (
+            "--- a/calculator.py\n"
+            "+++ b/calculator.py\n"
+            "@@ -1,2 +1,5 @@\n"
+            " def add(a, b):\n"
+            "     return a + b\n"
+            "+\n"
+            "+def mul(a, b):\n"
+            "+    return a * b\n"
+        )
+        step2_patch = (
+            "--- /dev/null\n"
+            "+++ b/tests/test_new.py\n"
+            "@@ -0,0 +1,4 @@\n"
+            "+from calculator import mul\n"
+            "+\n"
+            "+def test_mul():\n"
+            "+    assert mul(2, 3) == 6\n"
+        )
+        agent = _StubFeatureAgent(self._sample_report(str(tmp_path), step_patches=[step1_patch, step2_patch]))
+
+        applied = server.handle_apply_task("task-apply-1", {"confirmed": True}, agent=agent)
+        assert applied["applied"] is True
+        assert applied["task_id"] == "task-apply-1"
+        assert set(applied["files"]) == {"calculator.py", "tests/test_new.py"}
+        assert "def mul(a, b):" in calc.read_text(encoding="utf-8")
+        new_test = tmp_path / "tests" / "test_new.py"
+        assert new_test.exists()
+
+        status_after = server.handle_task_status("task-apply-1", agent=agent)
+        assert status_after["applied_backup_id"] == applied["backup_id"]
+
+        reverted = server.handle_revert_task(
+            "task-apply-1",
+            {"backup_id": applied["backup_id"], "confirmed": True},
+        )
+        assert reverted["reverted"] is True
+        assert calc.read_text(encoding="utf-8") == original
+        assert not new_test.exists()
+        assert "applied_backup_id" not in server.handle_task_status("task-apply-1", agent=agent)
+
+    def test_revert_detects_conflict_after_external_edit(self, tmp_path):
+        calc = tmp_path / "calculator.py"
+        calc.write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        patch = (
+            "--- a/calculator.py\n"
+            "+++ b/calculator.py\n"
+            "@@ -1,2 +1,5 @@\n"
+            " def add(a, b):\n"
+            "     return a + b\n"
+            "+\n"
+            "+def mul(a, b):\n"
+            "+    return a * b\n"
+        )
+        agent = _StubFeatureAgent(self._sample_report(str(tmp_path), step_patches=[patch]))
+        applied = server.handle_apply_task("task-apply-1", {"confirmed": True}, agent=agent)
+
+        calc.write_text("manual edit\n", encoding="utf-8")
+        with pytest.raises(ApiError) as exc:
+            server.handle_revert_task(
+                "task-apply-1",
+                {"backup_id": applied["backup_id"], "confirmed": True},
+            )
+        assert exc.value.status == HTTPStatus.CONFLICT
+        assert exc.value.code == "patch_conflict"
+        # Clean up backup from module state
+        server._task_patch_backups.pop(applied["backup_id"], None)
+
+    def test_apply_rolls_back_earlier_step_when_later_step_fails(self, tmp_path):
+        calc = tmp_path / "calculator.py"
+        original = "def add(a, b):\n    return a + b\n"
+        calc.write_text(original, encoding="utf-8")
+
+        good_patch = (
+            "--- a/calculator.py\n"
+            "+++ b/calculator.py\n"
+            "@@ -1,2 +1,5 @@\n"
+            " def add(a, b):\n"
+            "     return a + b\n"
+            "+\n"
+            "+def mul(a, b):\n"
+            "+    return a * b\n"
+        )
+        bad_patch = (
+            "--- a/calculator.py\n"
+            "+++ b/calculator.py\n"
+            "@@ -1,2 +1,2 @@\n"
+            "-def does_not_exist():\n"
+            "+def replaced():\n"
+            "     return 0\n"
+        )
+        agent = _StubFeatureAgent(self._sample_report(str(tmp_path), step_patches=[good_patch, bad_patch]))
+
+        with pytest.raises(ApiError) as exc:
+            server.handle_apply_task("task-apply-1", {"confirmed": True}, agent=agent)
+        assert exc.value.status == HTTPStatus.BAD_REQUEST
+        assert exc.value.code == "patch_failed"
+        assert calc.read_text(encoding="utf-8") == original
+
+    def test_apply_and_revert_record_placeholder_in_session_history(self, tmp_path):
+        calc = tmp_path / "calculator.py"
+        calc.write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+        patch = (
+            "--- a/calculator.py\n"
+            "+++ b/calculator.py\n"
+            "@@ -1,2 +1,5 @@\n"
+            " def add(a, b):\n"
+            "     return a + b\n"
+            "+\n"
+            "+def mul(a, b):\n"
+            "+    return a * b\n"
+        )
+        store = SessionStore()
+        created_session = handle_create_session({"repo_path": str(tmp_path)}, store)
+        session_id = created_session["id"]
+
+        class _CreateAndStatusAgent(_StubFeatureAgent):
+            def start(self, request, task_id=None):
+                return self._report
+
+        agent = _CreateAndStatusAgent(self._sample_report(str(tmp_path), step_patches=[patch]))
+
+        server.handle_create_task(
+            {
+                "task_id": "task-apply-1",
+                "title": "Add multiply helper",
+                "description": "Add mul(a, b)",
+                "repo_path": str(tmp_path),
+                "session_id": session_id,
+            },
+            agent=agent,
+            store=store,
+        )
+        detail = handle_get_session(session_id, store)
+        assert len(detail["messages"]) == 2
+        assert detail["messages"][0]["role"] == "user"
+        assert "/plan" in detail["messages"][0]["content"]
+        assert detail["messages"][1]["route"] == "feature_agent"
+        ft_before = detail["messages"][1]["result"]["feature_task"]
+        assert ft_before["task_id"] == "task-apply-1"
+        assert ft_before["applied"] is False
+
+        applied = server.handle_apply_task(
+            "task-apply-1",
+            {"confirmed": True, "session_id": session_id},
+            agent=agent,
+            store=store,
+        )
+        detail_after_apply = handle_get_session(session_id, store)
+        # Updated in place — still 2 messages (no duplicate spam)
+        assert len(detail_after_apply["messages"]) == 2
+        ft_applied = detail_after_apply["messages"][1]["result"]["feature_task"]
+        assert ft_applied["applied"] is True
+        assert ft_applied["backup_id"] == applied["backup_id"]
+        assert "calculator.py" in ft_applied["files_changed"]
+        assert "backup_id" not in detail_after_apply["messages"][1]["result"]
+
+        server.handle_revert_task(
+            "task-apply-1",
+            {"backup_id": applied["backup_id"], "confirmed": True},
+            store=store,
+        )
+        detail_after_revert = handle_get_session(session_id, store)
+        assert len(detail_after_revert["messages"]) == 2
+        ft_reverted = detail_after_revert["messages"][1]["result"]["feature_task"]
+        assert ft_reverted["applied"] is False
+        assert ft_reverted["reverted"] is True
+        assert ft_reverted["backup_id"] is None
+
+

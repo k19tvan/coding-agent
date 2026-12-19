@@ -298,13 +298,36 @@ export const createFeatureTask = (body: {
   repo_path: string;
   title: string;
   description: string;
+  session_id?: string;
 }) => request<FeatureTaskReport>("/api/tasks", jsonRequest("POST", body));
 
 export const getFeatureTask = (id: string, signal?: AbortSignal) =>
   request<FeatureTaskReport>(taskUrl(id), { signal });
 
-export const resumeFeatureTask = (id: string) =>
-  request<FeatureTaskReport>(`${taskUrl(id)}/resume`, jsonRequest("POST", {}));
+export const resumeFeatureTask = (id: string, sessionId?: string) =>
+  request<FeatureTaskReport>(
+    `${taskUrl(id)}/resume`,
+    jsonRequest("POST", sessionId ? { session_id: sessionId } : {}),
+  );
+
+export const applyFeatureTask = (
+  id: string,
+  body: { confirmed: boolean; repo_path?: string; session_id?: string },
+) =>
+  request<{ applied: boolean; task_id: string; backup_id: string; repo_path: string; files: string[] }>(
+    `${taskUrl(id)}/apply`,
+    jsonRequest("POST", body),
+  );
+
+export const revertFeatureTask = (id: string, backupId: string, sessionId?: string) =>
+  request<{ reverted: boolean; task_id: string; repo_path: string; files: string[] }>(
+    `${taskUrl(id)}/revert`,
+    jsonRequest("POST", {
+      backup_id: backupId,
+      confirmed: true,
+      ...(sessionId ? { session_id: sessionId } : {}),
+    }),
+  );
 
 export const browseRepoFolder = (initialDir?: string) =>
   request<BrowseRepoResponse>(

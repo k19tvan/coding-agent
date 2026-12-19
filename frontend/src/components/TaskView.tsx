@@ -15,11 +15,23 @@ const statusLabels = {
 const stepLabels = { todo: "Pending", doing: "In progress", done: "Done", failed: "Failed" };
 const taskIdPattern = "[A-Za-z0-9_-]{1,64}";
 
-function taskLink(id: string, repo: string) {
-  return `?${new URLSearchParams(currentAccountId() ? { task: id } : { task: id, repo })}`;
+function taskLink(id: string, repo: string, sessionId = "") {
+  const params = new URLSearchParams(currentAccountId() ? { task: id } : { task: id, repo });
+  if (sessionId) params.set("session", sessionId);
+  return `?${params}`;
 }
 
-export function TaskView({ initialId, initialRepo }: { initialId: string; initialRepo: string }) {
+export function TaskView({
+  initialId,
+  initialRepo,
+  initialSessionId = "",
+}: {
+  initialId: string;
+  initialRepo: string;
+  initialSessionId?: string;
+}) {
+  const sessionId = initialSessionId.trim();
+  const backHref = sessionId ? `./?${new URLSearchParams({ session: sessionId })}` : "./";
   const [id, setId] = useState(initialId);
   const [openId, setOpenId] = useState("");
   const [repo, setRepo] = useState(initialRepo);
@@ -27,6 +39,10 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
   const [description, setDescription] = useState("");
   const [report, setReport] = useState<FeatureTaskReport | null>(null);
   const [operation, setOperation] = useState<"start" | "resume" | null>(null);
+  const [applyAction, setApplyAction] = useState<"apply" | "revert" | null>(null);
+  const [confirmingApply, setConfirmingApply] = useState(false);
+  const [appliedBackupId, setAppliedBackupId] = useState<string | null>(null);
+  const [applyNotice, setApplyNotice] = useState("");
   const [loading, setLoading] = useState(Boolean(initialId));
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
@@ -43,6 +59,7 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
         const saved = await api.getFeatureTask(id, controller.signal);
         if (controller.signal.aborted) return;
         setReport(saved);
+        if (saved.applied_backup_id) setAppliedBackupId(saved.applied_backup_id);
         setReadError("");
       } catch (reason) {
         if (controller.signal.aborted) return;
@@ -63,11 +80,19 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
 
   async function run(next: "start" | "resume", taskId: string) {
     setError("");
+    setApplyNotice("");
+    setConfirmingApply(false);
     setOperation(next);
     try {
       const result = await (next === "start"
-        ? api.createFeatureTask({ task_id: taskId, title: title.trim(), description: description.trim(), repo_path: repo.trim() })
-        : api.resumeFeatureTask(taskId));
+        ? api.createFeatureTask({
+            task_id: taskId,
+            title: title.trim(),
+            description: description.trim(),
+            repo_path: repo.trim(),
+            session_id: sessionId || undefined,
+          })
+        : api.resumeFeatureTask(taskId, sessionId || undefined));
       // Discard an in-flight poll so it cannot replace the final action response.
       poll.current?.abort();
       setReport(result);
@@ -78,12 +103,55 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
     }
   }
 
+  async function applyChanges() {
+    if (!id || applyAction || operation) return;
+    setError("");
+    setApplyNotice("");
+    setApplyAction("apply");
+    try {
+      const targetRepo = (report?.repo_path || repo).trim();
+      const res = await api.applyFeatureTask(id, {
+        confirmed: true,
+        repo_path: targetRepo || undefined,
+        session_id: sessionId || undefined,
+      });
+      setAppliedBackupId(res.backup_id);
+      setConfirmingApply(false);
+      setApplyNotice(
+        `Đã áp dụng thay đổi vào ${res.repo_path} (${res.files.length} tệp: ${res.files.join(", ")}).`
+        + (sessionId ? " Đã lưu lịch sử vào phiên chat hiện tại." : ""),
+      );
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setApplyAction(null);
+    }
+  }
+
+  async function revertChanges() {
+    if (!id || !appliedBackupId || applyAction || operation) return;
+    setError("");
+    setApplyNotice("");
+    setApplyAction("revert");
+    try {
+      const res = await api.revertFeatureTask(id, appliedBackupId, sessionId || undefined);
+      setAppliedBackupId(null);
+      setApplyNotice(
+        `Đã hoàn tác ${res.files.length} tệp về trạng thái trước khi áp dụng (${res.files.join(", ")}).`,
+      );
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setApplyAction(null);
+    }
+  }
+
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || !repo.trim() || operation) return;
     const taskId = `task-${Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(16).padStart(8, "0")).join("")}`;
     rememberRepo(repo.trim());
-    history.replaceState(null, "", taskLink(taskId, repo.trim()));
+    history.replaceState(null, "", taskLink(taskId, repo.trim(), sessionId));
     setId(taskId);
     void run("start", taskId);
   }
@@ -91,13 +159,19 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
   const plan = report?.plan;
   const done = plan?.steps.filter(step => step.status === "done").length ?? 0;
   const resumable = report?.status === "blocked" || report?.status === "running";
+  const canApply = Boolean(
+    report?.diff
+    && !resumable
+    && (report.status === "completed" || report.status === "needs_user"),
+  );
+  const targetRepo = (report?.repo_path || repo).trim();
 
   return (
     <main className="run-monitor task-view">
       <header>
-        <a className="workflow-back" href="./">Back to chat</a>
+        <a className="workflow-back" href={backHref}>Back to chat</a>
         <h1>Feature tasks</h1>
-        {id && <p className="task-id"><code>{id}</code> <a href={taskLink("", repo)}>New task</a></p>}
+        {id && <p className="task-id"><code>{id}</code> <a href={taskLink("", repo, sessionId)}>New task</a></p>}
       </header>
 
       {!id && <div className="task-forms">
@@ -111,7 +185,7 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
         <form className="workflow-card" onSubmit={event => {
           event.preventDefault();
           rememberRepo(repo.trim());
-          window.location.assign(taskLink(openId.trim(), repo));
+          window.location.assign(taskLink(openId.trim(), repo, sessionId));
         }}>
           <h2>Open a saved task</h2>
           <label>Task ID<input value={openId} onChange={event => setOpenId(event.target.value)} pattern={taskIdPattern} required /></label>
@@ -170,7 +244,57 @@ export function TaskView({ initialId, initialRepo }: { initialId: string; initia
       </section>}
 
       {report?.diff && <section className="workflow-card task-diff">
-        <h2>Task changes</h2>
+        <div className="workflow-heading">
+          <h2>Task changes</h2>
+          {canApply && <div className="task-actions">
+            {!appliedBackupId && !confirmingApply && (
+              <button
+                className="workflow-primary"
+                type="button"
+                disabled={Boolean(operation || applyAction)}
+                onClick={() => setConfirmingApply(true)}
+              >
+                Apply changes
+              </button>
+            )}
+            {appliedBackupId && (
+              <button
+                type="button"
+                disabled={Boolean(operation || applyAction)}
+                onClick={() => void revertChanges()}
+              >
+                {applyAction === "revert" ? "Reverting…" : "Revert changes"}
+              </button>
+            )}
+          </div>}
+        </div>
+        {confirmingApply && !appliedBackupId && (
+          <div className="task-confirm-bar" role="region" aria-label="Confirm apply changes">
+            <p>
+              Áp dụng thay đổi này vào kho mã gốc
+              {targetRepo ? <> (<code>{targetRepo}</code>)</> : null}?
+              Hệ thống sẽ lưu bản sao lưu để có thể hoàn tác.
+            </p>
+            <div className="task-actions">
+              <button
+                className="workflow-primary"
+                type="button"
+                disabled={Boolean(applyAction)}
+                onClick={() => void applyChanges()}
+              >
+                {applyAction === "apply" ? "Applying…" : "Confirm apply"}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(applyAction)}
+                onClick={() => setConfirmingApply(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+        {applyNotice && <p role="status" className="workflow-success">{applyNotice}</p>}
         <DiffViewer diff={report.diff} allowSplitToggle />
       </section>}
     </main>
