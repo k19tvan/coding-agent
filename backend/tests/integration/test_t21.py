@@ -37,7 +37,8 @@ def test_task_resume_rejects_a_second_writer(app, monkeypatch):
     started = Event()
     finish = Event()
 
-    def resume(task_id):
+    def resume(task_id, *, agent=None):
+        assert task_id == "resumable"
         started.set()
         assert finish.wait(timeout=10)
         return {"task_id": task_id, "status": "completed"}
