@@ -326,11 +326,36 @@ def test_repeated_and_multiple_ids_must_all_belong_to_the_same_group(sources):
 @pytest.mark.parametrize("ref, expected", [
     ("[S1, L4]", "`a.py:L4-L4`"),
     ("[S1, L3-L5]", "`a.py:L3-L5`"),
+    ("[S1:L3-L5]", "`a.py:L3-L5`"),
+    ("[S1:L4]", "`a.py:L4-L4`"),
+    ("[S1, line 4]", "`a.py:L4-L4`"),
+    ("[S1; S2]", "`a.py:L2-L5` `a.py:L6-L8`"),
     ("[S1, S2]", "`a.py:L2-L5` `a.py:L6-L8`"),
     ("[S1, L6]", "`unknown:L0`"),
+    ("[S1:L6]", "`unknown:L0`"),
     ("[S1, L4-L2]", "`unknown:L0`"),
     ("[S3, L4]", "`unknown:L0`"),
 ])
 def test_line_qualified_source_handles(ref, expected):
     from agent_system.subagents.rag_agent.repository_qa import expand_handles
     assert expand_handles(ref, {"[S1]": "a.py:L2-L5", "[S2]": "a.py:L6-L8"}) == expected
+
+
+def test_contiguous_blocks_allow_cross_boundary_citation_without_bridging_gaps():
+    from agent_system.subagents.rag_agent.repository_qa import Evidence, _ranges
+
+    contiguous = [
+        Evidence("part1", (("calculator.py", 1, 24),), source=True),
+        Evidence("part2", (("calculator.py", 25, 48),), source=True),
+        Evidence("part3", (("calculator.py", 49, 50),), source=True),
+    ]
+    assert _ranges("Discount logic `calculator.py:L42-L50`", contiguous) == (("calculator.py", 42, 50),)
+    assert _ranges("Whole file `calculator.py:L1-L50`", contiguous) == (("calculator.py", 1, 50),)
+    assert _ranges("Out of bounds `calculator.py:L1-L51`", contiguous) == ()
+
+    with_gap = [
+        Evidence("part1", (("calculator.py", 1, 10),), source=True),
+        Evidence("part3", (("calculator.py", 30, 40),), source=True),
+    ]
+    assert _ranges("Bridging gap `calculator.py:L1-L40`", with_gap) == ()
+    assert _ranges("Inside provided `calculator.py:L31-L35`", with_gap) == (("calculator.py", 31, 35),)

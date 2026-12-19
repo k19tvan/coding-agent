@@ -27,8 +27,11 @@ class AgentContract:
 
 
 AGENT_CONTRACTS = {
-    ISSUE: AgentContract("Classify the issue using verified repository evidence; ask for missing details.",
-                         "IssueTicket with a validated route, affected files and clarification questions."),
+    ISSUE: AgentContract(
+        "Classify the issue using verified repository evidence and prior conversation context when referencing earlier findings; ask for missing details only if still missing.",
+        "IssueTicket with a validated route, affected files and clarification questions.",
+        12,
+    ),
     CONVERSATION: AgentContract("Answer the user conversationally without accessing repository tools.",
                                 "A direct answer; never claim to have executed repository operations.", 20, False),
     RAG: AgentContract("Answer the codebase question using current source evidence.",
@@ -166,6 +169,82 @@ def build_task(state: dict[str, Any], agent: str, task_id: str) -> SubagentTask:
         contract.action, contract.expected_outcome, history,
         state.get("repo_conventions", {}) if contract.repository_memory else {},
     )
+
+
+def format_issue_context(
+    state: dict[str, Any],
+    *,
+    max_messages: int = 8,
+    max_message_chars: int = 4_000,
+) -> str:
+    """Render clean, bounded prior conversation context and repo conventions for IssueAgent."""
+    sections: list[str] = []
+    history = context_history(state)
+    summary_text = ""
+    raw_messages = history
+    if history and history[0]["role"] == "summary":
+        try:
+            summary_text = render_summary(json.loads(history[0]["content"]))
+        except (json.JSONDecodeError, TypeError, ValueError):
+            summary_text = str(history[0]["content"])
+        raw_messages = history[1:]
+
+    if summary_text:
+        sections.append("Earlier conversation summary:\n" + summary_text)
+
+    transcript: list[str] = []
+    for index, message in enumerate(raw_messages):
+        role = message.get("role", "")
+        content = str(message.get("content", "")).strip()
+        if not content:
+            continue
+        if role == "user":
+            label = "User"
+        elif role == "assistant":
+            label = "Assistant"
+        elif role.startswith("subagent_"):
+            has_following_assistant = False
+            for following in raw_messages[index + 1 :]:
+                following_role = following.get("role")
+                if following_role == "user":
+                    break
+                if following_role == "assistant":
+                    has_following_assistant = True
+                    break
+            if has_following_assistant:
+                continue
+            try:
+                payload = json.loads(content)
+            except json.JSONDecodeError:
+                payload = {}
+            reply = str(payload.get("reply") or "").strip()
+            if not reply:
+                continue
+            agent_name = str(payload.get("agent") or role)
+            status = str(payload.get("status") or "")
+            label = f"Assistant ({agent_name}, {status})" if status else f"Assistant ({agent_name})"
+            content = reply
+        else:
+            continue
+
+        if len(content) > max_message_chars:
+            content = content[:max_message_chars] + "\n...[truncated]"
+        transcript.append(f"{label}: {content}")
+
+    if transcript:
+        sections.append(
+            "Recent conversation turns:\n\n" + "\n\n".join(transcript[-max_messages:])
+        )
+
+    conventions = state.get("repo_conventions") or {}
+    if isinstance(conventions, dict) and conventions:
+        sections.append(
+            "Repository conventions:\n" + json.dumps(conventions, ensure_ascii=False)
+        )
+
+    if not sections:
+        return ""
+    return str(safe_payload("\n\n".join(sections)))
 
 
 def result_message(task: SubagentTask, status: str, reply: str, result: Any = None) -> ChatMessage:

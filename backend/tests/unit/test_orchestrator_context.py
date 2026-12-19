@@ -10,7 +10,7 @@ from agent_system.core.trace import TraceRecorder
 from agent_system.interfaces import server
 from agent_system.orchestrator import graph
 from agent_system.orchestrator.compaction import CompactionError, CompactionPolicy, SECTIONS
-from agent_system.orchestrator.context import AGENT_CONTRACTS, build_task, prepare_history
+from agent_system.orchestrator.context import AGENT_CONTRACTS, build_task, format_issue_context, prepare_history
 from agent_system.orchestrator.memory import RepoMemory
 from agent_system.orchestrator.offline import OfflineAssistantLLM
 from agent_system.orchestrator.process import ChatTurn, run_chat_turn
@@ -303,3 +303,26 @@ def test_invalid_summary_does_not_block_ci_or_release_notes(monkeypatch, tmp_pat
     assert any(s["step"] == "context_compaction_fallback" for s in outcome.trace)
     assert outcome.context_messages[0]["role"] == "summary"
     assert any(m["role"] == "user" and m["content"] == message for m in outcome.context_messages)
+
+
+def test_format_issue_context_produces_clean_redacted_transcript():
+    state = {
+        "context_summary": dict.fromkeys(SECTIONS, "None recorded") | {"Goal": "Audit calculator.py"},
+        "repo_conventions": {"test_command": "pytest -q"},
+        "history": [
+            {"role": "user", "content": "Find bugs in calculator.py (token=secret-value-123)"},
+            {"role": "orchestrator", "content": '{"task_id": "t1"}'},
+            {"role": "subagent_rag", "content": json.dumps({"agent": "rag_agent", "status": "completed", "reply": "Duplicate receipt reply"})},
+            {"role": "assistant", "content": "Found a potential bug in calculate_total in calculator.py."},
+            {"role": "user", "content": "Check user_service.py too"},
+            {"role": "subagent_rag", "content": json.dumps({"agent": "rag_agent", "status": "completed", "reply": "Orphaned finding in create_user"})},
+        ],
+    }
+    formatted = format_issue_context(state)
+    assert "Goal: Audit calculator.py" in formatted
+    assert "User: Find bugs in calculator.py" in formatted
+    assert "Assistant: Found a potential bug in calculate_total in calculator.py." in formatted
+    assert "Duplicate receipt reply" not in formatted
+    assert "Orphaned finding in create_user" in formatted
+    assert "secret-value-123" not in formatted
+    assert '"test_command": "pytest -q"' in formatted

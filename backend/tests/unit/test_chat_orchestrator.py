@@ -172,3 +172,46 @@ def test_triage_only_keeps_ticket_and_does_not_invoke_specialists(monkeypatch, i
 def test_ticket_intake_does_not_bypass_conversation():
     outcome = run_chat_turn(ChatTurn("hello", [], REPO, triage_only=True), llm=OfflineAssistantLLM())
     assert outcome.route == CONVERSATION and outcome.result is None
+
+
+@pytest.mark.parametrize("question", ["Bác hồ là ai", "Bác Hồ là ai?", "Who was Marie Curie?"])
+def test_general_knowledge_question_routes_to_conversation_agent(question):
+    outcome = run_chat_turn(
+        ChatTurn(user_text=question, history=[], repo_path=REPO),
+        llm=OfflineAssistantLLM(),
+    )
+    assert outcome.route == CONVERSATION
+    assert outcome.result is None
+    assert outcome.pending is None
+
+
+def test_followup_issue_form_request_uses_prior_bug_context():
+    history = [
+        {"role": "user", "content": "Can you find any bug in this repository?"},
+        {
+            "role": "assistant",
+            "content": (
+                "Potential issues found:\n"
+                "- Error Handling: `calculate_total` and `calculate_average` in `calculator.py` "
+                "do not guard against non-numeric or invalid inputs.\n"
+                "- Input Validation: `get_discount_rate` in `calculator.py` does not validate "
+                "`discount_percent` bounds."
+            ),
+        },
+    ]
+    outcome = run_chat_turn(
+        ChatTurn(
+            user_text="Can you create issue form for one of them?>",
+            history=history,
+            repo_path=REPO,
+        ),
+        llm=OfflineAssistantLLM(),
+    )
+    assert outcome.route == ISSUE
+    assert outcome.result is not None
+    assert outcome.result.status == "completed"
+    assert outcome.result.ticket is not None
+    assert outcome.result.ticket.type == "bug"
+    assert outcome.result.ticket.route == "fix"
+    assert "calculator.py" in outcome.result.ticket.affected_files
+    assert outcome.result.ticket.missing_info == []

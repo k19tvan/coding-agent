@@ -25,7 +25,7 @@ from agent_system.orchestrator.compaction import (
 )
 from agent_system.orchestrator.memory import RepoMemory
 from agent_system.orchestrator.context import (
-    SubagentTask, build_task, prepare_history, prompt_messages, result_message, task_llm,
+    SubagentTask, build_task, format_issue_context, prepare_history, prompt_messages, result_message, task_llm,
 )
 from agent_system.orchestrator.router import BUGFIX, CONVERSATION, HISTORY_CONTEXT_MESSAGES, ISSUE, RAG, route_message
 from agent_system.orchestrator.specialists import SPECIALIST_ROUTES, run_specialist
@@ -229,7 +229,7 @@ def _run_issue(state: OrchestratorState, runtime: Runtime[OrchestratorContext]) 
         description=state["user_text"],
         repo_path=state["repo_path"],
     )
-    reference = json.dumps(state["subagent_task"], ensure_ascii=False)
+    reference = format_issue_context(state)
     pinned_skill = state.get("pinned_skill") or context.pinned_skill
     effective_skill_name = (
         (pinned_skill.get("skill_name") if isinstance(pinned_skill, dict) else None)
@@ -306,7 +306,7 @@ def _triage_without_repo(
     request = IssueRequest(title=_title_from(state["user_text"]), description=state["user_text"])
     result = create_issue_agent(
         runtime.context.llm, runtime.context.registry, skill=_no_repo_context, inherit_checkpointer=True
-    ).run(request, trace, supplemental_context=json.dumps(state["subagent_task"], ensure_ascii=False))
+    ).run(request, trace, supplemental_context=format_issue_context(state))
     triaged = result.ticket.route if result.ticket else None
     trace.add("missing_repo_path", triaged=triaged)
     if triaged != "reject":

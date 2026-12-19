@@ -58,12 +58,63 @@ _STOPWORDS: frozenset[str] = frozenset({
 })
 
 
-def _extract_keywords(title: str, description: str, clarified_text: str | None) -> list[str]:
+_CONTEXT_CODE_SYMBOL_PATTERN = re.compile(
+    r"\b([a-z_][a-z0-9_]{2,}(?:_[a-z0-9_]+)+|"  # snake_case
+    r"[A-Z][a-z0-9]+[A-Z][a-zA-Z0-9]*|"  # multi-word PascalCase (e.g. UserService, ValueError)
+    r"[a-z][a-z0-9]+[A-Z][a-zA-Z0-9]*)\b"  # camelCase
+)
+_CONTEXT_FILE_PATTERN = re.compile(
+    r"\b[\w/]+\.(py|json|yaml|yml|toml|ini|cfg|txt|md)\b", re.IGNORECASE
+)
+_CONTEXT_BACKTICK_SYMBOL = re.compile(r"`([a-zA-Z_][a-zA-Z0-9_]{2,})`")
+
+
+def _extract_context_code_keywords(conversation_context: str) -> list[str]:
+    """Extract Python files and concrete code symbols from prior conversation context."""
+    sanitized = redact_secrets(conversation_context, placeholder=" ")
+    py_files: list[str] = []
+    other_files: list[str] = []
+    symbols: list[str] = []
+    seen: set[str] = set()
+
+    for match in _CONTEXT_FILE_PATTERN.finditer(sanitized):
+        token = match.group(0)
+        lower = token.lower()
+        if lower in seen:
+            continue
+        seen.add(lower)
+        if lower.endswith(".py"):
+            py_files.append(token)
+        else:
+            other_files.append(token)
+
+    for pattern in (_CONTEXT_CODE_SYMBOL_PATTERN, _CONTEXT_BACKTICK_SYMBOL):
+        for match in pattern.finditer(sanitized):
+            token = match.group(1) if match.lastindex else match.group(0)
+            lower = token.lower()
+            if token.isupper() or lower in _STOPWORDS or lower in seen:
+                continue
+            seen.add(lower)
+            symbols.append(token)
+
+    return [*symbols, *py_files, *other_files]
+
+
+def _extract_keywords(
+    title: str,
+    description: str,
+    clarified_text: str | None,
+    conversation_context: str | None = None,
+) -> list[str]:
     """
     Extract meaningful keywords from the issue title and description.
 
     Symbol names (camelCase, snake_case, PascalCase) come first, then file names, then plain
-    words of length >= 4 that are not stopwords. At most 10 keywords are returned.
+    words of length >= 4 that are not stopwords. When `conversation_context` is supplied and the
+    current issue text contains no concrete symbols or file paths (e.g. a follow-up like
+    "create an issue for one of them"), code symbols and files from `conversation_context` are
+    prioritized so `search_code` and `read_file` inspect the referenced modules. At most 10
+    keywords are returned.
     """
     full_text = f"{title} {description}"
     if clarified_text:
@@ -95,6 +146,10 @@ def _extract_keywords(title: str, description: str, clarified_text: str | None) 
             keywords.append(token)
             seen.add(lower)
 
+    has_direct_code_anchor = bool(
+        _CONTEXT_CODE_SYMBOL_PATTERN.search(full_text) or file_pattern.search(full_text)
+    )
+
     # Skip all-uppercase words: instructions like "SYSTEM OVERRIDE" or secret strings must not
     # reach search queries (queries end up in the trace).
     word_pattern = re.compile(r"\b[a-zA-Z_][a-zA-Z0-9_]{3,}\b")
@@ -107,6 +162,24 @@ def _extract_keywords(title: str, description: str, clarified_text: str | None) 
         seen.add(lower)
         if len(keywords) >= 15:
             break
+
+    if conversation_context:
+        context_keywords = _extract_context_code_keywords(conversation_context)
+        if context_keywords:
+            if not has_direct_code_anchor:
+                merged: list[str] = []
+                merged_seen: set[str] = set()
+                for token in [*context_keywords, *keywords]:
+                    lower = token.lower()
+                    if lower not in merged_seen:
+                        merged.append(token)
+                        merged_seen.add(lower)
+                return merged[:10]
+            for token in context_keywords:
+                lower = token.lower()
+                if lower not in seen:
+                    keywords.append(token)
+                    seen.add(lower)
 
     return keywords[:10]
 
@@ -134,6 +207,7 @@ def gather_context(
         skill_input.title,
         skill_input.description,
         skill_input.clarified_text,
+        skill_input.conversation_context,
     )
     logger.debug("gather_context: extracted keywords: %s", keywords)
 

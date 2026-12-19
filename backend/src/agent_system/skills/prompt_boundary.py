@@ -22,6 +22,7 @@ from agent_system.skills.contracts import LoadedSkill, SkillContract
 SKILL_CONTRACT_TAG = "skill_contract"
 PROTECTED_DATA_TAGS: tuple[str, ...] = (
     "issue_data",
+    "conversation_context",
     "evidence_files",
     "repo_context",
     SKILL_CONTRACT_TAG,

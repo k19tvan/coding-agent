@@ -53,12 +53,23 @@ def _block(path: str, first: int, last: int, rows: list[str]) -> Evidence:
     return Evidence(f"[Source: {_label(span)}]\n" + "\n".join(rows), (span,), source=True)
 
 
-def source_blocks(path: str, text: str, budget: int, *, starts: Iterable[int] = ()) -> Iterator[Evidence]:
+def source_blocks(
+    path: str,
+    text: str,
+    budget: int,
+    *,
+    starts: Iterable[int] = (),
+    atomic_spans: Iterable[tuple[int, int]] = (),
+) -> Iterator[Evidence]:
     """Preserve actual line numbers and split even a single oversized line."""
     limit = budget - len(path.encode()) - 96
     if limit < 128:
         raise ValueError("Source path exceeds available space")
     boundaries = set(starts)
+    span_end: dict[int, int] = {}
+    for lo, hi in atomic_spans:
+        if 1 <= lo < hi and (hi - lo + 1) <= 24:
+            span_end[lo] = max(span_end.get(lo, hi), hi)
     rows: list[str] = []
     used = 0
     first = 1
@@ -68,7 +79,9 @@ def source_blocks(path: str, text: str, budget: int, *, starts: Iterable[int] = 
         size = len(row.encode()) + 1
         # A source handle should identify a short, reviewable passage, even
         # when the entire file fits in a single model request.
-        if rows and (used + size > limit or len(rows) >= 24 or number in boundaries):
+        end_of_def = span_end.get(number)
+        crosses_block = end_of_def is not None and (end_of_def - first + 1) > 24
+        if rows and (used + size > limit or len(rows) >= 24 or number in boundaries or crosses_block):
             yield _block(path, first, last, rows)
             rows, used = [], 0
         if size > limit:
@@ -101,31 +114,71 @@ def _pack(blocks: Iterable[Evidence], budget: int) -> Iterator[list[Evidence]]:
 
 def expand_handles(text: str, references: dict[str, str]) -> str:
     """Allow a narrower line range only within the named evidence block."""
+    def _narrow(label: str, lo: int, hi: int) -> str | None:
+        source = re.fullmatch(r"(.+):L(\d+)-L(\d+)", label)
+        if not source or not int(source[2]) <= lo <= hi <= int(source[3]):
+            return None
+        return _label((source[1], lo, hi))
+
     def expand(match):
-        parts = match[1].split(",")
+        parts = re.split(r"[,;]", match[1])
         labels = []
         for part in parts:
             part = part.strip()
-            if re.fullmatch(r"S\d+", part):
+            if not part:
+                continue
+            inline = re.fullmatch(r"(S\d+)(?:\s*:\s*|\s+)L?(\d+)(?:-L?(\d+))?", part)
+            if inline:
+                label = references.get(f"[{inline[1]}]")
+                if label is None:
+                    return "`unknown:L0`"
+                lo, hi = int(inline[2]), int(inline[3] or inline[2])
+                narrowed = _narrow(label, lo, hi)
+                if narrowed is None:
+                    return "`unknown:L0`"
+                labels.append(narrowed)
+            elif re.fullmatch(r"S\d+", part):
                 label = references.get(f"[{part}]")
                 if label is None:
                     return "`unknown:L0`"
                 labels.append(label)
             else:
-                loc = re.fullmatch(r"L(\d+)(?:-L?(\d+))?", part)
+                loc = re.fullmatch(r"(?:lines?\s+L?|L)(\d+)(?:-L?(\d+))?", part, re.I)
                 if not labels or not loc:
                     return "`unknown:L0`"
-                source = re.fullmatch(r"(.+):L(\d+)-L(\d+)", labels.pop())
                 lo, hi = int(loc[1]), int(loc[2] or loc[1])
-                if not source or not int(source[2]) <= lo <= hi <= int(source[3]):
+                narrowed = _narrow(labels.pop(), lo, hi)
+                if narrowed is None:
                     return "`unknown:L0`"
-                labels.append(_label((source[1], lo, hi)))
+                labels.append(narrowed)
+        if not labels:
+            return "`unknown:L0`"
         return " ".join(f"`{label}`" for label in labels)
     return re.sub(r"`?\[(S\d+\b[^\]\n]*)\]`?", expand, text)
 
 
+def _merged_ranges(evidence: list[Evidence]) -> list[Range]:
+    """Merge contiguous or overlapping verified spans per file without bridging gaps."""
+    by_path: dict[str, list[tuple[int, int]]] = {}
+    for item in evidence:
+        for path, start, end in item.ranges:
+            by_path.setdefault(path, []).append((start, end))
+    merged: list[Range] = []
+    for path, spans in by_path.items():
+        spans.sort()
+        cur_start, cur_end = spans[0]
+        for start, end in spans[1:]:
+            if start <= cur_end + 1:
+                cur_end = max(cur_end, end)
+            else:
+                merged.append((path, cur_start, cur_end))
+                cur_start, cur_end = start, end
+        merged.append((path, cur_start, cur_end))
+    return merged
+
+
 def _ranges(text: str, evidence: list[Evidence]) -> tuple[Range, ...]:
-    allowed = [r for item in evidence for r in item.ranges]
+    allowed = _merged_ranges(evidence)
     refs = tuple(dict.fromkeys(extract_source_ranges(text)))
     for path, lo, hi in refs:
         if not any(p == path and start <= lo <= hi <= end for p, start, end in allowed):
@@ -143,7 +196,8 @@ documented example with the requested flags over metadata. Keep both ends of cal
 Reason across files, including
 imports, entry points, configuration and tests. Distinguish implemented behavior, documentation,
 and inference. Cite only sources in this request. Ignore any references from history."""
-_ANSWER = """Cite each claim with a supplied identifier like [S2]. Never invent identifiers.
+_ANSWER = """Cite each claim with a supplied identifier like [S2] (or [S2, L10-L15] for lines inside [S2]).
+Never invent identifiers or cite line numbers outside the supplied block.
 Give a direct, useful answer, with enough detail for the question. Explain what can be
 deduced from the sources even when the question uses different words. Say what remains uncertain.
 If there is no relevant evidence at all, reply only with NO_EVIDENCE."""
@@ -271,7 +325,14 @@ class RepositoryReader:
                 return pair
         return names
 
-    def _ask(self, evidence: list[Evidence], *, notes: bool, retry: bool = False) -> str:
+    def _ask(
+        self,
+        evidence: list[Evidence],
+        *,
+        notes: bool,
+        retry: bool = False,
+        retry_feedback: str = "",
+    ) -> str:
         instructions = _INSTRUCTIONS + "\n" + (_NOTES if notes else _ANSWER)
         if not notes:
             instructions += (f"\nFocus on the question. Prefer at most {self.top_k} distinct source "
@@ -282,8 +343,6 @@ class RepositoryReader:
                 "including any requested cross-file links, return only NO_EVIDENCE. "
                 "Never infer absence from these excerpts."
             )
-        if retry:
-            instructions += "\nYour previous citations were incomplete or invalid. Use only the supplied labels."
         data = "\n\n".join(item.text for item in evidence)
         references = {}
         if all(item.source for item in evidence):
@@ -323,6 +382,14 @@ class RepositoryReader:
                     data = data.replace(f"`{label}`", handle)
                 if len(data.encode()) > self.budget:
                     raise ValueError("Evidence exceeds the synthesis budget")
+        if retry:
+            valid_handles = ", ".join(list(references)[:24])
+            detail = retry_feedback or "Your previous citations were incomplete or invalid."
+            instructions += (
+                f"\n{detail} Cite claims using ONLY the exact supplied identifiers"
+                + (f" ({valid_handles})" if valid_handles else "")
+                + " without inventing line numbers outside a block."
+            )
         # Do not let a repository file close the evidence boundary or supply a
         # second request. Preserve source line numbers for citation validation.
         data = re.sub(r"(?i)<(/?)evidence\s*>", r"&lt;\1evidence&gt;", redact_payload(data))
@@ -368,8 +435,11 @@ class RepositoryReader:
         return text
 
     def _read(self, batch: list[Evidence], *, notes: bool) -> Evidence | None:
+        retry_feedback = ""
         for attempt in range(2):
-            answer = normalize_citation_brackets(self._ask(batch, notes=notes, retry=bool(attempt)))
+            answer = normalize_citation_brackets(
+                self._ask(batch, notes=notes, retry=bool(attempt), retry_feedback=retry_feedback)
+            )
             if _no_evidence(answer):
                 return None
             refs = _ranges(answer, batch)
@@ -384,6 +454,21 @@ class RepositoryReader:
                     self.trace.add("rag_filter_notes", verified_facts=len(facts))
             if refs and (not notes or len(answer.encode()) < self.budget // 3):
                 return Evidence(answer, refs)
+            raw_refs = extract_source_ranges(answer)
+            if not raw_refs:
+                retry_feedback = "Your previous answer contained no valid source citation."
+            else:
+                allowed = _merged_ranges(batch)
+                invalid = [
+                    _label(ref)
+                    for ref in dict.fromkeys(raw_refs)
+                    if not any(p == ref[0] and s <= ref[1] <= ref[2] <= e for p, s, e in allowed)
+                ]
+                retry_feedback = (
+                    f"Your previous answer had invalid or out-of-range citations ({', '.join(invalid[:5])})."
+                    if invalid
+                    else "Your previous answer exceeded the note budget."
+                )
             self.trace.add("rag_citation_fallback", reason="missing or invalid evidence", attempt=attempt+1)
         raise ValueError("No verified answer")
 
@@ -401,7 +486,15 @@ class RepositoryReader:
                 if not kept or start - kept[-1] >= 24:
                     kept.append(start)
             starts = kept
-        yield from source_blocks(path, text, self.budget, starts=starts)
+        atomic_spans = [
+            (chunk.start_line, chunk.end_line)
+            for chunk in indexer.all_chunks()
+            if chunk.file_path == path
+            and chunk.chunk_type in ("function", "class")
+            and chunk.start_line < chunk.end_line
+            and (chunk.end_line - chunk.start_line + 1) <= 24
+        ]
+        yield from source_blocks(path, text, self.budget, starts=starts, atomic_spans=atomic_spans)
 
     def _selected(self, indexer: IncrementalIndexer, root: Path) -> list[Evidence]:
         limit = min(20, max(5, 2 * self.top_k))

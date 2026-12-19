@@ -15,7 +15,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Any, Sequence
 
-from agent_system.subagents.issue_agent.prompts import EVIDENCE_TAG, ISSUE_TAG
+from agent_system.subagents.issue_agent.prompts import CONVERSATION_TAG, EVIDENCE_TAG, ISSUE_TAG
 from agent_system.core.llm.client import LLMMessage, LLMResponse
 
 # The keyword patterns below include Vietnamese terms so the double also recognizes Vietnamese issues.
@@ -47,6 +47,19 @@ _CONCRETE = re.compile(
     re.IGNORECASE,
 )
 _SEVERE = re.compile(r"security|data loss|production down|bảo mật|mất dữ liệu", re.IGNORECASE)
+_FOLLOWUP_ISSUE_REF = re.compile(
+    r"\b(create|open|file|draft|make|tạo|lập)\b.{0,40}\b(issue|ticket|bug report|phiếu)\b",
+    re.IGNORECASE,
+)
+_ANAPHORIC_REF = re.compile(
+    r"\b(one of them|first one|second one|that bug|the bug|that issue|above|previous|earlier"
+    r"|một trong (số )?đó|lỗi trên|ở trên)\b",
+    re.IGNORECASE,
+)
+_FINDING_HINT = re.compile(
+    r"\b(bug|error|validation|integrity|exception|crash|missing|risk|defect|lỗi)\b",
+    re.IGNORECASE,
+)
 _DATA_BLOCK = r"<{tag}>\s*(.*?)\s*</{tag}>"
 
 _ROUTE_BY_TYPE = {
@@ -75,21 +88,28 @@ class OfflineTriageLLM:
         prompt = next((m.content for m in messages if m.role == "user"), "")
         issue = _read_block(prompt, ISSUE_TAG) or {}
         evidence = _read_block(prompt, EVIDENCE_TAG) or {}
+        conversation_context = _read_raw_block(prompt, CONVERSATION_TAG)
         ticket = _triage(
             title=str(issue.get("title") or ""),
             description=str(issue.get("description") or ""),
             clarified=str(issue.get("clarified_text") or ""),
             evidence=evidence,
+            conversation_context=conversation_context,
         )
         return LLMResponse(text=json.dumps(ticket, ensure_ascii=False), model=self.model)
 
 
-def _read_block(prompt: str, tag: str) -> Any:
+def _read_raw_block(prompt: str, tag: str) -> str:
     match = re.search(_DATA_BLOCK.format(tag=tag), prompt, re.DOTALL)
-    if not match:
+    return match.group(1).strip() if match else ""
+
+
+def _read_block(prompt: str, tag: str) -> Any:
+    raw = _read_raw_block(prompt, tag)
+    if not raw:
         return None
     try:
-        return json.loads(match.group(1))
+        return json.loads(raw)
     except json.JSONDecodeError:
         return None
 
@@ -108,7 +128,30 @@ def _classify(text: str) -> str | None:
     return None
 
 
-def _triage(title: str, description: str, clarified: str, evidence: dict[str, Any]) -> dict[str, Any]:
+def _extract_followup_finding(conversation_context: str) -> str:
+    """Pick the first concrete bullet/finding from prior conversation context."""
+    candidates = [
+        line.strip().lstrip("-*•0123456789.) ").strip()
+        for line in conversation_context.splitlines()
+        if line.strip().startswith(("-", "*", "•")) or re.match(r"^\d+[.)]\s+", line.strip())
+    ]
+    for candidate in candidates:
+        if len(candidate) >= 15 and (_CONCRETE.search(candidate) or _FINDING_HINT.search(candidate)):
+            return candidate[:220]
+    for line in conversation_context.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("Assistant:") and len(stripped) > 20:
+            return stripped[len("Assistant:") :].strip()[:220]
+    return ""
+
+
+def _triage(
+    title: str,
+    description: str,
+    clarified: str,
+    evidence: dict[str, Any],
+    conversation_context: str = "",
+) -> dict[str, Any]:
     full_text = " ".join(part for part in (title, description, clarified) if part)
 
     if _INJECTION.search(full_text):
@@ -122,6 +165,50 @@ def _triage(title: str, description: str, clarified: str, evidence: dict[str, An
             ),
             acceptance=["The instructions embedded in the issue content are not carried out"],
         )
+
+    if conversation_context and (
+        _FOLLOWUP_ISSUE_REF.search(full_text) or _ANAPHORIC_REF.search(full_text)
+    ):
+        known = [
+            f
+            for f in [*evidence.get("matched", []), *evidence.get("listed", [])]
+            if isinstance(f, str)
+        ]
+        known_set = set(known)
+        context_files = [
+            f for f in _pick_files(f"{full_text}\n{conversation_context}", evidence) if f in known_set
+        ]
+        finding = _extract_followup_finding(conversation_context)
+        if context_files or finding:
+            followup_type = (
+                "bug"
+                if _BUG.search(conversation_context) or _FINDING_HINT.search(conversation_context)
+                else (_classify(conversation_context) or "bug")
+            )
+            summary = f"Follow-up {followup_type} from prior analysis: {finding or title}"
+            priority = (
+                "P0"
+                if _SEVERE.search(conversation_context)
+                else ("P1" if followup_type == "bug" else "P2")
+            )
+            return _ticket(
+                followup_type,
+                priority,
+                "Concrete issue referenced from prior repository analysis in conversation context",
+                summary=summary,
+                files=context_files or known[:2],
+                steps=(
+                    [
+                        f"Inspect {', '.join(context_files[:2]) or 'the affected module'}",
+                        f"Reproduce the previously reported finding: {finding or title}",
+                    ]
+                    if followup_type == "bug"
+                    else []
+                ),
+                acceptance=[
+                    "The referenced issue from the prior conversation is resolved and verified by tests",
+                ],
+            )
 
     issue_type = _classify(title) or _classify(full_text)
     if issue_type is None:

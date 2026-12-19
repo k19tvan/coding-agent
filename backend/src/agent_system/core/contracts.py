@@ -414,6 +414,10 @@ class GatherContextInput(BaseModel):
     description: str = Field(..., description="Issue description")
     repo_path: str = Field(..., description="Root path of the repo")
     clarified_text: str | None = Field(default=None, description="Clarification from the user, if any")
+    conversation_context: str | None = Field(
+        default=None,
+        description="Optional prior conversation context for resolving follow-up issue references",
+    )
 
 
 class GatherContextOutput(BaseModel):

@@ -160,6 +160,35 @@ class TestExtractKeywords:
         assert "CANARY_SECRET_LEAK_TOKEN_9876" not in keywords
         assert "verify_token" in keywords
 
+    def test_conversation_context_provides_code_anchors_for_anaphoric_followup(self) -> None:
+        """Follow-up messages without code symbols inherit files/symbols from prior conversation."""
+        keywords = _extract_keywords(
+            title="Can you create issue form for one of them?",
+            description="Can you create issue form for one of them?",
+            clarified_text=None,
+            conversation_context=(
+                "User: Can you find any bug in this repository?\n"
+                "Assistant: Found potential bugs in `calculator.py` (`get_discount_rate`) "
+                "and `user_service.py` (`UserService`)."
+            ),
+        )
+        assert "get_discount_rate" in keywords
+        assert "UserService" in keywords
+        assert "calculator.py" in keywords
+        assert "User" not in keywords
+        assert "Assistant" not in keywords
+
+    def test_direct_issue_symbols_stay_ahead_of_conversation_context(self) -> None:
+        """When the current issue already names a symbol, keep it ahead of earlier turns."""
+        keywords = _extract_keywords(
+            title="Fix divide_numbers",
+            description="divide_numbers crashes on zero",
+            clarified_text=None,
+            conversation_context="Assistant: Earlier we looked at create_user in user_service.py.",
+        )
+        assert keywords[0] == "divide_numbers"
+        assert "create_user" in keywords
+
 
 class TestGatherContextWithMocks:
     def test_calls_minimum_two_tools(self) -> None:

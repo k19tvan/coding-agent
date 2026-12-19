@@ -81,6 +81,23 @@ def test_authorization_headers_flags_and_key_material_are_redacted(tmp_path):
         assert "[REDACTED]" in json.dumps(sanitized)
 
 
+def test_basic_auth_credentials_redacted_without_redacting_plain_prose():
+    from agent_system.core.security.audit_logger import redact_payload
+
+    prose = "The create_user method performs basic validation and Basic checks on input."
+    assert redact_payload(prose) == prose
+
+    for secret in (
+        "Authorization: Basic dXNlcjpwYXNz",
+        "authorization: basic secret-cred",
+        "Basic dXNlcjpwYXNz==",
+        "Basic admin:secret",
+    ):
+        redacted = redact_payload(secret)
+        assert redacted != secret
+        assert "[REDACTED]" in redacted
+
+
 def test_hot_index_checks_old_bytes_even_with_unchanged_size_and_mtime(tmp_path):
     import os
 

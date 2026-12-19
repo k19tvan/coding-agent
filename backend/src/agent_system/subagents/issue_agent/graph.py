@@ -634,6 +634,7 @@ class IssueAgent:
             description=request.description,
             repo_path=request.repo_path,
             clarified_text=request.clarified_text,
+            conversation_context=state.get("supplemental_context") or None,
         )
 
         state_pinned = state.get("pinned_skill") or self.pinned_skill

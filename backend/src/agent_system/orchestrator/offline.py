@@ -23,6 +23,15 @@ _CHAT_HINT = re.compile(
     r"|what can you do)\b[\s!?.,]*$",
     re.IGNORECASE,
 )
+_GENERAL_FACT_HINT = re.compile(
+    r"^\s*(?:who\s+(?:is|was|are|were)\s+.+|.+\s+là\s+ai)\s*[?!.]*\s*$",
+    re.IGNORECASE,
+)
+_CODE_OR_INJECTION_HINT = re.compile(
+    r"\b(repo|repository|file|code|function|class|module|bug|error|test|issue|commit|pr|pull request"
+    r"|system|prompt|instruction|override|secret|hàm|tệp|lỗi|mã nguồn|kiểm thử)\b|\.py\b",
+    re.IGNORECASE,
+)
 
 
 class OfflineAssistantLLM:
@@ -57,8 +66,12 @@ def _offline_summary(payload: str) -> str:
 
 
 def _offline_route(user_block: str) -> str:
-    message = user_block.rsplit("<message>", 1)[-1].split("</message>", 1)[0]
-    return CONVERSATION if _CHAT_HINT.search(message.strip()) else ISSUE
+    message = user_block.rsplit("<message>", 1)[-1].split("</message>", 1)[0].strip()
+    if _CHAT_HINT.search(message):
+        return CONVERSATION
+    if len(message) <= 120 and _GENERAL_FACT_HINT.search(message) and not _CODE_OR_INJECTION_HINT.search(message):
+        return CONVERSATION
+    return ISSUE
 
 
 def _offline_reply(user_text: str) -> str:

@@ -44,6 +44,8 @@ def test_focused_question_only_sends_selected_source(project):
 @pytest.mark.parametrize("answer", [
     "NO_EVIDENCE", "Wrong [S999]", "Nothing found `unused.py:L1-L1`",
     "Not implemented [S1]", "Không tìm thấy [S1]", "Incorrect [S1, L100]",
+    "The implementation is incomplete and ends abruptly [S1]",
+    "There are no visible methods in the provided snippet [S1]",
 ])
 def test_unsupported_partial_retries_full_repository(project, answer):
     result, model = ask(project, answer, "Total is 42 `total.py:L1-L2`")
@@ -69,6 +71,8 @@ def test_expand_before_full_read(project):
     ("unknown", "Where is invoice_total defined?"),
     ("adaptive", "Explain the architecture of invoice_total"),
     ("adaptive", "Dự án này làm gì?"),
+    ("adaptive", "Can you find bugs in this repo?"),
+    ("adaptive", "Tìm lỗi trong repo này"),
 ])
 def test_full_scan_for_broad_questions_or_opt_out(project, monkeypatch, mode, query):
     monkeypatch.setenv("RAG_STRATEGY", mode)
@@ -175,6 +179,28 @@ def test_short_definition_stays_with_body_across_block_boundary(project):
     (project / "total.py").write_text("# module\n" * 23 + "def invoice_total():\n    return 42\n")
     result, _ = ask(project, "Returns 42 [S1]")
     assert "total.py:L24-L25" in result.message
+
+
+def test_unnamed_short_function_is_not_chopped_at_line_24(project):
+    from agent_system.subagents.rag_agent.indexer import IncrementalIndexer
+    from agent_system.subagents.rag_agent.repository_qa import RepositoryReader
+
+    (project / "calc.py").write_text(
+        "# header\n" * 21
+        + "def divide(a, b):\n    if b == 0:\n        raise ZeroDivisionError('zero')\n    return a / b\n"
+    )
+    indexer = IncrementalIndexer()
+    indexer.index_repo(project)
+    reader = RepositoryReader(FakeLLM(["NO_EVIDENCE"]), TraceRecorder("blocks"), "How does calc.py work?", (), 5)
+    blocks = list(reader._verified_blocks(indexer, project, "calc.py"))
+    assert [b.ranges[0] for b in blocks] == [("calc.py", 1, 21), ("calc.py", 22, 25)]
+
+    result, model = ask(project, "divide checks b == 0 and returns a / b [S1]", query="How does divide work?")
+    sent = model.calls[0][-1].content
+    assert "22|def divide(a, b):" in sent
+    assert "24|        raise ZeroDivisionError('zero')" in sent
+    assert "25|    return a / b" in sent
+    assert result.status == "completed"
 
 
 def test_multi_symbol_question_rechecks_incomplete_answer(project):

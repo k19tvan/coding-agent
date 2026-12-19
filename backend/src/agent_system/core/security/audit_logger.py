@@ -25,7 +25,11 @@ from agent_system.core.redaction import REDACTED, redact_secrets
 _LOCK = threading.RLock()
 _SECRET_KEY = re.compile(r"(?i)(secret|token|password|passwd|credential|api[_-]?key|authorization|private[_-]?key)")
 _PRIVATE_KEY = re.compile(r"-----BEGIN [^-]*PRIVATE KEY-----.*?(?:-----END [^-]*PRIVATE KEY-----|$)", re.S)
-_AUTHORIZATION = re.compile(r"(?i)\b(?:bearer|basic)\s+[^\s'\"]+")
+_AUTHORIZATION = re.compile(
+    r"(?i:\bbearer\s+[^\s'\"]+)"
+    r"|(?i:\bauthorization\s*:\s*basic\s+[^\s'\"]+)"
+    r"|\bBasic\s+(?=[^\s'\"]*[A-Z0-9+/=:])[A-Za-z0-9+/=:_-]{4,}"
+)
 _SECRET_ARGUMENT = re.compile(r'''(?i)--[\w-]*(?:token|secret|password|api-key|api_key)[\w-]*(?:=|\s+)(?:'[^']*'|"[^"]*"|[^\s]+)''')
 
 

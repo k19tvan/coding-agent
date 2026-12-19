@@ -15,11 +15,21 @@ Span = tuple[str, int, int]
 # An answer about absence or repository-wide coverage requires the full reader.
 _WIDE = re.compile(
     r"\b(overview|architecture|entire|every|all|absence|missing|not implemented|"
-    r"tổng quan|kiến trúc|toàn bộ|tất cả|không có|không tồn tại)\b", re.I,
+    r"audit|code\s+review|review\s+(?:this|the)\s+(?:repo|repository|codebase)|"
+    r"(?:find|list|check|scan|detect|identify|any)\s+(?:any\s+|potential\s+)?(?:bugs?|issues?|defects?|vulnerabilit(?:y|ies)|problems?)|"
+    r"bugs?\s+in\s+(?:this|the)\s+(?:repo|repository|codebase|project)|"
+    r"tổng quan|kiến trúc|toàn bộ|tất cả|không có|không tồn tại|"
+    r"(?:tìm|kiểm tra|rà soát|phát hiện)\s+(?:các\s+)?(?:lỗi|bug|vấn đề|lỗ hổng))\b",
+    re.I,
 )
 _NEGATIVE = re.compile(
     r"\b(no evidence|no such|not found|not implemented|does not exist|"
-    r"không (?:tìm thấy|có bằng chứng|tồn tại|được triển khai))\b", re.I,
+    r"incomplete(?:\s+implementation)?|ends\s+abruptly|cut\s+off|truncated|"
+    r"no\s+visible\b|not\s+(?:shown|provided|included|visible)|"
+    r"provided\s+snippet|missing\s+(?:from|in)\s+the\s+(?:snippet|excerpt)|"
+    r"không (?:tìm thấy|có bằng chứng|tồn tại|được triển khai|hiển thị)|"
+    r"chưa đầy đủ|bị cắt)\b",
+    re.I,
 )
 
 

@@ -47,12 +47,17 @@ _LINE_NUMBER_PATTERN = re.compile(
 
 
 def _extract_bug_signals(
-    title: str, description: str, clarified_text: str | None
+    title: str,
+    description: str,
+    clarified_text: str | None,
+    conversation_context: str | None = None,
 ) -> tuple[list[str], list[str], list[int]]:
     """Extract prioritized search keywords, exception names, and line numbers from a bug report."""
     full_text = f"{title} {description}"
     if clarified_text:
         full_text += f" {clarified_text}"
+    if conversation_context:
+        full_text += f" {conversation_context}"
     sanitized = redact_secrets(full_text, placeholder=" ")
 
     exceptions: list[str] = []
@@ -70,7 +75,9 @@ def _extract_bug_signals(
         if line_no > 0 and line_no not in line_numbers:
             line_numbers.append(line_no)
 
-    base_keywords = _extract_keywords(title, description, clarified_text)
+    base_keywords = _extract_keywords(
+        title, description, clarified_text, conversation_context
+    )
 
     merged_keywords: list[str] = []
     seen_kw: set[str] = set()
@@ -161,6 +168,7 @@ def bug_fix_context(
         skill_input.title,
         skill_input.description,
         skill_input.clarified_text,
+        skill_input.conversation_context,
     )
     logger.debug(
         "bug_fix_context: keywords=%s exceptions=%s line_numbers=%s",
