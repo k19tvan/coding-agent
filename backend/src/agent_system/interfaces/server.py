@@ -2451,8 +2451,13 @@ def handle_apply_task(
         run_id = uuid.uuid4().hex[:12]
         ordered_files: list[str] = []
         seen_files: set[str] = set()
-        for patch in patches:
-            summary = inspect_diff(patch, resolved_root)
+        # Validated patches cannot rename or delete files. Later steps can therefore
+        # edit earlier additions even though we have not written to the repo yet.
+        for index, patch in enumerate(patches, start=1):
+            try:
+                summary = inspect_diff(patch, resolved_root, prior_files=seen_files)
+            except ValueError as exc:
+                raise ApiError(HTTPStatus.BAD_REQUEST, f"Patch {index}: {exc}", "patch_failed") from exc
             for rel_path in summary.files:
                 if rel_path not in seen_files:
                     seen_files.add(rel_path)
