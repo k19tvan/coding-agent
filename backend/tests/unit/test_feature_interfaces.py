@@ -146,10 +146,11 @@ def test_server_handler_rejects_bad_bodies_and_bridge_paths(repo, agent):
 
 
 @pytest.fixture
-def http_server(monkeypatch, repo, agent):
-    monkeypatch.setattr(server, "handle_create_task", lambda body: handle_create_task(body, agent=agent))
-    monkeypatch.setattr(server, "call_resume_task", lambda task_id: call_resume_task(task_id, agent=agent))
-    monkeypatch.setattr(server, "call_task_status", lambda task_id: call_task_status(task_id, agent=agent))
+def http_server(monkeypatch, agent):
+    # Inject the isolated agent, keeping the real HTTP handlers and session plumbing.
+    monkeypatch.setattr("agent_system.interfaces.adapter._feature_agent", lambda configured: agent)
+    monkeypatch.setattr(server.Handler, "store", server.SessionStore())
+    monkeypatch.setattr(server, "_task_patch_backups", {})
     httpd = server.create_server("127.0.0.1", 0)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
@@ -166,6 +167,38 @@ def call(base, method, path, body=None):
             return response.status, json.loads(response.read())
     except urllib.error.HTTPError as exc:
         return exc.code, json.loads(exc.read())
+
+
+def test_http_apply_and_revert_file_created_then_edited(http_server, repo):
+    status, session = call(http_server, "POST", "/api/sessions", {"repo_path": str(repo)})
+    assert status == 200
+    context = {"session_id": session["id"]}
+    task = "/api/tasks/create-edit"
+    target = repo / "feature/log.py"
+    status, report = call(http_server, "POST", "/api/tasks", {
+        **context, "title": "Add logging", "repo_path": str(repo), "task_id": "create-edit",
+    })
+    assert status == 200 and report["status"] == "completed"
+    assert not target.exists()
+
+    def session_task():
+        status, detail = call(http_server, "GET", "/api/sessions/" + session["id"])
+        assert status == 200 and len(detail["messages"]) == 2
+        return detail["messages"][1]["result"]["feature_task"]
+
+    assert not session_task()["applied"]
+    status, applied = call(http_server, "POST", task + "/apply", {**context, "confirmed": True})
+    assert status == 200, applied
+    assert applied["files"] == ["feature/log.py"]
+    assert target.read_text().splitlines() == ["STEP S1", "STEP S2"]
+    assert session_task()["backup_id"] == applied["backup_id"]
+
+    status, restored = call(http_server, "POST", task + "/revert", {
+        **context, "confirmed": True, "backup_id": applied["backup_id"],
+    })
+    assert status == 200 and restored["reverted"]
+    assert not target.exists()
+    assert session_task()["reverted"] and not server._task_patch_backups
 
 
 def test_http_task_lifecycle(http_server, repo):
